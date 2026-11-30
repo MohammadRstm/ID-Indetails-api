@@ -44,6 +44,7 @@ public static class PermissionCodes
     public const string ProjectFilesManage = "project_files:manage";
     public const string ClientAccessManage = "client_access:manage";
     public const string ClientPortalManage = "client_portal:manage";
+    public const string BoaManage = "boa:manage";
 
     // Money
     public const string FinancialView = "financial:view";
