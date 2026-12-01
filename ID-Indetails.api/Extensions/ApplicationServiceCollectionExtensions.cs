@@ -1,3 +1,7 @@
+using ID_Indetails.api.Repositories.Boa.Abstraction;
+using ID_Indetails.api.Repositories.Boa.Implementation;
+using ID_Indetails.api.Services.Boa.Abstraction;
+using ID_Indetails.api.Services.Boa.Implementation;
 using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Hubs;
 using ID_Indetails.api.Jobs;
@@ -235,6 +239,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IRequirementRepository, RequirementRepository>();
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
         services.AddScoped<IExpenseCategoryRepository, ExpenseCategoryRepository>();
+        services.AddScoped<IBoaRepository, BoaRepository>();
         services.AddScoped<IBillingSettingsRepository, BillingSettingsRepository>();
         services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
@@ -341,6 +346,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IRequirementService, RequirementService>();
         services.AddScoped<IExpenseService, ExpenseService>();
         services.AddScoped<IExpenseCategoryService, ExpenseCategoryService>();
+        services.AddScoped<IBoaService, BoaService>();
         services.AddScoped<IBillingSettingsService, BillingSettingsService>();
         services.AddHttpClient<IExchangeRateFeed, OpenExchangeRateFeed>((provider, client) =>
             client.Timeout = TimeSpan.FromSeconds(provider.GetRequiredService<IOptions<ExchangeRateFeedOptions>>().Value.TimeoutSeconds));

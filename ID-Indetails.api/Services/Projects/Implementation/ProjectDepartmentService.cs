@@ -84,10 +84,14 @@ public sealed class ProjectDepartmentService(
             }
 
             var removed = current.Where(d => !chosen.Contains(d.TeamId)).ToList();
-            var withHours = (await departments.WithHoursAsync(project.Id, cancellationToken))
-                .Concat((await designVos.AppliedAsync(project.Id, cancellationToken)).ByDepartment.Keys)
-                .ToHashSet();
-            Throw(ProjectDepartmentRules.CheckRemoval(removed.Where(d => withHours.Contains(d.TeamId)).Select(d => d.Team.Name).ToList()));
+            var withHours = (await departments.WithHoursAsync(project.Id, cancellationToken)).ToHashSet();
+            Throw(ProjectDepartmentRules.CheckHours(removed.Where(d => withHours.Contains(d.TeamId)).Select(d => d.Team.Name).ToList()));
+
+            var staying = chosen.ToHashSet();
+            var applied = await designVos.AppliedForUpdateAsync(project.Id, cancellationToken);
+            var names = current.Select(d => (d.TeamId, d.Team.Name)).Concat(candidates.Select(c => (TeamId: c.Id, c.Name)))
+                .DistinctBy(n => n.TeamId).ToDictionary(n => n.TeamId, n => n.Name);
+            var voMoneyMoved = MoveVoMoney(actor, removed, staying, names, applied, request.VoMoney);
 
             var before = Snapshot(current.Select(d => (d.TeamId, d.Team.Name, d.Share)));
             foreach (var department in removed)
@@ -117,6 +121,7 @@ public sealed class ProjectDepartmentService(
                 Kind = ProjectDepartmentChangeKind.Departments,
                 Before = before,
                 After = Snapshot(after.Select(a => (a.d.TeamId, a.Name, a.d.Share))),
+                Reason = voMoneyMoved,
                 ChangedById = actor.UserId,
                 ChangedAt = clock.UtcNow,
             });
@@ -126,6 +131,74 @@ public sealed class ProjectDepartmentService(
 
         await ReleaseAsync(actor, project, cancellationToken);
         return await DescribeAsync(actor, project, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gives what the removed departments had of each applied variation order to the departments staying, as asked
+    /// (financial:write): the order's total doesn't change. Says what moved, for the history; nothing when none did.
+    /// </summary>
+    private static string? MoveVoMoney(
+        UserAccess actor, IReadOnlyList<ProjectDepartment> removed, IReadOnlySet<long> staying, IReadOnlyDictionary<long, string> names,
+        IReadOnlyList<DesignVo> applied,
+        IReadOnlyList<VoMoneyMoveRequest> requested)
+    {
+        var removedIds = removed.Select(d => d.TeamId).ToHashSet();
+        var paying = applied.Where(v => v.Allocations.Any(a => removedIds.Contains(a.TeamId))).ToList();
+        if (paying.Count > 0 && requested.Count == 0)
+        {
+            Throw(ProjectDepartmentRules.CheckVariationOrders(removed
+                .Select(d => new ProjectDepartmentRules.WithVariationOrders(d.Team.Name,
+                    paying.Where(v => v.Allocations.Any(a => a.TeamId == d.TeamId)).Select(v => v.Number).ToList()))
+                .Where(d => d.Numbers.Count > 0)
+                .ToList()));
+        }
+
+        if (paying.Count > 0)
+        {
+            actor.Require(PermissionCodes.FinancialWrite);
+        }
+
+        var toMove = paying
+            .Select(v => new ProjectDepartmentRules.VoMoneyToMove(v.Id, v.Number, v.Allocations.Where(a => removedIds.Contains(a.TeamId)).Sum(a => a.Amount)))
+            .ToList();
+        var moves = requested
+            .Select(m => new ProjectDepartmentRules.VoMoneyMove(m.DesignVoId, m.Amounts.Select(a => (a.DepartmentId, a.Amount)).ToList()))
+            .ToList();
+        Throw(ProjectDepartmentRules.CheckVoMoves(toMove, staying, moves));
+        if (paying.Count == 0)
+        {
+            return null;
+        }
+
+        var lines = new List<string>();
+        foreach (var vo in paying)
+        {
+            var from = vo.Allocations.Where(a => removedIds.Contains(a.TeamId)).ToList();
+            foreach (var allocation in from)
+            {
+                vo.Allocations.Remove(allocation);
+            }
+
+            var to = moves.Single(m => m.DesignVoId == vo.Id).Amounts.Where(a => a.Amount != 0).ToList();
+            foreach (var (teamId, amount) in to)
+            {
+                var allocation = vo.Allocations.SingleOrDefault(a => a.TeamId == teamId);
+                if (allocation is null)
+                {
+                    vo.Allocations.Add(new DesignVoAllocation { DesignVoId = vo.Id, TeamId = teamId, Amount = amount });
+                }
+                else
+                {
+                    allocation.Amount += amount;
+                }
+            }
+
+            lines.Add($"{vo.Number}: {string.Join(", ", from.Select(a => $"{names[a.TeamId]}'s ${a.Amount:N2}"))} given to "
+                + string.Join(", ", to.Select(a => $"{names[a.TeamId]} ${a.Amount:N2}")));
+        }
+
+        var text = string.Join("; ", lines) + ".";
+        return text.Length <= ProjectDepartmentRules.MaxReasonLength ? text : text[..(ProjectDepartmentRules.MaxReasonLength - 1)] + "…";
     }
 
     public async Task<ProjectDepartmentsResponse> SetSharesAsync(long projectId, SetDepartmentSharesRequest request, CancellationToken cancellationToken = default)

@@ -14,7 +14,8 @@ public interface IProjectDepartmentService
 
     /// <summary>
     /// Sets the departments (<c>project:edit</c>): the shares go back to equal, a department with hours logged on the
-    /// project stays, and the hours waiting for an added department go through.
+    /// project stays, a removed one's variation order money goes to the departments staying as asked (financial:write),
+    /// and the hours waiting for an added department go through.
     /// </summary>
     Task<ProjectDepartmentsResponse> SetAsync(long projectId, SetProjectDepartmentsRequest request, CancellationToken cancellationToken = default);
 

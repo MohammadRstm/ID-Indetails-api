@@ -73,6 +73,8 @@ public sealed class SetProjectDepartmentsRequestValidator : AbstractValidator<Se
     {
         RuleFor(x => x.DepartmentIds).NotNull().Must(ids => ids.Count > 0).WithMessage("Choose the departments working on it.");
         RuleForEach(x => x.DepartmentIds).GreaterThan(0).WithMessage("A department is invalid.");
+        RuleFor(x => x.VoMoney).NotNull().WithMessage("Say where the variation orders' money goes.");
+        RuleForEach(x => x.VoMoney).Must(m => m.DesignVoId > 0 && m.Amounts is not null).WithMessage("A variation order is invalid.");
     }
 }
 

@@ -5,6 +5,7 @@ using ID_Indetails.api.DTO.Request.Projects;
 using ID_Indetails.api.DTO.Response.Billing;
 using ID_Indetails.api.DTO.Request.Boqs;
 using ID_Indetails.api.DTO.Response.Boqs;
+using ID_Indetails.api.Services.Documents.Implementation;
 
 namespace ID_Indetails.api.Services.Documents.Abstraction;
 
@@ -51,6 +52,9 @@ public interface IDocumentService
 
     /// <summary>A Design project's report, internal or for the client.</summary>
     Task<PdfFile> ProjectReportPdfAsync(long projectId, ProjectReportQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>The company as the top of every document shows it (name, website, address, logo), for documents built elsewhere.</summary>
+    Task<Letterhead> LetterheadAsync(CancellationToken cancellationToken = default);
 
     /// <summary>A month of salaries for the filtered list as <c>GET /api/company/salaries</c> works it out (<c>salary:view</c>), internal.</summary>
     Task<PdfFile> SalariesPdfAsync(SalaryListQuery query, CancellationToken cancellationToken = default);

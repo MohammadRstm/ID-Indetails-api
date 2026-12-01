@@ -24,7 +24,7 @@ public interface IProjectDepartmentRepository
     /// <summary>Every Design department, to tell a full file.</summary>
     Task<IReadOnlyList<long>> AllDesignAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>The departments with hours logged on the project.</summary>
+    /// <summary>The departments with more than 0 minutes logged on the project, in entries not deleted.</summary>
     Task<IReadOnlyList<long>> WithHoursAsync(long projectId, CancellationToken cancellationToken = default);
 
     /// <summary>People's names, by id.</summary>

@@ -28,7 +28,7 @@ public class SelfServiceTests(ApiFactory api) : IClassFixture<ApiFactory>
         var (_, _, colleague) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
         var project = await new ProjectTestSteps(_steps).CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
 
-        // Every day of the week, 8 to 4 (7h required after the paid break), so today is always a working day.
+        // Every day of the week, 8 to 4 (7h to log, the paid break added: 8h from 1 December 2026), so today is always a working day.
         (await Client.PutJsonAsync($"/api/employees/{me.User.Id}/schedule",
                 new { days = Enumerable.Range(0, 7).Select(d => new { weekday = d, startMinute = 480, endMinute = 960 }) }, superAdmin.AccessToken))
             .IsSuccessStatusCode.ShouldBeTrue();
@@ -46,6 +46,7 @@ public class SelfServiceTests(ApiFactory api) : IClassFixture<ApiFactory>
             t => t.IsWorkingDay.ShouldBeTrue(),
             t => t.StartMinute.ShouldBe(480),
             t => t.RequiredMinutes.ShouldBe(420),
+            t => t.ExpectedMinutes.ShouldBe(480),
             t => t.PaidBreakMinutes.ShouldBe(60),
             t => t.LoggedMinutes.ShouldBe(60),
             t => t.InsideMinutes.ShouldBe(60),

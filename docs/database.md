@@ -38,7 +38,7 @@ The database is the second line of defence. The API must still filter every quer
 | Identity and access | `domains`, `roles`, `permissions`, `role_permissions`, `user_permission_overrides`, `users`, `teams`, `employment_periods`, `user_pay_history`, `refresh_tokens`, `user_invitations`, `password_reset_tokens` |
 | Clients | `clients`, `client_contacts` |
 | Projects | `projects`, `project_payment_changes`, `project_requirements`, `requirement_assignees`, `project_meetings` (with general meetings, about no project), `meeting_attendees`, `project_expenses` (Design's), `blocked_changes`, `project_budgets` and `project_budget_lines` (cost budgets, in versions) |
-| Design work | `work_entries`, `work_entry_comments` |
+| Design work | `work_entries`, `work_entry_comments`, `boa_entries` (a Design project's BOA rows for the client) |
 | Execution site costs and pricing | `project_staff`, `site_logs`, `pocket_entries`, `pocket_requests`, `site_expenses`, `supervision_withdrawals`, `labour_weeks`, `labour_week_days`, `project_labour_defaults`, `boqs`, `boq_lines`, `boq_deliveries`, `boq_sequences` |
 | Billing (cash ledger) | `invoices`, `invoice_lines`, `invoice_deliveries`, `invoice_sequences`, `payments`, `billing_settings`, `exchange_rates` |
 | Working time, hours ledger and time off | `working_time_policies`, `user_schedules`, `user_schedule_days`, `hour_excuses`, `hour_excuse_days`, `time_off_requests` |
@@ -228,6 +228,10 @@ The `ProjectColors` migration (17 Nov 2026) only moves data: every project witho
 The `ProjectPalette` migration (18 Nov 2026) only moves data: every project gets a colour of the new thirty-colour palette ([projects.md](projects.md#colours)), replacing the sixteen colours and any picked on the old colour wheel. Each business on its own, its active and on-hold projects first, oldest first, so up to thirty differ; the palette is walked seven at a time so neighbours differ a lot. No column changes; `Down` keeps the new colours.
 
 The `TimeOffHours` migration (26 Nov 2026) adds `work_entries.time_off_overtime` (tinyint(1), not null, default 0): hours on a day of time off that a super admin approved as overtime, every minute of them overtime ([time-off.md](time-off.md), "Hours and time off"). Every existing entry is 0. It also adds `work_entry_time_off` to `ck_blocked_changes_kind`, for hours waiting for that approval. `Down` deletes those blocked changes, restores the check and drops the column.
+
+The `Boa` migration (30 Nov 2026) adds `boa_entries`: a Design project's BOA, one row per day (`date`, `receipts`, `submissions`, `minutes`, `client_comments`, each up to 4000 characters, and `outside_scope`), with who added and last changed it ([design.md](design.md#boa)). It inserts the `boa:manage` permission (Design) and grants it to super admins. `Down` removes people's grants and revokes of it, drops the table and deletes the permission.
+
+The `BreakStaysInDecember` migration (1 Dec 2026) deletes the company week with no break from 1 December 2026 that `OvertimeThreshold` put in, a decision the owner took back on 19 November: the paid break stays 60 minutes. Production had the row deleted then, so it changes nothing there; development and new databases lose it. Only the seeded row (no `created_by_id`) goes. `Down` does nothing.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

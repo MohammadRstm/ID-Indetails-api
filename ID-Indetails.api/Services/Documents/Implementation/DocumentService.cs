@@ -287,7 +287,7 @@ public sealed class DocumentService(
     }
 
     /// <summary>The logo is left out when it is an image PDFs can't hold (only PNG and JPEG can).</summary>
-    private async Task<Letterhead> LetterheadAsync(CancellationToken cancellationToken)
+    public async Task<Letterhead> LetterheadAsync(CancellationToken cancellationToken = default)
     {
         var company = await companySettings.GetAsync(cancellationToken);
         byte[]? logo = null;

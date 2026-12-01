@@ -49,6 +49,7 @@ public static class PermissionExplanations
         [PermissionCodes.ClientManage] = "Edit clients' details and contacts, archive or restore them, and delete clients with no projects.",
         [PermissionCodes.ProjectFilesManage] = "On Design projects: rename, move, replace, delete and reorder anyone's project files, start the comments on a file and mark comments fixed. Without it, people add files and change only their own.",
         [PermissionCodes.ClientAccessManage] = "On Design projects: invite the client's contacts to the client portal by email, resend or cancel invitations, and end a client's access to the project. It also shows the client portal and its preview.",
+        [PermissionCodes.BoaManage] = "On Design projects: keep the BOA tab, the dated record for the client of what they asked for, what the studio issued, meetings and their comments, marking what goes beyond the agreed scope, and download it as Excel or PDF.",
         [PermissionCodes.ClientPortalManage] = "On Design client projects: choose which project files the client sees, set the hero image and introduction, and publish the client portal or go back to what the client sees.",
 
         // Money

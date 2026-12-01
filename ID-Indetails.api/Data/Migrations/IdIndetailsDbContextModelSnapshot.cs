@@ -334,6 +334,80 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.BoaEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ClientComments")
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)")
+                        .HasColumnName("client_comments");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("CreatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Minutes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)")
+                        .HasColumnName("minutes");
+
+                    b.Property<bool>("OutsideScope")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("outside_scope");
+
+                    b.Property<long>("ProjectId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Receipts")
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)")
+                        .HasColumnName("receipts");
+
+                    b.Property<string>("Submissions")
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)")
+                        .HasColumnName("submissions");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long?>("UpdatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_boa_entries");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_boa_entries_created_by_id");
+
+                    b.HasIndex("UpdatedById")
+                        .HasDatabaseName("ix_boa_entries_updated_by_id");
+
+                    b.HasIndex("ProjectId", "Date")
+                        .HasDatabaseName("ix_boa_entries_project_id_date");
+
+                    b.ToTable("boa_entries", (string)null);
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.Boq", b =>
                 {
                     b.Property<long>("Id")
@@ -2843,6 +2917,12 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             Code = "client_portal:manage",
                             Description = "Choose which project files a client sees, and publish the client portal",
+                            DomainCode = "design"
+                        },
+                        new
+                        {
+                            Code = "boa:manage",
+                            Description = "Keep Design projects' BOA: what the client asked for, what was issued, meetings and comments, and download it",
                             DomainCode = "design"
                         },
                         new
@@ -6037,6 +6117,11 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             RoleCode = "super_admin",
+                            PermissionCode = "boa:manage"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
                             PermissionCode = "financial:view"
                         },
                         new
@@ -8244,6 +8329,34 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasConstraintName("fk_blocked_changes_users_requested_by_id");
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.BoaEntry", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_boa_entries_users_created_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_boa_entries_projects_project_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", "UpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_boa_entries_users_updated_by_id");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("UpdatedBy");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.Boq", b =>

@@ -164,6 +164,37 @@ Rules (`Business/Meetings/MeetingRules.cs`):
 
 **Who sets meetings:** everyone holds `meeting:create` by default, in both domains, so employees set meetings and move or remove the ones they set (someone else's is `403`). `meeting:manage` (admins and super admins) covers every meeting. When someone without `meeting:manage` sets a meeting, the active people of the domain who hold it (not the setter) get a `meeting_scheduled` notification with the setter's name, the project, topic and times, as in the prototype.
 
+## BOA
+
+The BOA (1 Dec 2026) is the record a Design project keeps for its client, the sheet the CEO used to keep in Excel: day
+by day, what the client asked for or sent (**receipts**), what the studio issued (**submissions**), what a meeting
+decided (**minutes of meetings**) and the client's own **comments**. It is shown on the project's BOA tab and downloaded
+for the client as a PDF or an Excel workbook, at any point of the project, mainly to explain variation orders.
+
+| Method and path | Needs | Purpose |
+|---|---|---|
+| `GET /api/projects/{id}/boa` | `boa:manage` | The rows, oldest day first (`entries`), and how many hold receipts, submissions, minutes and are outside the scope |
+| `POST /api/projects/{id}/boa` | `boa:manage` | `{ date, receipts, submissions, minutes, clientComments, outsideScope }`. Returns `201` and the row |
+| `PUT /api/projects/{id}/boa/{entryId}` | `boa:manage` | Replaces the row, its day included |
+| `DELETE /api/projects/{id}/boa/{entryId}` | `boa:manage` | Removes it for good. Returns `204` |
+| `GET /api/projects/{id}/boa/pdf?from=&to=` | `boa:manage` | The client's copy (`boa-<code>-<today>.pdf`): the letterhead, the project, client and days covered, a line of counts, then the rows month by month, those outside the scope marked. A4 on its side, with the company's mark behind each page like every document a client receives |
+| `GET /api/projects/{id}/boa/xlsx?from=&to=` | `boa:manage` | The same rows as an Excel workbook (`.xlsx`): a title block, then Date, Receipts, Submissions, Minutes of meetings, Client comments and Outside scope under a frozen, filterable header. Texts are written as text, never as formulas |
+
+- **Who:** `boa:manage`, a Design permission super admins hold; it can be granted to anyone who sees Design. It covers
+  reading too: nobody else sees the tab. Projects of a business the caller can't see read as `404`, and an Execution
+  site is refused (`422 not_for_this_domain`).
+- **Rows:** a company day (any day this century, past or future: the keeper dates each row as they choose and can move
+  it) and up to 4,000 characters in each text, with line breaks kept; at least one text is needed (`400`). Text is
+  trimmed and an empty one is kept as nothing. **Outside scope** marks a row whose work goes beyond what was agreed with
+  the client: the work a variation order covers.
+- Saving a row replaces all of it. Each row keeps who added it and who last changed it, and when. No activity events or
+  notifications: the BOA is the keeper's own record.
+- **Downloads:** `from` and `to` (both optional, both included) narrow the days; left out, the PDF says the days of its
+  first and last rows. They use the `export` rate limit (10 a minute per person).
+- Proton opens the tab for these changes and makes none itself (`ProtonCoverage`).
+- Table `boa_entries` (migration `Boa`): `project_id`, `date`, the four texts (up to 4,000 characters), `outside_scope`,
+  `created_at`/`created_by_id`, `updated_at`/`updated_by_id`. Deleting a flake project deletes its rows.
+
 ## Reports and dashboard
 
 | Method and path | Needs | Purpose |
