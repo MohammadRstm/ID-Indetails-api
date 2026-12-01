@@ -71,10 +71,17 @@ public sealed class ProposeProjectDepartmentsTool(
         }
 
         var removed = current.Where(d => !chosen.Contains(d.Id)).ToList();
-        var withHours = (await departments.WithHoursAsync(project.Id, cancellationToken))
-            .Concat((await designVos.AppliedAsync(project.Id, cancellationToken)).ByDepartment.Keys)
-            .ToHashSet();
-        ProjectDepartmentRules.CheckRemoval(removed.Where(d => withHours.Contains(d.Id)).Select(d => d.Name).ToList()).ThrowIfDenied();
+        var withHours = (await departments.WithHoursAsync(project.Id, cancellationToken)).ToHashSet();
+        ProjectDepartmentRules.CheckHours(removed.Where(d => withHours.Contains(d.Id)).Select(d => d.Name).ToList()).ThrowIfDenied();
+        // where a variation order's money goes is chosen in the project's Departments window, not here
+        var paidByVos = (await designVos.AppliedAsync(project.Id, cancellationToken)).ByDepartment.Keys.ToHashSet();
+        var withMoney = removed.Where(d => paidByVos.Contains(d.Id)).Select(d => d.Name).ToList();
+        if (withMoney.Count > 0)
+        {
+            throw new ProtonToolInputException(
+                $"{string.Join(" and ", withMoney)} {(withMoney.Count == 1 ? "has" : "have")} money from applied variation orders: take "
+                + $"{(withMoney.Count == 1 ? "it" : "them")} off in the project's Departments window, which asks who gets that money.");
+        }
 
         var added = found.Where(f => !currentIds.Contains(f.Id)).Select(f => f.Name).Order().ToList();
         var changes = new List<ProtonChange>();

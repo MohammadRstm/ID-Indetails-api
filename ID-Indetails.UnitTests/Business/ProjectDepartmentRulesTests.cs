@@ -57,10 +57,42 @@ public class ProjectDepartmentRulesTests
     [Fact]
     public void A_department_with_hours_stays_on_the_project()
     {
-        ProjectDepartmentRules.CheckRemoval([]).ShouldBeNull();
-        ProjectDepartmentRules.CheckRemoval(["Structure"])!.Code.ShouldBe(ErrorCodes.DepartmentHasHours);
-        ProjectDepartmentRules.CheckRemoval(["Interior", "Structure"])!.Message
-            .ShouldBe("Interior and Structure have hours or variation orders on this project, so they can't be taken off it.");
+        ProjectDepartmentRules.CheckHours([]).ShouldBeNull();
+        ProjectDepartmentRules.CheckHours(["Structure"])!.ShouldSatisfyAllConditions(
+            d => d.Code.ShouldBe(ErrorCodes.DepartmentHasHours),
+            d => d.Message.ShouldBe("Structure has hours logged on this project, so it can't be taken off it."));
+        ProjectDepartmentRules.CheckHours(["Interior", "MEP", "Structure"])!.Message
+            .ShouldBe("Interior, MEP and Structure have hours logged on this project, so they can't be taken off it.");
+    }
+
+    [Fact]
+    public void A_department_an_applied_variation_order_pays_is_asked_where_its_money_goes()
+    {
+        ProjectDepartmentRules.CheckVariationOrders([]).ShouldBeNull();
+        ProjectDepartmentRules.CheckVariationOrders([new("Interior", ["VO-2026-002"])])!.ShouldSatisfyAllConditions(
+            d => d.Code.ShouldBe(ErrorCodes.DepartmentHasVariationOrders),
+            d => d.Message.ShouldBe("Interior has money from variation order VO-2026-002 on this project. Choose which departments staying get it."));
+        ProjectDepartmentRules.CheckVariationOrders([new("Interior", ["VO-2026-002"]), new("Architecture", ["VO-2026-002", "VO-2026-005"])])!.Message
+            .ShouldStartWith("Interior and Architecture have money from variation orders VO-2026-002 and VO-2026-005 on this project.");
+    }
+
+    [Fact]
+    public void A_variation_order_s_money_goes_to_departments_staying_to_the_cent_adding_up_to_what_was_moved()
+    {
+        var toMove = new List<ProjectDepartmentRules.VoMoneyToMove> { new(7, "VO-2026-002", 3333m) };
+        long[] staying = [12, 14];
+        ProjectDepartmentRules.VoMoneyMove Move(params (long, decimal)[] amounts) => new(7, amounts);
+
+        ProjectDepartmentRules.CheckVoMoves([], staying, []).ShouldBeNull();
+        ProjectDepartmentRules.CheckVoMoves(toMove, staying, [Move((12, 1666.5m), (14, 1666.5m))]).ShouldBeNull();
+        ProjectDepartmentRules.CheckVoMoves(toMove, staying, [Move((12, 3333m))]).ShouldBeNull();
+        ProjectDepartmentRules.CheckVoMoves(toMove, staying, [])!.Field.ShouldBe("voMoney");
+        ProjectDepartmentRules.CheckVoMoves([], staying, [Move((12, 1m))])!.Message.ShouldBe("No variation order money moves with this change.");
+        ProjectDepartmentRules.CheckVoMoves(toMove, staying, [Move((13, 3333m))])!.Message.ShouldContain("departments staying");
+        ProjectDepartmentRules.CheckVoMoves(toMove, staying, [Move((12, 1000m), (12, 2333m))])!.Message.ShouldContain("each once");
+        ProjectDepartmentRules.CheckVoMoves(toMove, staying, [Move((12, 1666.505m), (14, 1666.495m))])!.Message.ShouldContain("to the cent");
+        ProjectDepartmentRules.CheckVoMoves(toMove, staying, [Move((12, 1000m))])!.Message.ShouldBe("VO-2026-002's amounts must add up to $3,333.00.");
+        ProjectDepartmentRules.CheckVoMoves(toMove, staying, [Move((12, 3333m)), Move((14, 0m))])!.Message.ShouldBe("Say once where the money of each variation order goes.");
     }
 
     [Fact]

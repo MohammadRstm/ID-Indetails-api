@@ -44,7 +44,7 @@ public sealed class ProjectDepartmentRepository(IdIndetailsDbContext db) : IProj
     public async Task<IReadOnlyList<long>> WithHoursAsync(long projectId, CancellationToken cancellationToken = default)
         => await db.WorkEntries
             .AsNoTracking()
-            .Where(e => e.ProjectId == projectId && e.DeletedAt == null && e.TeamId != null)
+            .Where(e => e.ProjectId == projectId && e.DeletedAt == null && e.TeamId != null && e.DurationMinutes > 0)
             .Select(e => e.TeamId!.Value)
             .Distinct()
             .ToListAsync(cancellationToken);

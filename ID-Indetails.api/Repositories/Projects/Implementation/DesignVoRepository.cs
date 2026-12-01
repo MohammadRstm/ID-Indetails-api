@@ -61,6 +61,13 @@ public sealed class DesignVoRepository(IdIndetailsDbContext db) : IDesignVoRepos
         return new AppliedDesignVos(total, byDepartment);
     }
 
+    public async Task<IReadOnlyList<DesignVo>> AppliedForUpdateAsync(long projectId, CancellationToken cancellationToken = default)
+        => await db.DesignVos
+            .Include(v => v.Allocations)
+            .Where(v => v.ProjectId == projectId && v.Status == DesignVoStatus.Applied)
+            .OrderBy(v => v.Id)
+            .ToListAsync(cancellationToken);
+
     public Task<DateTime?> LastAppliedAtAsync(long projectId, CancellationToken cancellationToken = default)
         => db.DesignVos
             .AsNoTracking()
