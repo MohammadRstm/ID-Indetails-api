@@ -45,11 +45,12 @@ public class SelfServiceTests(ApiFactory api) : IClassFixture<ApiFactory>
         mine.Day.ShouldSatisfyAllConditions(
             t => t.IsWorkingDay.ShouldBeTrue(),
             t => t.StartMinute.ShouldBe(480),
-            t => t.RequiredMinutes.ShouldBe(420),
-            t => t.PaidBreakMinutes.ShouldBe(60),
+            // the whole 8 to 4 is required now the break counts, none of it a break apart
+            t => t.RequiredMinutes.ShouldBe(480),
+            t => t.PaidBreakMinutes.ShouldBe(0),
             t => t.LoggedMinutes.ShouldBe(60),
             t => t.InsideMinutes.ShouldBe(60),
-            t => t.LeftMinutes.ShouldBe(360));
+            t => t.LeftMinutes.ShouldBe(420));
         mine.CompanyWeek.BreakMinutes.ShouldBe(60);
 
         var theirs = await OkAsync<MyScheduleResponse>(Client.GetAsync("/api/me/schedule", colleague.AccessToken));
