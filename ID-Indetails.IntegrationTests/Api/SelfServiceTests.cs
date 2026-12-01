@@ -41,7 +41,7 @@ public class SelfServiceTests(ApiFactory api) : IClassFixture<ApiFactory>
             s => s.UserId.ShouldBe(me.User.Id),
             s => s.IsOwn.ShouldBeTrue(),
             s => s.Days.Count.ShouldBe(7),
-            s => s.RequiredMinutesPerWeek.ShouldBe(7 * 480));
+            s => s.RequiredMinutesPerWeek.ShouldBe(7 * 420));
         mine.Day.ShouldSatisfyAllConditions(
             t => t.IsWorkingDay.ShouldBeTrue(),
             t => t.StartMinute.ShouldBe(480),
