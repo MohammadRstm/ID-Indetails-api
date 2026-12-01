@@ -12,7 +12,8 @@ namespace ID_Indetails.api.Services.Documents.Implementation;
 /// </summary>
 public static class PdfWatermark
 {
-    // The split 0 is drawn in units of a 448 × 832 box, shown 120 mm wide on an A4 page (210 × 297 mm).
+    // The split 0 is drawn in units of a 448 × 832 box, shown 120 mm wide on an A4 page (210 × 297 mm, or 297 × 210 on
+    // its side).
     private const float BoxWidth = 448;
     private const float BoxHeight = 832;
     private const double WidthMm = 120;
@@ -34,12 +35,13 @@ public static class PdfWatermark
     private static readonly Lazy<string> CornerQuarter = new(() => Picture(
         widthMm: WidthMm / 2, heightMm: HeightMm / 2, logoLeftMm: -WidthMm / 2, logoTopMm: 0, edgeOnRight: false));
 
-    /// <summary>Puts the mark behind every page of the section.</summary>
-    public static void AddTo(Section section)
+    /// <summary>Puts the mark behind every page of the section, at the edges of a page upright or on its side.</summary>
+    public static void AddTo(Section section, bool landscape = false)
     {
+        var (pageWidth, pageHeight) = landscape ? (PageHeightMm, PageWidthMm) : (PageWidthMm, PageHeightMm);
         var header = section.Headers.Primary;
-        Place(header, RightHalf.Value, PageWidthMm - WidthMm / 2, (PageHeightMm - HeightMm) / 2, WidthMm / 2, HeightMm);
-        Place(header, CornerQuarter.Value, 0, PageHeightMm - HeightMm / 2, WidthMm / 2, HeightMm / 2);
+        Place(header, RightHalf.Value, pageWidth - WidthMm / 2, (pageHeight - HeightMm) / 2, WidthMm / 2, HeightMm);
+        Place(header, CornerQuarter.Value, 0, pageHeight - HeightMm / 2, WidthMm / 2, HeightMm / 2);
     }
 
     private static void Place(HeaderFooter header, string picture, double leftMm, double topMm, double widthMm, double heightMm)

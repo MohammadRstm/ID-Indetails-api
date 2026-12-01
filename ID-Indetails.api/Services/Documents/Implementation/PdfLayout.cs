@@ -86,7 +86,7 @@ public static class PdfLayout
 
         if (forClient)
         {
-            PdfWatermark.AddTo(section);
+            PdfWatermark.AddTo(section, landscape);
         }
 
         return (document, section);
@@ -254,6 +254,20 @@ public static class PdfLayout
         row.KeepWith = 1;
         row.Cells[0].MergeRight = table.Columns.Count - 1;
         Text(row.Cells[0].AddParagraph(label), 9.5, bold: true);
+    }
+
+    /// <summary>Text with line breaks in a cell, a paragraph per line (blank lines kept as space).</summary>
+    public static void AddLines(Row row, int cell, string? text, double size = 9)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        foreach (var line in text.ReplaceLineEndings("\n").Split('\n'))
+        {
+            Text(row.Cells[cell].AddParagraph(line.TrimEnd()), size);
+        }
     }
 
     /// <summary>A smaller grey line under a cell's text.</summary>
