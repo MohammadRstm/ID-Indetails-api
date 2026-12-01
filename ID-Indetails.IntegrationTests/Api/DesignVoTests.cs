@@ -49,8 +49,9 @@ public class DesignVoTests(ApiFactory api) : IClassFixture<ApiFactory>
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
         var architecture = await _steps.DesignDepartmentAsync();
-        var structure = (await _steps.CreateTeamAsync(superAdmin, DomainCodes.Design, "Structure")).Id;
-        var interior = (await _steps.CreateTeamAsync(superAdmin, DomainCodes.Design, "Interior")).Id;
+        var structureTeam = await _steps.CreateTeamAsync(superAdmin, DomainCodes.Design, "Structure");
+        var interiorTeam = await _steps.CreateTeamAsync(superAdmin, DomainCodes.Design, "Interior");
+        var (structure, interior) = (structureTeam.Id, interiorTeam.Id);
         var project = await ProjectAsync(superAdmin, [architecture, structure, interior], price: 9000m);
         var vo = await CreateAsync(superAdmin, project.Id, new
         {
@@ -104,7 +105,7 @@ public class DesignVoTests(ApiFactory api) : IClassFixture<ApiFactory>
         budgets[structure].ShouldBe(8500m);
 
         var history = await (await Client.GetAsync($"{url}/history", superAdmin.AccessToken)).ReadAsync<List<ProjectDepartmentChangeResponse>>();
-        history[0].Reason.ShouldBe($"{vo.Number}: Interior's $3,000.00 given to Architecture $2,000.00, Structure $1,000.00.");
+        history[0].Reason.ShouldBe($"{vo.Number}: {interiorTeam.Name}'s $3,000.00 given to Architecture $2,000.00, {structureTeam.Name} $1,000.00.");
     }
 
     [Fact]
