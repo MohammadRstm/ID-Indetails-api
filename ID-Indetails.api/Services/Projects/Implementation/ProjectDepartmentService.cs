@@ -84,10 +84,14 @@ public sealed class ProjectDepartmentService(
             }
 
             var removed = current.Where(d => !chosen.Contains(d.TeamId)).ToList();
-            var withHours = (await departments.WithHoursAsync(project.Id, cancellationToken))
-                .Concat((await designVos.AppliedAsync(project.Id, cancellationToken)).ByDepartment.Keys)
-                .ToHashSet();
-            Throw(ProjectDepartmentRules.CheckRemoval(removed.Where(d => withHours.Contains(d.TeamId)).Select(d => d.Team.Name).ToList()));
+            var withHours = (await departments.WithHoursAsync(project.Id, cancellationToken)).ToHashSet();
+            Throw(ProjectDepartmentRules.CheckHours(removed.Where(d => withHours.Contains(d.TeamId)).Select(d => d.Team.Name).ToList()));
+
+            var paidByVos = await designVos.AppliedNumbersByDepartmentAsync(project.Id, cancellationToken);
+            Throw(ProjectDepartmentRules.CheckVariationOrders(removed
+                .Where(d => paidByVos.ContainsKey(d.TeamId))
+                .Select(d => new ProjectDepartmentRules.WithVariationOrders(d.Team.Name, paidByVos[d.TeamId]))
+                .ToList()));
 
             var before = Snapshot(current.Select(d => (d.TeamId, d.Team.Name, d.Share)));
             foreach (var department in removed)

@@ -100,8 +100,10 @@ public class DesignVoTests(ApiFactory api) : IClassFixture<ApiFactory>
         (await _steps.ScalarAsync<long>(
                 "SELECT COUNT(*) FROM project_payment_changes WHERE project_id = @p AND description LIKE 'VO-%'", ("@p", project.Id)))
             .ShouldBe(2);
-        await (await Client.PutJsonAsync($"/api/projects/{project.Id}/departments", new { departmentIds = new[] { architecture } }, superAdmin.AccessToken))
-            .ShouldFailWithAsync(422, ErrorCodes.DepartmentHasHours);
+        var paid = await (await Client.PutJsonAsync($"/api/projects/{project.Id}/departments", new { departmentIds = new[] { architecture } }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(422, ErrorCodes.DepartmentHasVariationOrders);
+        paid.Message.ShouldContain(guestHouse.Number);
+        paid.Message.ShouldNotContain("hours");
 
         // a pending one taken back
         var dropped = await CreateAsync(superAdmin, project.Id, new { title = "Pool", lines = new[] { new { description = "Pool", amount = 5000m } }, split = "shares" });

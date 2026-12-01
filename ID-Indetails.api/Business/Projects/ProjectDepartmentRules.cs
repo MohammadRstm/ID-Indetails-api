@@ -6,7 +6,7 @@ namespace ID_Indetails.api.Business.Projects;
 /// <summary>
 /// A Design project's departments: who works on it and each one's share of the price. Shares are fractions that add up
 /// to exactly 1; adding or removing a department puts them back to equal. Hours are logged only by people whose
-/// department is on the project, and a department with hours on it stays.
+/// department is on the project; a department with hours on it, or money from an applied variation order, stays.
 /// </summary>
 public static class ProjectDepartmentRules
 {
@@ -60,16 +60,35 @@ public static class ProjectDepartmentRules
             : RuleDenial.Invalid(ErrorCodes.ValidationFailed, "departmentIds", "Choose departments of Design.");
     }
 
-    /// <summary>Departments with hours logged on the project, or a variation order's money, stay on it.</summary>
-    public static RuleDenial? CheckRemoval(IReadOnlyList<string> removedInUse)
-        => removedInUse.Count switch
+    /// <summary>Departments with hours logged on the project stay on it.</summary>
+    public static RuleDenial? CheckHours(IReadOnlyList<string> removedWithHours)
+        => removedWithHours.Count == 0 ? null : RuleDenial.BusinessRule(ErrorCodes.DepartmentHasHours,
+            $"{Names(removedWithHours)} {(removedWithHours.Count == 1 ? "has" : "have")} hours logged on this project, so {(removedWithHours.Count == 1 ? "it" : "they")} can't be taken off it.");
+
+    /// <summary>A department removed while an applied variation order gives it money, with that order's numbers.</summary>
+    public sealed record WithVariationOrders(string Department, IReadOnlyList<string> Numbers);
+
+    /// <summary>
+    /// Departments an applied variation order gives money to stay on the project: the order would otherwise pay a
+    /// department that isn't on it, and an applied order can't be changed. Its share of the price can go to 0% instead.
+    /// </summary>
+    public static RuleDenial? CheckVariationOrders(IReadOnlyList<WithVariationOrders> removed)
+    {
+        if (removed.Count == 0)
         {
-            0 => null,
-            1 => RuleDenial.BusinessRule(ErrorCodes.DepartmentHasHours,
-                $"{removedInUse[0]} has hours or variation orders on this project, so it can't be taken off it."),
-            _ => RuleDenial.BusinessRule(ErrorCodes.DepartmentHasHours,
-                $"{string.Join(", ", removedInUse.SkipLast(1))} and {removedInUse[^1]} have hours or variation orders on this project, so they can't be taken off it."),
-        };
+            return null;
+        }
+
+        var numbers = removed.SelectMany(r => r.Numbers).Distinct().Order().ToList();
+        var orders = numbers.Count == 1 ? $"variation order {numbers[0]}" : $"variation orders {Names(numbers)}";
+        var verb = removed.Count == 1 ? "has" : "have";
+        return RuleDenial.BusinessRule(ErrorCodes.DepartmentHasVariationOrders,
+            $"{Names(removed.Select(r => r.Department).ToList())} {verb} money from {orders} on this project, so "
+            + $"{(removed.Count == 1 ? "it" : "they")} can't be taken off it. An applied variation order stays part of the price; set the department's share to 0% instead.");
+    }
+
+    private static string Names(IReadOnlyList<string> names)
+        => names.Count == 1 ? names[0] : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}";
 
     /// <summary>A share for each of the project's departments and only them, each 0 to 100%, adding up to exactly 100%.</summary>
     public static RuleDenial? CheckShares(IReadOnlyCollection<long> departments, IReadOnlyList<(long TeamId, decimal Share)> shares)

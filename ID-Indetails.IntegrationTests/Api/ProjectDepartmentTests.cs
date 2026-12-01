@@ -203,8 +203,9 @@ public class ProjectDepartmentTests(ApiFactory api) : IClassFixture<ApiFactory>
         structureMoney.People.ShouldHaveSingleItem().Person.Id.ShouldBe(engineer.User.Id);
 
         // Structure has hours on it now, so it stays
-        await (await Client.PutJsonAsync($"/api/projects/{project.Id}/departments", new { departmentIds = new[] { architecture } }, owner.AccessToken))
-            .ShouldFailWithAsync(422, ErrorCodes.DepartmentHasHours);
+        (await (await Client.PutJsonAsync($"/api/projects/{project.Id}/departments", new { departmentIds = new[] { architecture } }, owner.AccessToken))
+                .ShouldFailWithAsync(422, ErrorCodes.DepartmentHasHours))
+            .Message.ShouldBe("Structure has hours logged on this project, so it can't be taken off it.");
         // and, as a department of a project, can't be deleted
         await _steps.ExecuteAsync("UPDATE users SET team_id = @t WHERE id = @u", ("@t", architecture), ("@u", engineer.User.Id));
         await (await Client.DeleteAsync($"/api/teams/{structure.Id}", superAdmin.AccessToken))

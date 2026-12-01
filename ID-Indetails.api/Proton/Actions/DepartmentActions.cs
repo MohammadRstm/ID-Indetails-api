@@ -71,10 +71,13 @@ public sealed class ProposeProjectDepartmentsTool(
         }
 
         var removed = current.Where(d => !chosen.Contains(d.Id)).ToList();
-        var withHours = (await departments.WithHoursAsync(project.Id, cancellationToken))
-            .Concat((await designVos.AppliedAsync(project.Id, cancellationToken)).ByDepartment.Keys)
-            .ToHashSet();
-        ProjectDepartmentRules.CheckRemoval(removed.Where(d => withHours.Contains(d.Id)).Select(d => d.Name).ToList()).ThrowIfDenied();
+        var withHours = (await departments.WithHoursAsync(project.Id, cancellationToken)).ToHashSet();
+        ProjectDepartmentRules.CheckHours(removed.Where(d => withHours.Contains(d.Id)).Select(d => d.Name).ToList()).ThrowIfDenied();
+        var paidByVos = await designVos.AppliedNumbersByDepartmentAsync(project.Id, cancellationToken);
+        ProjectDepartmentRules.CheckVariationOrders(removed
+            .Where(d => paidByVos.ContainsKey(d.Id))
+            .Select(d => new ProjectDepartmentRules.WithVariationOrders(d.Name, paidByVos[d.Id]))
+            .ToList()).ThrowIfDenied();
 
         var added = found.Where(f => !currentIds.Contains(f.Id)).Select(f => f.Name).Order().ToList();
         var changes = new List<ProtonChange>();

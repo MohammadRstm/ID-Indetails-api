@@ -24,6 +24,9 @@ public interface IDesignVoRepository
 
     Task<AppliedDesignVos> AppliedAsync(long projectId, CancellationToken cancellationToken = default);
 
+    /// <summary>The numbers of the project's applied variation orders that give each department money, by department.</summary>
+    Task<IReadOnlyDictionary<long, IReadOnlyList<string>>> AppliedNumbersByDepartmentAsync(long projectId, CancellationToken cancellationToken = default);
+
     /// <summary>When the project's latest VO was applied; null when none was.</summary>
     Task<DateTime?> LastAppliedAtAsync(long projectId, CancellationToken cancellationToken = default);
 

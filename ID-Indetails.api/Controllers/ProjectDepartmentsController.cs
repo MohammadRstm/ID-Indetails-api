@@ -29,7 +29,7 @@ public sealed class ProjectDepartmentsController(IProjectDepartmentService depar
 
     /// <summary>
     /// Sets the departments: the shares go back to equal, and hours waiting for an added one go through. 422
-    /// <c>department_has_hours</c> for taking off one with hours logged on the project.
+    /// <c>department_has_hours</c> for taking off one with hours logged on the project, <c>department_has_variation_orders</c> for one an applied variation order gives money to.
     /// </summary>
     [HttpPut]
     [HasPermission(PermissionCodes.ProjectEdit)]

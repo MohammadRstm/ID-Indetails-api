@@ -57,10 +57,24 @@ public class ProjectDepartmentRulesTests
     [Fact]
     public void A_department_with_hours_stays_on_the_project()
     {
-        ProjectDepartmentRules.CheckRemoval([]).ShouldBeNull();
-        ProjectDepartmentRules.CheckRemoval(["Structure"])!.Code.ShouldBe(ErrorCodes.DepartmentHasHours);
-        ProjectDepartmentRules.CheckRemoval(["Interior", "Structure"])!.Message
-            .ShouldBe("Interior and Structure have hours or variation orders on this project, so they can't be taken off it.");
+        ProjectDepartmentRules.CheckHours([]).ShouldBeNull();
+        ProjectDepartmentRules.CheckHours(["Structure"])!.ShouldSatisfyAllConditions(
+            d => d.Code.ShouldBe(ErrorCodes.DepartmentHasHours),
+            d => d.Message.ShouldBe("Structure has hours logged on this project, so it can't be taken off it."));
+        ProjectDepartmentRules.CheckHours(["Interior", "MEP", "Structure"])!.Message
+            .ShouldBe("Interior, MEP and Structure have hours logged on this project, so they can't be taken off it.");
+    }
+
+    [Fact]
+    public void A_department_an_applied_variation_order_pays_stays_on_the_project_and_the_message_names_the_order()
+    {
+        ProjectDepartmentRules.CheckVariationOrders([]).ShouldBeNull();
+        ProjectDepartmentRules.CheckVariationOrders([new("Interior", ["VO-2026-002"])])!.ShouldSatisfyAllConditions(
+            d => d.Code.ShouldBe(ErrorCodes.DepartmentHasVariationOrders),
+            d => d.Message.ShouldBe("Interior has money from variation order VO-2026-002 on this project, so it can't be taken off it. "
+                + "An applied variation order stays part of the price; set the department's share to 0% instead."));
+        ProjectDepartmentRules.CheckVariationOrders([new("Interior", ["VO-2026-002"]), new("Architecture", ["VO-2026-002", "VO-2026-005"])])!.Message
+            .ShouldStartWith("Interior and Architecture have money from variation orders VO-2026-002 and VO-2026-005 on this project, so they can't");
     }
 
     [Fact]
