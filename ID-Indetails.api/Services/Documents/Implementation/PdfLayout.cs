@@ -86,7 +86,7 @@ public static class PdfLayout
 
         if (forClient)
         {
-            PdfWatermark.AddTo(section);
+            PdfWatermark.AddTo(section, landscape);
         }
 
         return (document, section);
