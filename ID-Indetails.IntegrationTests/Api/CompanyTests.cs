@@ -112,13 +112,13 @@ public class CompanyTests(ApiFactory api) : IClassFixture<ApiFactory>
         var (email, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
         var url = $"/api/employees/{designer.User.Id}/schedule";
 
-        // Monday to Thursday, 8 to 4 (7h required each day after the paid break).
+        // Monday to Thursday, 8 to 4: from 1 December 2026 the paid break counts, so each day's week hours are its 8h.
         var ownWeek = new { days = Enumerable.Range(1, 4).Select(d => new { weekday = d, startMinute = 480, endMinute = 960 }) };
         var own = await OkAsync<PersonScheduleResponse>(Client.PutJsonAsync(url, ownWeek, superAdmin.AccessToken));
         own.IsOwn.ShouldBeTrue();
         own.OwnSince.ShouldBe(Today);
         own.ChangedOn.ShouldBe(Today);
-        own.RequiredMinutesPerWeek.ShouldBe(4 * 420);
+        own.RequiredMinutesPerWeek.ShouldBe(4 * 480);
 
         await (await Client.PutJsonAsync(url, new { followsDefault = true }, superAdmin.AccessToken))
             .ShouldFailWithAsync(422, ErrorCodes.WorkingTimeAlreadyChanged);
@@ -166,7 +166,7 @@ public class CompanyTests(ApiFactory api) : IClassFixture<ApiFactory>
         row.ShouldContain(",Design,");
         row.ShouldContain(",Own,");
         row.Split("08:00-16:00").Length.ShouldBe(5);
-        row.ShouldEndWith(",28,");
+        row.ShouldEndWith(",32,");
 
         foreach (var path in new[] { "pdf", "export" })
         {

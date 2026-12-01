@@ -229,6 +229,8 @@ The `ProjectPalette` migration (18 Nov 2026) only moves data: every project gets
 
 The `TimeOffHours` migration (26 Nov 2026) adds `work_entries.time_off_overtime` (tinyint(1), not null, default 0): hours on a day of time off that a super admin approved as overtime, every minute of them overtime ([time-off.md](time-off.md), "Hours and time off"). Every existing entry is 0. It also adds `work_entry_time_off` to `ck_blocked_changes_kind`, for hours waiting for that approval. `Down` deletes those blocked changes, restores the check and drops the column.
 
+The `BreakStaysInDecember` migration (1 Dec 2026) deletes the company week with no break from 1 December 2026 that `OvertimeThreshold` put in, a decision the owner took back on 19 November: the paid break stays 60 minutes. Production had the row deleted then, so it changes nothing there; development and new databases lose it. Only the seeded row (no `created_by_id`) goes. `Down` does nothing.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

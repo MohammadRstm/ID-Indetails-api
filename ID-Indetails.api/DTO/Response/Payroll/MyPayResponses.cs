@@ -68,6 +68,10 @@ public sealed record MyOvertimeResponse(
 /// <summary>One day of the caller's schedule and what they logged on it.</summary>
 /// <param name="IsWorkingDay">False on a day off: anything logged is overtime.</param>
 /// <param name="LeftMinutes">Required minutes not yet covered by work within hours.</param>
+/// <param name="ExpectedMinutes">
+/// The day's hours in the month: from 1 December 2026 the whole span (8h on a 9 to 5), the paid break added by the system
+/// once the required minutes are logged; before, the required minutes.
+/// </param>
 /// <param name="MonthShortMinutes">
 /// What the day's month is short of its required hours so far (null where the hours ledger doesn't apply). Overtime
 /// logged in the month first makes this up, as normal hours.
@@ -78,6 +82,7 @@ public sealed record MyScheduleDayResponse(
     int? StartMinute,
     int? EndMinute,
     int RequiredMinutes,
+    int ExpectedMinutes,
     int PaidBreakMinutes,
     int LoggedMinutes,
     int InsideMinutes,
