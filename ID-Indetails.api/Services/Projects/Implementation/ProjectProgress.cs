@@ -16,8 +16,33 @@ public sealed class ProjectProgress(
 {
     public async Task RefreshAsync(Project project, long actorId, CancellationToken cancellationToken = default)
     {
+        // a percentage set by hand stays until someone puts it back to automatic
+        if (project.ProgressSetAt is not null)
+        {
+            return;
+        }
+
         var (total, done) = await requirements.CountAsync(project.Id, cancellationToken);
-        var next = ProgressCalculator.Percent(total, done, project.Status);
+        await ChangeAsync(project, ProgressCalculator.Percent(total, done, project.Status), actorId, cancellationToken);
+    }
+
+    public async Task SetAsync(Project project, byte? percent, long actorId, CancellationToken cancellationToken = default)
+    {
+        if (percent is null)
+        {
+            project.ProgressSetAt = null;
+            project.ProgressSetById = null;
+            await RefreshAsync(project, actorId, cancellationToken);
+            return;
+        }
+
+        project.ProgressSetAt = clock.UtcNow;
+        project.ProgressSetById = actorId;
+        await ChangeAsync(project, percent.Value, actorId, cancellationToken);
+    }
+
+    private async Task ChangeAsync(Project project, byte next, long actorId, CancellationToken cancellationToken)
+    {
         if (next == project.ProgressPct)
         {
             return;

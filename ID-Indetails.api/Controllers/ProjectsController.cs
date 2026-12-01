@@ -94,6 +94,12 @@ public sealed class ProjectsController(
     public Task<ProjectResponse> UpdateStaff(long projectId, UpdateProjectStaffRequest request, CancellationToken cancellationToken)
         => projectService.UpdateStaffAsync(projectId, request, cancellationToken);
 
+    /// <summary>Sets the progress by hand, which requirements then leave alone; null puts it back to following them.</summary>
+    [HttpPut("{projectId:long}/progress")]
+    [HasPermission(PermissionCodes.ProjectEdit)]
+    public Task<ProjectResponse> SetProgress(long projectId, SetProjectProgressRequest request, CancellationToken cancellationToken)
+        => statusService.SetProgressAsync(projectId, request, cancellationToken);
+
     /// <summary>Trades colours with another project of the same business: both change at once.</summary>
     [HttpPost("{projectId:long}/swap-color")]
     [HasPermission(PermissionCodes.ProjectEdit)]

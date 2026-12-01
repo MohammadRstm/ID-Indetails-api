@@ -12,6 +12,12 @@ public interface IProjectStatusService
     /// Completing a client project whose client still owes: what becomes of all of it, which lowers the price to what was
     /// received. Null leaves it owed.
     /// </param>
+    /// <summary>
+    /// Sets the project's progress by hand (project:edit), which requirements then leave alone, or puts it back to
+    /// following them (null). Not on a completed or archived project.
+    /// </summary>
+    Task<ProjectResponse> SetProgressAsync(long projectId, SetProjectProgressRequest request, CancellationToken cancellationToken = default);
+
     Task<ProjectResponse> ChangeAsync(
         long projectId,
         ProjectStatusRules.Action action,

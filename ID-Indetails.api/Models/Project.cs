@@ -97,9 +97,18 @@ public class Project
 
     /// <summary>
     /// Cached done / total requirements, 0–100. Updated in the same transaction as every
-    /// requirement change, which also records a progress_set event.
+    /// requirement change, which also records a progress_set event; unless it was set by hand
+    /// (<see cref="ProgressSetAt"/>), which requirements then leave alone.
     /// </summary>
     public byte ProgressPct { get; set; }
+
+    /// <summary>When someone set the progress by hand; null while it follows the requirements.</summary>
+    public DateTime? ProgressSetAt { get; set; }
+
+    /// <summary>Who set the progress by hand, while it is set so.</summary>
+    public long? ProgressSetById { get; set; }
+
+    public User? ProgressSetBy { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

@@ -323,6 +323,12 @@ public sealed record ProjectResponse
 
     public int ProgressPct { get; init; }
 
+    /// <summary>When the progress was set by hand; null while it follows the requirements.</summary>
+    public DateTime? ProgressSetAt { get; init; }
+
+    /// <summary>Who set the progress by hand, while it is set so.</summary>
+    public PersonRefResponse? ProgressSetBy { get; init; }
+
     public DateTime CreatedAt { get; init; }
 
     public ProjectMoneyResponse? Money { get; init; }
