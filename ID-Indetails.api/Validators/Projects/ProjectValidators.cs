@@ -58,6 +58,15 @@ public sealed class CreateProjectRequestValidator : AbstractValidator<CreateProj
     }
 }
 
+public sealed class SetProjectProgressRequestValidator : AbstractValidator<SetProjectProgressRequest>
+{
+    public SetProjectProgressRequestValidator()
+    {
+        RuleFor(x => x.ProgressPct).InclusiveBetween(0, 100).When(x => x.ProgressPct is not null)
+            .WithMessage("Progress is a whole percentage from 0 to 100.");
+    }
+}
+
 public sealed class SetProjectDepartmentsRequestValidator : AbstractValidator<SetProjectDepartmentsRequest>
 {
     public SetProjectDepartmentsRequestValidator()

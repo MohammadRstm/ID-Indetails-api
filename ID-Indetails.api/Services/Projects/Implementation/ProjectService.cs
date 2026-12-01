@@ -802,6 +802,10 @@ public sealed class ProjectService(
                 ? (await siteTeams.StaffAsync([p.Id], cancellationToken)).Select(s => new PersonRefResponse(s.UserId, s.Name)).ToList()
                 : null,
             ProgressPct = p.ProgressPct,
+            ProgressSetAt = p.ProgressSetAt,
+            ProgressSetBy = p.ProgressSetBy is { } setBy
+                ? new PersonRefResponse(setBy.Id, $"{setBy.FirstName} {setBy.LastName}".Trim() is { Length: > 0 } name ? name : setBy.Email)
+                : null,
             CreatedAt = p.CreatedAt,
             Money = actor.Has(PermissionCodes.FinancialView) ? await MoneyOfAsync(p, cancellationToken) : null,
         };

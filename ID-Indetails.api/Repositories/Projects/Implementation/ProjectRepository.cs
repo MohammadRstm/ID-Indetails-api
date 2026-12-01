@@ -122,6 +122,7 @@ public sealed class ProjectRepository(IdIndetailsDbContext db) : IProjectReposit
             .AsNoTracking()
             .Include(p => p.Client)
             .Include(p => p.Owner)
+            .Include(p => p.ProgressSetBy)
             .SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
 
     public async Task<Project?> GetForUpdateAsync(long id, CancellationToken cancellationToken = default)

@@ -4,6 +4,7 @@ using ID_Indetails.api.Business.Billing;
 using ID_Indetails.api.Business.Boqs;
 using ID_Indetails.api.Business.Projects;
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.DTO.Request.Projects;
 using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
@@ -75,6 +76,9 @@ public sealed class ProjectStatusService(
 
         if (transition.Finalises)
         {
+            // a closed project's progress follows its requirements again
+            project.ProgressSetAt = null;
+            project.ProgressSetById = null;
             await FinaliseAsync(project, actor.UserId, now, cancellationToken);
             await notifier.ClosedAsync(project, (await finance.GetAsync(project, cancellationToken)).Summary.Margin, actor.UserId, cancellationToken);
         }
@@ -95,6 +99,26 @@ public sealed class ProjectStatusService(
 
         await progress.RefreshAsync(project, actor.UserId, cancellationToken);
         await notifier.StatusChangedAsync(project, action, actor.UserId, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return await projectService.GetAsync(project.Id, cancellationToken);
+    }
+
+    public async Task<ProjectResponse> SetProgressAsync(long projectId, SetProjectProgressRequest request, CancellationToken cancellationToken = default)
+    {
+        var actor = (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).Require(PermissionCodes.ProjectEdit);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        var project = await projects.GetForUpdateAsync(projectId, cancellationToken);
+        if (project is null || !actor.CanSee(project.DomainCode))
+        {
+            throw new NotFoundException("Project not found.");
+        }
+
+        ProjectProgressRules.CheckSettable(project.Status).ThrowIfDenied();
+        await progress.SetAsync(project, request.ProgressPct is int pct ? (byte)pct : null, actor.UserId, cancellationToken);
+        project.UpdatedAt = clock.UtcNow;
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

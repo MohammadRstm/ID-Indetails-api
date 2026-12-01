@@ -88,6 +88,12 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
             .HasForeignKey(x => x.OwnerId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.Property(x => x.ProgressSetAt).HasPrecision(3);
+        builder.HasOne(x => x.ProgressSetBy)
+            .WithMany()
+            .HasForeignKey(x => x.ProgressSetById)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(x => x.CreatedById)
