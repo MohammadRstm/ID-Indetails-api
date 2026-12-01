@@ -45,6 +45,69 @@ public class DesignVoTests(ApiFactory api) : IClassFixture<ApiFactory>
             .Departments.ToDictionary(d => d.Id, d => d.Money!.Budget);
 
     [Fact]
+    public async Task A_department_with_a_variation_order_s_money_comes_off_once_its_money_is_given_to_those_staying()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var architecture = await _steps.DesignDepartmentAsync();
+        var structure = (await _steps.CreateTeamAsync(superAdmin, DomainCodes.Design, "Structure")).Id;
+        var interior = (await _steps.CreateTeamAsync(superAdmin, DomainCodes.Design, "Interior")).Id;
+        var project = await ProjectAsync(superAdmin, [architecture, structure, interior], price: 9000m);
+        var vo = await CreateAsync(superAdmin, project.Id, new
+        {
+            title = "Main building",
+            lines = new[] { new { description = "Main building", amount = 9000m } },
+            split = "departments",
+            allocations = new[] { new { departmentId = architecture, amount = 3000m }, new { departmentId = structure, amount = 3000m }, new { departmentId = interior, amount = 3000m } },
+            apply = true,
+        });
+        var url = $"/api/projects/{project.Id}/departments";
+        var staying = new[] { architecture, structure };
+
+        // asked where its money goes
+        var asked = await (await Client.PutJsonAsync(url, new { departmentIds = staying }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(422, ErrorCodes.DepartmentHasVariationOrders);
+        asked.Message.ShouldContain(vo.Number);
+        asked.Message.ShouldNotContain("hours");
+
+        // the amounts add up to what it had, and go to departments staying
+        await (await Client.PutJsonAsync(url, new
+            {
+                departmentIds = staying,
+                voMoney = new[] { new { designVoId = vo.Id, amounts = new[] { new { departmentId = architecture, amount = 1000m } } } },
+            }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        await (await Client.PutJsonAsync(url, new
+            {
+                departmentIds = staying,
+                voMoney = new[] { new { designVoId = vo.Id, amounts = new[] { new { departmentId = interior, amount = 3000m } } } },
+            }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+
+        var moved = await Client.PutJsonAsync(url, new
+        {
+            departmentIds = staying,
+            voMoney = new[]
+            {
+                new { designVoId = vo.Id, amounts = new[] { new { departmentId = architecture, amount = 2000m }, new { departmentId = structure, amount = 1000m } } },
+            },
+        }, superAdmin.AccessToken);
+        ((int)moved.StatusCode).ShouldBe(200, await moved.Content.ReadAsStringAsync());
+
+        // the VO keeps its total, the price doesn't move, and the budgets carry the money given
+        var after = (await (await Client.GetAsync($"/api/projects/{project.Id}/design-vos", superAdmin.AccessToken)).ReadAsync<List<DesignVoResponse>>())
+            .Single(v => v.Id == vo.Id);
+        after.Allocations.ToDictionary(a => a.DepartmentId, a => a.Amount).ShouldBe(new Dictionary<long, decimal> { [architecture] = 5000m, [structure] = 4000m });
+        after.TotalUsd.ShouldBe(9000m);
+        (await PriceAsync(superAdmin, project.Id)).ShouldBe(18000m);
+        var budgets = await BudgetsAsync(superAdmin, project.Id);
+        budgets[architecture].ShouldBe(9500m);
+        budgets[structure].ShouldBe(8500m);
+
+        var history = await (await Client.GetAsync($"{url}/history", superAdmin.AccessToken)).ReadAsync<List<ProjectDepartmentChangeResponse>>();
+        history[0].Reason.ShouldBe($"{vo.Number}: Interior's $3,000.00 given to Architecture $2,000.00, Structure $1,000.00.");
+    }
+
+    [Fact]
     public async Task A_variation_order_changes_the_price_and_each_department_keeps_its_part()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();

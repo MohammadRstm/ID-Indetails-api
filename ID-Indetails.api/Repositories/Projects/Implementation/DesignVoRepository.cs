@@ -61,16 +61,12 @@ public sealed class DesignVoRepository(IdIndetailsDbContext db) : IDesignVoRepos
         return new AppliedDesignVos(total, byDepartment);
     }
 
-    public async Task<IReadOnlyDictionary<long, IReadOnlyList<string>>> AppliedNumbersByDepartmentAsync(long projectId, CancellationToken cancellationToken = default)
-    {
-        var rows = await db.DesignVoAllocations
-            .AsNoTracking()
-            .Join(db.DesignVos, a => a.DesignVoId, v => v.Id, (a, v) => new { a.TeamId, v.Number, v.ProjectId, v.Status })
-            .Where(r => r.ProjectId == projectId && r.Status == DesignVoStatus.Applied)
+    public async Task<IReadOnlyList<DesignVo>> AppliedForUpdateAsync(long projectId, CancellationToken cancellationToken = default)
+        => await db.DesignVos
+            .Include(v => v.Allocations)
+            .Where(v => v.ProjectId == projectId && v.Status == DesignVoStatus.Applied)
+            .OrderBy(v => v.Id)
             .ToListAsync(cancellationToken);
-        return rows.GroupBy(r => r.TeamId)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(r => r.Number).Distinct().Order().ToList());
-    }
 
     public Task<DateTime?> LastAppliedAtAsync(long projectId, CancellationToken cancellationToken = default)
         => db.DesignVos

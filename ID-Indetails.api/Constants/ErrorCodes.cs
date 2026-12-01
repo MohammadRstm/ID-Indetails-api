@@ -35,7 +35,7 @@ public static class ErrorCodes
     /// <summary>422. A department with hours logged on the project can't be taken off it.</summary>
     public const string DepartmentHasHours = "department_has_hours";
 
-    /// <summary>422. A department an applied variation order gives money to can't be taken off the project.</summary>
+    /// <summary>422. A department an applied variation order gives money to comes off only once its money is given to those staying.</summary>
     public const string DepartmentHasVariationOrders = "department_has_variation_orders";
 
     /// <summary>422. Hours waiting for a department go through once it is added, never by forcing.</summary>
