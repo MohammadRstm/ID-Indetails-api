@@ -233,6 +233,8 @@ The `Boa` migration (30 Nov 2026) adds `boa_entries`: a Design project's BOA, on
 
 The `BreakStaysInDecember` migration (1 Dec 2026) deletes the company week with no break from 1 December 2026 that `OvertimeThreshold` put in, a decision the owner took back on 19 November: the paid break stays 60 minutes. Production had the row deleted then, so it changes nothing there; development and new databases lose it. Only the seeded row (no `created_by_id`) goes. `Down` does nothing.
 
+The `ManualProgress` migration (1 Dec 2026) adds `projects.progress_set_at` (datetime(3)) and `progress_set_by_id` (bigint, FK to `users`), both null: a project's progress set by hand, when and by whom ([projects.md](projects.md#progress)). Every existing project follows its requirements, as before. `Down` drops them.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

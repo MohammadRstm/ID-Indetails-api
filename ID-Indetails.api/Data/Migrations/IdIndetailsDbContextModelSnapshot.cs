@@ -4479,6 +4479,15 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("tinyint unsigned")
                         .HasColumnName("progress_pct");
 
+                    b.Property<DateTime?>("ProgressSetAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("progress_set_at");
+
+                    b.Property<long?>("ProgressSetById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("progress_set_by_id");
+
                     b.Property<string>("ProjectCode")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -4570,6 +4579,9 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.HasIndex("PhotoFileId")
                         .HasDatabaseName("ix_projects_photo_file_id");
+
+                    b.HasIndex("ProgressSetById")
+                        .HasDatabaseName("ix_projects_progress_set_by_id");
 
                     b.HasIndex("ClientId", "DomainCode")
                         .HasDatabaseName("ix_projects_client_id_domain_code");
@@ -9526,6 +9538,12 @@ namespace ID_Indetails.api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_projects_files_photo_file_id");
 
+                    b.HasOne("ID_Indetails.api.Models.User", "ProgressSetBy")
+                        .WithMany()
+                        .HasForeignKey("ProgressSetById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_projects_users_progress_set_by_id");
+
                     b.HasOne("ID_Indetails.api.Models.Client", "Client")
                         .WithMany("Projects")
                         .HasForeignKey("ClientId", "DomainCode")
@@ -9538,6 +9556,8 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Domain");
 
                     b.Navigation("Owner");
+
+                    b.Navigation("ProgressSetBy");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.ProjectBudget", b =>
