@@ -231,6 +231,8 @@ The `TimeOffHours` migration (26 Nov 2026) adds `work_entries.time_off_overtime`
 
 The `Boa` migration (30 Nov 2026) adds `boa_entries`: a Design project's BOA, one row per day (`date`, `receipts`, `submissions`, `minutes`, `client_comments`, each up to 4000 characters, and `outside_scope`), with who added and last changed it ([design.md](design.md#boa)). It inserts the `boa:manage` permission (Design) and grants it to super admins. `Down` removes people's grants and revokes of it, drops the table and deletes the permission.
 
+The `BreakStaysInDecember` migration (1 Dec 2026) deletes the company week with no break from 1 December 2026 that `OvertimeThreshold` put in, a decision the owner took back on 19 November: the paid break stays 60 minutes. Production had the row deleted then, so it changes nothing there; development and new databases lose it. Only the seeded row (no `created_by_id`) goes. `Down` does nothing.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

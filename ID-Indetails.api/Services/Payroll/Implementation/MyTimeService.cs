@@ -87,6 +87,7 @@ public sealed class MyTimeService(
                 hours?.Start,
                 hours?.End,
                 hours?.Required ?? 0,
+                hours?.Expected ?? 0,
                 hours?.PaidBreak ?? 0,
                 logged,
                 logged - overtime,
