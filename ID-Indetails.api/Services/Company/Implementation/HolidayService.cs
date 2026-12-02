@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Business.Company;
 using ID_Indetails.api.Business.TimeOff;
 using ID_Indetails.api.Business.WorkingTime;
