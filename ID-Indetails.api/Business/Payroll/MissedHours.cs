@@ -33,7 +33,7 @@ public static class MissedHours
     {
         var employed = day >= employment.JoinedOn && !(day > employment.LeftOn) && !Employment.InGap(employment.Gaps, day);
         var excused = excuses.Any(e => e.Kind == ExcuseKind.WholeMonth || (e.Kind == ExcuseKind.Days && e.Days.Contains(day)));
-        if (!employed || excused || calendar.HoursOn(day) is not { } hours)
+        if (!employed || excused || calendar.WorkingHoursOn(day) is not { } hours)
         {
             return null;
         }

@@ -34,7 +34,8 @@ public static class SalaryCalculator
     }
 
     /// <param name="TimeOff">Days of approved time off rather than an excuse.</param>
-    public sealed record Excuse(ExcuseKind Kind, int? Minutes, IReadOnlyList<DateOnly> Days, bool IsPaid, bool TimeOff = false);
+    /// <param name="Holiday">The month's company holidays rather than an excuse.</param>
+    public sealed record Excuse(ExcuseKind Kind, int? Minutes, IReadOnlyList<DateOnly> Days, bool IsPaid, bool TimeOff = false, bool Holiday = false);
 
     public sealed record Input(
         DateOnly Month,

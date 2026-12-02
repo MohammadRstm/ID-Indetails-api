@@ -66,7 +66,7 @@ public sealed record MyOvertimeResponse(
     IReadOnlyList<MyOvertimeDayResponse> Days);
 
 /// <summary>One day of the caller's schedule and what they logged on it.</summary>
-/// <param name="IsWorkingDay">False on a day off: anything logged is overtime.</param>
+/// <param name="IsWorkingDay">False on a day off (anything logged is overtime) and on a company holiday (nothing is expected).</param>
 /// <param name="LeftMinutes">Required minutes not yet covered by work within hours.</param>
 /// <param name="ExpectedMinutes">
 /// The day's hours in the month: from 1 December 2026 the whole span (8h on a 9 to 5), the paid break added by the system
@@ -76,6 +76,7 @@ public sealed record MyOvertimeResponse(
 /// What the day's month is short of its required hours so far (null where the hours ledger doesn't apply). Overtime
 /// logged in the month first makes this up, as normal hours.
 /// </param>
+/// <param name="Holiday">The company holiday's name when the day is one: a paid day off, and hours logged on it wait for approval.</param>
 public sealed record MyScheduleDayResponse(
     DateOnly Date,
     bool IsWorkingDay,
@@ -88,7 +89,8 @@ public sealed record MyScheduleDayResponse(
     int InsideMinutes,
     int OvertimeMinutes,
     int LeftMinutes,
-    int? MonthShortMinutes);
+    int? MonthShortMinutes,
+    string? Holiday = null);
 
 /// <param name="Schedule">The caller's week: their own schedule where they have one, otherwise the company week.</param>
 /// <param name="CompanyWeek">The company policy in force: its break and overtime multiplier apply to everyone.</param>

@@ -290,6 +290,16 @@ public static class ErrorCodes
     /// <summary>422. A day of approved time off can't also be excused by hand, nor a month that holds one excused whole.</summary>
     public const string ExcuseOnTimeOff = "excuse_on_time_off";
 
+    /// <summary>422. A company holiday can't also be excused by hand: it is a paid day off already.</summary>
+    public const string ExcuseOnHoliday = "excuse_on_holiday";
+
+    // Company holidays
+    /// <summary>400. A holiday's days start from 1 November 2026, the first month with an overtime threshold.</summary>
+    public const string HolidayTooEarly = "holiday_too_early";
+
+    /// <summary>422. Another holiday already covers one of the days: a day belongs to one holiday at most.</summary>
+    public const string HolidayDayTaken = "holiday_day_taken";
+
     // Time off
     /// <summary>400. Time off starts tomorrow at the earliest.</summary>
     public const string TimeOffTooSoon = "time_off_too_soon";

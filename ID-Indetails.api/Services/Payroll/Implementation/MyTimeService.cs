@@ -72,7 +72,8 @@ public sealed class MyTimeService(
         var me = await MeAsync(cancellationToken);
         var day = query.Date ?? clock.CompanyToday;
         var input = (await inputs.ForAsync([me], [new DateOnly(day.Year, day.Month, 1)], cancellationToken))[0].Input;
-        var hours = input.Calendar.HoursOn(day);
+        // a company holiday expects nothing, like a day off
+        var hours = input.Calendar.WorkingHoursOn(day);
         var monthWork = Overtime.Of(input.Work, input.Calendar);
         var work = monthWork.Where(w => w.Day == day).ToList();
         var logged = work.Sum(w => w.Minutes);
@@ -93,7 +94,8 @@ public sealed class MyTimeService(
                 logged - overtime,
                 overtime,
                 hours is null ? 0 : Math.Max(0, hours.Required - (logged - overtime)),
-                input.LedgerApplies ? SalaryCalculator.LedgerOf(input, monthWork).Short : null));
+                input.LedgerApplies ? SalaryCalculator.LedgerOf(input, monthWork).Short : null,
+                input.Calendar.HolidayOn(day)));
     }
 
     public async Task<MyHoursResponse> HoursAsync(MyHoursQuery query, CancellationToken cancellationToken = default)
@@ -158,7 +160,7 @@ public sealed class MyTimeService(
                 .OrderByDescending(g => g.Key)
                 .Select(g => new MyOvertimeDayResponse(
                     g.Key,
-                    input.Calendar.HoursOn(g.Key) is null,
+                    input.Calendar.WorkingHoursOn(g.Key) is null,
                     g.Sum(w => w.Overtime),
                     g.Select(w => views[w.Id])
                         .OrderBy(v => v.StartedAt)

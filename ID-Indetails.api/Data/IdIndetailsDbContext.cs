@@ -109,6 +109,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<HourExcuse> HourExcuses => Set<HourExcuse>();
     public DbSet<HourExcuseDay> HourExcuseDays => Set<HourExcuseDay>();
     public DbSet<TimeOffRequest> TimeOffRequests => Set<TimeOffRequest>();
+    public DbSet<CompanyHoliday> CompanyHolidays => Set<CompanyHoliday>();
+    public DbSet<CompanyHolidayDay> CompanyHolidayDays => Set<CompanyHolidayDay>();
 
     // Billing
     public DbSet<Invoice> Invoices => Set<Invoice>();

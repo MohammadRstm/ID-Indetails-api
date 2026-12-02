@@ -227,6 +227,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
         services.AddScoped<IOverheadRepository, OverheadRepository>();
         services.AddScoped<IAccountLabelRepository, AccountLabelRepository>();
+        services.AddScoped<IHolidayRepository, HolidayRepository>();
         services.AddScoped<ICompanyFinanceRepository, CompanyFinanceRepository>();
         services.AddScoped<IPayrollRepository, PayrollRepository>();
         services.AddScoped<IHourExcuseRepository, HourExcuseRepository>();
@@ -315,6 +316,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IScheduleService, ScheduleService>();
         services.AddScoped<IOverheadService, OverheadService>();
         services.AddScoped<IAccountLabelService, AccountLabelService>();
+        services.AddScoped<IHolidayCalendar, HolidayCalendar>();
+        services.AddScoped<IHolidayService, HolidayService>();
         services.AddScoped<ICompanyOverviewService, CompanyOverviewService>();
         services.AddScoped<IPayrollInputs, PayrollInputs>();
         services.AddScoped<IOvertimeService, OvertimeService>();

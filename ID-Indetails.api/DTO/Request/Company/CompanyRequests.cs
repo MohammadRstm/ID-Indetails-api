@@ -153,3 +153,11 @@ public sealed record AccountLabelOrderRequest
 {
     public IReadOnlyList<long> Ids { get; init; } = [];
 }
+
+/// <summary>A company holiday: its name and the days it covers, which need not follow each other.</summary>
+public sealed record SaveHolidayRequest
+{
+    public string Name { get; init; } = string.Empty;
+
+    public IReadOnlyList<DateOnly> Days { get; init; } = [];
+}
