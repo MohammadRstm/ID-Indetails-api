@@ -292,4 +292,16 @@ public static class NotificationKinds
     /// uploader and its earlier commenters; never the text.
     /// </summary>
     public const string ProjectFileComment = "project_file_comment";
+
+    /// <summary>
+    /// A company holiday was added (subject: the holiday; payload <c>name</c>, <c>days</c>, <c>firstDay</c>, <c>lastDay</c>).
+    /// To every active staff member but whoever added it; never clients.
+    /// </summary>
+    public const string HolidayAdded = "holiday_added";
+
+    /// <summary>A company holiday's name or days changed (subject: the holiday; the same payload as it now stands). Same recipients as <see cref="HolidayAdded"/>.</summary>
+    public const string HolidayChanged = "holiday_changed";
+
+    /// <summary>A company holiday was removed (subject: the holiday, now gone; the payload keeps its name and days). Same recipients as <see cref="HolidayAdded"/>.</summary>
+    public const string HolidayRemoved = "holiday_removed";
 }

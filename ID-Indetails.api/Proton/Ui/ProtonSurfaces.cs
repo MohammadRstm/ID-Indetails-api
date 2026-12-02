@@ -49,6 +49,8 @@ public static class ProtonSurfaces
         [ProtonSurface.ReportBug] = new("the Contact the developer form", null, EmailsSomeone: true),
         [ProtonSurface.SettingsSection] = new("settings", null),
         [ProtonSurface.CompanyOverviewTab] = new("the company overview", ProtonEndpoint.Of<CompanyOverviewController>(nameof(CompanyOverviewController.Get)), Company: true),
+        // staff read the holidays on their own Calendar page; the card is where they are set
+        [ProtonSurface.Holidays] = new("the Holidays card on the company overview", ProtonEndpoint.Of<CompanyOverviewController>(nameof(CompanyOverviewController.Get)), Company: true),
         // the Website area: saving there changes the public website, which opening never does
         [ProtonSurface.NewWebsiteProject] = new("the new website project form", ProtonEndpoint.OfWrite<WebsiteController>(nameof(WebsiteController.CreateProject)), OnlyIn: DomainCodes.Website),
         [ProtonSurface.EditWebsiteProject] = new("the website project's form", ProtonEndpoint.OfWrite<WebsiteController>(nameof(WebsiteController.UpdateProject)), ProtonRefType.WebsiteProject, DomainCodes.Website),

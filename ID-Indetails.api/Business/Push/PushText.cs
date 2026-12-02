@@ -102,6 +102,9 @@ public static class PushText
             NotificationKinds.ScheduleChanged => new("Schedule changed", Date(payload, "effectiveFrom") is { } from
                 ? $"Your working schedule changes from {Day(from)}."
                 : "Your working schedule changed."),
+            NotificationKinds.HolidayAdded => new("Company holiday", $"{Named(Text(payload, "name"), "A holiday")} is a company holiday{OnDays(payload)}."),
+            NotificationKinds.HolidayChanged => new("Holiday changed", $"{Named(Text(payload, "name"), "A company holiday")} is now{OnDays(payload)}."),
+            NotificationKinds.HolidayRemoved => new("Holiday removed", $"{Named(Text(payload, "name"), "A company holiday")}{OnDays(payload)} is no longer a company holiday."),
 
             // BOQ drafts: who and which, never the amounts
             NotificationKinds.BoqSubmitted => new("BOQ submitted", $"{Named(Text(payload, "authorName"), actor)} submitted {Named(Text(payload, "title"), "a BOQ draft")} on {project}."),
@@ -271,6 +274,14 @@ public static class PushText
     private static string Named(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
 
     private static string Day(DateOnly day) => day.ToString("d MMM", CultureInfo.InvariantCulture);
+
+    /// <summary>" on 1 Jan", or " from 1 Jan to 3 Jan" for a holiday of several days.</summary>
+    private static string OnDays(JsonElement? payload) => (Date(payload, "firstDay"), Date(payload, "lastDay")) switch
+    {
+        ({ } first, { } last) when last > first => $" from {Day(first)} to {Day(last)}",
+        ({ } first, _) => $" on {Day(first)}",
+        _ => "",
+    };
 
     private static string From(JsonElement? payload) => Date(payload, "firstDay") is { } first ? $" from {Day(first)}" : "";
 

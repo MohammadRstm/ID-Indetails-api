@@ -29,6 +29,13 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   `website_project`), analytics, services, locations, contact, site settings and staff. Open its pages with
   `open_page`; a website project opens in its form. Only people who see the Website area can open it.
 
+## Company holidays
+
+Company holidays are paid days off for every Design employee who works that day: nothing to log, and hours logged on
+one wait for a super admin's approval. `list_holidays` lists a year's holidays (anyone may read them). Employees see
+them on their Calendar (`open_page` `calendar`); super admins set them on the company overview's Holidays card
+(`open_surface` `holidays`). You can't add, change or remove a holiday: open the card for the user instead.
+
 ## Filling a form, drafting a message
 
 `fill_form` fills a form for the user to check and save; the form opens itself (its page, then the form), so you

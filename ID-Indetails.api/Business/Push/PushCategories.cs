@@ -30,6 +30,9 @@ public static class PushCategories
         [NotificationKinds.HoursMissed] = NotificationCategory.Work,
         [NotificationKinds.HoursReminder] = NotificationCategory.Work,
         [NotificationKinds.HoursMissedList] = NotificationCategory.Work,
+        [NotificationKinds.HolidayAdded] = NotificationCategory.Work,
+        [NotificationKinds.HolidayChanged] = NotificationCategory.Work,
+        [NotificationKinds.HolidayRemoved] = NotificationCategory.Work,
 
         [NotificationKinds.RequirementAssigned] = NotificationCategory.Requirements,
         [NotificationKinds.RequirementsAdded] = NotificationCategory.Requirements,

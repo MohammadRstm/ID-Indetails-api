@@ -31,9 +31,9 @@ public class PushTextTests
         """).RootElement;
 
     [Fact]
-    public void There_are_80_notification_kinds_and_each_has_its_own_text()
+    public void There_are_83_notification_kinds_and_each_has_its_own_text()
     {
-        AllKinds.Count.ShouldBe(80);
+        AllKinds.Count.ShouldBe(83);
         foreach (var kind in AllKinds)
         {
             var text = PushText.ForNotification(kind, "Rana Haddad", "Villa Haddad", Revealing, 2);
@@ -120,6 +120,23 @@ public class PushTextTests
         PushText.ForNotification(NotificationKinds.ProjectFileComment, null, null, null, 1).Body.ShouldBe("Someone commented on a file in a project.");
         PushCategories.Of(NotificationKinds.ProjectFileComment).ShouldBe(NotificationCategory.Messages);
         PushTarget.ForNotification(NotificationKinds.ProjectFileComment, 7, DomainCodes.Design, "item", 12, payload).ShouldBe(PushTarget.Notifications);
+    }
+
+    [Fact]
+    public void A_company_holiday_names_itself_and_its_days()
+    {
+        var oneDay = JsonDocument.Parse("""{"name":"Independence Day","firstDay":"2026-11-22","lastDay":"2026-11-22"}""").RootElement;
+        var severalDays = JsonDocument.Parse("""{"name":"Eid al-Adha","firstDay":"2027-05-16","lastDay":"2027-05-18"}""").RootElement;
+
+        PushText.ForNotification(NotificationKinds.HolidayAdded, "Rana", null, oneDay, 1)
+            .ShouldBe(new PushMessageText("Company holiday", "Independence Day is a company holiday on 22 Nov."));
+        PushText.ForNotification(NotificationKinds.HolidayChanged, "Rana", null, severalDays, 1)
+            .ShouldBe(new PushMessageText("Holiday changed", "Eid al-Adha is now from 16 May to 18 May."));
+        PushText.ForNotification(NotificationKinds.HolidayRemoved, "Rana", null, oneDay, 1)
+            .ShouldBe(new PushMessageText("Holiday removed", "Independence Day on 22 Nov is no longer a company holiday."));
+        PushText.ForNotification(NotificationKinds.HolidayAdded, null, null, null, 1).Body.ShouldBe("A holiday is a company holiday.");
+        PushCategories.Of(NotificationKinds.HolidayAdded).ShouldBe(NotificationCategory.Work);
+        PushTarget.ForNotification(NotificationKinds.HolidayAdded, null, null, "holiday", 3, oneDay).ShouldBe(PushTarget.Notifications);
     }
 
     [Fact]
