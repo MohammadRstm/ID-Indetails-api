@@ -519,4 +519,13 @@ public static class ErrorCodes
 
     /// <summary>422. A library item is still being prepared, or failed, so it has nothing to open yet.</summary>
     public const string SocialAssetNotReady = "social_asset_not_ready";
+
+    /// <summary>422. A library item is in a post that hasn't gone out, so it can't be removed.</summary>
+    public const string SocialAssetInUse = "social_asset_in_use";
+
+    /// <summary>422. A post can't be changed, removed or sent in the state it is in.</summary>
+    public const string SocialPostLocked = "social_post_locked";
+
+    /// <summary>422. A post doesn't pass the checks to go out; the message says what to fix.</summary>
+    public const string SocialPostNotReady = "social_post_not_ready";
 }

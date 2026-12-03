@@ -16,6 +16,7 @@ namespace ID_Indetails.api.Services.Social.Implementation;
 /// </summary>
 public sealed class SocialMediaMaintenance(
     ISocialRepository social,
+    ISocialPostRepository posts,
     IContentStore store,
     IUnitOfWork unitOfWork,
     IClock clock,
@@ -47,15 +48,26 @@ public sealed class SocialMediaMaintenance(
         }
 
         var retentionDays = (await social.GetSettingsAsync(cancellationToken: cancellationToken))?.RetentionDays ?? SocialSettings.DefaultRetentionDays;
-        var assets = await social.AssetsToClearAsync(now.AddDays(-retentionDays), now - KeepEnded, Batch, cancellationToken);
-        var keys = assets.SelectMany(SocialAssetService.Keys).ToList();
+        var keptSince = now.AddDays(-retentionDays);
+        var assets = await social.AssetsToClearAsync(keptSince, now - KeepEnded, Batch, cancellationToken);
+        var uses = await posts.AssetUsesAsync(assets.Select(a => a.Id).ToList(), cancellationToken);
+        var keys = new List<string>();
         foreach (var asset in assets)
         {
-            SocialAssetService.Forget(asset, now);
+            // a post that went out keeps showing its picture's thumbnail
+            keys.AddRange(SocialAssetService.Forget(asset, now, keepThumbnail: uses.GetValueOrDefault(asset.Id)?.LastPublishedAt is not null));
+        }
+
+        // what was made ready for posts that went out that long ago
+        var renders = await posts.RendersToClearAsync(keptSince, Batch, cancellationToken);
+        foreach (var render in renders)
+        {
+            keys.Add(render.StorageKey);
+            posts.Remove(render);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await SocialAssetService.DeleteObjectsAsync(store, keys, cancellationToken);
-        return uploads.Count + assets.Count;
+        return uploads.Count + assets.Count + renders.Count;
     }
 }

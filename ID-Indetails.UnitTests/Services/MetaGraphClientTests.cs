@@ -24,14 +24,18 @@ public class MetaGraphClientTests
     {
         public List<HttpRequestMessage> Asked { get; } = [];
 
+        /// <summary>Each request's form, read as it is sent: the client disposes it afterwards.</summary>
+        public List<string> Forms { get; } = [];
+
         public bool Unreachable { get; init; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Asked.Add(request);
+            Forms.Add(request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken));
             return Unreachable
                 ? throw new HttpRequestException("No route to host.")
-                : Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+                : new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         }
     }
 
@@ -104,6 +108,117 @@ public class MetaGraphClientTests
         quota.Used.ShouldBe(3);
         quota.Total.ShouldBe(50);
         meta.Asked[0].RequestUri!.AbsolutePath.ShouldBe("/v27.0/222/content_publishing_limit");
+    }
+
+    private static Dictionary<string, string> Form(Meta meta, int request = 0)
+        => meta.Forms[request].Split('&')
+            .Select(pair => pair.Split('=', 2))
+            .ToDictionary(pair => Uri.UnescapeDataString(pair[0]), pair => Uri.UnescapeDataString(pair[1].Replace('+', ' ')));
+
+    private static string ProofOf(string token)
+        => Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes("app-secret"), Encoding.UTF8.GetBytes(token)));
+
+    [Fact]
+    public async Task A_picture_goes_to_the_page_with_the_page_s_own_token_and_its_proof()
+    {
+        var meta = new Meta(HttpStatusCode.OK, """{"id":"900","post_id":"111_900"}""");
+
+        var photo = await Client(meta).AddPagePhotoAsync(
+            "page-token", new("https://store.test/a.jpg", "A villa above the sea.", "The pool at dusk", Published: true));
+
+        (photo.Id, photo.PostId).ShouldBe(("900", "111_900"));
+        var asked = meta.Asked.ShouldHaveSingleItem();
+        asked.Method.ShouldBe(HttpMethod.Post);
+        asked.RequestUri!.AbsoluteUri.ShouldBe("https://graph.facebook.com/v27.0/111/photos");
+        asked.Headers.Authorization!.ToString().ShouldBe("Bearer page-token");
+        Form(meta).ShouldBe(new Dictionary<string, string>
+        {
+            ["url"] = "https://store.test/a.jpg",
+            ["caption"] = "A villa above the sea.",
+            ["alt_text_custom"] = "The pool at dusk",
+            ["published"] = "true",
+            ["appsecret_proof"] = ProofOf("page-token"),
+        });
+    }
+
+    [Fact]
+    public async Task A_picture_held_for_a_post_is_temporary_and_carries_no_text()
+    {
+        var meta = new Meta(HttpStatusCode.OK, """{"id":"901"}""");
+
+        var photo = await Client(meta).AddPagePhotoAsync("page-token", new("https://store.test/a.jpg", null, null, Published: false));
+
+        photo.PostId.ShouldBeNull();
+        var form = Form(meta);
+        form["published"].ShouldBe("false");
+        form["temporary"].ShouldBe("true");
+        form.ShouldNotContainKey("caption");
+        form.ShouldNotContainKey("alt_text_custom");
+    }
+
+    [Fact]
+    public async Task A_page_post_attaches_its_pictures_in_order()
+    {
+        var meta = new Meta(HttpStatusCode.OK, """{"id":"111_950"}""");
+
+        (await Client(meta).AddPagePostAsync("page-token", "Three views", ["900", "901"])).ShouldBe("111_950");
+
+        meta.Asked[0].RequestUri!.AbsolutePath.ShouldBe("/v27.0/111/feed");
+        var form = Form(meta);
+        form["message"].ShouldBe("Three views");
+        form["attached_media[0]"].ShouldBe("""{"media_fbid":"900"}""");
+        form["attached_media[1]"].ShouldBe("""{"media_fbid":"901"}""");
+    }
+
+    [Fact]
+    public async Task Instagram_prepares_a_picture_a_story_and_a_carousel_with_the_configured_token()
+    {
+        var meta = new Meta(HttpStatusCode.OK, """{"id":"700"}""");
+        var client = Client(meta);
+
+        await client.AddInstagramContainerAsync("222", new("https://store.test/a.jpg", "A caption", "The pool"));
+        await client.AddInstagramContainerAsync("222", new("https://store.test/b.jpg", Story: true));
+        await client.AddInstagramContainerAsync("222", new(null, "A caption", Children: ["700", "701"]));
+
+        meta.Asked.ShouldAllBe(r => r.RequestUri!.AbsolutePath == "/v27.0/222/media" && r.Headers.Authorization!.ToString() == "Bearer the-token");
+        Form(meta).ShouldBe(new Dictionary<string, string>
+        {
+            ["image_url"] = "https://store.test/a.jpg", ["caption"] = "A caption", ["alt_text"] = "The pool", ["appsecret_proof"] = Proof(),
+        });
+        Form(meta, 1)["media_type"].ShouldBe("STORIES");
+        var carousel = Form(meta, 2);
+        (carousel["media_type"], carousel["children"]).ShouldBe(("CAROUSEL", "700,701"));
+        carousel.ShouldNotContainKey("image_url");
+    }
+
+    [Fact]
+    public async Task Instagram_publishes_a_container_and_says_where_it_stands()
+    {
+        (await Client(new Meta(HttpStatusCode.OK, """{"status_code":"IN_PROGRESS"}""")).GetInstagramContainerStatusAsync("700")).ShouldBe("IN_PROGRESS");
+
+        var meta = new Meta(HttpStatusCode.OK, """{"id":"17900"}""");
+        (await Client(meta).PublishInstagramContainerAsync("222", "700")).ShouldBe("17900");
+        meta.Asked[0].RequestUri!.AbsolutePath.ShouldBe("/v27.0/222/media_publish");
+        Form(meta)["creation_id"].ShouldBe("700");
+    }
+
+    [Fact]
+    public async Task A_page_that_gives_no_token_of_its_own_cannot_be_published_to()
+    {
+        (await Client(new Meta(HttpStatusCode.OK, """{"access_token":"page-token","id":"111"}""")).GetPageTokenAsync()).ShouldBe("page-token");
+        await Should.ThrowAsync<MetaRefusedException>(() => Client(new Meta(HttpStatusCode.OK, """{"id":"111"}""")).GetPageTokenAsync());
+    }
+
+    [Fact]
+    public async Task A_refusal_keeps_what_meta_wrote_for_the_person()
+    {
+        var meta = new Meta(
+            HttpStatusCode.BadRequest,
+            """{"error":{"message":"(#100) Invalid parameter","code":100,"error_user_msg":"The image's aspect ratio isn't supported."}}""");
+
+        var refused = await Should.ThrowAsync<MetaRefusedException>(() => Client(meta).AddInstagramContainerAsync("222", new("https://store.test/a.jpg")));
+
+        refused.UserMessage.ShouldBe("The image's aspect ratio isn't supported.");
     }
 
     [Fact]

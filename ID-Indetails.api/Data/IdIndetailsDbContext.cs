@@ -48,6 +48,10 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<SocialAccount> SocialAccounts => Set<SocialAccount>();
     public DbSet<SocialUpload> SocialUploads => Set<SocialUpload>();
     public DbSet<SocialAsset> SocialAssets => Set<SocialAsset>();
+    public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
+    public DbSet<SocialPostMedia> SocialPostMedia => Set<SocialPostMedia>();
+    public DbSet<SocialPostTarget> SocialPostTargets => Set<SocialPostTarget>();
+    public DbSet<SocialRender> SocialRenders => Set<SocialRender>();
 
     // Clients and projects
     public DbSet<Client> Clients => Set<Client>();
@@ -236,6 +240,10 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<SocialAssetKind>(configurationBuilder);
         StoreAsSnakeCase<SocialAssetStatus>(configurationBuilder);
         StoreAsSnakeCase<SocialAssetSource>(configurationBuilder);
+        StoreAsSnakeCase<SocialPostStatus>(configurationBuilder);
+        StoreAsSnakeCase<SocialTargetStatus>(configurationBuilder);
+        StoreAsSnakeCase<SocialPlacement>(configurationBuilder);
+        StoreAsSnakeCase<SocialShape>(configurationBuilder);
     }
 
     private static void StoreAsSnakeCase<TEnum>(ModelConfigurationBuilder configurationBuilder)

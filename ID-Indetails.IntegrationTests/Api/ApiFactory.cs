@@ -108,6 +108,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("PortalContent:JobsEnabled", "false");
         builder.UseSetting("Social:Media:WorkerEnabled", "false");
         builder.UseSetting("Social:Media:CleanupEnabled", "false");
+        builder.UseSetting("Social:Publishing:Enabled", "false");
         builder.UseSetting("Push:DeviceCleanupEnabled", "false");
         builder.UseSetting("Push:Enabled", PushEnabled ? "true" : "false");
         builder.UseSetting("Push:WebPush:PublicKey", Vapid.Public);

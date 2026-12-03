@@ -1,0 +1,123 @@
+using ID_Indetails.api.Authorization;
+using ID_Indetails.api.Business.Social;
+using ID_Indetails.api.Configuration.Options;
+using ID_Indetails.api.Constants;
+using ID_Indetails.api.DTO.Response.Common;
+using ID_Indetails.api.DTO.Response.Social;
+using ID_Indetails.api.Enums;
+using ID_Indetails.api.Models;
+using ID_Indetails.api.Repositories.Social.Abstraction;
+using ID_Indetails.api.Services.Auth.Abstraction;
+using Microsoft.Extensions.Options;
+
+namespace ID_Indetails.api.Services.Social.Implementation;
+
+/// <summary>Turns posts into what the API answers: their checks, what the caller may do, and links to their pictures.</summary>
+public sealed class SocialPostViews(
+    ISocialPostRepository posts,
+    SocialAssetViews assets,
+    ICurrentUser currentUser,
+    IPermissionService permissions,
+    IOptions<SocialPublishingOptions> publishing)
+{
+    private const int SummaryLength = 160;
+
+    /// <summary>A post that can still be changed, or removed: nothing of it has reached a platform.</summary>
+    public static bool IsEditable(SocialPostStatus status) => status is SocialPostStatus.Draft or SocialPostStatus.Failed;
+
+    public PostChecks Check(SocialPost post)
+        => SocialPostRules.Check(
+            post.Targets.Select(t => new PostTargetFacts(
+                t.Account.Platform, t.Placement, t.Account.Name, t.Account.Status, SocialPostRules.CaptionOf(post.Caption, t.Caption))).ToList(),
+            post.Media.Select(m => new PostMediaFacts(
+                m.Asset.Name, m.Asset.Status, m.Asset.WorkingKey is not null, m.Asset.Width, m.Asset.Height, !string.IsNullOrWhiteSpace(m.AltText))).ToList(),
+            publishing.Value.InstagramPictures);
+
+    public async Task<(bool Manage, bool Publish)> AccessAsync(CancellationToken cancellationToken)
+    {
+        var access = await permissions.GetAccessAsync(currentUser.Id, cancellationToken);
+        return (access.Has(PermissionCodes.SocialManage), access.Has(PermissionCodes.SocialPublish));
+    }
+
+    public async Task<SocialPostResponse> ToResponseAsync(SocialPost post, CancellationToken cancellationToken)
+    {
+        var (manage, publish) = await AccessAsync(cancellationToken);
+        var expiresAt = assets.PreviewLinksExpireAt();
+        var names = await posts.NamesAsync([post.CreatedById], cancellationToken);
+        var checks = Check(post);
+        var media = new List<SocialPostMediaResponse>(post.Media.Count);
+        foreach (var item in post.Media.OrderBy(m => m.Position))
+        {
+            var asset = item.Asset;
+            var sized = asset is { Width: > 0, Height: > 0 };
+            media.Add(new SocialPostMediaResponse(
+                item.Id,
+                asset.Id,
+                asset.Name,
+                asset.Width,
+                asset.Height,
+                item.AltText,
+                asset.WorkingKey is not null,
+                await assets.PreviewUrlAsync(asset.ThumbKey, $"{asset.Name}.webp", "image/webp", expiresAt, cancellationToken),
+                await assets.PreviewUrlAsync(asset.WorkingKey, asset.Name, asset.WorkingContentType ?? "image/jpeg", expiresAt, cancellationToken),
+                sized ? Fit(asset, SocialShape.Feed) : null,
+                sized ? Fit(asset, SocialShape.Vertical) : null));
+        }
+
+        return new SocialPostResponse(
+            post.Id,
+            post.Status,
+            post.Caption,
+            post.Pillar,
+            post.ScheduledAt,
+            post.PublishedAt,
+            media,
+            post.Targets.OrderBy(t => t.Id).Select(t => new SocialPostTargetResponse(
+                t.Id, t.AccountId, t.Account.Platform, t.Account.Name, t.Placement, t.Caption, t.Status, t.Permalink, t.ErrorMessage, t.PublishedAt)).ToList(),
+            checks.Problems,
+            checks.Warnings,
+            manage && IsEditable(post.Status),
+            publish && IsEditable(post.Status),
+            publish && post.Status is SocialPostStatus.PartlyPublished or SocialPostStatus.Failed
+                && post.Targets.Any(t => t.Status is SocialTargetStatus.Failed or SocialTargetStatus.Missed),
+            post.ByProton,
+            names.TryGetValue(post.CreatedById, out var name) ? new PersonRefResponse(post.CreatedById, name) : null,
+            post.CreatedAt,
+            post.UpdatedAt,
+            expiresAt);
+    }
+
+    public async Task<SocialPostsResponse> ToResponseAsync(
+        IReadOnlyList<SocialPost> items, int page, int pageSize, int total, CancellationToken cancellationToken)
+    {
+        var (manage, publish) = await AccessAsync(cancellationToken);
+        var expiresAt = assets.PreviewLinksExpireAt();
+        var names = await posts.NamesAsync(items.Select(p => p.CreatedById).Distinct().ToList(), cancellationToken);
+        var summaries = new List<SocialPostSummaryResponse>(items.Count);
+        foreach (var post in items)
+        {
+            var first = post.Media.OrderBy(m => m.Position).FirstOrDefault()?.Asset;
+            summaries.Add(new SocialPostSummaryResponse(
+                post.Id,
+                post.Status,
+                post.Caption.Length <= SummaryLength ? post.Caption : post.Caption[..SummaryLength],
+                post.Pillar,
+                post.ScheduledAt,
+                post.PublishedAt,
+                post.Media.Count,
+                first is null ? null : await assets.PreviewUrlAsync(first.ThumbKey, $"{first.Name}.webp", "image/webp", expiresAt, cancellationToken),
+                post.Targets.OrderBy(t => t.Id).Select(t => new SocialPostTargetSummaryResponse(t.Account.Platform, t.Placement, t.Status)).ToList(),
+                post.ByProton,
+                names.TryGetValue(post.CreatedById, out var name) ? new PersonRefResponse(post.CreatedById, name) : null,
+                post.UpdatedAt));
+        }
+
+        return new SocialPostsResponse(summaries, page, pageSize, total, manage, publish, expiresAt);
+    }
+
+    private static SocialPictureFitResponse Fit(SocialAsset asset, SocialShape shape)
+    {
+        var fit = SocialPostRules.Fit(asset.Width!.Value, asset.Height!.Value, shape);
+        return new SocialPictureFitResponse(fit.X, fit.Y, fit.CropWidth, fit.CropHeight, fit.Width, fit.Height);
+    }
+}

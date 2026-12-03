@@ -1,0 +1,101 @@
+using ID_Indetails.api.DTO.Response.Common;
+using ID_Indetails.api.Enums;
+
+namespace ID_Indetails.api.DTO.Response.Social;
+
+/// <summary>The part of a picture a shape keeps (in the picture's own pixels) and the size it is made ready at.</summary>
+public sealed record SocialPictureFitResponse(int X, int Y, int CropWidth, int CropHeight, int Width, int Height);
+
+/// <summary>A picture of a post.</summary>
+/// <param name="Available">False once its files have left storage: it still shows, but can't go out again.</param>
+/// <param name="WorkingUrl">A short-lived link to the picture as the library keeps it, for the preview.</param>
+/// <param name="Feed">How it is fitted for a feed post when nobody edited it; null until its size is known.</param>
+/// <param name="Vertical">How it is fitted for a story.</param>
+public sealed record SocialPostMediaResponse(
+    long Id,
+    long AssetId,
+    string Name,
+    int? Width,
+    int? Height,
+    string? AltText,
+    bool Available,
+    string? ThumbnailUrl,
+    string? WorkingUrl,
+    SocialPictureFitResponse? Feed,
+    SocialPictureFitResponse? Vertical);
+
+/// <summary>One place a post goes, and how that went.</summary>
+/// <param name="Caption">This place's own text; null takes the post's.</param>
+/// <param name="ErrorMessage">Why it failed or needs a look.</param>
+public sealed record SocialPostTargetResponse(
+    long Id,
+    long AccountId,
+    SocialPlatform Platform,
+    string AccountName,
+    SocialPlacement Placement,
+    string? Caption,
+    SocialTargetStatus Status,
+    string? Permalink,
+    string? ErrorMessage,
+    DateTime? PublishedAt);
+
+/// <summary>A post in full.</summary>
+/// <param name="Problems">What stands in the way of it going out, in words to show. Empty when it can.</param>
+/// <param name="Warnings">What is worth a look but stops nothing.</param>
+/// <param name="CanEdit">Whether the caller may change it now.</param>
+/// <param name="CanPublish">Whether the caller may send it out now.</param>
+/// <param name="CanRetry">Whether the caller may send its failed places again.</param>
+public sealed record SocialPostResponse(
+    long Id,
+    SocialPostStatus Status,
+    string Caption,
+    string? Pillar,
+    DateTime? ScheduledAt,
+    DateTime? PublishedAt,
+    IReadOnlyList<SocialPostMediaResponse> Media,
+    IReadOnlyList<SocialPostTargetResponse> Targets,
+    IReadOnlyList<string> Problems,
+    IReadOnlyList<string> Warnings,
+    bool CanEdit,
+    bool CanPublish,
+    bool CanRetry,
+    bool ByProton,
+    PersonRefResponse? CreatedBy,
+    DateTime CreatedAt,
+    DateTime UpdatedAt,
+    DateTime LinksExpireAt);
+
+public sealed record SocialPostTargetSummaryResponse(SocialPlatform Platform, SocialPlacement Placement, SocialTargetStatus Status);
+
+/// <summary>A post as a list shows it.</summary>
+/// <param name="Caption">The start of its text.</param>
+public sealed record SocialPostSummaryResponse(
+    long Id,
+    SocialPostStatus Status,
+    string Caption,
+    string? Pillar,
+    DateTime? ScheduledAt,
+    DateTime? PublishedAt,
+    int Pictures,
+    string? ThumbnailUrl,
+    IReadOnlyList<SocialPostTargetSummaryResponse> Targets,
+    bool ByProton,
+    PersonRefResponse? CreatedBy,
+    DateTime UpdatedAt);
+
+public sealed record SocialPostsResponse(
+    IReadOnlyList<SocialPostSummaryResponse> Items, int Page, int PageSize, int TotalCount, bool CanManage, bool CanPublish, DateTime LinksExpireAt);
+
+/// <summary>An account a post can go to, and where on it.</summary>
+public sealed record SocialPostAccountResponse(
+    long Id, SocialPlatform Platform, string Name, SocialAccountStatus Status, IReadOnlyList<SocialPlacement> Placements);
+
+/// <summary>What the platforms take, so the composer can count as it is typed.</summary>
+public sealed record SocialPostLimitsResponse(
+    int InstagramCaption, int FacebookCaption, int InstagramHashtags, int InstagramMentions, int AltText, int InstagramPictures, int Pictures, int Pillar);
+
+/// <summary>What the composer offers.</summary>
+/// <param name="Configured">False until Meta is set up on the server: posts can be written but not sent.</param>
+/// <param name="Pillars">The kinds of content posts already use, most used first.</param>
+public sealed record SocialPostOptionsResponse(
+    bool Configured, IReadOnlyList<SocialPostAccountResponse> Accounts, SocialPostLimitsResponse Limits, IReadOnlyList<string> Pillars);

@@ -69,8 +69,13 @@ public class SocialMediaRulesTests
     }
 
     [Fact]
-    public void Unused_media_leaves_storage_after_the_days_it_is_kept()
-        => SocialMediaRules.DeletesOn(new DateOnly(2026, 12, 3), 90).ShouldBe(new DateOnly(2027, 3, 3));
+    public void Media_leaves_storage_after_the_days_it_is_kept_counted_from_its_last_post()
+    {
+        var added = new DateOnly(2026, 12, 3);
+
+        SocialMediaRules.DeletesOn(added, null, 90).ShouldBe(new DateOnly(2027, 3, 3));
+        SocialMediaRules.DeletesOn(added, new DateOnly(2027, 1, 10), 90).ShouldBe(new DateOnly(2027, 4, 10));
+    }
 
     [Fact]
     public void A_large_photo_gets_a_working_copy_of_4096_pixels_and_a_small_thumbnail()

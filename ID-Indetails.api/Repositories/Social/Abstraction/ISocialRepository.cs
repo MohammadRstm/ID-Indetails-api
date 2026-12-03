@@ -56,11 +56,70 @@ public interface ISocialRepository
     Task<long?> NextToProcessAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Items whose files have outstayed the days media is kept (added before <paramref name="addedBefore"/>), and
-    /// failed ones added before <paramref name="failedBefore"/>, oldest first. Tracked.
+    /// Items whose files have outstayed the days media is kept, and failed ones added before
+    /// <paramref name="failedBefore"/>, oldest first. An item has outstayed them when it was added before
+    /// <paramref name="keptSince"/>, is in no post still to go out, and no post using it went out since then. Tracked.
     /// </summary>
-    Task<IReadOnlyList<SocialAsset>> AssetsToClearAsync(DateTime addedBefore, DateTime failedBefore, int take, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SocialAsset>> AssetsToClearAsync(DateTime keptSince, DateTime failedBefore, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>Several library items by id, removed ones too (a post keeps showing a picture whose files are gone). Untracked.</summary>
+    Task<IReadOnlyList<SocialAsset>> GetAssetsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);
 
     /// <summary>Which of these were already brought in from a source and are still in the library.</summary>
     Task<IReadOnlyList<long>> ImportedAsync(SocialAssetSource source, IReadOnlyCollection<long> sourceRefs, CancellationToken cancellationToken = default);
+}
+
+/// <summary>What the posts list is narrowed to. <paramref name="From"/> and <paramref name="To"/> bound the day a post goes or went out.</summary>
+public sealed record SocialPostFilter(SocialPostStatus? Status, DateTime? From, DateTime? To, int Page, int PageSize);
+
+/// <summary>How a library item is used by posts, which decides when its files may go.</summary>
+/// <param name="InOpenPost">In a post that hasn't finished going out.</param>
+/// <param name="LastPublishedAt">When the last post using it went out; null when none has.</param>
+public sealed record SocialAssetUse(long AssetId, bool InOpenPost, DateTime? LastPublishedAt);
+
+/// <summary>Posts, their pictures and their targets.</summary>
+public interface ISocialPostRepository
+{
+    void Add(SocialPost post);
+
+    /// <summary>A post that wasn't removed, with its pictures (their library items and ready files) and targets (their accounts).</summary>
+    Task<SocialPost?> GetAsync(long id, bool forUpdate = false, CancellationToken cancellationToken = default);
+
+    /// <summary>A page of posts, most recently changed first, and how many match. Untracked.</summary>
+    Task<(IReadOnlyList<SocialPost> Items, int Total)> ListAsync(SocialPostFilter filter, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<long, string>> NamesAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default);
+
+    /// <summary>The pillars posts already use, most used first.</summary>
+    Task<IReadOnlyList<string>> PillarsAsync(CancellationToken cancellationToken = default);
+
+    void Remove(SocialPostMedia media);
+
+    void Remove(SocialPostTarget target);
+
+    void Remove(SocialRender render);
+
+    /// <summary>Posts whose time has come and that haven't started going out. Tracked, with their targets.</summary>
+    Task<IReadOnlyList<SocialPost>> DueAsync(DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>The next target to send: pending, of a post that is going out, and not waiting to be tried later.</summary>
+    Task<long?> NextTargetAsync(DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>Targets left "publishing" since before <paramref name="startedBefore"/>: a restart cut them off.</summary>
+    Task<IReadOnlyList<long>> StaleTargetsAsync(DateTime startedBefore, CancellationToken cancellationToken = default);
+
+    /// <summary>Takes a pending target for this run. False when another run took it first.</summary>
+    Task<bool> ClaimTargetAsync(long targetId, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>A target with its post (pictures, library items, ready files, every target) and its account. Tracked.</summary>
+    Task<SocialPostTarget?> GetTargetAsync(long targetId, CancellationToken cancellationToken = default);
+
+    /// <summary>How posts use these library items.</summary>
+    Task<IReadOnlyDictionary<long, SocialAssetUse>> AssetUsesAsync(IReadOnlyCollection<long> assetIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The ready files of posts that finished going out before <paramref name="publishedBefore"/>, to delete from
+    /// storage. Tracked.
+    /// </summary>
+    Task<IReadOnlyList<SocialRender>> RendersToClearAsync(DateTime publishedBefore, int take, CancellationToken cancellationToken = default);
 }

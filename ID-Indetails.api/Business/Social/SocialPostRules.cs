@@ -1,0 +1,234 @@
+using System.Text.RegularExpressions;
+using ID_Indetails.api.Enums;
+
+namespace ID_Indetails.api.Business.Social;
+
+/// <summary>The part of a picture a shape keeps, and the size it is made ready at.</summary>
+public sealed record PictureFit(int X, int Y, int CropWidth, int CropHeight, int Width, int Height);
+
+/// <summary>What the checks need to know of one place a post goes.</summary>
+public sealed record PostTargetFacts(SocialPlatform Platform, SocialPlacement Placement, string AccountName, SocialAccountStatus AccountStatus, string Caption);
+
+/// <summary>What the checks need to know of one picture in a post.</summary>
+public sealed record PostMediaFacts(string Name, SocialAssetStatus Status, bool HasFile, int? Width, int? Height, bool HasAltText);
+
+/// <summary>What stands in the way of a post going out, and what is only worth a look.</summary>
+public sealed record PostChecks(IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// The rules of a social media post (docs/social-media.md, "Posts"): the shape each picture is made ready in, what
+/// each platform takes, and the checks a post must pass before it can go out. Pure. The limits are Meta's, read from
+/// its documentation; the one its own pages disagree on (pictures in an Instagram post) is passed in from the settings.
+/// </summary>
+public static partial class SocialPostRules
+{
+    public const int InstagramCaptionLength = 2200;
+    public const int FacebookCaptionLength = 63_206;
+    public const int InstagramHashtags = 30;
+    public const int InstagramMentions = 20;
+    public const int AltTextLength = 1000;
+    public const int PillarLength = 40;
+
+    /// <summary>The most pictures a post can hold, whatever the platform.</summary>
+    public const int MaxMedia = 20;
+
+    /// <summary>Instagram's feed takes shapes from 4:5 (tall) to 1.91:1 (wide).</summary>
+    public const double TallestFeed = 4d / 5;
+    public const double WidestFeed = 1.91;
+
+    /// <summary>Instagram shows nothing wider than this, and takes nothing narrower than <see cref="MinWidth"/>.</summary>
+    public const int FeedWidth = 1440;
+    public const int MinWidth = 320;
+
+    public const int VerticalWidth = 1080;
+    public const double Vertical = 9d / 16;
+
+    /// <summary>The largest picture Instagram downloads.</summary>
+    public const long MaxPictureBytes = 8L * 1024 * 1024;
+
+    [GeneratedRegex(@"(?<![\w&])#[\p{L}\p{N}_]+")]
+    private static partial Regex Hashtag();
+
+    [GeneratedRegex(@"(?<![\w.])@[A-Za-z0-9_.]+")]
+    private static partial Regex Mention();
+
+    public static int Hashtags(string text) => Hashtag().Count(text);
+
+    public static int Mentions(string text) => Mention().Count(text);
+
+    /// <summary>The shape a placement's pictures are made ready in.</summary>
+    public static SocialShape ShapeOf(SocialPlacement placement) => placement == SocialPlacement.Feed ? SocialShape.Feed : SocialShape.Vertical;
+
+    /// <summary>Where a platform can be posted to today. Reels come with video.</summary>
+    public static IReadOnlyList<SocialPlacement> PlacementsOf(SocialPlatform platform) => [SocialPlacement.Feed, SocialPlacement.Story];
+
+    /// <summary>The text a target carries: its own, or the post's.</summary>
+    public static string CaptionOf(string postCaption, string? targetCaption)
+        => string.IsNullOrWhiteSpace(targetCaption) ? postCaption.Trim() : targetCaption.Trim();
+
+    /// <summary>
+    /// How a picture is fitted to a shape when nobody edited it: kept whole when it already fits, otherwise cropped
+    /// evenly from both sides (or top and bottom) to the nearest shape allowed, then made no wider than the platform shows.
+    /// </summary>
+    public static PictureFit Fit(int width, int height, SocialShape shape)
+    {
+        var (cropWidth, cropHeight) = (width, height);
+        var aspect = (double)width / height;
+        var (tallest, widest) = shape == SocialShape.Feed ? (TallestFeed, WidestFeed) : (Vertical, Vertical);
+        if (aspect < tallest)
+        {
+            cropHeight = Math.Min(height, (int)Math.Round(width / tallest));
+        }
+        else if (aspect > widest)
+        {
+            cropWidth = Math.Min(width, (int)Math.Round(height * widest));
+        }
+
+        var most = shape == SocialShape.Feed ? FeedWidth : VerticalWidth;
+        var scale = cropWidth > most ? (double)most / cropWidth : 1;
+        return new PictureFit(
+            (width - cropWidth) / 2,
+            (height - cropHeight) / 2,
+            cropWidth,
+            cropHeight,
+            Math.Max(1, (int)Math.Round(cropWidth * scale)),
+            Math.Max(1, (int)Math.Round(cropHeight * scale)));
+    }
+
+    /// <summary>A post's status once its targets have started going out.</summary>
+    public static SocialPostStatus StatusOf(IReadOnlyCollection<SocialTargetStatus> targets)
+        => targets.Any(t => t is SocialTargetStatus.Pending or SocialTargetStatus.Publishing) ? SocialPostStatus.Publishing
+            : targets.All(t => t == SocialTargetStatus.Published) ? SocialPostStatus.Published
+            : targets.Any(t => t is SocialTargetStatus.Published or SocialTargetStatus.Unknown) ? SocialPostStatus.PartlyPublished
+            : SocialPostStatus.Failed;
+
+    public static PostChecks Check(IReadOnlyList<PostTargetFacts> targets, IReadOnlyList<PostMediaFacts> media, int instagramPictures)
+    {
+        var problems = new List<string>();
+        var warnings = new List<string>();
+        if (targets.Count == 0)
+        {
+            problems.Add("Choose at least one place to post to.");
+        }
+
+        if (media.Count > MaxMedia)
+        {
+            problems.Add($"A post holds at most {MaxMedia} pictures.");
+        }
+
+        foreach (var picture in media)
+        {
+            if (picture.Status == SocialAssetStatus.Processing)
+            {
+                problems.Add($"{picture.Name} is still being prepared.");
+            }
+            else if (picture.Status == SocialAssetStatus.Failed || !picture.HasFile)
+            {
+                problems.Add($"{picture.Name} is no longer in storage. Take it out of the post, or add it to the library again.");
+            }
+        }
+
+        foreach (var target in targets)
+        {
+            var where = Where(target);
+            if (target.AccountStatus != SocialAccountStatus.Ok)
+            {
+                problems.Add(target.AccountStatus == SocialAccountStatus.Disconnected
+                    ? $"{target.AccountName} is no longer connected."
+                    : $"{target.AccountName} needs attention before anything can be published to it (Accounts says what).");
+            }
+
+            if (target.Placement == SocialPlacement.Reel)
+            {
+                problems.Add($"{where}: reels need a video, which the library doesn't take yet.");
+                continue;
+            }
+
+            if (target.Placement == SocialPlacement.Story && media.Count != 1)
+            {
+                problems.Add($"{where} takes exactly one picture.");
+            }
+
+            if (target.Platform == SocialPlatform.Instagram)
+            {
+                CheckInstagram(target, where, media, instagramPictures, problems);
+            }
+            else if (target.Placement == SocialPlacement.Feed)
+            {
+                if (media.Count == 0 && target.Caption.Length == 0)
+                {
+                    problems.Add($"{where} needs a picture or some text.");
+                }
+
+                if (target.Caption.Length > FacebookCaptionLength)
+                {
+                    problems.Add($"{where}: the text is {target.Caption.Length:N0} characters; Facebook takes {FacebookCaptionLength:N0}.");
+                }
+            }
+        }
+
+        var undescribed = media.Count(m => !m.HasAltText);
+        if (undescribed > 0)
+        {
+            warnings.Add(undescribed == 1
+                ? "One picture has no description for people who can't see it."
+                : $"{undescribed} pictures have no description for people who can't see them.");
+        }
+
+        return new PostChecks(problems.Distinct().ToList(), warnings);
+    }
+
+    private static void CheckInstagram(
+        PostTargetFacts target, string where, IReadOnlyList<PostMediaFacts> media, int instagramPictures, List<string> problems)
+    {
+        if (media.Count == 0)
+        {
+            problems.Add($"{where} needs at least one picture.");
+        }
+
+        if (target.Placement == SocialPlacement.Feed && media.Count > instagramPictures)
+        {
+            problems.Add($"{where} takes at most {instagramPictures} pictures in one post.");
+        }
+
+        var shape = ShapeOf(target.Placement);
+        foreach (var picture in media.Where(m => m is { Width: not null, Height: not null }))
+        {
+            if (Fit(picture.Width!.Value, picture.Height!.Value, shape).Width < MinWidth)
+            {
+                problems.Add($"{picture.Name} is too small for Instagram, which takes pictures at least {MinWidth} pixels wide.");
+            }
+        }
+
+        if (target.Placement != SocialPlacement.Feed)
+        {
+            return;
+        }
+
+        if (target.Caption.Length > InstagramCaptionLength)
+        {
+            problems.Add($"{where}: the caption is {target.Caption.Length:N0} characters; Instagram takes {InstagramCaptionLength:N0}.");
+        }
+
+        if (Hashtags(target.Caption) is var hashtags && hashtags > InstagramHashtags)
+        {
+            problems.Add($"{where}: the caption has {hashtags} hashtags; Instagram takes {InstagramHashtags}.");
+        }
+
+        if (Mentions(target.Caption) is var mentions && mentions > InstagramMentions)
+        {
+            problems.Add($"{where}: the caption mentions {mentions} accounts; Instagram takes {InstagramMentions}.");
+        }
+    }
+
+    /// <summary>"Instagram story", "Facebook post": how a target is named in a message.</summary>
+    public static string Where(PostTargetFacts target) => Where(target.Platform, target.Placement);
+
+    public static string Where(SocialPlatform platform, SocialPlacement placement)
+        => $"{(platform == SocialPlatform.Facebook ? "Facebook" : "Instagram")} {placement switch
+        {
+            SocialPlacement.Story => "story",
+            SocialPlacement.Reel => "reel",
+            _ => "post",
+        }}";
+}

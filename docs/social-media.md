@@ -5,12 +5,14 @@ Facebook and Instagram come first, straight through Meta's API. It is being buil
 ([What is built, and what comes next](#what-is-built-and-what-comes-next)); this page covers what the API does today.
 
 Code:
-- `Controllers/SocialController.cs` and `Controllers/SocialAssetsController.cs`;
-- `Services/Social/` (the settings, the connection, the library, and `MetaGraphClient`, the only code that talks to Meta);
-- `Business/Social/SocialRules.cs` and `SocialMediaRules.cs`;
+- `Controllers/SocialController.cs`, `SocialAssetsController.cs` and `SocialPostsController.cs`;
+- `Services/Social/` (the settings, the connection, the library, posts, the publisher, and `MetaGraphClient`, the
+  only code that talks to Meta);
+- `Business/Social/SocialRules.cs`, `SocialMediaRules.cs` and `SocialPostRules.cs`;
 - `Repositories/Social/`;
-- `Jobs/SocialMediaWorker.cs` and `Jobs/SocialMediaCleanupJob.cs`;
-- the tables `social_settings`, `social_accounts`, `social_uploads` and `social_assets`.
+- `Jobs/SocialMediaWorker.cs`, `Jobs/SocialMediaCleanupJob.cs` and `Jobs/SocialPublishJob.cs`;
+- the tables `social_settings`, `social_accounts`, `social_uploads`, `social_assets`, `social_posts`,
+  `social_post_media`, `social_post_targets` and `social_renders`.
 
 The website's footer links (`website_social_links`, "social links") are a different thing: they belong to the Website
 area ([website.md](website.md)).
@@ -152,9 +154,16 @@ aren't offered and are refused. A picture already brought in is left alone. The 
 
 `SocialMediaCleanupJob` runs `SocialMediaMaintenance.CleanUpAsync` every hour (the first run an hour after
 start-up):
-- **Media kept past its days.** An item added more than `retentionDays` ago is removed, with its original, working
-  copy and thumbnail. Until posts exist every item counts as unused; once they do, a used item counts from its last
-  post instead. `deletesOn` tells the library when each item goes.
+- **Media kept past its days.**
+  - An item no post uses is removed `retentionDays` after it was added, with its original, working copy and
+    thumbnail.
+  - An item in a post that hasn't finished going out (a draft, one waiting or on its way) is never removed
+    (`inUse`).
+  - An item whose posts have gone out is removed `retentionDays` after the last of them. Its thumbnail is kept, so
+    the post still shows what it was.
+  - `deletesOn` tells the library when each item goes; it is null while the item is in use.
+- **What was made ready for a post** (`social_renders`) is deleted `retentionDays` after the post went out or
+  failed.
 - **Failed items** are removed a day after they were added.
 - **Uploads.** One with nothing sent for `Social:Media:UploadInactivityHours` (24) is abandoned: its parts are freed
   and its row removed. The row of an upload that ended (completed, cancelled, refused) goes a day later.
@@ -172,12 +181,12 @@ All under `/api/social/assets`. Reading needs any of the three permissions; ever
 | `GET /{id}` | The item, with `workingUrl` and `workingContentType` |
 | `GET /{id}/link?original=` | `{ url, expiresAt }` to download it |
 | `PUT /{id}` | `{ name, note, credit }`, all three each time; an empty note or credit clears it |
-| `DELETE /{id}` | Removes the item and deletes its files |
+| `DELETE /{id}` | Removes the item and deletes its files. `422 social_asset_in_use` while a post that hasn't finished going out holds it |
 | `POST /uploads`, `POST /uploads/{id}/parts`, `POST /uploads/{id}/complete`, `DELETE /uploads/{id}` | The upload, as above. Starting answers `201` with `{ uploadId, partSize, partCount }` |
 | `GET /website-pictures`, `POST /website-pictures/import` | `{ fileIds }`, at most 50 at a time; answers the items added |
 
 An item is `{ id, kind, status, failureNote, source, name, width, height, originalBytes, storedBytes, hasOriginal,
-note, credit, uploadedBy, createdAt, deletesOn, thumbnailUrl }`.
+note, credit, uploadedBy, createdAt, inUse, deletesOn, thumbnailUrl }`.
 
 ### Configuration (`Social:Media`)
 
@@ -192,6 +201,150 @@ note, credit, uploadedBy, createdAt, deletesOn, thumbnailUrl }`.
 The library needs the content store: with `ContentStore:Provider` `None`, lists still answer (`storageReady: false`)
 and anything that would send or open a file answers `503 content_storage_unavailable`.
 
+## Posts
+
+A post is what goes out: a text, pictures from the library in order, and one **target** for each place it goes
+(`social_posts`, `social_post_media`, `social_post_targets`).
+- **A target** is an account and a placement: `feed` (a post) or `story`, on Facebook and on Instagram. `reel` is known
+  to the model and refused by the checks until video arrives. A target may carry its own text; without one it takes the
+  post's.
+- **A picture** carries a description for people who can't see it (alt text), and stays a library item: the post
+  points at it, and holds no copy until it is made ready (below).
+- **A pillar** is the kind of content a post is ("Projects", "Team"): free text of at most 40 characters, offered back
+  from the ones already in use.
+
+**Where a post stands:**
+
+| Status | Meaning |
+|---|---|
+| `draft` | Being written. It can be changed, removed or sent |
+| `awaiting_approval` | Kept for the approval steps of the next phase; nothing sets it yet |
+| `scheduled` | It has a time and waits for the publishing job. "Publish now" gives it the present moment |
+| `publishing` | Its targets are going out |
+| `published` | Every target is out |
+| `partly_published` | Some targets are out and others failed, or one can't be told |
+| `failed` | No target went out. It can be changed (which makes it a draft again), removed or sent again |
+
+A post is **locked** once it is scheduled: it can't be changed or removed (`422 social_post_locked`). One that is out
+stays for good, with its text, links and thumbnails. Instagram's API can't delete a post, so removing one that is out is
+done on the platform.
+
+**The checks** (`SocialPostRules.Check`, pure) come back with every post as `problems` (it can't go out) and `warnings`
+(worth a look, stops nothing), in words to show. Sending a post with a problem is refused
+(`422 social_post_not_ready`, naming each).
+- No target; more than 20 pictures; a picture still being prepared, or whose files have left storage.
+- An account that isn't `ok` ([The connection](#the-connection)).
+- **A story** takes exactly one picture.
+- **Instagram** needs at least one picture, at most `Social:Publishing:InstagramPictures` (10) in a post, each at least
+  320 px wide once fitted; a caption of at most 2,200 characters with at most 30 hashtags and 20 mentions.
+- **A Facebook post** needs a picture or some text, of at most 63,206 characters.
+- Warning: pictures without a description.
+
+**How a picture is fitted** when nobody edited it (`SocialPostRules.Fit`, shown by the API as `feed` and `vertical` on
+each picture, so the composer previews exactly what will go out):
+- **For a feed post**, a picture whose shape is between 4:5 and 1.91:1 is kept whole. A taller or wider one loses the
+  same amount from both ends, down to the nearest of the two. It is then made at most 1440 px wide.
+- **For a story**, it is cut to 9:16 around its centre and made at most 1080 px wide.
+- Nothing is ever enlarged.
+
+**Made ready** (`SocialRenderer`, `social_renders`): the first time a target needs a picture in a shape, the fitted
+picture is written to the content store as a JPEG (quality 90, lowered in steps until it is under Instagram's 8 MB),
+under `social/renders/`. It is made once per picture and shape and reused by every target and every new try. Taking a
+picture out of a post, or removing the post, deletes what was made ready for it.
+
+**The library and posts.** A picture in a post that hasn't finished going out can't be removed from the library
+(`422 social_asset_in_use`), and the clean-up leaves it alone ([Clean-up](#clean-up)).
+
+## Publishing
+
+`SocialPublishJob` looks every 30 seconds, and at once when a post is sent, and runs `SocialPublisher.RunAsync`. It
+does nothing while Meta isn't set up or the content store can't be reached.
+
+**Posting twice is the mistake that can't be taken back**, so:
+1. **A target is claimed before it is sent** (one conditional update from `pending` to `publishing`), so two runs never
+   send the same one.
+2. **Each step the platform answers is saved at once** (`social_post_targets.progress`): Facebook's id of each picture
+   it took, Instagram's container of each carousel item and of the post. A new try carries on from what is saved and
+   never repeats a step that was answered.
+3. **Before the one step that makes the post visible, that fact is saved first.** If no answer comes back to that step
+   (a timeout, a restart), the target is never sent again on its own:
+   - **Instagram** is asked what became of the container: `PUBLISHED` settles it as out; `FINISHED` means it never went
+     out, so the step is sent again later.
+   - **Facebook** can't say, so the target becomes `unknown` with a note asking someone to look at the Page.
+     `POST …/targets/{id}/resolve` then says which: out (`published`), or not (`failed`, which can be sent again).
+
+**The steps:**
+
+| Target | What is sent |
+|---|---|
+| Facebook post, one picture | The picture, published with the text as its caption (one step) |
+| Facebook post, several pictures | Each picture unpublished, then one post that attaches them in order |
+| Facebook post, text only | The post |
+| Facebook story | The picture unpublished, then the story made from it |
+| Instagram post, one picture | A container with the caption, then its publication |
+| Instagram post, several pictures | A container per picture (carousel items), the carousel's container with the caption, then its publication |
+| Instagram story | A story container, then its publication |
+
+- **The platforms download each picture** from a signed link to the content store that works for
+  `Social:Publishing:MediaLinkMinutes` (60). Nothing is made public. The local store's links start with `/`, so
+  sending from a development machine needs `Social:Publishing:PublicBaseUrl` (a tunnel's address) and fails with a note
+  saying so without it.
+- **The Page's own token**, which Facebook's publishing calls need, is asked for once per run and never kept.
+- **Instagram's allowance** is read before each Instagram target. When it is used up, the target waits an hour.
+- **Instagram prepares a container before it can be published.** While it says `IN_PROGRESS` the target waits a minute,
+  up to 10 times; `ERROR` or `EXPIRED` fails the target, and a new try starts from the pictures again.
+- **After it is out**, the post's address is read for the link shown in Hourline. Failing to read it never undoes a
+  post that is out.
+
+**When it goes wrong:**
+
+| What happened | What Hourline does |
+|---|---|
+| The platform refused it (a `4xx` with its reason) | The target is `failed` with what the platform said. Nothing is retried on its own |
+| The platform couldn't be reached, before the last step | Tried again after 1, 5 and 15 minutes, `Social:Publishing:MaxAttempts` (3) times in all, then `failed` |
+| No answer to the last step | As in 3 above: Instagram is asked, Facebook becomes `unknown` |
+| The API restarted mid-way | A target left `publishing` for `Social:Publishing:StaleAfterMinutes` (10) is picked up: carried on from what was saved, or settled as in 3 when its last step had been sent |
+| A picture's files are gone, or a fault of ours | The target is `failed` with a note; it is never left to fail the same way for ever |
+
+Each target fails or succeeds on its own: one platform refusing never stops the other. `POST …/{id}/retry` sends the
+`failed` targets again and leaves the ones that are out alone.
+
+### Post endpoints
+
+All under `/api/social/posts`. Reading needs any of the three permissions, writing a post `social:manage`, and sending
+one `social:publish`.
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `GET ?status=&from=&to=&page=&pageSize=` | any | A page, most recently changed first (30 by default, at most 100). `from` and `to` are days that bound when a post goes or went out. With `canManage`, `canPublish` and `linksExpireAt` |
+| `GET /options` | any | What the composer offers: `configured`, the `accounts` with their `placements`, the platforms' `limits` and the `pillars` in use |
+| `GET /{id}` | any | The post in full |
+| `POST` | `social:manage` | `{ caption, pillar, media: [{ assetId, altText }], targets: [{ accountId, placement, caption }] }`. Answers `201` with the post |
+| `PUT /{id}` | `social:manage` | The same body, whole each time. Pictures and targets that stay keep what they had |
+| `DELETE /{id}` | `social:manage` | Removes a draft or a failed post |
+| `POST /{id}/publish` | `social:publish` | Sends it now, once it passes the checks. `503 social_not_configured` until Meta is set up |
+| `POST /{id}/retry` | `social:publish` | Sends its failed targets again |
+| `POST /{id}/targets/{targetId}/resolve` | `social:publish` | `{ published }`: says what became of an `unknown` target |
+
+A post is `{ id, status, caption, pillar, scheduledAt, publishedAt, media, targets, problems, warnings, canEdit,
+canPublish, canRetry, byProton, createdBy, createdAt, updatedAt, linksExpireAt }`.
+- A picture is `{ id, assetId, name, width, height, altText, available, thumbnailUrl, workingUrl, feed, vertical }`;
+  `available` is false once its files have left storage.
+- A target is `{ id, accountId, platform, accountName, placement, caption, status, permalink, errorMessage,
+  publishedAt }`, with a status of `pending`, `publishing`, `published`, `failed`, `unknown` or `missed` (kept for
+  scheduled posts that come too late, in the next phase).
+
+### Configuration (`Social:Publishing`)
+
+| Setting | Default | Notes |
+|---|---|---|
+| `Enabled` | `true` | The publishing job. The integration tests switch it off and run the publisher by hand |
+| `PublicBaseUrl` | empty | The API's address as the internet sees it, used only when the content store's links start with `/` (the local store). Empty in production, where R2's links are whole |
+| `MediaLinkMinutes` | `60` | How long a platform has to download a picture (5 to 1440) |
+| `MaxAttempts` | `3` | Tries when the platform can't be reached (1 to 10) |
+| `StaleAfterMinutes` | `10` | When a target left `publishing` counts as cut off (2 to 240) |
+| `InstagramPictures` | `10` | The most pictures in an Instagram post. Meta's pages say 10 in places and 20 in others (2 to 20) |
+
 ## Talking to Meta
 
 `MetaGraphClient` (`IMetaClient`):
@@ -203,7 +356,10 @@ and anything that would send or open a file answers `503 content_storage_unavail
   the token in its address. The client logs Meta's status, error code, type and trace id only.
 - **Failures:** a refusal (a `4xx` with Meta's error) is a `MetaRefusedException` for the service to explain. A `5xx`,
   a `429`, Meta's own limit codes (4, 17, 32, 613), a timeout or an answer that isn't JSON is
-  `503 social_unavailable`. Nothing is retried.
+  `503 social_unavailable`. The client retries nothing; the publisher decides what a new try may safely repeat
+  ([Publishing](#publishing)).
+- **Publishing to the Page** uses the Page's own token (asked for with the configured one, never kept), with its own
+  `appsecret_proof`. Instagram's calls use the configured token.
 - The integration tests use `FakeMeta` and never call Meta. `MetaGraphClientTests` checks the requests it builds and
   how it reads Meta's answers, against a stub.
 
@@ -273,8 +429,8 @@ marked "to settle" will be settings, not constants, and the first real posts set
 |---|---|---|
 | 1. Foundations | The domain, its permissions, the settings and the connection to Meta | **Built** |
 | 2. Library | Pictures in the content store (originals, working copies, thumbnails), website pictures brought in, and the hourly clean-up | **Built** |
-| 3. Posts and publishing pictures | Posts, a target per platform, the checks, Publish now | Next |
-| 4. Scheduling, approval and the Calendar | The publishing job, the approval steps, notifications | |
+| 3. Posts and publishing pictures | Posts, a target per place, the checks, pictures made ready, and Publish now to Facebook and Instagram (a post of one or several pictures, a story, text alone) | **Built** |
+| 4. Scheduling, approval and the Calendar | Posts set for a later time, the approval steps, notifications, late posts | Next |
 | 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | |
 | 6. Proton | Its read tools, describing media, planning a project's posts, its cards | |
 | 7. Video | Reels and video stories, rendered with ffmpeg | |

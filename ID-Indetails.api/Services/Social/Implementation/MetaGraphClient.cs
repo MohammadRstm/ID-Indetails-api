@@ -75,15 +75,116 @@ public sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> optio
         return new MetaQuota(used, total);
     }
 
-    /// <summary>HMAC-SHA256 of the access token under the app secret, as Meta's "app secret proof" asks.</summary>
-    private string Proof()
-        => Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Settings.AppSecret), Encoding.UTF8.GetBytes(Settings.AccessToken)));
+    public async Task<string> GetPageTokenAsync(CancellationToken cancellationToken = default)
+    {
+        using var json = await GetAsync($"{Settings.PageId}?fields=access_token&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
+        return Text(json.RootElement, "access_token")
+            ?? throw new MetaRefusedException(403, null, "The Page's own access token wasn't returned: the token's user can't create content on the Page.");
+    }
 
-    private async Task<JsonDocument> GetAsync(string pathAndQuery, string bearer, CancellationToken cancellationToken)
+    public async Task<MetaPagePhoto> AddPagePhotoAsync(string pageToken, MetaPagePhotoRequest request, CancellationToken cancellationToken = default)
+    {
+        var form = new Dictionary<string, string?>
+        {
+            ["url"] = request.Url,
+            ["caption"] = request.Caption,
+            ["alt_text_custom"] = request.AltText,
+            ["published"] = request.Published ? "true" : "false",
+            // held for a day, then dropped by Meta if nothing used it
+            ["temporary"] = request.Published ? null : "true",
+        };
+        using var json = await PostAsync($"{Settings.PageId}/photos", pageToken, form, cancellationToken);
+        return new MetaPagePhoto(Required(json.RootElement, "id"), Text(json.RootElement, "post_id"));
+    }
+
+    public async Task<string> AddPagePostAsync(string pageToken, string message, IReadOnlyList<string> photoIds, CancellationToken cancellationToken = default)
+    {
+        var form = new Dictionary<string, string?> { ["message"] = message.Length == 0 ? null : message };
+        for (var i = 0; i < photoIds.Count; i++)
+        {
+            form[$"attached_media[{i}]"] = JsonSerializer.Serialize(new Dictionary<string, string> { ["media_fbid"] = photoIds[i] });
+        }
+
+        using var json = await PostAsync($"{Settings.PageId}/feed", pageToken, form, cancellationToken);
+        return Required(json.RootElement, "id");
+    }
+
+    public async Task<string> AddPagePhotoStoryAsync(string pageToken, string photoId, CancellationToken cancellationToken = default)
+    {
+        using var json = await PostAsync(
+            $"{Settings.PageId}/photo_stories", pageToken, new Dictionary<string, string?> { ["photo_id"] = photoId }, cancellationToken);
+        return Required(json.RootElement, "post_id");
+    }
+
+    public async Task<string?> GetPagePostLinkAsync(string pageToken, string postId, CancellationToken cancellationToken = default)
+    {
+        using var json = await GetAsync($"{Uri.EscapeDataString(postId)}?fields=permalink_url&appsecret_proof={Proof(pageToken)}", pageToken, cancellationToken);
+        return Text(json.RootElement, "permalink_url");
+    }
+
+    public async Task<string> AddInstagramContainerAsync(string instagramAccountId, MetaContainerRequest request, CancellationToken cancellationToken = default)
+    {
+        var form = new Dictionary<string, string?>
+        {
+            ["image_url"] = request.ImageUrl,
+            ["caption"] = string.IsNullOrEmpty(request.Caption) ? null : request.Caption,
+            ["alt_text"] = request.AltText,
+            ["is_carousel_item"] = request.CarouselItem ? "true" : null,
+            ["media_type"] = request.Story ? "STORIES" : request.Children is null ? null : "CAROUSEL",
+            ["children"] = request.Children is null ? null : string.Join(',', request.Children),
+        };
+        using var json = await PostAsync($"{Uri.EscapeDataString(instagramAccountId)}/media", Settings.AccessToken, form, cancellationToken);
+        return Required(json.RootElement, "id");
+    }
+
+    public async Task<string> GetInstagramContainerStatusAsync(string containerId, CancellationToken cancellationToken = default)
+    {
+        using var json = await GetAsync($"{Uri.EscapeDataString(containerId)}?fields=status_code&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
+        return Text(json.RootElement, "status_code") ?? "ERROR";
+    }
+
+    public async Task<string> PublishInstagramContainerAsync(string instagramAccountId, string containerId, CancellationToken cancellationToken = default)
+    {
+        using var json = await PostAsync(
+            $"{Uri.EscapeDataString(instagramAccountId)}/media_publish", Settings.AccessToken,
+            new Dictionary<string, string?> { ["creation_id"] = containerId }, cancellationToken);
+        return Required(json.RootElement, "id");
+    }
+
+    public async Task<string?> GetInstagramMediaLinkAsync(string mediaId, CancellationToken cancellationToken = default)
+    {
+        using var json = await GetAsync($"{Uri.EscapeDataString(mediaId)}?fields=permalink&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
+        return Text(json.RootElement, "permalink");
+    }
+
+    /// <summary>HMAC-SHA256 of an access token under the app secret, as Meta's "app secret proof" asks: the configured token's unless another is given.</summary>
+    private string Proof(string? token = null)
+        => Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Settings.AppSecret), Encoding.UTF8.GetBytes(token ?? Settings.AccessToken)));
+
+    private static string Required(JsonElement answer, string name)
+        => Text(answer, name) ?? throw new MetaRefusedException(200, null, $"Meta's answer had no {name}.");
+
+    private Task<JsonDocument> GetAsync(string pathAndQuery, string bearer, CancellationToken cancellationToken)
+        => SendAsync(() => new HttpRequestMessage(HttpMethod.Get, $"{Host}/{Settings.GraphVersion}/{pathAndQuery}"), bearer, cancellationToken);
+
+    /// <summary>A form post made with <paramref name="token"/>; fields left null aren't sent.</summary>
+    private Task<JsonDocument> PostAsync(string path, string token, IReadOnlyDictionary<string, string?> form, CancellationToken cancellationToken)
+        => SendAsync(
+            () => new HttpRequestMessage(HttpMethod.Post, $"{Host}/{Settings.GraphVersion}/{path}")
+            {
+                Content = new FormUrlEncodedContent(form
+                    .Where(field => field.Value is not null)
+                    .Select(field => new KeyValuePair<string, string>(field.Key, field.Value!))
+                    .Append(new("appsecret_proof", Proof(token)))),
+            },
+            token,
+            cancellationToken);
+
+    private async Task<JsonDocument> SendAsync(Func<HttpRequestMessage> build, string bearer, CancellationToken cancellationToken)
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"{Host}/{Settings.GraphVersion}/{pathAndQuery}");
+            using var request = build();
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
             using var response = await http.SendAsync(request, cancellationToken);
             var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
@@ -115,7 +216,7 @@ public sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> optio
             status, code, Text(error, "type"), Text(error, "fbtrace_id"), message);
         return status >= 500 || status == 429 || (code is { } known && LimitCodes.Contains(known))
             ? new ServiceUnavailableException(ErrorCodes.SocialUnavailable, SocialRules.UnavailableMessage)
-            : new MetaRefusedException(status, code, message);
+            : new MetaRefusedException(status, code, message, Text(error, "error_user_msg"));
     }
 
     private static string? Text(JsonElement element, string name)
