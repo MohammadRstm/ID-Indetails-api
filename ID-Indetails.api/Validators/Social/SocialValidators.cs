@@ -161,3 +161,12 @@ public sealed class SocialCalendarQueryValidator : AbstractValidator<SocialCalen
             .When(x => x.From != default && x.To != default);
     }
 }
+
+public sealed class UpdateSocialBrandingRequestValidator : AbstractValidator<UpdateSocialBrandingRequest>
+{
+    public UpdateSocialBrandingRequestValidator()
+    {
+        RuleFor(x => x.LogoAssetId).GreaterThan(0).WithMessage("Choose a picture from the library.").When(x => x.LogoAssetId is not null);
+        RuleFor(x => x.CaptionSignOff).MaximumLength(SocialRules.MaxSignOffLength).WithMessage($"The closing line can be at most {SocialRules.MaxSignOffLength} characters.");
+    }
+}

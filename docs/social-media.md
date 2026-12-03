@@ -54,8 +54,12 @@ One row at most (`social_settings`); until it is saved, the defaults apply.
 | `keepOriginals` | `true` | Whether a picture or video is also kept exactly as it was uploaded, beside its working copy |
 | `retentionDays` | `90` | How many days media stays in storage after its post was published, or after its upload if it was never used. From 30 to 730 (`SocialRules`, and a check on the table) |
 
+| `logo` | none | The library picture the image editor offers as the company's logo ([The image editor](#the-image-editor)) |
+| `captionSignOff` | none | A closing line the composer can add to a post's text, up to 500 characters |
+
 `keepOriginals` is read when a library item is prepared, so a change applies to what is added from then on.
 `retentionDays` is read by every clean-up, so a change applies to everything in the library at once.
+The first two are saved together, and the last two together, so saving one pair never clears the other.
 
 ## The connection
 
@@ -104,8 +108,9 @@ can't be reached teaches nothing and tells nobody.
 
 | Endpoint | Permission | What |
 |---|---|---|
-| `GET /api/social/settings` | any of the three | `{ keepOriginals, retentionDays, minRetentionDays, maxRetentionDays, updatedAt }`; `updatedAt` is null while the defaults apply |
+| `GET /api/social/settings` | any of the three | `{ keepOriginals, retentionDays, minRetentionDays, maxRetentionDays, updatedAt, logo, captionSignOff, maxSignOffLength }`; `updatedAt` is null while the defaults apply. `logo` is `{ assetId, name, width, height, thumbnailUrl, url, linksExpireAt }` or null |
 | `PUT /api/social/settings` | `social:publish` | `{ keepOriginals, retentionDays }`, both each time |
+| `PUT /api/social/settings/branding` | `social:publish` | `{ logoAssetId, captionSignOff }`, both each time; null or empty clears |
 | `GET /api/social/connection` | any of the three | `{ configured, accounts, problems, tokenExpiresAt, instagramQuota, checkedAt }`. `configured` is false, and the rest empty, until Meta's settings are on the server. An account is `{ id, platform, externalId, name, username, status, statusNote, lastCheckedAt }` |
 | `POST /api/social/connection/check` | `social:publish` | Asks Meta and answers the same shape. `503 social_not_configured` until the server's settings are in |
 
@@ -165,7 +170,7 @@ start-up):
   - An item no post uses is removed `retentionDays` after it was added, with its original, working copy and
     thumbnail.
   - An item in a post that hasn't finished going out (a draft, one waiting or on its way) is never removed
-    (`inUse`).
+    (`inUse`). Neither is the company's logo, for as long as it is the logo.
   - An item whose posts have gone out is removed `retentionDays` after the last of them. Its thumbnail is kept, so
     the post still shows what it was.
   - `deletesOn` tells the library when each item goes; it is null while the item is in use.
@@ -334,6 +339,44 @@ being public; a push never does.
 - **Live:** every change to a post sends the `social` signal ([messaging.md](messaging.md#live-updates)) to everyone
   holding one of the three permissions, so open pages load their posts again instead of asking every few seconds.
 
+## The image editor
+
+A post's picture is edited in the browser (the client's editor works on the picture's working copy) and the result is
+sent back for one shape. The API keeps it as that picture's ready file, so what was edited is exactly what goes out.
+
+| Endpoint (under `/api/social/posts/{id}/media/{mediaId}/renders/{shape}`) | Permission | What |
+|---|---|---|
+| `PUT` | `social:manage` | Multipart: `file` (a JPEG or PNG of the shape, up to 20 MB) and, optionally, `designState` (the editor's own saved state, as JSON, up to 512,000 characters). Answers the post |
+| `GET` | any | `{ shape, width, height, edited, url, designState, linksExpireAt }`, to carry on editing. `404` while there is no ready file for the shape |
+| `DELETE` | `social:manage` | Drops the ready file, so the picture is fitted automatically again. Answers the post |
+
+`shape` is `feed` or `vertical`.
+
+- **The shape is the edit's own** (`SocialPostRules.CheckEdited`): a feed picture must be between 4:5 and 1.91:1, a story's
+  9:16 (one hundredth either way, for a crop rounded to whole pixels), and at least 320 px wide. Another shape is refused
+  (`400 validation_failed`, `file`) rather than cropped again behind the editor's back.
+- **Made ready like any other** (`SocialRenderer.Render`): decoded, made no wider than the platform shows (1440 px, or
+  1080 for a story), and written as a JPEG under 8 MB with none of the file's own data in it. What the browser sent is
+  never stored as it came.
+- **The saved state** is kept as the editor sent it (`social_renders.design_state`) and handed back only to carry on
+  editing. The API checks that it is JSON and never reads it. A ready file with a state is `edited`; one made
+  automatically has none.
+- **An edit is a change to the post**: it follows [Approval and scheduling](#approval-and-scheduling). It is refused once
+  the post starts going out, and on a scheduled post it takes the post back to await approval unless whoever edits
+  publishes.
+- **A post's pictures** carry `feedRender` and `verticalRender` (`{ width, height, sizeBytes, edited, url }`) once there
+  is a ready file: after an edit, or after the post went out.
+- **The browser reads the working copy from the content store**, so the bucket's CORS rule must let the app's origin
+  `GET` ([content-storage.md](content-storage.md)); it already does, for project files.
+
+**The logo and the closing line** (`PUT /api/social/settings/branding`, `social:publish`, `{ logoAssetId, captionSignOff }`,
+both each time):
+- **The logo** is a ready picture of the library, which the editor offers to put on a picture. While it is the logo it
+  is kept like a picture in a post that hasn't gone out: `inUse`, never cleaned up, and not removable
+  (`422 social_asset_in_use`).
+- **The closing line** (up to 500 characters) is a line the composer can add to a post's text: a slogan, how to reach
+  the company, its usual hashtags.
+
 ## Publishing
 
 `SocialPublishJob` looks every 30 seconds, and at once when a post is sent, and runs `SocialPublisher.RunAsync`. It
@@ -415,8 +458,8 @@ A post is `{ id, status, caption, pillar, scheduledAt, publishedAt, media, targe
 canPublish, canRetry, canDelete, canSubmit, canSchedule, canReturn, canWithdraw, byProton, createdBy, createdAt,
 updatedAt, submittedBy, submittedAt, approvedBy, approvedAt, linksExpireAt }`. The `can…` fields say what the caller
 may do with it now, so no client works that out from the status.
-- A picture is `{ id, assetId, name, width, height, altText, available, thumbnailUrl, workingUrl, feed, vertical }`;
-  `available` is false once its files have left storage.
+- A picture is `{ id, assetId, name, width, height, altText, available, thumbnailUrl, workingUrl, feed, vertical,
+  feedRender, verticalRender }`; `available` is false once its files have left storage.
 - A target is `{ id, accountId, platform, accountName, placement, caption, status, permalink, errorMessage,
   publishedAt }`, with a status of `pending`, `publishing`, `published`, `failed`, `unknown` or `missed` (a scheduled
   post found too late to send).
@@ -520,7 +563,7 @@ marked "to settle" will be settings, not constants, and the first real posts set
 | 2. Library | Pictures in the content store (originals, working copies, thumbnails), website pictures brought in, and the hourly clean-up | **Built** |
 | 3. Posts and publishing pictures | Posts, a target per place, the checks, pictures made ready, and Publish now to Facebook and Instagram (a post of one or several pictures, a story, text alone) | **Built** |
 | 4. Scheduling, approval and the Calendar | Posts set for a later time, sent for approval, sent back or taken back; the calendar and the Instagram grid; notifications, the live signal, late posts and the daily look at the connection | **Built** |
-| 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | Next |
+| 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | **API built** (an edited picture kept as the ready file, with the editor's saved state; the logo and the closing line). The editor itself is the client's |
 | 6. Proton | Its read tools, describing media, planning a project's posts, its cards | |
 | 7. Video | Reels and video stories, rendered with ffmpeg | |
 | 8. Permission-request PDF | A letter asking a client's permission to share their project; never required | |

@@ -46,6 +46,15 @@ public static partial class SocialPostRules
     /// <summary>The largest picture Instagram downloads.</summary>
     public const long MaxPictureBytes = 8L * 1024 * 1024;
 
+    /// <summary>The largest picture the editor may send back: more than a 4096 px working copy ever weighs.</summary>
+    public const long MaxEditedBytes = 20L * 1024 * 1024;
+
+    /// <summary>The longest saved state of the editor (its crop, adjustments, text and logo), in characters.</summary>
+    public const int MaxDesignStateLength = 512_000;
+
+    /// <summary>How far an edited picture's shape may be from its placement's, for the rounding of a crop to whole pixels.</summary>
+    public const double ShapeTolerance = 0.01;
+
     [GeneratedRegex(@"(?<![\w&])#[\p{L}\p{N}_]+")]
     private static partial Regex Hashtag();
 
@@ -93,6 +102,27 @@ public static partial class SocialPostRules
             cropHeight,
             Math.Max(1, (int)Math.Round(cropWidth * scale)),
             Math.Max(1, (int)Math.Round(cropHeight * scale)));
+    }
+
+    /// <summary>
+    /// Why a picture edited by hand can't be used for a shape; null when it can. An edit decides the crop, so a picture
+    /// of another shape is refused rather than cropped again behind the editor's back.
+    /// </summary>
+    public static string? CheckEdited(int width, int height, SocialShape shape)
+    {
+        if (width < MinWidth)
+        {
+            return $"The picture is too small: it has to be at least {MinWidth} pixels wide.";
+        }
+
+        var aspect = (double)width / height;
+        return shape == SocialShape.Feed
+            ? aspect < TallestFeed - ShapeTolerance || aspect > WidestFeed + ShapeTolerance
+                ? "A feed picture's shape has to be between 4:5 (tall) and 1.91:1 (wide)."
+                : null
+            : Math.Abs(aspect - Vertical) > ShapeTolerance
+                ? "A story's picture has to be 9:16."
+                : null;
     }
 
     /// <summary>A post's status once its targets have started going out.</summary>

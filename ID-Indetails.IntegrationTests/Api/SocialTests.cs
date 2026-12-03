@@ -146,8 +146,9 @@ public class SocialTests : IClassFixture<SocialApiFactory>
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
 
-        var defaults = await (await Client.GetAsync(Settings, superAdmin.AccessToken)).ReadAsync<SocialSettingsResponse>();
-        defaults.ShouldBe(new SocialSettingsResponse(true, 90, 30, 730, null));
+        // the one settings row is every test class's, so only what never changes is read before saving
+        var before = await (await Client.GetAsync(Settings, superAdmin.AccessToken)).ReadAsync<SocialSettingsResponse>();
+        (before.MinRetentionDays, before.MaxRetentionDays, before.MaxSignOffLength).ShouldBe((30, 730, 500));
 
         var saved = await (await Client.PutJsonAsync(Settings, new { keepOriginals = false, retentionDays = 180 }, superAdmin.AccessToken))
             .ReadAsync<SocialSettingsResponse>();

@@ -1,7 +1,9 @@
 using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Request.Social;
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.DTO.Response.Social;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Services.Social.Abstraction;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,7 +17,7 @@ namespace ID_Indetails.api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/social/posts")]
-public sealed class SocialPostsController(ISocialPostService posts) : ControllerBase
+public sealed class SocialPostsController(ISocialPostService posts, ISocialPostPictureService pictures) : ControllerBase
 {
     [HttpGet]
     [HasAnyPermission(PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialPublish)]
@@ -47,6 +49,36 @@ public sealed class SocialPostsController(ISocialPostService posts) : Controller
     {
         await posts.DeleteAsync(id, cancellationToken);
         return NoContent();
+    }
+
+    /// <summary>A picture's ready file for a shape (<c>feed</c> or <c>vertical</c>), with the editor's saved state to carry on from.</summary>
+    [HttpGet("{id:long}/media/{mediaId:long}/renders/{shape}")]
+    [HasAnyPermission(PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialPublish)]
+    public Task<SocialRenderDetailResponse> GetRender(long id, long mediaId, SocialShape shape, CancellationToken cancellationToken)
+        => pictures.GetAsync(id, mediaId, shape, cancellationToken);
+
+    /// <summary>
+    /// Keeps what the image editor made as a picture's ready file for a shape: the multipart field <c>file</c> (a JPEG
+    /// or PNG of that shape, up to 20 MB) and, optionally, <c>designState</c> (the editor's own saved state, as JSON).
+    /// </summary>
+    [HttpPut("{id:long}/media/{mediaId:long}/renders/{shape}")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    [RequestSizeLimit(SocialPostRules.MaxEditedBytes + (1024 * 1024))]
+    public async Task<SocialPostResponse> SaveRender(
+        long id, long mediaId, SocialShape shape, IFormFile file, [FromForm] string? designState, CancellationToken cancellationToken)
+    {
+        await using var picture = file.OpenReadStream();
+        await pictures.SaveAsync(id, mediaId, shape, picture, designState, cancellationToken);
+        return await posts.GetAsync(id, cancellationToken);
+    }
+
+    /// <summary>Drops a picture's ready file for a shape, so it is fitted automatically again.</summary>
+    [HttpDelete("{id:long}/media/{mediaId:long}/renders/{shape}")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    public async Task<SocialPostResponse> RemoveRender(long id, long mediaId, SocialShape shape, CancellationToken cancellationToken)
+    {
+        await pictures.RemoveAsync(id, mediaId, shape, cancellationToken);
+        return await posts.GetAsync(id, cancellationToken);
     }
 
     /// <summary>Sends a post for approval, with the time its writer would like it to go out, if any.</summary>

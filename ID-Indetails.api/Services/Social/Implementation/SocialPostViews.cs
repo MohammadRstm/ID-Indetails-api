@@ -60,7 +60,9 @@ public sealed class SocialPostViews(
                 await assets.PreviewUrlAsync(asset.ThumbKey, $"{asset.Name}.webp", "image/webp", expiresAt, cancellationToken),
                 await assets.PreviewUrlAsync(asset.WorkingKey, asset.Name, asset.WorkingContentType ?? "image/jpeg", expiresAt, cancellationToken),
                 sized ? Fit(asset, SocialShape.Feed) : null,
-                sized ? Fit(asset, SocialShape.Vertical) : null));
+                sized ? Fit(asset, SocialShape.Vertical) : null,
+                await RenderAsync(item, SocialShape.Feed, expiresAt, cancellationToken),
+                await RenderAsync(item, SocialShape.Vertical, expiresAt, cancellationToken)));
         }
 
         return new SocialPostResponse(
@@ -122,6 +124,17 @@ public sealed class SocialPostViews(
 
         return new SocialPostsResponse(summaries, page, pageSize, total, manage, publish, expiresAt);
     }
+
+    public Task<string?> RenderUrlAsync(SocialRender render, DateTime expiresAt, CancellationToken cancellationToken)
+        => assets.PreviewUrlAsync(render.StorageKey, "picture.jpg", SocialRenderer.ContentType, expiresAt, cancellationToken);
+
+    public DateTime LinksExpireAt() => assets.PreviewLinksExpireAt();
+
+    private async Task<SocialRenderResponse?> RenderAsync(SocialPostMedia media, SocialShape shape, DateTime expiresAt, CancellationToken cancellationToken)
+        => media.Renders.FirstOrDefault(r => r.Shape == shape) is { } render
+            ? new SocialRenderResponse(
+                render.Width, render.Height, render.SizeBytes, render.DesignState is not null, await RenderUrlAsync(render, expiresAt, cancellationToken))
+            : null;
 
     private static SocialPictureFitResponse Fit(SocialAsset asset, SocialShape shape)
     {

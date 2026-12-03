@@ -43,7 +43,8 @@ public sealed class SocialAssetViews(
 
     public async Task<IReadOnlyList<SocialAssetResponse>> ToResponsesAsync(IReadOnlyList<SocialAssetRow> rows, CancellationToken cancellationToken)
     {
-        var retentionDays = await RetentionDaysAsync(cancellationToken);
+        var settings = await social.GetSettingsAsync(cancellationToken: cancellationToken);
+        var retentionDays = settings?.RetentionDays ?? SocialSettings.DefaultRetentionDays;
         var expiresAt = PreviewLinksExpireAt();
         var uses = await posts.AssetUsesAsync(rows.Select(r => r.Asset.Id).ToList(), cancellationToken);
         var responses = new List<SocialAssetResponse>(rows.Count);
@@ -51,7 +52,8 @@ public sealed class SocialAssetViews(
         {
             var asset = row.Asset;
             var use = uses.GetValueOrDefault(asset.Id);
-            var inUse = use?.InOpenPost ?? false;
+            // the company's logo is kept like a picture in a post that hasn't gone out
+            var inUse = (use?.InOpenPost ?? false) || asset.Id == settings?.LogoAssetId;
             responses.Add(new SocialAssetResponse(
                 asset.Id,
                 asset.Kind,

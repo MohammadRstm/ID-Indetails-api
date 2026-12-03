@@ -91,9 +91,9 @@ public sealed class SocialRepository(IdIndetailsDbContext db) : ISocialRepositor
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<SocialAsset>> AssetsToClearAsync(
-        DateTime keptSince, DateTime failedBefore, int take, CancellationToken cancellationToken = default)
+        DateTime keptSince, DateTime failedBefore, long? logoAssetId, int take, CancellationToken cancellationToken = default)
         => await db.SocialAssets
-            .Where(a => a.DeletedAt == null
+            .Where(a => a.DeletedAt == null && a.Id != logoAssetId
                 && ((a.Status == SocialAssetStatus.Ready && a.CreatedAt < keptSince
                         && !db.SocialPostMedia.Any(m => m.AssetId == a.Id && db.SocialPosts.Any(p => p.Id == m.PostId && p.DeletedAt == null
                             && (p.Status == SocialPostStatus.Draft || p.Status == SocialPostStatus.AwaitingApproval

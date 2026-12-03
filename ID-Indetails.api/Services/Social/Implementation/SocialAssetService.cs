@@ -111,6 +111,12 @@ public sealed class SocialAssetService(
                 ErrorCodes.SocialAssetInUse, "This picture is in a post that hasn't gone out yet. Take it out of the post first.");
         }
 
+        if ((await social.GetSettingsAsync(cancellationToken: cancellationToken))?.LogoAssetId == id)
+        {
+            throw new BusinessRuleException(
+                ErrorCodes.SocialAssetInUse, "This picture is the company's logo in the Social media settings. Choose another logo first.");
+        }
+
         // a post that went out keeps showing its picture's thumbnail
         var keys = Forget(asset, clock.UtcNow, keepThumbnail: use?.LastPublishedAt is not null);
         await unitOfWork.SaveChangesAsync(cancellationToken);

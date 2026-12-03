@@ -259,6 +259,8 @@ The `SocialPosts` migration (3 Dec 2026) creates four tables for social media po
 
 The `SocialNotifications` migration (3 Dec 2026) lets a person mute the new `social` group of pushes ([social-media.md](social-media.md#notifications)): the check `ck_user_notification_mutes_category` takes `social`. No table or row changes. `Down` deletes the `social` mutes, which the narrower check would refuse, then restores it.
 
+The `SocialBranding` migration (3 Dec 2026) adds two nullable columns to `social_settings` ([social-media.md](social-media.md#the-image-editor)): `logo_asset_id` (a foreign key to `social_assets`, RESTRICT, indexed) and `caption_sign_off` (500). No existing row changes. `Down` drops both.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects
