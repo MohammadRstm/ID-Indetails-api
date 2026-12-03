@@ -1,6 +1,7 @@
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.Exceptions.Base;
+using ID_Indetails.api.Repositories.TimeOff.Abstraction;
 using ID_Indetails.api.Repositories.WorkEntries.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
@@ -8,10 +9,15 @@ using ID_Indetails.api.Services.Company.Abstraction;
 namespace ID_Indetails.api.Services.Company.Implementation;
 
 /// <summary>
-/// Design work across the company, day by day. An entry counts on the company day it starts, as in Log work; the
-/// department is the one it was logged in.
+/// Design work and time off across the company, day by day. An entry counts on the company day it starts, as in Log
+/// work; the department is the one it was logged in. Time off counts on each day a granted request took, from its first
+/// day, except a holiday, which wins over time off.
 /// </summary>
-public sealed class CompanyCalendarService(IWorkEntryRepository entries, IHolidayCalendar holidays, IClock clock) : ICompanyCalendarService
+public sealed class CompanyCalendarService(
+    IWorkEntryRepository entries,
+    ITimeOffRepository timeOff,
+    IHolidayCalendar holidays,
+    IClock clock) : ICompanyCalendarService
 {
     public const int MinYear = 2000;
 
@@ -23,13 +29,21 @@ public sealed class CompanyCalendarService(IWorkEntryRepository entries, IHolida
             throw new RequestValidationException(ErrorCodes.ValidationFailed, "year", $"Choose a year from {MinYear} to {maxYear}.");
         }
 
-        var rows = await entries.RowsAsync(
-            new WorkEntrySearch(From: clock.CompanyDayStartUtc(new DateOnly(year, 1, 1)), To: clock.CompanyDayStartUtc(new DateOnly(year + 1, 1, 1))),
-            cancellationToken);
-        var days = rows
+        var first = new DateOnly(year, 1, 1);
+        var last = new DateOnly(year, 12, 31);
+        var work = (await entries.RowsAsync(
+                new WorkEntrySearch(From: clock.CompanyDayStartUtc(first), To: clock.CompanyDayStartUtc(last.AddDays(1))),
+                cancellationToken))
             .GroupBy(r => clock.ToCompanyDate(r.StartedAt))
-            .OrderBy(g => g.Key)
-            .Select(g => new CompanyCalendarDayTotalResponse(g.Key, g.Sum(r => r.Minutes), g.Select(r => r.UserId).Distinct().Count()))
+            .ToDictionary(g => g.Key, g => (Minutes: g.Sum(r => r.Minutes), People: g.Select(r => r.UserId).Distinct().Count()));
+        var off = (await OffAsync(first, last, cancellationToken))
+            .GroupBy(o => o.Day)
+            .ToDictionary(g => g.Key, g => g.Select(o => o.UserId).Distinct().Count());
+
+        var days = work.Keys.Union(off.Keys)
+            .Order()
+            .Select(day => new CompanyCalendarDayTotalResponse(
+                day, work.GetValueOrDefault(day).Minutes, work.GetValueOrDefault(day).People, off.GetValueOrDefault(day)))
             .ToList();
         return new CompanyCalendarYearResponse(year, days);
     }
@@ -65,6 +79,36 @@ public sealed class CompanyCalendarService(IWorkEntryRepository entries, IHolida
             .OrderBy(d => d.Name is null).ThenByDescending(d => d.Minutes).ThenBy(d => d.Name)
             .ToList();
 
-        return new CompanyCalendarDayResponse(day, holiday, dayEntries.Sum(e => e.Minutes), projects, departments);
+        var off = await OffAsync(day, day, cancellationToken);
+        var people = (await entries.PeopleAsync(off.Select(o => o.UserId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id);
+        var away = off
+            .Where(o => people.ContainsKey(o.UserId))
+            .GroupBy(o => o.UserId)
+            .Select(g => new CompanyCalendarTimeOffResponse(g.Key, people[g.Key].Name, people[g.Key].TeamName, g.Any(o => o.Paid)))
+            .OrderBy(o => o.Name)
+            .ToList();
+
+        return new CompanyCalendarDayResponse(day, holiday, dayEntries.Sum(e => e.Minutes), projects, departments, away);
+    }
+
+    /// <summary>Each day from <paramref name="from"/> to <paramref name="to"/> someone took off, but the holidays.</summary>
+    private async Task<IReadOnlyList<(DateOnly Day, long UserId, bool Paid)>> OffAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var holidayDays = await holidays.DaysAsync(cancellationToken);
+        var days = new List<(DateOnly, long, bool)>();
+        foreach (var (userId, period) in await timeOff.GrantedAsync(null, from, to, cancellationToken))
+        {
+            var start = period.FirstDay > from ? period.FirstDay : from;
+            var end = period.LastTaken < to ? period.LastTaken : to;
+            for (var day = start; day <= end; day = day.AddDays(1))
+            {
+                if (!holidayDays.ContainsKey(day))
+                {
+                    days.Add((day, userId, period.IsPaid == true));
+                }
+            }
+        }
+
+        return days;
     }
 }

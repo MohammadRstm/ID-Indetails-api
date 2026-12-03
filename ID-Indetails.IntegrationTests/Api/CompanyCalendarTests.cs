@@ -28,7 +28,7 @@ public class CompanyCalendarTests(ApiFactory api) : IClassFixture<ApiFactory>
             ("@u", userId), ("@p", projectId), ("@t", (object?)teamId ?? DBNull.Value), ("@d", description), ("@s", startUtc), ("@e", endUtc));
 
     [Fact]
-    public async Task The_calendar_shows_each_days_hours_and_who_logged_them_on_which_project_in_which_department()
+    public async Task The_calendar_shows_each_days_hours_and_time_off_and_who_logged_them_on_which_project_in_which_department()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
         var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
@@ -40,12 +40,20 @@ public class CompanyCalendarTests(ApiFactory api) : IClassFixture<ApiFactory>
         await InsertAsync(designer.User.Id, project.Id, team.Id, "2005-06-14 06:00:00", "2005-06-14 08:00:00", "Plans");
         await InsertAsync(designer.User.Id, project.Id, team.Id, "2005-06-14 10:00:00", "2005-06-14 10:30:00", "Details");
         await InsertAsync(superAdmin.User.Id, project.Id, null, "2005-06-15 07:00:00", "2005-06-15 08:00:00", "Review");
+        // someone away with pay from the 14th to the 16th
+        var (_, _, traveller) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        await _steps.ExecuteAsync(
+            "INSERT INTO time_off_requests (user_id, first_day, last_day, reason, status, is_paid, requested_at, decided_at) " +
+            "VALUES (@u, '2005-06-14', '2005-06-16', 'Trip', 'approved', 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            ("@u", traveller.User.Id));
 
         var year = await OkAsync<CompanyCalendarYearResponse>(Client.GetAsync("/api/company/calendar?year=2005", superAdmin.AccessToken));
         year.Year.ShouldBe(2005);
         year.Days.ShouldContain(d => d.Day == new DateOnly(2005, 6, 14) && d.Minutes >= 150 && d.People >= 1);
         year.Days.ShouldContain(d => d.Day == new DateOnly(2005, 6, 15) && d.Minutes >= 60);
         year.Days.ShouldAllBe(d => d.Day.Year == 2005);
+        year.Days.ShouldContain(d => d.Day == new DateOnly(2005, 6, 14) && d.Off >= 1);
+        year.Days.ShouldContain(d => d.Day == new DateOnly(2005, 6, 16) && d.Off >= 1);
 
         var day = await OkAsync<CompanyCalendarDayResponse>(Client.GetAsync("/api/company/calendar/days/2005-06-14", superAdmin.AccessToken));
         day.Holiday.ShouldBeNull();
@@ -58,6 +66,8 @@ public class CompanyCalendarTests(ApiFactory api) : IClassFixture<ApiFactory>
             p => p.Minutes.ShouldBe(150),
             p => p.Entries.Select(e => e.Description).ShouldBe(["Plans", "Details"]));
         day.Departments.ShouldContain(d => d.Name == team.Name && d.Minutes == 150 && d.People == 1);
+        day.TimeOff.ShouldContain(o => o.Id == traveller.User.Id && o.Paid);
+        day.TimeOff.ShouldNotContain(o => o.Id == designer.User.Id);
 
         var next = await OkAsync<CompanyCalendarDayResponse>(Client.GetAsync("/api/company/calendar/days/2005-06-15", superAdmin.AccessToken));
         next.Projects.Single(p => p.Id == project.Id).People.ShouldHaveSingleItem().Department.ShouldBeNull();
