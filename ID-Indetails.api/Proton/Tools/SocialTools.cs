@@ -413,3 +413,66 @@ public sealed class LookAtSocialPicturesTool(ISocialAssetService library, ICompa
         return new ProtonToolOutput(new SocialPicturesSeen(names, notRead), []) { Attachments = seen };
     }
 }
+
+public sealed record SocialAnalyticsInput
+{
+    [Description("The first day (yyyy-MM-dd, company time). Leave both out for the last 30 days.")]
+    public DateOnly? From { get; init; }
+
+    [Description("The last day, at most 366 days after the first.")]
+    public DateOnly? To { get; init; }
+}
+
+/// <param name="FollowersChange">How its followers moved over the span; null with fewer than two readings.</param>
+public sealed record SocialAccountFigures(string Platform, string Name, long? Followers, long? FollowersChange, long? Reach);
+
+public sealed record SocialPlatformFigures(string Platform, int Posts, long Reach, long Views, long Interactions);
+
+/// <param name="Interactions">Likes, comments, shares and saves together.</param>
+public sealed record SocialPostFigures(
+    long PostId, string Where, DateOnly WentOut, string Text, long? Reach, long? Views, long? Likes, long? Comments, long? Shares, long? Saves, long Interactions);
+
+/// <param name="LastRead">When the figures were last read from the platforms, company time; null before the first reading.</param>
+/// <param name="Top">The posts people did most with, best first.</param>
+public sealed record SocialFiguresReport(
+    DateOnly From, DateOnly To, string? LastRead, IReadOnlyList<SocialAccountFigures> Accounts, IReadOnlyList<SocialPlatformFigures> Platforms,
+    int PostsOut, IReadOnlyList<SocialPostFigures> Top, IReadOnlyList<SocialPostFigures> Latest);
+
+/// <summary>How the company's social media did over a span, from the figures Hourline reads from the platforms each day.</summary>
+public sealed class GetSocialAnalyticsTool(ISocialAnalyticsService analytics, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    private const int Max = 20;
+
+    public override string Name => "get_social_analytics";
+
+    public override string Description =>
+        "How the company's social media did over a span of days (the last 30 by default): each account's followers and how they " +
+        "moved, each platform's posts with their reach, views and interactions added up, the posts people did most with, and the " +
+        "latest posts with their figures. The figures are Facebook's and Instagram's own, read once a day; say when they were last read.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Get));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await analytics.GetAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialFiguresReport(
+                report.From,
+                report.To,
+                report.LastReadAt is { } read ? clock.Local(read) : null,
+                report.Accounts.Select(a => new SocialAccountFigures(SocialWords.Of(a.Platform), a.Name, a.Followers, a.FollowersChange, a.Reach)).ToList(),
+                report.Totals.Select(t => new SocialPlatformFigures(SocialWords.Of(t.Platform), t.Posts, t.Reach, t.Views, t.Interactions)).ToList(),
+                report.Posts.Select(p => p.PostId).Distinct().Count(),
+                report.Top.Select(Row).ToList(),
+                report.Posts.Take(Max).Select(Row).ToList()),
+            []);
+    }
+
+    private static SocialPostFigures Row(SocialPostAnalyticsRowResponse p)
+        => new(p.PostId, SocialPostRules.Where(p.Platform, p.Placement), p.Day, SocialWords.Start(p.Caption, 100),
+            p.Figures?.Reach, p.Figures?.Views, p.Figures?.Likes, p.Figures?.Comments, p.Figures?.Shares, p.Figures?.Saves, p.Figures?.Interactions ?? 0);
+}

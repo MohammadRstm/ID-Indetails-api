@@ -102,6 +102,7 @@ public static class PermissionCatalog
         new(P.SocialView, "View the company's social media posts, library and calendar", DomainCodes.Social),
         new(P.SocialManage, "Add media to the social media library, write draft posts and send them for approval", DomainCodes.Social),
         new(P.SocialPublish, "Approve, schedule and publish social media posts, and change the social media settings", DomainCodes.Social),
+        new(P.SocialAnalyticsView, "See how the company's social media posts and accounts perform", DomainCodes.Social),
 
         // Admins and super admins only: employees don't get Proton yet.
         new(P.ProtonUse, "Ask Proton, the company assistant, which proposes changes only for the person to confirm"),

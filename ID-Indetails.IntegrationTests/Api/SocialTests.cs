@@ -96,7 +96,7 @@ public class SocialTests : IClassFixture<SocialApiFactory>
         var me = await MeAsync(staff);
         me.Domain.ShouldBe(DomainCodes.Social);
         me.VisibleDomains.ShouldBe([DomainCodes.Social]);
-        me.Permissions.ShouldBe([PermissionCodes.SocialView, PermissionCodes.SocialManage], ignoreOrder: true);
+        me.Permissions.ShouldBe([PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialAnalyticsView], ignoreOrder: true);
 
         (await Client.GetAsync(Settings, staff.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
         (await Client.GetAsync(Connection, staff.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();

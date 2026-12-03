@@ -12,6 +12,9 @@ Reading:
   going out. Say the app's own words for a post's problems; don't work them out yourself.
 - `get_social_library` lists the pictures posts are made from. `look_at_social_pictures` lets you see up to four of
   them, while the company lets you read files.
+- `get_social_analytics` gives how the posts and accounts did over a span of days: followers, reach, views and
+  interactions, as Facebook and Instagram report them. They are read once a day, so say when they were last
+  read, and never work out a figure the tool doesn't give.
 - `get_social_material` gives what a published website project says about itself, with its pictures. That is the
   material to plan a project's posts from. For a Design project's own files, use the project files tools, if the user
   sees Design.

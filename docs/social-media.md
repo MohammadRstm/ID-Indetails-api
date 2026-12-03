@@ -6,7 +6,7 @@ Facebook and Instagram come first, straight through Meta's API. It is being buil
 
 Code:
 - `Controllers/SocialController.cs`, `SocialAssetsController.cs`, `SocialPostsController.cs`,
-  `SocialCalendarController.cs` and `SocialCampaignsController.cs`;
+  `SocialCalendarController.cs`, `SocialCampaignsController.cs` and `SocialAnalyticsController.cs`;
 - `Services/Social/` (the settings, the connection, the library, posts, the publisher, and `MetaGraphClient`, the
   only code that talks to Meta);
 - `Business/Social/SocialRules.cs`, `SocialMediaRules.cs`, `SocialPostRules.cs` and `SocialPostFlow.cs`;
@@ -14,7 +14,8 @@ Code:
 - `Jobs/SocialMediaWorker.cs`, `Jobs/SocialMediaCleanupJob.cs`, `Jobs/SocialPublishJob.cs` and
   `Jobs/SocialConnectionJob.cs`;
 - the tables `social_settings`, `social_accounts`, `social_uploads`, `social_assets`, `social_posts`,
-  `social_post_media`, `social_post_targets`, `social_renders` and `social_campaigns`;
+  `social_post_media`, `social_post_targets`, `social_renders`, `social_campaigns`, `social_post_metrics` and
+  `social_account_metrics`;
 - Proton's part: `Proton/Tools/SocialTools.cs`, `Proton/Actions/SocialActions.cs` and `Proton/Prompts/social.md`.
 
 The website's footer links (`website_social_links`, "social links") are a different thing: they belong to the Website
@@ -27,8 +28,9 @@ area ([website.md](website.md)).
 | `social:view` | See the Social media area, read-only |
 | `social:manage` | Add media to the library, write draft posts and send them for approval |
 | `social:publish` | Approve, schedule and publish posts, check the connection to Meta and change the settings |
+| `social_analytics:view` | See how the posts and accounts do ([Analytics](#analytics)) |
 
-All three are limited to the `social` domain. Nothing reaches a platform without `social:publish`.
+All four are limited to the `social` domain. Nothing reaches a platform without `social:publish`.
 
 ## The Social media domain
 
@@ -36,7 +38,8 @@ Social media is a domain of its own, a **service** like the website (`DomainCode
 it has no projects, clients or money.
 - **Its staff** are admins whose home domain is `social`. It has no employees: inviting one, or making one of its
   admins an employee, is refused with `403 invitation_not_allowed` or `422 not_for_this_domain`.
-  - Their defaults are `social:view` and `social:manage`: they draft, and someone else approves. They hold no project,
+  - Their defaults are `social:view`, `social:manage` and `social_analytics:view`: they draft and see how their posts
+    do, and someone else approves. They hold no project,
     client, team or Proton permission.
   - They see only social media (`visibleDomains: ["social"]`).
   - They are paid a fixed salary like any admin, and they aren't moved (moving is between Design and Execution only).
@@ -554,6 +557,43 @@ may do with it now, so no client works that out from the status.
 | `ConnectionCheckEnabled` | `true` | The daily look at the connection. The integration tests switch it off and run it by hand |
 | `InstagramPictures` | `10` | The most pictures in an Instagram post. Meta's pages say 10 in places and 20 in others (2 to 20) |
 
+## Analytics
+
+How the company's posts and accounts do, as Facebook and Instagram report it. Hourline reads the figures into its own
+tables once a day, so the Analytics page and Proton answer from Hourline and never wait on a platform. Everything here
+needs **`social_analytics:view`**, which social media's own staff and super admins hold by default.
+
+**Reading** (`SocialInsightsReader`, run by `SocialInsightsJob` once a day, the first twenty minutes after start-up):
+- **Each connected account**: its followers, and its reach of the last day where the platform gives it
+  (`social_account_metrics`).
+- **Each place of a post that went out in the last `Social:Analytics:ReadDays` (90)** and that the platform gave an id
+  for (`social_post_metrics`): reach, views, likes (Facebook's reactions), comments, shares and saves.
+- **One reading a day.** The figures are the platforms' running totals, so a day's row is where a post stood by then;
+  reading again the same day replaces that day's row. A figure the platform didn't give is null, never zero.
+- **A post the platform no longer answers for** (removed there, or a story past the day its figures last) is passed
+  over. **A platform that can't be reached** stops the run; what was read until then is kept.
+- **Meta renames and retires insight metrics between versions.** `MetaGraphClient` asks for a post's own counts (which
+  are stable) and its insights separately, and treats a refused insights call as "no such figure". Which insight names
+  the company's Graph version still answers is one of the things the first real reading settles.
+
+| Endpoint (under `/api/social/analytics`) | What |
+|---|---|
+| `GET ?from=&to=` | A span of company days, both included (the last 30 when left out, 366 at most): `accounts` (followers at the end, how they moved, the span's reach, a point for each day read), `totals` by platform (posts, reach, views, interactions), `posts` (each place that went out, with its latest figures) and `top` (the 5 people did most with). With `configured` and `lastReadAt` |
+| `GET /posts/{postId}` | One post's places that went out: where each stands now and each day's reading |
+| `POST /refresh` | Reads the figures now and answers `{ read, lastReadAt }`. Refused (`422 social_figures_just_read`) when they were read in the last five minutes: the platforms' own figures don't move faster, and their limits are shared with publishing |
+
+- **Interactions** are likes, comments, shares and saves added up (`SocialAnalyticsRules`). Hourline adds nothing else
+  to what the platforms report: no score, no rate of its own.
+- A post's figures are its **latest reading**, whenever that was; a span's totals add up the posts that went out in it.
+- **Proton** reads the same report with `get_social_analytics`, and opens the page (`social_analytics`).
+
+### Configuration (`Social:Analytics`)
+
+| Setting | Default | Notes |
+|---|---|---|
+| `Enabled` | `true` | The daily reading. The integration tests switch it off and read by hand |
+| `ReadDays` | `90` | How long after it went out a post's figures are still read (7 to 366) |
+
 ## Talking to Meta
 
 `MetaGraphClient` (`IMetaClient`):
@@ -644,6 +684,6 @@ marked "to settle" will be settings, not constants, and the first real posts set
 | 6. Proton | Campaigns, a project's pictures brought into the library, Proton's read tools and pages, looking at pictures, and its cards to draft a post, plan a campaign and send a draft for approval | **API built** |
 | 7. Video | Reels and video stories, rendered with ffmpeg | |
 | 8. Permission-request PDF | A letter asking a client's permission to share their project; never required | |
-| 9. Analytics | Each platform's figures brought into Hourline, with a page and a Proton tool | |
+| 9. Analytics | Each account's followers and each post's reach, views and interactions read from the platforms once a day, shown by span and by post, with a Proton tool | **API built** (ahead of video and the permission letter, which don't depend on it) |
 
 **Proton** reads the area and makes drafts ([Proton](#proton)); it never schedules or publishes.

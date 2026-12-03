@@ -324,6 +324,11 @@ public static class ApplicationServiceCollectionExtensions
         services.AddOptions<SocialPublishingOptions>().BindConfiguration(SocialPublishingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<ISocialPostRepository, SocialPostRepository>();
         services.AddScoped<ISocialCampaignRepository, SocialCampaignRepository>();
+        services.AddOptions<SocialAnalyticsOptions>().BindConfiguration(SocialAnalyticsOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddScoped<ISocialAnalyticsRepository, SocialAnalyticsRepository>();
+        services.AddScoped<ISocialInsightsReader, SocialInsightsReader>();
+        services.AddScoped<ISocialAnalyticsService, SocialAnalyticsService>();
+        services.AddHostedService<SocialInsightsJob>();
         services.AddScoped<ISocialCampaignService, SocialCampaignService>();
         services.AddScoped<ISocialProjectPicturesService, SocialProjectPicturesService>();
         services.AddSingleton<SocialPublishSignal>();

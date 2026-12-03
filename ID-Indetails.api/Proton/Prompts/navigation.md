@@ -29,7 +29,8 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   `website_project`), analytics, services, locations, contact, site settings and staff. Open its pages with
   `open_page`; a website project opens in its form. Only people who see the Website area can open it.
 - The Social media area is the company's posts on Facebook and Instagram: its calendar, posts, library, campaigns and
-  accounts (`open_page` `social_calendar`, `social_posts`, `social_library`, `social_campaigns`, `social_accounts`).
+  accounts, and its analytics for those who see them (`open_page` `social_calendar`, `social_posts`, `social_library`,
+  `social_campaigns`, `social_accounts`, `social_analytics`).
   Only people who see the Social media area can open it.
 
 ## Company holidays

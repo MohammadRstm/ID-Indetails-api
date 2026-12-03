@@ -110,3 +110,11 @@ public sealed record SetSocialPostCampaignRequest
 {
     public long? CampaignId { get; init; }
 }
+
+/// <summary>The figures of a span of company days, both included; the last thirty days when left out.</summary>
+public sealed record SocialAnalyticsQuery
+{
+    public DateOnly? From { get; init; }
+
+    public DateOnly? To { get; init; }
+}

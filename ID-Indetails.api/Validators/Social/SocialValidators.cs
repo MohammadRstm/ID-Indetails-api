@@ -195,3 +195,15 @@ public sealed class ImportProjectPicturesRequestValidator : AbstractValidator<Im
             .WithMessage($"Bring in at most {SocialCampaignRules.MaxProjectPictures} pictures at a time.");
     }
 }
+
+public sealed class SocialAnalyticsQueryValidator : AbstractValidator<SocialAnalyticsQuery>
+{
+    public SocialAnalyticsQueryValidator()
+    {
+        RuleFor(x => x.To)
+            .Must((query, to) => to >= query.From).WithMessage("The last day comes before the first.")
+            .Must((query, to) => to!.Value.DayNumber - query.From!.Value.DayNumber < SocialAnalyticsRules.MaxRangeDays)
+            .WithMessage($"The figures cover at most {SocialAnalyticsRules.MaxRangeDays} days at a time.")
+            .When(x => x.From is not null && x.To is not null);
+    }
+}

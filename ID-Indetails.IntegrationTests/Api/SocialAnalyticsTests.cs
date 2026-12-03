@@ -1,0 +1,201 @@
+using ID_Indetails.api.Business.Social;
+using ID_Indetails.api.Constants;
+using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Social;
+using ID_Indetails.api.Enums;
+using ID_Indetails.api.Services.Social.Abstraction;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+
+namespace ID_Indetails.IntegrationTests.Api;
+
+/// <summary>
+/// The figures the platforms report, read into Hourline and shown from its own tables
+/// (docs/social-media.md, "Analytics"). The accounts and the calendar of every test class are shared, so each test
+/// follows its own posts and the readings it made itself.
+/// </summary>
+public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
+{
+    private const string Posts = "/api/social/posts";
+    private const string Analytics = "/api/social/analytics";
+
+    private readonly SocialPublishingApiFactory _api;
+    private readonly AuthTestSteps _steps;
+    private readonly SocialTestSteps _social;
+
+    public SocialAnalyticsTests(SocialPublishingApiFactory api)
+    {
+        _api = api;
+        _steps = new AuthTestSteps(api);
+        _social = new SocialTestSteps(api, _steps);
+        ((MemoryCache)api.Services.GetRequiredService<IMemoryCache>()).Clear();
+        api.Meta.Reset();
+    }
+
+    private HttpClient Client => _steps.Client;
+
+    private async Task<T> OkAsync<T>(Task<HttpResponseMessage> call)
+    {
+        var response = await call;
+        response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
+        return await response.ReadAsync<T>();
+    }
+
+    private sealed record Setup(AuthResponse SuperAdmin, AuthResponse Staff, long Facebook, long Instagram);
+
+    private async Task<Setup> ReadyAsync()
+    {
+        var (superAdmin, staff) = await _social.PeopleAsync();
+        var connection = await OkAsync<SocialConnectionResponse>(Client.PostEmptyAsync("/api/social/connection/check", superAdmin.AccessToken));
+        return new Setup(
+            superAdmin, staff,
+            connection.Accounts.Single(a => a is { Platform: SocialPlatform.Facebook, Status: SocialAccountStatus.Ok }).Id,
+            connection.Accounts.Single(a => a is { Platform: SocialPlatform.Instagram, Status: SocialAccountStatus.Ok }).Id);
+    }
+
+    /// <summary>A post with one picture, out on Facebook and Instagram.</summary>
+    private async Task<SocialPostResponse> PublishedAsync(Setup s, string caption)
+    {
+        var pool = await _social.PictureAsync(s.Staff, "pool.jpg");
+        var draft = await OkAsync<SocialPostResponse>(Client.PostJsonAsync(Posts, new
+        {
+            caption,
+            pillar = "Projects",
+            media = new object[] { new { assetId = pool.Id } },
+            targets = new object[] { new { accountId = s.Facebook, placement = "feed" }, new { accountId = s.Instagram, placement = "feed" } },
+        }, s.Staff.AccessToken));
+        await OkAsync<SocialPostResponse>(Client.PostEmptyAsync($"{Posts}/{draft.Id}/publish", s.SuperAdmin.AccessToken));
+        await _social.PublishDueAsync();
+        var post = await OkAsync<SocialPostResponse>(Client.GetAsync($"{Posts}/{draft.Id}", s.Staff.AccessToken));
+        post.Status.ShouldBe(SocialPostStatus.Published);
+        return post;
+    }
+
+    private async Task<int> ReadFiguresAsync()
+    {
+        await using var scope = _api.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ISocialInsightsReader>().ReadAsync();
+    }
+
+    [Fact]
+    public async Task The_platforms_figures_are_read_once_a_day_and_shown_by_post_and_account()
+    {
+        var s = await ReadyAsync();
+        var post = await PublishedAsync(s, "A villa above the sea.");
+        var onFacebook = post.Targets.Single(t => t.Platform == SocialPlatform.Facebook);
+        var onInstagram = post.Targets.Single(t => t.Platform == SocialPlatform.Instagram);
+
+        // before the first reading a post is listed with no figures yet
+        var before = await OkAsync<SocialAnalyticsResponse>(Client.GetAsync(Analytics, s.Staff.AccessToken));
+        before.Configured.ShouldBeTrue();
+        before.Posts.Where(p => p.PostId == post.Id).ShouldAllBe(p => p.Figures == null);
+
+        _api.Meta.PostFigures = new MetaPostFigures(120, 300, 14, 3, 2, 5);
+        _api.Meta.PageFigures = new MetaAccountFigures(1500, 800, null);
+        _api.Meta.InstagramFigures = new MetaAccountFigures(2400, 1900, null);
+        (await ReadFiguresAsync()).ShouldBeGreaterThanOrEqualTo(4);
+
+        var report = await OkAsync<SocialAnalyticsResponse>(Client.GetAsync(Analytics, s.Staff.AccessToken));
+
+        report.LastReadAt.ShouldNotBeNull();
+        var mine = report.Posts.Where(p => p.PostId == post.Id).ToList();
+        mine.Select(p => p.Platform).ShouldBe([SocialPlatform.Facebook, SocialPlatform.Instagram], ignoreOrder: true);
+        mine.ShouldAllBe(p => p.Caption == "A villa above the sea." && p.Pillar == "Projects" && p.ThumbnailUrl != null && p.Permalink != null);
+        mine.ShouldAllBe(p => p.Figures == new SocialFiguresResponse(120, 300, 14, 3, 2, 5, 24));
+        // the totals add every post of the span up, and the accounts stand where the platforms say
+        report.Totals.Select(t => t.Platform).ShouldBe([SocialPlatform.Facebook, SocialPlatform.Instagram]);
+        report.Totals.ShouldAllBe(t => t.Posts >= 1 && t.Reach >= 120 && t.Interactions >= 24);
+        report.Accounts.Single(a => a.AccountId == s.Facebook).Followers.ShouldBe(1500);
+        var instagram = report.Accounts.Single(a => a.AccountId == s.Instagram);
+        (instagram.Followers, instagram.Reach).ShouldBe((2400, 1900));
+        instagram.Series.ShouldNotBeEmpty();
+
+        // a later reading the same day replaces the day's, so a figure is never counted twice
+        _api.Meta.FiguresOf[await ExternalIdAsync(onInstagram.Id)] = new MetaPostFigures(500, 900, 60, 9, 7, 11);
+        await ReadFiguresAsync();
+        var detail = await OkAsync<SocialPostAnalyticsResponse>(Client.GetAsync($"{Analytics}/posts/{post.Id}", s.Staff.AccessToken));
+        var instagramDetail = detail.Targets.Single(t => t.TargetId == onInstagram.Id);
+        instagramDetail.Latest.ShouldBe(new SocialFiguresResponse(500, 900, 60, 9, 7, 11, 87));
+        instagramDetail.History.ShouldHaveSingleItem();
+        detail.Targets.Single(t => t.TargetId == onFacebook.Id).Latest!.Interactions.ShouldBe(24);
+        // and the post people did most with comes first among the top ones that are ours
+        var top = (await OkAsync<SocialAnalyticsResponse>(Client.GetAsync(Analytics, s.Staff.AccessToken))).Top;
+        top.ShouldContain(p => p.TargetId == onInstagram.Id);
+        top.Select(p => p.Figures!.Interactions).ShouldBeInOrder(SortDirection.Descending);
+
+        // yesterday's reading stays, so the days can be told apart
+        await using (var db = _api.Database.CreateContext())
+        {
+            var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3);
+            await db.SocialPostMetrics.Where(m => m.TargetId == onInstagram.Id).ExecuteUpdateAsync(set => set.SetProperty(m => m.Day, yesterday));
+        }
+
+        await ReadFiguresAsync();
+        (await OkAsync<SocialPostAnalyticsResponse>(Client.GetAsync($"{Analytics}/posts/{post.Id}", s.Staff.AccessToken)))
+            .Targets.Single(t => t.TargetId == onInstagram.Id).History.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_post_the_platform_no_longer_answers_for_is_passed_over_and_an_unreachable_platform_stops_the_reading()
+    {
+        var s = await ReadyAsync();
+        var post = await PublishedAsync(s, "Removed on Instagram since.");
+        _api.Meta.Refuses.Add(nameof(IMetaClient.GetInstagramMediaFiguresAsync));
+
+        await ReadFiguresAsync();
+
+        var detail = await OkAsync<SocialPostAnalyticsResponse>(Client.GetAsync($"{Analytics}/posts/{post.Id}", s.Staff.AccessToken));
+        detail.Targets.Single(t => t.Platform == SocialPlatform.Facebook).Latest.ShouldNotBeNull();
+        detail.Targets.Single(t => t.Platform == SocialPlatform.Instagram).Latest.ShouldBeNull();
+
+        // nothing is read while the platform can't be reached, and nothing fails
+        _api.Meta.Refuses.Clear();
+        _api.Meta.Down = true;
+        (await ReadFiguresAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task The_figures_are_read_again_on_request_but_not_every_minute()
+    {
+        var s = await ReadyAsync();
+        await PublishedAsync(s, "Fresh figures, please.");
+
+        var refreshed = await OkAsync<SocialAnalyticsRefreshResponse>(Client.PostEmptyAsync($"{Analytics}/refresh", s.Staff.AccessToken));
+
+        refreshed.Read.ShouldBeGreaterThanOrEqualTo(4);
+        refreshed.LastReadAt.ShouldNotBeNull();
+        await (await Client.PostEmptyAsync($"{Analytics}/refresh", s.Staff.AccessToken)).ShouldFailWithAsync(422, ErrorCodes.SocialFiguresJustRead);
+    }
+
+    [Fact]
+    public async Task The_span_is_checked_and_the_figures_are_for_those_given_them()
+    {
+        var s = await ReadyAsync();
+        var (_, _, designAdmin) = await _steps.InviteAndAcceptAsync(s.SuperAdmin, RoleCodes.Admin, DomainCodes.Design);
+
+        await (await Client.GetAsync($"{Analytics}?from=2026-06-01&to=2026-05-01", s.Staff.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        await (await Client.GetAsync($"{Analytics}?from=2025-01-01&to=2026-06-01", s.Staff.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        var month = await OkAsync<SocialAnalyticsResponse>(Client.GetAsync($"{Analytics}?from=2020-01-01&to=2020-01-31", s.Staff.AccessToken));
+        (month.From, month.To, month.Posts.Count).ShouldBe((new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 31), 0));
+
+        await (await Client.GetAsync(Analytics)).ShouldFailWithAsync(401, ErrorCodes.Unauthenticated);
+        await (await Client.GetAsync(Analytics, designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        // seeing the area isn't seeing its figures
+        var grant = await Client.PutJsonAsync(
+            $"/api/users/{designAdmin.User.Id}/permissions",
+            new { changes = new[] { new { code = PermissionCodes.SocialView, action = "grant", reason = "Integration test" } } },
+            s.SuperAdmin.AccessToken);
+        grant.IsSuccessStatusCode.ShouldBeTrue(await grant.Content.ReadAsStringAsync());
+        await (await Client.GetAsync(Analytics, designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.PostEmptyAsync($"{Analytics}/refresh", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.GetAsync($"{Analytics}/posts/987654321", s.Staff.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+    }
+
+    private async Task<string> ExternalIdAsync(long targetId)
+    {
+        await using var db = _api.Database.CreateContext();
+        return (await db.SocialPostTargets.AsNoTracking().SingleAsync(t => t.Id == targetId)).ExternalId!;
+    }
+}

@@ -168,6 +168,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetSocialCampaignTool>();
         services.AddScoped<IProtonTool, GetSocialMaterialTool>();
         services.AddScoped<IProtonTool, LookAtSocialPicturesTool>();
+        services.AddScoped<IProtonTool, GetSocialAnalyticsTool>();
         services.AddScoped<ProtonBriefingService>();
 
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.

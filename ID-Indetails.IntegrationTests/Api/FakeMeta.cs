@@ -28,6 +28,15 @@ public sealed class FakeMeta : IMetaClient
 
     public MetaQuota Quota { get; set; } = new(0, 50);
 
+    /// <summary>What a published post's figures are, by the platform's own id of it; any other post gets <see cref="PostFigures"/>.</summary>
+    public Dictionary<string, MetaPostFigures> FiguresOf { get; } = [];
+
+    public MetaPostFigures PostFigures { get; set; } = new(120, 300, 14, 3, 2, 5);
+
+    public MetaAccountFigures PageFigures { get; set; } = new(1500, 800, null);
+
+    public MetaAccountFigures InstagramFigures { get; set; } = new(2400, 1900, null);
+
     /// <summary>What Instagram says of a container it hasn't published.</summary>
     public string ContainerStatus { get; set; } = "FINISHED";
 
@@ -66,6 +75,10 @@ public sealed class FakeMeta : IMetaClient
         Page = new("111", "ID InDetails", true, new MetaInstagramAccount("222", "idindetails"));
         Quota = new(0, 50);
         ContainerStatus = "FINISHED";
+        FiguresOf.Clear();
+        PostFigures = new(120, 300, 14, 3, 2, 5);
+        PageFigures = new(1500, 800, null);
+        InstagramFigures = new(2400, 1900, null);
         Down = false;
         RefusesApp = false;
         RefusesPage = false;
@@ -145,6 +158,18 @@ public sealed class FakeMeta : IMetaClient
 
     public Task<string?> GetInstagramMediaLinkAsync(string mediaId, CancellationToken cancellationToken = default)
         => Do<string?>(nameof(GetInstagramMediaLinkAsync), () => $"https://instagram.test/p/{mediaId}");
+
+    public Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, CancellationToken cancellationToken = default)
+        => Do(nameof(GetPagePostFiguresAsync), () => FiguresOf.GetValueOrDefault(postId, PostFigures));
+
+    public Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, bool story, CancellationToken cancellationToken = default)
+        => Do(nameof(GetInstagramMediaFiguresAsync), () => FiguresOf.GetValueOrDefault(mediaId, PostFigures));
+
+    public Task<MetaAccountFigures> GetPageFiguresAsync(string pageToken, CancellationToken cancellationToken = default)
+        => Do(nameof(GetPageFiguresAsync), () => PageFigures);
+
+    public Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default)
+        => Do(nameof(GetInstagramAccountFiguresAsync), () => InstagramFigures);
 
     private string NewId() => (++_lastId + 9000).ToString();
 
