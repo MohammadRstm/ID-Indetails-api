@@ -15,13 +15,28 @@ public interface ISocialPostService
 
     Task<SocialPostResponse> CreateAsync(SocialPostRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Changes a draft, or a post that failed everywhere (which becomes a draft again).</summary>
+    /// <summary>
+    /// Changes a post nothing of which is out. One that failed everywhere becomes a draft again; a scheduled one
+    /// changed by someone who doesn't publish goes back to await approval.
+    /// </summary>
     Task<SocialPostResponse> UpdateAsync(long id, SocialPostRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Removes a post that reached no platform.</summary>
     Task DeleteAsync(long id, CancellationToken cancellationToken = default);
 
-    /// <summary>Sends a draft out now, once it passes the checks: the publishing job picks it up at once.</summary>
+    /// <summary>Sends a post for approval, with the time asked for, if any.</summary>
+    Task<SocialPostResponse> SubmitAsync(long id, SubmitSocialPostRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Approves a post to go out at a time, or gives a scheduled one another time.</summary>
+    Task<SocialPostResponse> ScheduleAsync(long id, ScheduleSocialPostRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sends a post that waits for approval back to drafts, with a note for whoever wrote it.</summary>
+    Task<SocialPostResponse> ReturnAsync(long id, ReturnSocialPostRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Moves a post that waits for approval, or is scheduled, back to drafts.</summary>
+    Task<SocialPostResponse> WithdrawAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>Sends a post out now, once it passes the checks: the publishing job picks it up at once.</summary>
     Task<SocialPostResponse> PublishNowAsync(long id, CancellationToken cancellationToken = default);
 
     /// <summary>Sends again the places that failed.</summary>
@@ -29,6 +44,22 @@ public interface ISocialPostService
 
     /// <summary>Records what became of a place nobody could tell had gone out.</summary>
     Task<SocialPostResponse> ResolveTargetAsync(long id, long targetId, ResolveSocialTargetRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>The Social media calendar (docs/social-media.md, "The calendar").</summary>
+public interface ISocialCalendarService
+{
+    Task<SocialCalendarResponse> GetAsync(SocialCalendarQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>The Instagram profile as it will look: what is still to come, then what is out.</summary>
+    Task<SocialGridResponse> GridAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>The daily look at the connection to Meta. Run by <c>SocialConnectionJob</c>.</summary>
+public interface ISocialConnectionWatch
+{
+    /// <summary>Checks the connection and tells whoever publishes when something needs attention. Returns how many things do.</summary>
+    Task<int> CheckAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>Sends due posts to their platforms. Run by <c>SocialPublishJob</c>.</summary>

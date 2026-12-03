@@ -8234,7 +8234,7 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.ToTable("user_notification_mutes", null, t =>
                         {
-                            t.HasCheckConstraint("ck_user_notification_mutes_category", "`category` IN ('work', 'requirements', 'projects', 'meetings', 'sites', 'money', 'people', 'messages')");
+                            t.HasCheckConstraint("ck_user_notification_mutes_category", "`category` IN ('work', 'requirements', 'projects', 'meetings', 'sites', 'money', 'people', 'messages', 'social')");
                         });
                 });
 

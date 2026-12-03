@@ -58,11 +58,71 @@ public sealed class SocialPostRepository(IdIndetailsDbContext db) : ISocialPostR
 
     public void Remove(SocialRender render) => db.SocialRenders.Remove(render);
 
-    public async Task<IReadOnlyList<SocialPost>> DueAsync(DateTime now, CancellationToken cancellationToken = default)
-        => await db.SocialPosts.Include(p => p.Targets)
+    public Task LockAsync(long id, CancellationToken cancellationToken = default)
+        => db.Database.ExecuteSqlAsync($"SELECT `id` FROM `social_posts` WHERE `id` = {id} FOR UPDATE", cancellationToken);
+
+    public async Task<IReadOnlyList<SocialDuePost>> DueAsync(DateTime now, CancellationToken cancellationToken = default)
+        => await db.SocialPosts.AsNoTracking()
             .Where(p => p.DeletedAt == null && p.Status == SocialPostStatus.Scheduled && p.ScheduledAt <= now)
             .OrderBy(p => p.ScheduledAt)
+            .Select(p => new SocialDuePost(p.Id, p.ScheduledAt!.Value))
             .ToListAsync(cancellationToken);
+
+    public async Task<bool> StartAsync(long id, SocialPostStatus status, DateTime now, CancellationToken cancellationToken = default)
+    {
+        var due = db.SocialPosts.Where(p => p.Id == id && p.DeletedAt == null && p.Status == SocialPostStatus.Scheduled && p.ScheduledAt <= now);
+        var started = status == SocialPostStatus.Publishing
+            ? await due.ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, status), cancellationToken)
+            : await due.ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, status).SetProperty(p => p.PublishedAt, now), cancellationToken);
+        return started == 1;
+    }
+
+    public Task MissTargetsAsync(long postId, string note, CancellationToken cancellationToken = default)
+        => db.SocialPostTargets
+            .Where(t => t.PostId == postId && t.Status == SocialTargetStatus.Pending)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(t => t.Status, SocialTargetStatus.Missed).SetProperty(t => t.ErrorMessage, note),
+                cancellationToken);
+
+    public async Task<IReadOnlyList<SocialPost>> CalendarAsync(DateTime fromUtc, DateTime toUtc, int take, CancellationToken cancellationToken = default)
+        => await Listed(db.SocialPosts.AsNoTracking()
+                .Where(p => p.DeletedAt == null
+                    && (((p.Status == SocialPostStatus.Published || p.Status == SocialPostStatus.PartlyPublished || p.Status == SocialPostStatus.Failed)
+                            && (p.PublishedAt ?? p.ScheduledAt) >= fromUtc && (p.PublishedAt ?? p.ScheduledAt) < toUtc)
+                        || ((p.Status == SocialPostStatus.Draft || p.Status == SocialPostStatus.AwaitingApproval
+                                || p.Status == SocialPostStatus.Scheduled || p.Status == SocialPostStatus.Publishing)
+                            && p.ScheduledAt >= fromUtc && p.ScheduledAt < toUtc))))
+            .OrderBy(p => p.ScheduledAt).ThenBy(p => p.Id)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<SocialPost>> GridUpcomingAsync(int take, CancellationToken cancellationToken = default)
+        => await Listed(OnInstagramFeed()
+                .Where(p => p.ScheduledAt != null
+                    && (p.Status == SocialPostStatus.AwaitingApproval || p.Status == SocialPostStatus.Scheduled || p.Status == SocialPostStatus.Publishing)))
+            .OrderByDescending(p => p.ScheduledAt).ThenByDescending(p => p.Id)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<SocialPost>> GridPublishedAsync(int take, CancellationToken cancellationToken = default)
+        => await Listed(OnInstagramFeed()
+                .Where(p => p.Targets.Any(t => t.Placement == SocialPlacement.Feed && t.Status == SocialTargetStatus.Published
+                    && t.Account.Platform == SocialPlatform.Instagram)))
+            .OrderByDescending(p => p.PublishedAt).ThenByDescending(p => p.Id)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+    private IQueryable<SocialPost> OnInstagramFeed()
+        => db.SocialPosts.AsNoTracking()
+            .Where(p => p.DeletedAt == null && p.Media.Any()
+                && p.Targets.Any(t => t.Placement == SocialPlacement.Feed && t.Account.Platform == SocialPlatform.Instagram));
+
+    /// <summary>What a list or a calendar shows of a post: its pictures' library items and its targets' accounts.</summary>
+    private static IQueryable<SocialPost> Listed(IQueryable<SocialPost> posts)
+        => posts
+            .Include(p => p.Media.OrderBy(m => m.Position)).ThenInclude(m => m.Asset)
+            .Include(p => p.Targets.OrderBy(t => t.Id)).ThenInclude(t => t.Account)
+            .AsSplitQuery();
 
     public async Task<long?> NextTargetAsync(DateTime now, CancellationToken cancellationToken = default)
         => await (from target in db.SocialPostTargets.AsNoTracking()

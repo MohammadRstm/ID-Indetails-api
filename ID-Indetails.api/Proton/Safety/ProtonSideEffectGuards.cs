@@ -205,6 +205,12 @@ public static class ProtonSideEffectGuards
             inner.PortalAccessChanged(accountIds);
         }
 
+        public void SocialChanged(IEnumerable<long> userIds)
+        {
+            ProtonReadOnly.ThrowIfActive("signalling a live update");
+            inner.SocialChanged(userIds);
+        }
+
         public Task FlushAsync(CancellationToken cancellationToken = default)
         {
             ProtonReadOnly.ThrowIfActive("signalling a live update");

@@ -42,9 +42,15 @@ public sealed record SocialPostTargetResponse(
 /// <summary>A post in full.</summary>
 /// <param name="Problems">What stands in the way of it going out, in words to show. Empty when it can.</param>
 /// <param name="Warnings">What is worth a look but stops nothing.</param>
+/// <param name="ScheduledAt">When it goes out; on a draft or a post awaiting approval, the time asked for.</param>
 /// <param name="CanEdit">Whether the caller may change it now.</param>
 /// <param name="CanPublish">Whether the caller may send it out now.</param>
 /// <param name="CanRetry">Whether the caller may send its failed places again.</param>
+/// <param name="CanDelete">Whether the caller may remove it.</param>
+/// <param name="CanSubmit">Whether the caller may send it for approval.</param>
+/// <param name="CanSchedule">Whether the caller may set (or change) the time it goes out.</param>
+/// <param name="CanReturn">Whether the caller may send it back to whoever wrote it.</param>
+/// <param name="CanWithdraw">Whether the caller may move it back to drafts.</param>
 public sealed record SocialPostResponse(
     long Id,
     SocialPostStatus Status,
@@ -59,10 +65,19 @@ public sealed record SocialPostResponse(
     bool CanEdit,
     bool CanPublish,
     bool CanRetry,
+    bool CanDelete,
+    bool CanSubmit,
+    bool CanSchedule,
+    bool CanReturn,
+    bool CanWithdraw,
     bool ByProton,
     PersonRefResponse? CreatedBy,
     DateTime CreatedAt,
     DateTime UpdatedAt,
+    PersonRefResponse? SubmittedBy,
+    DateTime? SubmittedAt,
+    PersonRefResponse? ApprovedBy,
+    DateTime? ApprovedAt,
     DateTime LinksExpireAt);
 
 public sealed record SocialPostTargetSummaryResponse(SocialPlatform Platform, SocialPlacement Placement, SocialTargetStatus Status);

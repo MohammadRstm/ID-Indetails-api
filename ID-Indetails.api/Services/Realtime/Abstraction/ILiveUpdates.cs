@@ -30,6 +30,9 @@ public interface ILiveUpdates
     /// <summary>These clients lost access to a project (or every project): their open pages load again.</summary>
     void PortalAccessChanged(IEnumerable<long> accountIds);
 
+    /// <summary>Something in the Social media area changed (a post, where it stands), for these people.</summary>
+    void SocialChanged(IEnumerable<long> userIds);
+
     Task FlushAsync(CancellationToken cancellationToken = default);
 
     void Discard();
@@ -60,4 +63,7 @@ public static class LiveSignals
 
     /// <summary>A client's access ended somewhere: what their pages show may no longer be theirs to see.</summary>
     public const string Access = "access";
+
+    /// <summary>The Social media area's posts changed: its open pages load them again. No payload.</summary>
+    public const string Social = "social";
 }

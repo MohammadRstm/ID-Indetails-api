@@ -109,12 +109,24 @@ public static class PushCategories
         [NotificationKinds.PortalClientComment] = NotificationCategory.Messages,
         [NotificationKinds.PortalMention] = NotificationCategory.Messages,
         [NotificationKinds.ProjectFileComment] = NotificationCategory.Messages,
+
+        [NotificationKinds.SocialPostSubmitted] = NotificationCategory.Social,
+        [NotificationKinds.SocialPostApproved] = NotificationCategory.Social,
+        [NotificationKinds.SocialPostReturned] = NotificationCategory.Social,
+        [NotificationKinds.SocialPostPublished] = NotificationCategory.Social,
+        [NotificationKinds.SocialPostFailed] = NotificationCategory.Social,
+        [NotificationKinds.SocialPostMissed] = NotificationCategory.Social,
+        [NotificationKinds.SocialConnectionProblem] = NotificationCategory.Social,
     };
 
     /// <summary>Null for the log-your-hours reminder, and for a kind this API doesn't know.</summary>
     public static NotificationCategory? Of(string kind) => ByKind.TryGetValue(kind, out var category) ? category : null;
 
-    /// <summary>The Android channel outside quiet hours: the category's, or <see cref="RemindersChannel"/>.</summary>
+    /// <summary>
+    /// The Android channel outside quiet hours: the category's, or <see cref="RemindersChannel"/>. Social media has no
+    /// channel of its own in the phone app yet, and a push on a channel a phone doesn't have is never shown, so its
+    /// pushes go on the reminders channel until the app adds one.
+    /// </summary>
     public static string ChannelOf(string kind) => Of(kind) switch
     {
         NotificationCategory.Work => "work",

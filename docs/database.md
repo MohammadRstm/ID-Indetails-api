@@ -257,6 +257,8 @@ The `SocialPosts` migration (3 Dec 2026) creates four tables for social media po
 - `social_renders`: `post_media_id` (cascades), `shape` (`feed`, `vertical`; checked), `storage_key` (unique), `width`, `height`, `size_bytes`, `design_state` (kept for the image editor) and `created_at`. One per picture and shape (unique).
 - `Down` drops all four. The model now has 122 tables.
 
+The `SocialNotifications` migration (3 Dec 2026) lets a person mute the new `social` group of pushes ([social-media.md](social-media.md#notifications)): the check `ck_user_notification_mutes_category` takes `social`. No table or row changes. `Down` deletes the `social` mutes, which the narrower check would refuse, then restores it.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

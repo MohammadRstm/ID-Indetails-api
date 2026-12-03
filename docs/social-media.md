@@ -5,12 +5,14 @@ Facebook and Instagram come first, straight through Meta's API. It is being buil
 ([What is built, and what comes next](#what-is-built-and-what-comes-next)); this page covers what the API does today.
 
 Code:
-- `Controllers/SocialController.cs`, `SocialAssetsController.cs` and `SocialPostsController.cs`;
+- `Controllers/SocialController.cs`, `SocialAssetsController.cs`, `SocialPostsController.cs` and
+  `SocialCalendarController.cs`;
 - `Services/Social/` (the settings, the connection, the library, posts, the publisher, and `MetaGraphClient`, the
   only code that talks to Meta);
-- `Business/Social/SocialRules.cs`, `SocialMediaRules.cs` and `SocialPostRules.cs`;
+- `Business/Social/SocialRules.cs`, `SocialMediaRules.cs`, `SocialPostRules.cs` and `SocialPostFlow.cs`;
 - `Repositories/Social/`;
-- `Jobs/SocialMediaWorker.cs`, `Jobs/SocialMediaCleanupJob.cs` and `Jobs/SocialPublishJob.cs`;
+- `Jobs/SocialMediaWorker.cs`, `Jobs/SocialMediaCleanupJob.cs`, `Jobs/SocialPublishJob.cs` and
+  `Jobs/SocialConnectionJob.cs`;
 - the tables `social_settings`, `social_accounts`, `social_uploads`, `social_assets`, `social_posts`,
   `social_post_media`, `social_post_targets` and `social_renders`.
 
@@ -92,6 +94,11 @@ What it finds (`SocialRules.Check`, pure):
 `GET /api/social/connection` never asks Meta. It returns the stored accounts, with the last check's `problems`,
 `tokenExpiresAt` and `instagramQuota`. Those three are the same for everyone who may see them, so they are kept in
 memory from one check to the next and are empty after the API restarts, until the next check.
+
+**The daily look.** `SocialConnectionJob` runs the same check once a day (the first ten minutes after start-up), so
+a token that ended or lost a permission is found before a scheduled post fails on it. While it finds a problem or an
+account that needs attention, holders of `social:publish` get `social_connection_problem`, once a day. A Meta that
+can't be reached teaches nothing and tells nobody.
 
 ## Endpoints
 
@@ -217,17 +224,17 @@ A post is what goes out: a text, pictures from the library in order, and one **t
 
 | Status | Meaning |
 |---|---|
-| `draft` | Being written. It can be changed, removed or sent |
-| `awaiting_approval` | Kept for the approval steps of the next phase; nothing sets it yet |
+| `draft` | Being written. It can be changed, removed, sent for approval or sent out |
+| `awaiting_approval` | Its writer sent it to whoever publishes, with the time they would like, if any |
 | `scheduled` | It has a time and waits for the publishing job. "Publish now" gives it the present moment |
 | `publishing` | Its targets are going out |
 | `published` | Every target is out |
 | `partly_published` | Some targets are out and others failed, or one can't be told |
 | `failed` | No target went out. It can be changed (which makes it a draft again), removed or sent again |
 
-A post is **locked** once it is scheduled: it can't be changed or removed (`422 social_post_locked`). One that is out
-stays for good, with its text, links and thumbnails. Instagram's API can't delete a post, so removing one that is out is
-done on the platform.
+A post is **locked** once it starts going out: it can't be changed or removed (`422 social_post_locked`). One that is
+out stays for good, with its text, links and thumbnails. Instagram's API can't delete a post, so removing one that is
+out is done on the platform. Until then it follows the steps of [Approval and scheduling](#approval-and-scheduling).
 
 **The checks** (`SocialPostRules.Check`, pure) come back with every post as `problems` (it can't go out) and `warnings`
 (worth a look, stops nothing), in words to show. Sending a post with a problem is refused
@@ -254,6 +261,78 @@ picture out of a post, or removing the post, deletes what was made ready for it.
 
 **The library and posts.** A picture in a post that hasn't finished going out can't be removed from the library
 (`422 social_asset_in_use`), and the clean-up leaves it alone ([Clean-up](#clean-up)).
+
+## Approval and scheduling
+
+Writing a post and sending it out are two permissions, so a post passes from whoever drafts to whoever publishes
+(`SocialPostFlow`, pure; `SocialPostService`).
+
+| Step | Who | From | What happens |
+|---|---|---|---|
+| **Send for approval** (`…/submit`) | `social:manage` | `draft`, `failed`, or already waiting or scheduled (to ask for another time) | `awaiting_approval`. It may carry the time its writer would like (`scheduledAt`). Whoever publishes is told |
+| **Set a time** (`…/schedule`) | `social:publish` | any status before going out | `scheduled` at `scheduledAt`. The same call gives a scheduled post another time |
+| **Publish now** (`…/publish`) | `social:publish` | any status before going out | `scheduled` for this moment; the publishing job takes it at once |
+| **Send back** (`…/return`) | `social:publish` | `awaiting_approval` | `draft`, with a note (up to 500 characters) that reaches its writer in their notification |
+| **Back to drafts** (`…/withdraw`) | `social:manage` | `awaiting_approval`, `scheduled` | `draft`. The time it had stays, as the time asked for |
+
+- **Approving is setting a time or publishing now.** There is no separate "approve": whoever does either stands behind
+  the post (`approvedBy`), and if it was waiting, its writer is told.
+- **Only a draft may fail the checks.** Sending for approval, setting a time and publishing are refused with the
+  problems named (`422 social_post_not_ready`). So is any change to a post that is waiting or scheduled that would stop
+  it going out: nothing of that change is kept, and the post is moved back to drafts to keep working on it.
+- **Changing a scheduled post.** Whoever publishes changes it and it stays scheduled. Anyone else who changes it takes
+  it back to `awaiting_approval`, with its time kept as the time asked for, and whoever publishes is told it changed.
+- **A time** must lie at least a minute ahead and within 366 days (`400 validation_failed`, `scheduledAt`). Times are
+  instants in UTC; the calendar says which company day and time each falls on.
+- **Removing.** A draft, a failed post or one awaiting approval can be removed. A scheduled one is moved back to drafts
+  first.
+- **One change at a time.** Every step runs in a transaction that locks the post's row first, and the publishing job
+  takes a post out of `scheduled` with one conditional update. So a post is never started while someone is changing or
+  taking it back, and two people never change it at once: whoever comes second is refused (`422 social_post_locked`).
+- **A post found too late.** If the API was down over a post's time and finds it more than
+  `Social:Publishing:LateAfterMinutes` (60) late, it isn't sent: nobody expects this morning's post tonight. Its targets
+  become `missed`, the post `failed`, and its people are told. It can be sent with "retry" or given a new time.
+
+## The calendar
+
+`GET /api/social/calendar?from=&to=` (any of the three permissions) answers every post that goes or went out between
+two company days, both included, 62 days at most:
+- **Where a post sits:** when it went out (`publishedAt`) once it has, otherwise the time it is set or asked for. A
+  draft with no time asked for isn't on the calendar; it is on Posts.
+- **Each item** is `{ id, status, at, day, time, caption, pillar, pictures, thumbnailUrl, targets, byProton, canMove }`.
+  `day` and `time` (`HH:mm`) are the company's, so no client works a time zone out. `canMove` says whether the caller
+  may give it another time: someone who publishes sets it (`…/schedule`), anyone else who drafts asks for it
+  (`…/submit`).
+- **`holidays`** are the company holidays in the span (`{ day, name }`), so a post isn't planned onto one unnoticed.
+- With `canManage`, `canPublish` and `linksExpireAt`.
+
+`GET /api/social/calendar/grid` answers the Instagram profile as it will look: `upcoming` (posts with pictures still to
+go to the Instagram feed at a set time, the last to go out first) then `published` (newest first), 18 of each, each
+`{ id, status, at, caption, thumbnailUrl }`, with the account's name.
+
+## Notifications
+
+Sent by `SocialNotifier` under the `social` domain, so only people who can see the area receive them. The subject is
+the post (`social_post`). A payload may quote the first 80 characters of the post's own text, which is on its way to
+being public; a push never does.
+
+| Kind | To | Payload |
+|---|---|---|
+| `social_post_submitted` | Holders of `social:publish`, when a post is sent for approval, or a scheduled one is changed by someone who doesn't publish | `caption`, `where`, `changed`, `scheduledAt`, `day`, `time` |
+| `social_post_approved` | Whoever wrote and submitted it, when a post that waited is given its time or sent | `caption`, `scheduledAt`, `day`, `time` (all three null when it was sent now) |
+| `social_post_returned` | Whoever wrote and submitted it | `caption`, `note` |
+| `social_post_published` | Whoever wrote, submitted and approved it, when its last place is out. Whoever sent it out "now" isn't told it worked | `caption`, `where`, `platforms` |
+| `social_post_failed` | The same three, always | `caption`, `where` (the places not out), `partly`, `unsure` |
+| `social_post_missed` | The same three | `caption`, `scheduledAt`, `day`, `time` |
+| `social_connection_problem` | Holders of `social:publish`, once a day while the daily look finds something | `problems` (how many) |
+
+- **Pushes** are their own category, `social`, which a person can mute ([notifications.md](notifications.md#categories-mutes-and-quiet-hours)).
+  The phone app has no `social` Android channel yet, and a push on a channel a phone doesn't have is never shown, so
+  these go on the `reminders` channel until the app adds one.
+- **Reading again:** `social_post_submitted` and `social_connection_problem` are shown only while the reader still holds
+  `social:publish`.
+- **Live:** every change to a post sends the `social` signal ([messaging.md](messaging.md#live-updates)) to everyone
+  holding one of the three permissions, so open pages load their posts again instead of asking every few seconds.
 
 ## Publishing
 
@@ -305,14 +384,16 @@ does nothing while Meta isn't set up or the content store can't be reached.
 | No answer to the last step | As in 3 above: Instagram is asked, Facebook becomes `unknown` |
 | The API restarted mid-way | A target left `publishing` for `Social:Publishing:StaleAfterMinutes` (10) is picked up: carried on from what was saved, or settled as in 3 when its last step had been sent |
 | A picture's files are gone, or a fault of ours | The target is `failed` with a note; it is never left to fail the same way for ever |
+| The API was down over a scheduled post's time | Found more than `Social:Publishing:LateAfterMinutes` (60) late, it isn't sent: its targets are `missed` |
 
 Each target fails or succeeds on its own: one platform refusing never stops the other. `POST …/{id}/retry` sends the
-`failed` targets again and leaves the ones that are out alone.
+`failed` and `missed` targets again and leaves the ones that are out alone. When a post's last target finishes, its
+people are told how it went ([Notifications](#notifications)).
 
 ### Post endpoints
 
 All under `/api/social/posts`. Reading needs any of the three permissions, writing a post `social:manage`, and sending
-one `social:publish`.
+one `social:publish`. The calendar's two endpoints are under [The calendar](#the-calendar).
 
 | Endpoint | Permission | What |
 |---|---|---|
@@ -320,19 +401,25 @@ one `social:publish`.
 | `GET /options` | any | What the composer offers: `configured`, the `accounts` with their `placements`, the platforms' `limits` and the `pillars` in use |
 | `GET /{id}` | any | The post in full |
 | `POST` | `social:manage` | `{ caption, pillar, media: [{ assetId, altText }], targets: [{ accountId, placement, caption }] }`. Answers `201` with the post |
-| `PUT /{id}` | `social:manage` | The same body, whole each time. Pictures and targets that stay keep what they had |
-| `DELETE /{id}` | `social:manage` | Removes a draft or a failed post |
+| `PUT /{id}` | `social:manage` | The same body, whole each time. Pictures and targets that stay keep what they had. A scheduled post changed by someone who doesn't publish goes back to await approval |
+| `DELETE /{id}` | `social:manage` | Removes a draft, a failed post or one awaiting approval |
+| `POST /{id}/submit` | `social:manage` | `{ scheduledAt }` (optional: the time asked for). Sends it for approval |
+| `POST /{id}/withdraw` | `social:manage` | Moves a waiting or scheduled post back to drafts |
+| `POST /{id}/schedule` | `social:publish` | `{ scheduledAt }`. Sets its time, or gives a scheduled post another |
+| `POST /{id}/return` | `social:publish` | `{ note }` (optional). Sends a waiting post back to its writer |
 | `POST /{id}/publish` | `social:publish` | Sends it now, once it passes the checks. `503 social_not_configured` until Meta is set up |
 | `POST /{id}/retry` | `social:publish` | Sends its failed targets again |
 | `POST /{id}/targets/{targetId}/resolve` | `social:publish` | `{ published }`: says what became of an `unknown` target |
 
 A post is `{ id, status, caption, pillar, scheduledAt, publishedAt, media, targets, problems, warnings, canEdit,
-canPublish, canRetry, byProton, createdBy, createdAt, updatedAt, linksExpireAt }`.
+canPublish, canRetry, canDelete, canSubmit, canSchedule, canReturn, canWithdraw, byProton, createdBy, createdAt,
+updatedAt, submittedBy, submittedAt, approvedBy, approvedAt, linksExpireAt }`. The `can…` fields say what the caller
+may do with it now, so no client works that out from the status.
 - A picture is `{ id, assetId, name, width, height, altText, available, thumbnailUrl, workingUrl, feed, vertical }`;
   `available` is false once its files have left storage.
 - A target is `{ id, accountId, platform, accountName, placement, caption, status, permalink, errorMessage,
-  publishedAt }`, with a status of `pending`, `publishing`, `published`, `failed`, `unknown` or `missed` (kept for
-  scheduled posts that come too late, in the next phase).
+  publishedAt }`, with a status of `pending`, `publishing`, `published`, `failed`, `unknown` or `missed` (a scheduled
+  post found too late to send).
 
 ### Configuration (`Social:Publishing`)
 
@@ -343,6 +430,8 @@ canPublish, canRetry, byProton, createdBy, createdAt, updatedAt, linksExpireAt }
 | `MediaLinkMinutes` | `60` | How long a platform has to download a picture (5 to 1440) |
 | `MaxAttempts` | `3` | Tries when the platform can't be reached (1 to 10) |
 | `StaleAfterMinutes` | `10` | When a target left `publishing` counts as cut off (2 to 240) |
+| `LateAfterMinutes` | `60` | How long after its time a scheduled post is still sent; found later, it is missed (5 to 1440) |
+| `ConnectionCheckEnabled` | `true` | The daily look at the connection. The integration tests switch it off and run it by hand |
 | `InstagramPictures` | `10` | The most pictures in an Instagram post. Meta's pages say 10 in places and 20 in others (2 to 20) |
 
 ## Talking to Meta
@@ -430,8 +519,8 @@ marked "to settle" will be settings, not constants, and the first real posts set
 | 1. Foundations | The domain, its permissions, the settings and the connection to Meta | **Built** |
 | 2. Library | Pictures in the content store (originals, working copies, thumbnails), website pictures brought in, and the hourly clean-up | **Built** |
 | 3. Posts and publishing pictures | Posts, a target per place, the checks, pictures made ready, and Publish now to Facebook and Instagram (a post of one or several pictures, a story, text alone) | **Built** |
-| 4. Scheduling, approval and the Calendar | Posts set for a later time, the approval steps, notifications, late posts | Next |
-| 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | |
+| 4. Scheduling, approval and the Calendar | Posts set for a later time, sent for approval, sent back or taken back; the calendar and the Instagram grid; notifications, the live signal, late posts and the daily look at the connection | **Built** |
+| 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | Next |
 | 6. Proton | Its read tools, describing media, planning a project's posts, its cards | |
 | 7. Video | Reels and video stories, rendered with ffmpeg | |
 | 8. Permission-request PDF | A letter asking a client's permission to share their project; never required | |

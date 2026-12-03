@@ -36,6 +36,8 @@ public static class NotificationAccess
         [NotificationKinds.SalaryAdvanceRequested] = PermissionCodes.SalaryAdvanceManage,
         [NotificationKinds.SalaryAdvanceWithdrawn] = PermissionCodes.SalaryAdvanceManage,
         [NotificationKinds.SalaryAdvanceUnsettled] = PermissionCodes.SalaryAdvanceManage,
+        [NotificationKinds.SocialPostSubmitted] = PermissionCodes.SocialPublish,
+        [NotificationKinds.SocialConnectionProblem] = PermissionCodes.SocialPublish,
     };
 
     /// <summary>The kinds <paramref name="reader"/> may no longer read.</summary>

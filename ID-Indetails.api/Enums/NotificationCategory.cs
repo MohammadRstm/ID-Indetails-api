@@ -11,4 +11,5 @@ public enum NotificationCategory
     Money,
     People,
     Messages,
+    Social,
 }
