@@ -98,6 +98,11 @@ public static class PermissionCatalog
         new(P.WebsiteManage, "Edit the company website: projects, services, locations, contact details and favicon", DomainCodes.Website),
         new(P.WebsiteAnalyticsView, "See the company website's visitor statistics from Google Analytics", DomainCodes.Website),
 
+        // social media's own: its staff view and draft, and anyone given one reaches the Social media area
+        new(P.SocialView, "View the company's social media posts, library and calendar", DomainCodes.Social),
+        new(P.SocialManage, "Add media to the social media library, write draft posts and send them for approval", DomainCodes.Social),
+        new(P.SocialPublish, "Approve, schedule and publish social media posts, and change the social media settings", DomainCodes.Social),
+
         // Admins and super admins only: employees don't get Proton yet.
         new(P.ProtonUse, "Ask Proton, the company assistant, which proposes changes only for the person to confirm"),
         new(P.ProtonBudgetManage, "See Proton's costs and usage, and top up its monthly budget"),
@@ -132,6 +137,12 @@ public static class PermissionCatalog
     private static readonly string[] ClientPublishing = [P.ClientPortalManage];
 
     /// <summary>
+    /// What goes out on the company's social media is the super admins' to approve, or whoever they grant it to. Social
+    /// media's own staff write the drafts.
+    /// </summary>
+    private static readonly string[] SocialPublishing = [P.SocialPublish];
+
+    /// <summary>
     /// Logging one's own hours, and asking for time off from them: employees only. Admins and super admins are paid a
     /// fixed salary and log no hours.
     /// </summary>
@@ -157,10 +168,11 @@ public static class PermissionCatalog
         {
             // Everything, in both domains and at company level, except logging their own hours.
             [RoleCodes.SuperAdmin] = Definitions.Select(d => d.Code).Except(OwnWork).ToList(),
-            // Their own domain's work, without its money, hiring or client publishing; nothing at company level, and no
-            // hours of their own. The website's admins hold only the website's permissions (EffectivePermissions.RoleDefaults).
+            // Their own domain's work, without its money, hiring or publishing (to clients, or on social media); nothing at
+            // company level, and no hours of their own. A service's admins hold only that service's permissions
+            // (EffectivePermissions.RoleDefaults).
             [RoleCodes.Admin] = Definitions.Select(d => d.Code)
-                .Except(CompanyOnly).Except(SuperAdminOnly).Except(ClientPublishing).Except(OwnWork).ToList(),
+                .Except(CompanyOnly).Except(SuperAdminOnly).Except(ClientPublishing).Except(SocialPublishing).Except(OwnWork).ToList(),
             // Their own work only; never money.
             [RoleCodes.Employee] = EmployeeGrants,
         };

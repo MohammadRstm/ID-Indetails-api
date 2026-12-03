@@ -38,6 +38,10 @@ using ID_Indetails.api.Repositories.Meetings.Abstraction;
 using ID_Indetails.api.Repositories.Meetings.Implementation;
 using ID_Indetails.api.Repositories.Messaging.Abstraction;
 using ID_Indetails.api.Repositories.Messaging.Implementation;
+using ID_Indetails.api.Repositories.Social.Abstraction;
+using ID_Indetails.api.Repositories.Social.Implementation;
+using ID_Indetails.api.Services.Social.Abstraction;
+using ID_Indetails.api.Services.Social.Implementation;
 using ID_Indetails.api.Repositories.MoneySummaries.Abstraction;
 using ID_Indetails.api.Repositories.MoneySummaries.Implementation;
 using ID_Indetails.api.Repositories.Notifications.Abstraction;
@@ -215,6 +219,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IPortalContentRepository, PortalContentRepository>();
         services.AddScoped<IProjectFileCommentRepository, ProjectFileCommentRepository>();
         services.AddScoped<IWebsiteRepository, WebsiteRepository>();
+        services.AddScoped<ISocialRepository, SocialRepository>();
         services.AddScoped<IPortalDiscussionRepository, PortalDiscussionRepository>();
         services.AddScoped<ITeamRepository, TeamRepository>();
         services.AddScoped<IMessagingRepository, MessagingRepository>();
@@ -297,6 +302,16 @@ public static class ApplicationServiceCollectionExtensions
                 "GoogleAnalytics:ServiceAccountKeyBase64 must be a service account's JSON key, base64-encoded, when Google Analytics is enabled.")
             .ValidateOnStart();
         services.AddSingleton<IGoogleAnalyticsClient, GoogleAnalyticsClient>();
+        services.AddOptions<MetaOptions>().BindConfiguration(MetaOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(o => o.Problem() is null, "Social:Meta needs its app ID, app secret, access token and Page ID when it is enabled.")
+            .ValidateOnStart();
+        // nothing about its requests is logged by the client factory: one of them carries the access token in its address
+        services.AddHttpClient<IMetaClient, MetaGraphClient>((provider, client) =>
+                client.Timeout = TimeSpan.FromSeconds(provider.GetRequiredService<IOptions<MetaOptions>>().Value.TimeoutSeconds))
+            .RemoveAllLoggers();
+        services.AddScoped<ISocialSettingsService, SocialSettingsService>();
+        services.AddScoped<ISocialConnectionService, SocialConnectionService>();
         services.AddScoped<WebsitePlaceResolver>();
         services.AddSingleton<IPlaceDirectory, GeoNamesDirectory>();
         services.AddOptions<GeocodingOptions>().BindConfiguration(GeocodingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();

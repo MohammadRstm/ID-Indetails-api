@@ -30,10 +30,11 @@ public static class EmployeeRules
             ? viewer.SeesEveryBusiness
             : viewer.CanSee(targetDomain);
 
-    /// <summary>The website's staff are admins: it has no employees.</summary>
+    /// <summary>A service's staff (the website's, social media's) are admins: it has no employees.</summary>
     public static RuleDenial? CheckRoleFitsDomain(string role, string? domain)
-        => domain == DomainCodes.Website && role != RoleCodes.Admin
-            ? RuleDenial.BusinessRule(ErrorCodes.NotForThisDomain, "Website staff are admins.")
+        => DomainCodes.IsService(domain) && role != RoleCodes.Admin
+            ? RuleDenial.BusinessRule(
+                ErrorCodes.NotForThisDomain, domain == DomainCodes.Social ? "Social media staff are admins." : "Website staff are admins.")
             : null;
 
     /// <summary>Any change to someone's account (profile, pay, status, role, domain).</summary>

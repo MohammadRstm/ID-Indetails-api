@@ -90,7 +90,21 @@ public class PermissionCatalogTests
             PermissionCodes.ActivityView, PermissionCodes.ReportView, PermissionCodes.DomainSettingsManage, PermissionCodes.ProtonUse,
             // limited to the website: only its own admins hold them by default
             PermissionCodes.WebsiteView, PermissionCodes.WebsiteManage, PermissionCodes.WebsiteAnalyticsView,
+            // limited to social media: only its own admins hold them by default, and none of them publishes
+            PermissionCodes.SocialView, PermissionCodes.SocialManage,
         ], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Social_media_s_permissions_belong_to_social_media()
+        => PermissionCatalog.Definitions.Where(d => d.Code.StartsWith("social:") || d.Code.StartsWith("social_")).ShouldAllBe(d => d.DomainCode == DomainCodes.Social);
+
+    [Fact]
+    public void Only_super_admins_publish_on_social_media_by_default()
+    {
+        GrantsOf(RoleCodes.SuperAdmin).ShouldContain(PermissionCodes.SocialPublish);
+        GrantsOf(RoleCodes.Admin).ShouldNotContain(PermissionCodes.SocialPublish);
+        GrantsOf(RoleCodes.Employee).ShouldNotContain(c => c.StartsWith("social"));
     }
 
     [Fact]

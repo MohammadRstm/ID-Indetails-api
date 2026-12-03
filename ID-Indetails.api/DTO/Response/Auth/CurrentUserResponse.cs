@@ -40,7 +40,7 @@ public sealed record CurrentUserResponse
     /// <summary>True when an admin or employee has been given or denied permissions beyond their role defaults.</summary>
     public required bool IsJoker { get; init; }
 
-    /// <summary>Domains the user may enter: their own, plus any other once they hold one of its permissions ("website" opens the Website area).</summary>
+    /// <summary>Domains the user may enter: their own, plus any other once they hold one of its permissions ("website" opens the Website area, "social" the Social media area).</summary>
     public required IReadOnlyList<string> VisibleDomains { get; init; }
 
     /// <summary>Whether Proton suggests replies to them in the discussions with clients: their own choice.</summary>

@@ -405,6 +405,9 @@ public static class ProtonCoverage
         Action("Website.RemoveFavicon", "propose_remove_website_favicon", T2, ProtonFamily.Website),
         Action("Website.SetUnderConstruction", "propose_website_under_construction", T2, ProtonFamily.Website),
         Elsewhere("PublicWebsite.SendContactMessage", "a website visitor's message, sent without signing in", externalSend: true),
+        // Social media: Proton's tools and cards come with its own phase (docs/proton.md); until then the person does these on the page
+        Open("Social.UpdateSettings", "the Social media area's settings are changed on its Settings page"),
+        Open("Social.CheckConnection", "the connection to Meta is checked from the Social media area's Settings page"),
         Action("ProjectPortalContent.AddHero", "propose_portal_heroes", T2, ProtonFamily.Access),
         Action("ProjectPortalContent.RemoveHero", "propose_portal_heroes", T2, ProtonFamily.Access),
         Action("ProjectPortalContent.OrderHeroes", "propose_portal_heroes", T2, ProtonFamily.Access),

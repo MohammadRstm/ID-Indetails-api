@@ -6,6 +6,7 @@ namespace ID_Indetails.api.Constants;
 /// <list type="bullet">
 /// <item>The two businesses, design and execution, have projects, clients and money.</item>
 /// <item>Website is a service: its staff (admins only) manage the company's public website and nothing else.</item>
+/// <item>Social is a service too: its staff (admins only) plan and publish the company's social media posts.</item>
 /// </list>
 /// </summary>
 public static class DomainCodes
@@ -13,12 +14,18 @@ public static class DomainCodes
     public const string Design = "design";
     public const string Execution = "execution";
     public const string Website = "website";
+    public const string Social = "social";
 
     /// <summary>Every domain, in the order they are listed.</summary>
-    public static readonly IReadOnlyList<string> All = [Design, Execution, Website];
+    public static readonly IReadOnlyList<string> All = [Design, Execution, Website, Social];
 
     /// <summary>The domains with projects, clients and money.</summary>
     public static readonly IReadOnlyList<string> Businesses = [Design, Execution];
 
+    /// <summary>The services: no projects, clients or money, and their staff are admins only.</summary>
+    public static readonly IReadOnlyList<string> Services = [Website, Social];
+
     public static bool IsBusiness(string? domain) => domain is Design or Execution;
+
+    public static bool IsService(string? domain) => domain is Website or Social;
 }

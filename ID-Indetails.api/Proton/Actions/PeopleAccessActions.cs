@@ -565,6 +565,7 @@ internal static class PeopleText
         DomainCodes.Design => "Design",
         DomainCodes.Execution => "Execution",
         DomainCodes.Website => "Website",
+        DomainCodes.Social => "Social media",
         _ => "no business",
     };
 

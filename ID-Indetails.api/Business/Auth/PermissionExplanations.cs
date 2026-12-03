@@ -101,6 +101,11 @@ public static class PermissionExplanations
         [PermissionCodes.WebsiteManage] = "Change what the company's public website shows: add, edit, publish and remove projects, choose the up to 20 in the moving strip, and edit services, locations, social links, the contact email and the favicon. Everything here is public once saved.",
         [PermissionCodes.WebsiteAnalyticsView] = "See the company website's visitor statistics from Google Analytics: visitors, where they come from, the pages they read, contact requests, and who is on the website right now.",
 
+        // Social media
+        [PermissionCodes.SocialView] = "See the Social media area: the calendar of posts, each post and its status, and the media library. Writing posts needs \"Add media to the social media library, write draft posts and send them for approval\".",
+        [PermissionCodes.SocialManage] = "Add pictures and videos to the social media library, write and edit draft posts, and send them for approval. Nothing reaches a platform until someone who publishes approves it.",
+        [PermissionCodes.SocialPublish] = "Approve drafts, schedule posts and publish them on the company's Facebook Page and Instagram account, where everyone can see them. Also check the connection to the platforms and change how long media is kept.",
+
         // Proton
         [PermissionCodes.ProtonUse] = "Ask Proton about the company and have it prepare changes. It sees only what this person could see in Hourline themselves, and changes nothing until they confirm.",
         [PermissionCodes.ProtonBudgetManage] = "See what Proton costs and who uses it, and top up its monthly budget.",

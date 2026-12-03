@@ -174,6 +174,18 @@ public class EmployeeRulesTests
     }
 
     [Fact]
+    public void Social_media_staff_stay_admins_and_are_not_moved()
+    {
+        var socialAdmin = new Target(13, RoleCodes.Admin, DomainCodes.Social, UserStatus.Active);
+
+        EmployeeRules.CheckRoleChange(SuperAdmin, socialAdmin, RoleCodes.Employee, null, 2).Denial!.Code.ShouldBe(ErrorCodes.NotForThisDomain);
+        EmployeeRules.CheckRoleChange(SuperAdmin, SuperAdminTarget(), RoleCodes.Admin, DomainCodes.Social, 2).Decision!.Domain
+            .ShouldBe(DomainCodes.Social);
+        EmployeeRules.CheckMove(SuperAdmin, socialAdmin, Design)!.Code.ShouldBe(ErrorCodes.NotForThisDomain);
+        EmployeeRules.CheckMove(SuperAdmin, Employee(), DomainCodes.Social)!.Code.ShouldBe(ErrorCodes.NotForThisDomain);
+    }
+
+    [Fact]
     public void Seeing_both_businesses_is_enough_to_see_super_admins_without_the_website()
         => EmployeeRules.CanSee(CrossDomainAdmin, null).ShouldBeTrue();
 
