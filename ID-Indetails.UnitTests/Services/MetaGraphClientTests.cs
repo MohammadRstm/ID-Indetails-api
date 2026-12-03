@@ -193,6 +193,74 @@ public class MetaGraphClientTests
     }
 
     [Fact]
+    public async Task Instagram_prepares_a_reel_with_its_cover_and_a_video_story()
+    {
+        var meta = new Meta(HttpStatusCode.OK, """{"id":"700"}""");
+        var client = Client(meta);
+
+        await client.AddInstagramContainerAsync("222", new(null, "A caption", VideoUrl: "https://store.test/reel.mp4", Reel: true, ThumbOffsetMs: 2500));
+        await client.AddInstagramContainerAsync("222", new(null, Story: true, VideoUrl: "https://store.test/story.mp4"));
+
+        Form(meta).ShouldBe(new Dictionary<string, string>
+        {
+            ["video_url"] = "https://store.test/reel.mp4", ["caption"] = "A caption", ["media_type"] = "REELS", ["thumb_offset"] = "2500",
+            ["share_to_feed"] = "true", ["appsecret_proof"] = Proof(),
+        }, ignoreOrder: true);
+        var story = Form(meta, 1);
+        (story["media_type"], story["video_url"]).ShouldBe(("STORIES", "https://store.test/story.mp4"));
+        story.ShouldNotContainKey("image_url");
+        story.ShouldNotContainKey("share_to_feed");
+    }
+
+    [Fact]
+    public async Task A_reel_goes_to_the_page_in_three_steps_with_the_page_s_own_token()
+    {
+        // an upload address in the answer is never used: the Page's token only goes to Facebook's own
+        var meta = new Meta(HttpStatusCode.OK, """{"video_id":"555","upload_url":"https://elsewhere.test/take","success":true,"post_id":"111_556"}""");
+        var client = Client(meta);
+
+        var videoId = await client.StartPageVideoAsync("page-token", story: false);
+        await client.UploadPageVideoAsync("page-token", videoId, "https://store.test/reel.mp4?sig=1");
+        var postId = await client.FinishPageVideoAsync("page-token", videoId, story: false, "A walk through the villa.");
+
+        (videoId, postId).ShouldBe(("555", "111_556"));
+        meta.Asked[0].RequestUri!.AbsoluteUri.ShouldBe("https://graph.facebook.com/v27.0/111/video_reels");
+        Form(meta)["upload_phase"].ShouldBe("start");
+        var upload = meta.Asked[1];
+        upload.RequestUri!.AbsoluteUri.ShouldBe("https://rupload.facebook.com/video-upload/v27.0/555");
+        upload.Headers.Authorization!.ToString().ShouldBe("OAuth page-token");
+        upload.Headers.GetValues("file_url").ShouldBe(["https://store.test/reel.mp4?sig=1"]);
+        Form(meta, 2).ShouldBe(new Dictionary<string, string>
+        {
+            ["upload_phase"] = "finish", ["video_id"] = "555", ["video_state"] = "PUBLISHED", ["description"] = "A walk through the villa.",
+            ["appsecret_proof"] = ProofOf("page-token"),
+        }, ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task A_video_story_carries_no_text_and_a_video_s_address_is_made_whole()
+    {
+        var meta = new Meta(HttpStatusCode.OK, """{"success":true,"post_id":"777","permalink_url":"/reel/555/"}""");
+        var client = Client(meta);
+
+        (await client.FinishPageVideoAsync("page-token", "555", story: true, "Not shown on a story.")).ShouldBe("777");
+        (await client.GetPageVideoLinkAsync("page-token", "555")).ShouldBe("https://www.facebook.com/reel/555/");
+
+        meta.Asked[0].RequestUri!.AbsolutePath.ShouldBe("/v27.0/111/video_stories");
+        var form = Form(meta);
+        form.ShouldNotContainKey("description");
+        form.ShouldNotContainKey("video_state");
+    }
+
+    [Fact]
+    public async Task A_video_facebook_didn_t_take_is_a_refusal()
+    {
+        var meta = new Meta(HttpStatusCode.OK, """{"success":false}""");
+
+        await Should.ThrowAsync<MetaRefusedException>(() => Client(meta).UploadPageVideoAsync("page-token", "555", "https://store.test/reel.mp4"));
+    }
+
+    [Fact]
     public async Task Instagram_publishes_a_container_and_says_where_it_stands()
     {
         (await Client(new Meta(HttpStatusCode.OK, """{"status_code":"IN_PROGRESS"}""")).GetInstagramContainerStatusAsync("700")).ShouldBe("IN_PROGRESS");

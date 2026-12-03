@@ -159,7 +159,8 @@ public class SocialAssetsTests(ApiFactory api) : IClassFixture<ApiFactory>
         listed.StorageReady.ShouldBeTrue();
         listed.CanManage.ShouldBeTrue();
         listed.RetentionDays.ShouldBe(90);
-        listed.AcceptedExtensions.ShouldBe(SocialMediaRules.PhotoExtensions);
+        listed.AcceptedExtensions.ShouldBe([.. SocialMediaRules.PhotoExtensions, .. SocialMediaRules.VideoExtensions]);
+        (listed.MaxBytes, listed.MaxVideoBytes).ShouldBe((SocialMediaRules.MaxPhotoBytes, 1024L * 1024 * 1024));
         listed.Usage.Items.ShouldBeGreaterThan(0);
         listed.Usage.Bytes.ShouldBeGreaterThanOrEqualTo(item.StoredBytes);
         (await ListAsync(staff, "?search=nothing-like-this")).Items.ShouldBeEmpty();
@@ -193,7 +194,7 @@ public class SocialAssetsTests(ApiFactory api) : IClassFixture<ApiFactory>
     {
         var (_, staff) = await PeopleAsync();
 
-        foreach (var name in new[] { "walkthrough.mp4", "photo.heic", "deck.pdf" })
+        foreach (var name in new[] { "walkthrough.webm", "photo.heic", "deck.pdf" })
         {
             var refused = await (await StartAsync(staff, name, 5_000)).ShouldFailWithAsync(400, ErrorCodes.SocialFileTypeNotAllowed);
             refused.Errors!.Keys.ShouldBe(["fileName"]);

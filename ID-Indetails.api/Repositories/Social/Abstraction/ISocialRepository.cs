@@ -8,7 +8,7 @@ namespace ID_Indetails.api.Repositories.Social.Abstraction;
 public sealed record SocialAssetRow(SocialAsset Asset, string? UploaderName);
 
 /// <summary>What the library's list is narrowed to.</summary>
-public sealed record SocialAssetFilter(string? Search, SocialAssetSource? Source, SocialAssetStatus? Status, int Page, int PageSize);
+public sealed record SocialAssetFilter(string? Search, SocialAssetSource? Source, SocialAssetStatus? Status, int Page, int PageSize, SocialAssetKind? Kind = null);
 
 /// <summary>How much the library holds in storage.</summary>
 public sealed record SocialStorageUsage(int Items, long Bytes);
@@ -86,6 +86,13 @@ public sealed record SocialAssetUse(long AssetId, bool InOpenPost, DateTime? Las
 /// <summary>A scheduled post whose time has come.</summary>
 public sealed record SocialDuePost(long Id, DateTime ScheduledAt);
 
+/// <summary>A post's video that has to be fitted to 9:16 before the post can go out.</summary>
+public sealed record SocialVideoToFit(long PostId, long MediaId);
+
+/// <summary>What making a video's ready file needs.</summary>
+/// <param name="StorageKey">Where the file goes, as its row says now: a cut changed meanwhile has another.</param>
+public sealed record SocialVideoJob(long RenderId, long PostId, string StorageKey, string? DesignState, string? WorkingKey, int? DurationMs);
+
 /// <summary>Posts, their pictures and their targets.</summary>
 public interface ISocialPostRepository
 {
@@ -158,6 +165,18 @@ public interface ISocialPostRepository
     /// storage. Tracked.
     /// </summary>
     Task<IReadOnlyList<SocialRender>> RendersToClearAsync(DateTime publishedBefore, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>The oldest video file still to be made: a cut someone saved, or an automatic fit that was asked for.</summary>
+    Task<long?> NextVideoRenderAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>A video of a post waiting to go out that nobody cut and that isn't 9:16; null when there is none.</summary>
+    Task<SocialVideoToFit?> NextVideoToFitAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>What making a video's ready file needs; null when its row is gone.</summary>
+    Task<SocialVideoJob?> GetVideoJobAsync(long renderId, CancellationToken cancellationToken = default);
+
+    /// <summary>A ready file's row, to change.</summary>
+    Task<SocialRender?> GetRenderAsync(long renderId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Campaigns and the posts that point at them.</summary>

@@ -100,9 +100,11 @@ public sealed record SocialPostInput
 /// <param name="Problem">Why it failed or needs a look, in the app's words.</param>
 public sealed record SocialPlaceRow(string Where, string Account, string Status, string? OwnText, string? Link, string? Problem);
 
-/// <param name="LibraryId">The picture's id in the library.</param>
+/// <param name="LibraryId">The picture's or video's id in the library.</param>
 /// <param name="Description">What it shows, for people who can't see it; null when it has none yet.</param>
-public sealed record SocialPostPictureRow(long LibraryId, string Name, string? Description, bool EditedByHand);
+/// <param name="Kind">photo or video.</param>
+/// <param name="Video">For a video: how long it plays as it goes out, and how its file stands (as_is, to_fit, processing, ready or failed).</param>
+public sealed record SocialPostPictureRow(long LibraryId, string Name, string? Description, bool EditedByHand, string Kind, string? Video);
 
 /// <param name="Problems">What stands in the way of it going out, in the app's words.</param>
 /// <param name="Warnings">What is worth a look but stops nothing.</param>
@@ -119,7 +121,8 @@ public sealed class GetSocialPostTool(ISocialPostService posts, IClock clock) : 
 
     public override string Description =>
         "One social media post in full: its whole text, each place it goes with its status, link and what went wrong, its pictures " +
-        "with their library ids and descriptions, the problems that stop it going out, its time, and who wrote, sent and approved it.";
+        "(or its one video, with its length) with their library ids and descriptions, the problems that stop it going out, its time, " +
+        "and who wrote, sent and approved it.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialPostsController>(nameof(SocialPostsController.Get));
 
@@ -137,7 +140,9 @@ public sealed class GetSocialPostTool(ISocialPostService posts, IClock clock) : 
                 post.Targets.Select(t => new SocialPlaceRow(
                     SocialPostRules.Where(t.Platform, t.Placement), t.AccountName, SocialWords.Of(t.Status), t.Caption, t.Permalink, t.ErrorMessage)).ToList(),
                 post.Media.Select(m => new SocialPostPictureRow(
-                    m.AssetId, m.Name, m.AltText, m.FeedRender?.Edited == true || m.VerticalRender?.Edited == true)).ToList(),
+                    m.AssetId, m.Name, m.AltText, m.FeedRender?.Edited == true || m.VerticalRender?.Edited == true || m.Video?.Cut is not null,
+                    SocialWords.Of(m.Kind),
+                    m.Video is { } video ? $"{SocialVideoRules.Clock(video.Seconds)}, {SocialWords.Of(video.State)}" : null)).ToList(),
                 post.Problems,
                 post.Warnings,
                 post.ScheduledAt is { } set ? clock.Local(set) : null,
@@ -159,12 +164,15 @@ public sealed record SocialLibraryInput
 
 /// <param name="InUse">In a post that hasn't gone out, or the company's logo: it can't be removed.</param>
 /// <param name="GoesOn">The day its files are deleted unless a post uses it; null while it is in use.</param>
+/// <param name="Kind">photo or video.</param>
+/// <param name="Length">A video's length, as minutes and seconds.</param>
 public sealed record SocialLibraryRow(
-    long Id, string Name, string Source, string Status, int? Width, int? Height, bool InUse, DateOnly? GoesOn, string? Note, string? Credit);
+    long Id, string Name, string Source, string Status, int? Width, int? Height, bool InUse, DateOnly? GoesOn, string? Note, string? Credit,
+    string Kind, string? Length);
 
 public sealed record SocialLibraryList(int Count, int KeptDays, IReadOnlyList<SocialLibraryRow> Pictures);
 
-/// <summary>The library of pictures the company's posts are made from: never the pictures themselves.</summary>
+/// <summary>The library of pictures and videos the company's posts are made from: never the files themselves.</summary>
 public sealed class GetSocialLibraryTool(ISocialAssetService library) : ProtonTool<SocialLibraryInput>
 {
     private const int Max = 50;
@@ -172,9 +180,9 @@ public sealed class GetSocialLibraryTool(ISocialAssetService library) : ProtonTo
     public override string Name => "get_social_library";
 
     public override string Description =>
-        "The Social media area's library, the pictures posts are made from: each picture's id, name, where it came from (upload, " +
-        "website or project), its size in pixels, whether a post uses it and the day it is deleted otherwise, its note and credit. " +
-        "Use look_at_social_pictures to see what pictures show.";
+        "The Social media area's library, the pictures and videos posts are made from: each one's id, name, kind (photo or video), " +
+        "where it came from (upload, website or project), its size in pixels, a video's length, whether a post uses it and the day it " +
+        "is deleted otherwise, its note and credit. Use look_at_social_pictures to see what pictures show; a video can't be looked at.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAssetsController>(nameof(SocialAssetsController.List));
 
@@ -190,7 +198,8 @@ public sealed class GetSocialLibraryTool(ISocialAssetService library) : ProtonTo
                 list.TotalCount,
                 list.RetentionDays,
                 list.Items.Select(a => new SocialLibraryRow(
-                    a.Id, a.Name, SocialWords.Of(a.Source), SocialWords.Of(a.Status), a.Width, a.Height, a.InUse, a.DeletesOn, a.Note, a.Credit)).ToList()),
+                    a.Id, a.Name, SocialWords.Of(a.Source), SocialWords.Of(a.Status), a.Width, a.Height, a.InUse, a.DeletesOn, a.Note, a.Credit,
+                    SocialWords.Of(a.Kind), a.DurationSeconds is { } seconds ? SocialVideoRules.Clock(seconds) : null)).ToList()),
             []);
     }
 }
@@ -400,7 +409,7 @@ public sealed class LookAtSocialPicturesTool(ISocialAssetService library, ICompa
             var picture = await library.ReadWorkingCopyAsync(id, cancellationToken);
             if (picture is null || Pictures.IsTooLarge(picture.Data))
             {
-                notRead.Add($"Picture {id} has no file to look at (it is still being prepared, or its files have left storage).");
+                notRead.Add($"Picture {id} has no file to look at (it is a video, it is still being prepared, or its files have left storage).");
                 continue;
             }
 

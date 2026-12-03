@@ -16,7 +16,28 @@ public sealed record SocialRenderResponse(int Width, int Height, long SizeBytes,
 public sealed record SocialRenderDetailResponse(
     SocialShape Shape, int Width, int Height, bool Edited, string? Url, string? DesignState, DateTime LinksExpireAt);
 
-/// <summary>A picture of a post.</summary>
+/// <summary>How a post's video is cut for a reel or a story. Times are in seconds.</summary>
+/// <param name="Start">Where the kept part starts.</param>
+/// <param name="End">Where it ends; null keeps it to the end.</param>
+/// <param name="Fill">True fills the 9:16 frame, cropping what doesn't fit; false keeps the whole picture on a black ground.</param>
+/// <param name="CoverAt">The moment of the cut used as its cover on Instagram, counted from the cut's start.</param>
+/// <param name="Title">Words shown over the first seconds.</param>
+/// <param name="Logo">Whether the company's logo sits in the corner.</param>
+public sealed record SocialVideoCutResponse(double Start, double? End, bool Fill, double? CoverAt, string? Title, bool Logo);
+
+/// <summary>A post's video as it will go out.</summary>
+/// <param name="State">
+/// <c>as_is</c> (the library's copy goes out), <c>to_fit</c> (it isn't 9:16 and nobody cut it: it is set whole on a black
+/// ground when the post is sent), <c>processing</c> (its file is being made), <c>ready</c> or <c>failed</c>.
+/// </param>
+/// <param name="Seconds">How long it plays as it goes out.</param>
+/// <param name="Cut">The cut saved for it; null when nobody cut it.</param>
+/// <param name="Url">A short-lived link to the ready file, once there is one.</param>
+public sealed record SocialPostVideoResponse(SocialVideoState State, double Seconds, SocialVideoCutResponse? Cut, string? Url);
+
+/// <summary>A picture or a video of a post.</summary>
+/// <param name="DurationSeconds">A video's whole length; null for a picture.</param>
+/// <param name="Video">How a video will go out; null for a picture.</param>
 /// <param name="Available">False once its files have left storage: it still shows, but can't go out again.</param>
 /// <param name="WorkingUrl">A short-lived link to the picture as the library keeps it, for the preview.</param>
 /// <param name="Feed">How it is fitted for a feed post when nobody edited it; null until its size is known.</param>
@@ -26,6 +47,7 @@ public sealed record SocialRenderDetailResponse(
 public sealed record SocialPostMediaResponse(
     long Id,
     long AssetId,
+    SocialAssetKind Kind,
     string Name,
     int? Width,
     int? Height,
@@ -36,7 +58,9 @@ public sealed record SocialPostMediaResponse(
     SocialPictureFitResponse? Feed,
     SocialPictureFitResponse? Vertical,
     SocialRenderResponse? FeedRender,
-    SocialRenderResponse? VerticalRender);
+    SocialRenderResponse? VerticalRender,
+    double? DurationSeconds,
+    SocialPostVideoResponse? Video);
 
 /// <summary>One place a post goes, and how that went.</summary>
 /// <param name="Caption">This place's own text; null takes the post's.</param>
@@ -124,8 +148,11 @@ public sealed record SocialPostAccountResponse(
     long Id, SocialPlatform Platform, string Name, SocialAccountStatus Status, IReadOnlyList<SocialPlacement> Placements);
 
 /// <summary>What the platforms take, so the composer can count as it is typed.</summary>
+/// <param name="MinVideoSeconds">The shortest video either platform takes.</param>
+/// <param name="VideoTitle">The longest title a video's cut can carry, in characters.</param>
 public sealed record SocialPostLimitsResponse(
-    int InstagramCaption, int FacebookCaption, int InstagramHashtags, int InstagramMentions, int AltText, int InstagramPictures, int Pictures, int Pillar);
+    int InstagramCaption, int FacebookCaption, int InstagramHashtags, int InstagramMentions, int AltText, int InstagramPictures, int Pictures, int Pillar,
+    double MinVideoSeconds, int StorySeconds, int InstagramReelSeconds, int FacebookReelSeconds, int VideoTitle);
 
 /// <summary>What the composer offers.</summary>
 /// <param name="Configured">False until Meta is set up on the server: posts can be written but not sent.</param>

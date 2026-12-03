@@ -28,4 +28,22 @@ public sealed class SocialMediaOptions
     /// <summary>An upload nothing happened to for this long is abandoned.</summary>
     [Range(1, 144)]
     public int UploadInactivityHours { get; init; } = 24;
+
+    /// <summary>Where ffmpeg is: it makes a video's working copy and its cuts. Empty turns videos off, and the library takes pictures only.</summary>
+    public string FfmpegPath { get; init; } = "ffmpeg";
+
+    /// <summary>Where ffprobe is: it reads a video's size and length.</summary>
+    public string FfprobePath { get; init; } = "ffprobe";
+
+    /// <summary>How long ffmpeg may work on one video before it is stopped.</summary>
+    [Range(1, 240)]
+    public int VideoTimeoutMinutes { get; init; } = 30;
+
+    /// <summary>The largest video the library takes, in megabytes.</summary>
+    [Range(16, 4096)]
+    public int MaxVideoMegabytes { get; init; } = 1024;
+
+    /// <summary>The largest video the library takes, in bytes; 0 while videos are off.</summary>
+    public long MaxVideoBytes
+        => string.IsNullOrWhiteSpace(FfmpegPath) || string.IsNullOrWhiteSpace(FfprobePath) ? 0 : MaxVideoMegabytes * 1024L * 1024;
 }

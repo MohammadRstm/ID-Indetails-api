@@ -1,3 +1,4 @@
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Data;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Models;
@@ -192,6 +193,42 @@ public sealed class SocialPostRepository(IdIndetailsDbContext db) : ISocialPostR
                   select render)
             .Take(take)
             .ToListAsync(cancellationToken);
+
+    public async Task<long?> NextVideoRenderAsync(CancellationToken cancellationToken = default)
+        => await (from render in db.SocialRenders
+                  join media in db.SocialPostMedia on render.PostMediaId equals media.Id
+                  join asset in db.SocialAssets on media.AssetId equals asset.Id
+                  join post in db.SocialPosts on media.PostId equals post.Id
+                  where render.SizeBytes == SocialVideoRules.BeingMade && asset.Kind == SocialAssetKind.Video && post.DeletedAt == null
+                  orderby render.CreatedAt, render.Id
+                  select (long?)render.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<SocialVideoToFit?> NextVideoToFitAsync(CancellationToken cancellationToken = default)
+        => await (from media in db.SocialPostMedia
+                  join asset in db.SocialAssets on media.AssetId equals asset.Id
+                  join post in db.SocialPosts on media.PostId equals post.Id
+                  where asset.Kind == SocialAssetKind.Video && asset.Status == SocialAssetStatus.Ready && asset.WorkingKey != null
+                      && asset.Width > 0 && asset.Height > 0
+                      // not 9:16, within the same hundredth SocialVideoRules.NeedsFitting allows
+                      && Math.Abs((16 * asset.Width!.Value) - (9 * asset.Height!.Value)) * 100 > 16 * asset.Height!.Value
+                      && post.DeletedAt == null
+                      && (post.Status == SocialPostStatus.AwaitingApproval || post.Status == SocialPostStatus.Scheduled || post.Status == SocialPostStatus.Publishing)
+                      && !db.SocialRenders.Any(r => r.PostMediaId == media.Id && r.Shape == SocialShape.Vertical)
+                  orderby post.ScheduledAt, media.Id
+                  select new SocialVideoToFit(post.Id, media.Id))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<SocialVideoJob?> GetVideoJobAsync(long renderId, CancellationToken cancellationToken = default)
+        => await (from render in db.SocialRenders
+                  join media in db.SocialPostMedia on render.PostMediaId equals media.Id
+                  join asset in db.SocialAssets on media.AssetId equals asset.Id
+                  where render.Id == renderId
+                  select new SocialVideoJob(render.Id, media.PostId, render.StorageKey, render.DesignState, asset.WorkingKey, asset.DurationMs))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<SocialRender?> GetRenderAsync(long renderId, CancellationToken cancellationToken = default)
+        => db.SocialRenders.SingleOrDefaultAsync(r => r.Id == renderId, cancellationToken);
 
     private static IQueryable<SocialPost> Whole(IQueryable<SocialPost> posts)
         => posts

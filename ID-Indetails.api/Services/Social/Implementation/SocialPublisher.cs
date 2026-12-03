@@ -24,7 +24,8 @@ namespace ID_Indetails.api.Services.Social.Implementation;
 /// it becomes <see cref="SocialTargetStatus.Unknown"/> for a person to settle.</item>
 /// </list>
 /// A refusal from the platform fails the target with what it said. A platform that can't be reached before that last
-/// step is tried again later, a few times.
+/// step is tried again later, a few times. A video's file is made by the library's worker, never here: a target whose
+/// video isn't ready waits for it.
 /// </summary>
 public sealed class SocialPublisher(
     ISocialPostRepository posts,
@@ -32,6 +33,7 @@ public sealed class SocialPublisher(
     IContentStore store,
     SocialRenderer renderer,
     SocialNotifier notifier,
+    SocialMediaSignal library,
     IUnitOfWork unitOfWork,
     IClock clock,
     IOptions<MetaOptions> metaOptions,
@@ -49,6 +51,9 @@ public sealed class SocialPublisher(
     /// <summary>How many times Instagram is asked whether it has finished preparing a post, a minute apart.</summary>
     private const int MaxPreparingChecks = 10;
 
+    /// <summary>How many times a target waits for its video's file to be made, a minute apart.</summary>
+    private const int MaxVideoChecks = 30;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>What the platform has answered so far for one target.</summary>
@@ -65,12 +70,24 @@ public sealed class SocialPublisher(
 
         public int PreparingChecks { get; set; }
 
+        /// <summary>Facebook's id of the video being handed over for a reel or a story.</summary>
+        public string? Video { get; set; }
+
+        /// <summary>Whether Facebook has fetched that video's file.</summary>
+        public bool VideoUploaded { get; set; }
+
+        /// <summary>How many times the target has waited for its video's file to be made.</summary>
+        public int VideoChecks { get; set; }
+
         /// <summary>Set, and saved, just before the step that makes the post visible is sent.</summary>
         public bool LastStepSent { get; set; }
     }
 
     /// <summary>Stops a target with words to show: something of ours is missing, so trying again wouldn't help.</summary>
     private sealed class Stopped(string message) : Exception(message);
+
+    /// <summary>A video's file as a platform downloads it, with the moment used as its cover.</summary>
+    private sealed record VideoToSend(string Url, int? CoverMs);
 
     private string? _pageToken;
     private bool _changed;
@@ -121,6 +138,9 @@ public sealed class SocialPublisher(
 
             target.Status = SocialTargetStatus.Publishing;
             target.PublishingStartedAt = clock.UtcNow;
+            // the claim was written past the change tracker: saved through it too, or a target told to wait before
+            // anything else was saved would go back to "pending" unnoticed and stay "publishing" in the database
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             await SendAsync(target, cancellationToken);
             handled++;
         }
@@ -152,24 +172,31 @@ public sealed class SocialPublisher(
         try
         {
             var post = target.Post;
-            var shape = SocialPostRules.ShapeOf(target.Placement);
-            var pictures = new List<(SocialPostMedia Media, string Url)>();
-            foreach (var media in post.Media.OrderBy(m => m.Position))
-            {
-                var render = await renderer.EnsureAsync(media, shape, cancellationToken)
-                    ?? throw new Stopped($"{media.Asset.Name} is no longer in storage, so the post couldn't be made ready.");
-                pictures.Add((media, await LinkAsync(render, cancellationToken)));
-            }
-
-            await unitOfWork.SaveChangesAsync(cancellationToken);
             var caption = SocialPostRules.CaptionOf(post.Caption, target.Caption);
-            if (target.Account.Platform == SocialPlatform.Facebook)
+            if (post.Media.FirstOrDefault(m => m.Asset.Kind == SocialAssetKind.Video) is { } video)
             {
-                await FacebookAsync(target, steps, caption, pictures, cancellationToken);
+                await VideoAsync(target, steps, caption, video, cancellationToken);
             }
             else
             {
-                await InstagramAsync(target, steps, caption, pictures, cancellationToken);
+                var shape = SocialPostRules.ShapeOf(target.Placement);
+                var pictures = new List<(SocialPostMedia Media, string Url)>();
+                foreach (var media in post.Media.OrderBy(m => m.Position))
+                {
+                    var render = await renderer.EnsureAsync(media, shape, cancellationToken)
+                        ?? throw new Stopped(Gone(media));
+                    pictures.Add((media, await LinkAsync(render.StorageKey, "picture.jpg", SocialRenderer.ContentType, cancellationToken)));
+                }
+
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                if (target.Account.Platform == SocialPlatform.Facebook)
+                {
+                    await FacebookAsync(target, steps, caption, pictures, cancellationToken);
+                }
+                else
+                {
+                    await InstagramAsync(target, steps, caption, pictures, null, cancellationToken);
+                }
             }
         }
         catch (Stopped stopped)
@@ -259,8 +286,87 @@ public sealed class SocialPublisher(
         target.Permalink = await LinkOrNullAsync(() => meta.GetPagePostLinkAsync(pageToken, postId, cancellationToken));
     }
 
+    /// <summary>
+    /// A reel or a story made of a video: the file its cut asked for, or the library's own copy when it goes out as it
+    /// is. While the file is still being made the target waits a minute at a time.
+    /// </summary>
+    private async Task VideoAsync(SocialPostTarget target, Steps steps, string caption, SocialPostMedia video, CancellationToken cancellationToken)
+    {
+        var file = SocialPostViews.VideoFile(video);
+        var state = SocialPostViews.StateOf(video);
+        if (state != SocialVideoState.Ready && video.Asset.WorkingKey is null)
+        {
+            throw new Stopped(Gone(video));
+        }
+
+        string key;
+        switch (state)
+        {
+            case SocialVideoState.Ready:
+                key = file!.StorageKey;
+                break;
+            case SocialVideoState.AsIs:
+                key = video.Asset.WorkingKey!;
+                break;
+            case SocialVideoState.Failed:
+                throw new Stopped($"{video.Asset.Name} couldn't be made ready for a reel or a story. Open its cut and save it again, then send the post again.");
+            default:
+                if (steps.VideoChecks >= MaxVideoChecks)
+                {
+                    steps.VideoChecks = 0;
+                    throw new Stopped("The video wasn't made ready in time. Try sending it again.");
+                }
+
+                steps.VideoChecks++;
+                library.Wake();
+                Postpone(target, TimeSpan.FromMinutes(1), "The video is being made ready.");
+                return;
+        }
+
+        var url = await LinkAsync(key, "video.mp4", SocialMediaRules.VideoContentType, cancellationToken);
+        if (target.Account.Platform == SocialPlatform.Facebook)
+        {
+            await FacebookVideoAsync(target, steps, caption, url, cancellationToken);
+        }
+        else
+        {
+            var cover = SocialVideoRules.Read(file?.DesignState)?.CoverAt;
+            await InstagramAsync(
+                target, steps, caption, [], new VideoToSend(url, cover is { } at ? (int)Math.Round(at * 1000) : null), cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Facebook takes a video in three steps: it opens an upload, fetches the file from its link, then publishes it as a
+    /// reel or a story. Only the last makes anything visible.
+    /// </summary>
+    private async Task FacebookVideoAsync(SocialPostTarget target, Steps steps, string caption, string url, CancellationToken cancellationToken)
+    {
+        var pageToken = _pageToken ??= await meta.GetPageTokenAsync(cancellationToken);
+        var story = target.Placement == SocialPlacement.Story;
+        if (steps.Video is null)
+        {
+            steps.Video = await meta.StartPageVideoAsync(pageToken, story, cancellationToken);
+            await SaveAsync(target, steps, cancellationToken);
+        }
+
+        if (!steps.VideoUploaded)
+        {
+            await meta.UploadPageVideoAsync(pageToken, steps.Video, url, cancellationToken);
+            steps.VideoUploaded = true;
+            await SaveAsync(target, steps, cancellationToken);
+        }
+
+        var videoId = steps.Video;
+        await LastStepAsync(target, steps, cancellationToken);
+        var postId = await meta.FinishPageVideoAsync(pageToken, videoId, story, caption, cancellationToken);
+        await PublishedAsync(target, postId, cancellationToken);
+        target.Permalink = story ? null : await LinkOrNullAsync(() => meta.GetPageVideoLinkAsync(pageToken, videoId, cancellationToken));
+    }
+
     private async Task InstagramAsync(
-        SocialPostTarget target, Steps steps, string caption, List<(SocialPostMedia Media, string Url)> pictures, CancellationToken cancellationToken)
+        SocialPostTarget target, Steps steps, string caption, List<(SocialPostMedia Media, string Url)> pictures, VideoToSend? video,
+        CancellationToken cancellationToken)
     {
         var account = target.Account.ExternalId;
         var quota = await meta.GetInstagramQuotaAsync(account, cancellationToken);
@@ -272,7 +378,16 @@ public sealed class SocialPublisher(
 
         if (steps.Container is null)
         {
-            if (target.Placement == SocialPlacement.Story)
+            if (video is not null)
+            {
+                var story = target.Placement == SocialPlacement.Story;
+                steps.Container = await meta.AddInstagramContainerAsync(
+                    account,
+                    new MetaContainerRequest(
+                        null, story ? null : caption, Story: story, VideoUrl: video.Url, Reel: !story, ThumbOffsetMs: story ? null : video.CoverMs),
+                    cancellationToken);
+            }
+            else if (target.Placement == SocialPlacement.Story)
             {
                 steps.Container = await meta.AddInstagramContainerAsync(account, new MetaContainerRequest(pictures[0].Url, Story: true), cancellationToken);
             }
@@ -317,9 +432,9 @@ public sealed class SocialPublisher(
                 steps.Container = null;
                 steps.Children.Clear();
                 steps.PreparingChecks = 0;
-                throw new Stopped(status == "IN_PROGRESS"
-                    ? "Instagram didn't finish preparing the post. Try sending it again."
-                    : "Instagram couldn't prepare the post from its pictures. Try sending it again.");
+                throw new Stopped(status == "IN_PROGRESS" ? "Instagram didn't finish preparing the post. Try sending it again."
+                    : video is null ? "Instagram couldn't prepare the post from its pictures. Try sending it again."
+                    : "Instagram couldn't prepare the post from its video. Try sending it again.");
         }
     }
 
@@ -429,12 +544,13 @@ public sealed class SocialPublisher(
     private static Steps Read(SocialPostTarget target)
         => string.IsNullOrEmpty(target.Progress) ? new Steps() : JsonSerializer.Deserialize<Steps>(target.Progress, Json) ?? new Steps();
 
-    /// <summary>A link the platform downloads the picture from: the store's, made whole when the store's start with "/".</summary>
-    private async Task<string> LinkAsync(SocialRender render, CancellationToken cancellationToken)
+    private static string Gone(SocialPostMedia media) => $"{media.Asset.Name} is no longer in storage, so the post couldn't be made ready.";
+
+    /// <summary>A link the platform downloads a picture or a video from: the store's, made whole when the store's start with "/".</summary>
+    private async Task<string> LinkAsync(string key, string fileName, string contentType, CancellationToken cancellationToken)
     {
         var url = await store.GetDownloadUrlAsync(
-            render.StorageKey, "picture.jpg", SocialRenderer.ContentType, inline: true,
-            clock.UtcNow.AddMinutes(options.Value.MediaLinkMinutes), cancellationToken);
+            key, fileName, contentType, inline: true, clock.UtcNow.AddMinutes(options.Value.MediaLinkMinutes), cancellationToken);
         if (!url.StartsWith('/'))
         {
             return url;

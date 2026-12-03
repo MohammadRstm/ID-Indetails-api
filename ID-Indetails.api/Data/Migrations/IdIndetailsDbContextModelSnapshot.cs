@@ -7153,6 +7153,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("datetime(3)")
                         .HasColumnName("deleted_at");
 
+                    b.Property<int?>("DurationMs")
+                        .HasColumnType("int")
+                        .HasColumnName("duration_ms");
+
                     b.Property<string>("FailureNote")
                         .HasMaxLength(300)
                         .HasColumnType("varchar(300)")

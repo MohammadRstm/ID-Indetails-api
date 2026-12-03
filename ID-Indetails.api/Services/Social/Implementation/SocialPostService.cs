@@ -67,7 +67,12 @@ public sealed class SocialPostService(
                 SocialPostRules.AltTextLength,
                 publishing.Value.InstagramPictures,
                 SocialPostRules.MaxMedia,
-                SocialPostRules.PillarLength),
+                SocialPostRules.PillarLength,
+                SocialVideoRules.MinSeconds,
+                SocialVideoRules.StorySeconds,
+                SocialVideoRules.InstagramReelSeconds,
+                publishing.Value.FacebookReelSeconds,
+                SocialVideoRules.TitleLength),
             await posts.PillarsAsync(cancellationToken));
     }
 

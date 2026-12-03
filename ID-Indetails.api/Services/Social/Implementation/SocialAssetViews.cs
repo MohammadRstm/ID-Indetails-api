@@ -63,6 +63,7 @@ public sealed class SocialAssetViews(
                 asset.Name,
                 asset.Width,
                 asset.Height,
+                asset.DurationMs / 1000d,
                 asset.OriginalBytes,
                 asset.StoredBytes,
                 asset.OriginalKey is not null,

@@ -24,11 +24,14 @@ public sealed record MetaPagePhotoRequest(string Url, string? Caption, string? A
 public sealed record MetaPagePhoto(string Id, string? PostId);
 
 /// <summary>
-/// What Instagram is asked to prepare: one picture (a post, a story, or an item of a carousel), or a carousel of
-/// <paramref name="Children"/> prepared before.
+/// What Instagram is asked to prepare: one picture (a post, a story, or an item of a carousel), a carousel of
+/// <paramref name="Children"/> prepared before, or one video (a reel, or a story).
 /// </summary>
+/// <param name="VideoUrl">Where Instagram downloads the video from, for a reel or a video story.</param>
+/// <param name="ThumbOffsetMs">The moment of a reel used as its cover, in milliseconds.</param>
 public sealed record MetaContainerRequest(
-    string? ImageUrl, string? Caption = null, string? AltText = null, bool CarouselItem = false, bool Story = false, IReadOnlyList<string>? Children = null);
+    string? ImageUrl, string? Caption = null, string? AltText = null, bool CarouselItem = false, bool Story = false, IReadOnlyList<string>? Children = null,
+    string? VideoUrl = null, bool Reel = false, int? ThumbOffsetMs = null);
 
 /// <summary>How one platform account stands after a check.</summary>
 public sealed record AccountFinding(

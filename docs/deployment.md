@@ -97,7 +97,7 @@ needs GitHub Pro.)
 CI's three jobs run side by side.
 - **The tests:** two machines share them, each with its own MySQL. The first runs the unit tests and every other
   integration test file; the second runs every integration test the first doesn't, so none is left out.
-- **ffmpeg** (for one unit test) is a static build kept in the Actions cache for the month.
+- **ffmpeg** (for the tests that read and make real videos, which skip without it) is a static build kept in the Actions cache for the month. It is installed on the first of the two test machines only, so an integration test that needs it runs only when its class lands there.
 - **The images:** CI fetches their Ubuntu security fixes afresh once a day (the `SECURITY_REFRESH` build argument)
   rather than on every run. A deployment builds those layers uncached every time.
 

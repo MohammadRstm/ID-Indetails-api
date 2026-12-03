@@ -20,6 +20,9 @@ public sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> optio
 {
     private const string Host = "https://graph.facebook.com";
 
+    /// <summary>Where Facebook takes a video's file. Written here, never read from an answer: the Page's token is sent to it.</summary>
+    private const string UploadHost = "https://rupload.facebook.com";
+
     /// <summary>Meta's codes for "too many calls": the app's, the user's, the Page's and a custom limit.</summary>
     private static readonly int[] LimitCodes = [4, 17, 32, 613];
 
@@ -122,16 +125,68 @@ public sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> optio
         return Text(json.RootElement, "permalink_url");
     }
 
+    public async Task<string> StartPageVideoAsync(string pageToken, bool story, CancellationToken cancellationToken = default)
+    {
+        using var json = await PostAsync(
+            $"{Settings.PageId}/{VideoEdge(story)}", pageToken, new Dictionary<string, string?> { ["upload_phase"] = "start" }, cancellationToken);
+        return Required(json.RootElement, "video_id");
+    }
+
+    public async Task UploadPageVideoAsync(string pageToken, string videoId, string fileUrl, CancellationToken cancellationToken = default)
+    {
+        using var json = await SendAsync(
+            () =>
+            {
+                var request = new HttpRequestMessage(HttpMethod.Post, $"{UploadHost}/video-upload/{Settings.GraphVersion}/{Uri.EscapeDataString(videoId)}");
+                request.Headers.TryAddWithoutValidation("file_url", fileUrl);
+                return request;
+            },
+            pageToken,
+            cancellationToken,
+            scheme: "OAuth",
+            timeout: TimeSpan.FromSeconds(Settings.UploadTimeoutSeconds));
+        if (!json.RootElement.TryGetProperty("success", out var taken) || taken.ValueKind != JsonValueKind.True)
+        {
+            throw new MetaRefusedException(200, null, "Facebook didn't take the video's file.");
+        }
+    }
+
+    public async Task<string> FinishPageVideoAsync(string pageToken, string videoId, bool story, string? description, CancellationToken cancellationToken = default)
+    {
+        var form = new Dictionary<string, string?>
+        {
+            ["upload_phase"] = "finish",
+            ["video_id"] = videoId,
+            ["video_state"] = story ? null : "PUBLISHED",
+            ["description"] = story || string.IsNullOrEmpty(description) ? null : description,
+        };
+        using var json = await PostAsync($"{Settings.PageId}/{VideoEdge(story)}", pageToken, form, cancellationToken);
+        return Text(json.RootElement, "post_id") ?? videoId;
+    }
+
+    public async Task<string?> GetPageVideoLinkAsync(string pageToken, string videoId, CancellationToken cancellationToken = default)
+    {
+        using var json = await GetAsync($"{Uri.EscapeDataString(videoId)}?fields=permalink_url&appsecret_proof={Proof(pageToken)}", pageToken, cancellationToken);
+        // Facebook gives a video's address without its host
+        return Text(json.RootElement, "permalink_url") is { } link ? link.StartsWith('/') ? "https://www.facebook.com" + link : link : null;
+    }
+
+    private static string VideoEdge(bool story) => story ? "video_stories" : "video_reels";
+
     public async Task<string> AddInstagramContainerAsync(string instagramAccountId, MetaContainerRequest request, CancellationToken cancellationToken = default)
     {
         var form = new Dictionary<string, string?>
         {
             ["image_url"] = request.ImageUrl,
+            ["video_url"] = request.VideoUrl,
             ["caption"] = string.IsNullOrEmpty(request.Caption) ? null : request.Caption,
             ["alt_text"] = request.AltText,
             ["is_carousel_item"] = request.CarouselItem ? "true" : null,
-            ["media_type"] = request.Story ? "STORIES" : request.Children is null ? null : "CAROUSEL",
+            ["media_type"] = request.Reel ? "REELS" : request.Story ? "STORIES" : request.Children is null ? null : "CAROUSEL",
             ["children"] = request.Children is null ? null : string.Join(',', request.Children),
+            ["thumb_offset"] = request.ThumbOffsetMs?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            // a reel also shows among the account's posts, as one made in the app does
+            ["share_to_feed"] = request.Reel ? "true" : null,
         };
         using var json = await PostAsync($"{Uri.EscapeDataString(instagramAccountId)}/media", Settings.AccessToken, form, cancellationToken);
         return Required(json.RootElement, "id");
@@ -272,14 +327,18 @@ public sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> optio
             token,
             cancellationToken);
 
-    private async Task<JsonDocument> SendAsync(Func<HttpRequestMessage> build, string bearer, CancellationToken cancellationToken)
+    /// <summary>One call, held to <paramref name="timeout"/> (the usual limit unless one is given: handing over a video takes longer).</summary>
+    private async Task<JsonDocument> SendAsync(
+        Func<HttpRequestMessage> build, string bearer, CancellationToken cancellationToken, string scheme = "Bearer", TimeSpan? timeout = null)
     {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(timeout ?? TimeSpan.FromSeconds(Settings.TimeoutSeconds));
         try
         {
             using var request = build();
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
-            using var response = await http.SendAsync(request, cancellationToken);
-            var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+            request.Headers.Authorization = new AuthenticationHeaderValue(scheme, bearer);
+            using var response = await http.SendAsync(request, limit.Token);
+            var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(limit.Token), cancellationToken: limit.Token);
             if (response.IsSuccessStatusCode)
             {
                 return json;
@@ -290,7 +349,7 @@ public sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> optio
                 throw Refused((int)response.StatusCode, json.RootElement);
             }
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or JsonException && !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning("Meta couldn't be reached or gave an answer that isn't JSON: {Reason}.", exception.GetType().Name);
             throw new ServiceUnavailableException(ErrorCodes.SocialUnavailable, SocialRules.UnavailableMessage, exception);

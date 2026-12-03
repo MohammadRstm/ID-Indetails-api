@@ -11,6 +11,9 @@ public sealed record SocialAssetsQuery
 
     public SocialAssetStatus? Status { get; init; }
 
+    /// <summary>Pictures only, or videos only.</summary>
+    public SocialAssetKind? Kind { get; init; }
+
     public int Page { get; init; } = 1;
 
     public int PageSize { get; init; } = 60;

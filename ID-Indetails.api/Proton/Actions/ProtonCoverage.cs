@@ -432,6 +432,8 @@ public static class ProtonCoverage
         Open("SocialPosts.Delete", "a post is removed from the Posts page"),
         Open("SocialPosts.SaveRender", "a picture is edited in the image editor, which works on the person's own screen"),
         Open("SocialPosts.RemoveRender", "an edit is undone from the composer, which fits the picture automatically again"),
+        Open("SocialPosts.SaveVideo", "a video is cut in its own window, where the person watches what is kept"),
+        Open("SocialPosts.RemoveVideo", "a cut is undone from the composer, which sends the video whole again"),
         Action("SocialPosts.Submit", "propose_social_submit", T2, ProtonFamily.Social),
         Open("SocialPosts.Withdraw", "a post is moved back to drafts from the post"),
         Open("SocialPosts.Schedule", "a post is given its time in the composer or on the calendar, by someone who publishes"),

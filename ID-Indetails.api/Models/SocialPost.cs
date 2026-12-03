@@ -118,7 +118,7 @@ public class SocialPostTarget
     public SocialAccount Account { get; set; } = null!;
 }
 
-/// <summary>A post picture made ready for one shape: a JPEG in the content store that the platform downloads.</summary>
+/// <summary>A post's picture or video made ready for one shape: a JPEG or an MP4 in the content store that the platform downloads.</summary>
 public class SocialRender
 {
     public long Id { get; set; }
@@ -133,9 +133,13 @@ public class SocialRender
 
     public int Height { get; set; }
 
+    /// <summary>The file's size. For a video, 0 while its file is still being made and -1 when it couldn't be made (<c>SocialVideoRules</c>).</summary>
     public long SizeBytes { get; set; }
 
-    /// <summary>The editor's saved state, to keep editing later. Null for a picture fitted automatically.</summary>
+    /// <summary>
+    /// The editor's saved state, to keep editing later; for a video, how it is cut (<c>VideoCut</c>). Null for one
+    /// fitted automatically.
+    /// </summary>
     public string? DesignState { get; set; }
 
     public DateTime CreatedAt { get; set; }

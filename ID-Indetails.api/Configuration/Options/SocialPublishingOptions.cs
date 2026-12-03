@@ -43,4 +43,8 @@ public sealed class SocialPublishingOptions
     /// <summary>The most pictures an Instagram post takes. Meta's pages say 10 in places and 20 in others; 10 is safe.</summary>
     [Range(2, 20)]
     public int InstagramPictures { get; init; } = 10;
+
+    /// <summary>The longest reel Facebook takes, in seconds. Its developer pages say 90; the first real reels settle it.</summary>
+    [Range(15, 900)]
+    public int FacebookReelSeconds { get; init; } = 90;
 }

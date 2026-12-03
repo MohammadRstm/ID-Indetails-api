@@ -3,7 +3,7 @@ using ID_Indetails.api.Enums;
 namespace ID_Indetails.api.Models;
 
 /// <summary>
-/// A picture (later, a video) in the social media library. Its bytes live in the content store under up to three
+/// A picture or a video in the social media library. Its bytes live in the content store under up to three
 /// keys: the original as it arrived (only while originals are kept), a working copy small enough to edit in any
 /// browser, and a thumbnail. Each key is emptied when its object is deleted.
 /// </summary>
@@ -43,11 +43,14 @@ public class SocialAsset
 
     public int? Height { get; set; }
 
+    /// <summary>A video's length in milliseconds. Null for a picture, and until a video has been read.</summary>
+    public int? DurationMs { get; set; }
+
     public string? OriginalKey { get; set; }
 
     public string? WorkingKey { get; set; }
 
-    /// <summary>JPEG, or PNG for a picture with transparency.</summary>
+    /// <summary>JPEG, or PNG for a picture with transparency; MP4 for a video.</summary>
     public string? WorkingContentType { get; set; }
 
     public string? ThumbKey { get; set; }

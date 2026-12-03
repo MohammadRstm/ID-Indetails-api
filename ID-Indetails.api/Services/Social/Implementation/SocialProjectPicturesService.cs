@@ -55,7 +55,7 @@ public sealed class SocialProjectPicturesService(
             // refuses a project the caller can't open, and a file that isn't that project's
             var file = await projectFiles.ReadAsync(request.ProjectId, itemId, SocialMediaRules.MaxPhotoBytes, cancellationToken);
             var type = SocialMediaRules.TypeOf(file.FileName);
-            if (type is null || file.Data is null || !PortalContentRules.MatchesContent(type, file.Data.AsSpan(0, Math.Min(file.Data.Length, PortalContentRules.HeaderLength)).ToArray()))
+            if (type is null || SocialMediaRules.KindOf(type) != SocialAssetKind.Photo || file.Data is null || !PortalContentRules.MatchesContent(type, file.Data.AsSpan(0, Math.Min(file.Data.Length, PortalContentRules.HeaderLength)).ToArray()))
             {
                 throw new RequestValidationException(
                     ErrorCodes.ValidationFailed, "itemIds", $"{file.Title} can't be brought in: the library takes JPEG, PNG and WebP pictures of up to 64 MB.");
@@ -121,5 +121,5 @@ public sealed class SocialProjectPicturesService(
         static long? Found(IReadOnlyDictionary<long, long> assets, long source) => assets.TryGetValue(source, out var id) ? id : null;
     }
 
-    private static bool IsPicture(string fileName, long size) => SocialMediaRules.TypeOf(fileName) is not null && size <= SocialMediaRules.MaxPhotoBytes;
+    private static bool IsPicture(string fileName, long size) => SocialMediaRules.TypeOf(fileName) is { } type && SocialMediaRules.KindOf(type) == SocialAssetKind.Photo && size <= SocialMediaRules.MaxPhotoBytes;
 }

@@ -47,7 +47,16 @@ public sealed class SocialTestSteps(ApiFactory api, AuthTestSteps steps)
     /// <summary>Sends a picture to the library and prepares it, so it can go in a post.</summary>
     public async Task<SocialAssetResponse> PictureAsync(AuthResponse who, string fileName, int width = 3000, int height = 2000)
     {
-        var bytes = Jpeg(width, height);
+        var added = await UploadAsync(who, fileName, Jpeg(width, height));
+        await PrepareAllAsync();
+        var ready = (await (await Client.GetAsync($"{Assets}/{added.Id}", who.AccessToken)).ReadAsync<SocialAssetDetailResponse>()).Asset;
+        ready.Status.ShouldBe(SocialAssetStatus.Ready);
+        return ready;
+    }
+
+    /// <summary>Sends a file to the library the way the browser does. It comes back as it arrived: still to be prepared.</summary>
+    public async Task<SocialAssetResponse> UploadAsync(AuthResponse who, string fileName, byte[] bytes)
+    {
         var started = await (await Client.PostJsonAsync(
             $"{Assets}/uploads", new { clientToken = Guid.NewGuid().ToString(), fileName, size = bytes.Length }, who.AccessToken))
             .ReadAsync<SocialUploadStartedResponse>();
@@ -56,11 +65,7 @@ public sealed class SocialTestSteps(ApiFactory api, AuthTestSteps steps)
         (await Client.PutAsync(links.Parts.Single().Url, new ByteArrayContent(bytes))).IsSuccessStatusCode.ShouldBeTrue();
         var completed = await Client.PostEmptyAsync($"{Assets}/uploads/{started.UploadId}/complete", who.AccessToken);
         ((int)completed.StatusCode).ShouldBe(200, await completed.Content.ReadAsStringAsync());
-        var added = await completed.ReadAsync<SocialAssetResponse>();
-        await PrepareAllAsync();
-        var ready = (await (await Client.GetAsync($"{Assets}/{added.Id}", who.AccessToken)).ReadAsync<SocialAssetDetailResponse>()).Asset;
-        ready.Status.ShouldBe(SocialAssetStatus.Ready);
-        return ready;
+        return await completed.ReadAsync<SocialAssetResponse>();
     }
 
     /// <summary>What the library's worker does: prepares every waiting item.</summary>

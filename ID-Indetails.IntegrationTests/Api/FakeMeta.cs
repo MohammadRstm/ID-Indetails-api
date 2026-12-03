@@ -5,7 +5,7 @@ using ID_Indetails.api.Services.Social.Abstraction;
 
 namespace ID_Indetails.IntegrationTests.Api;
 
-/// <summary>Something the fake Meta made visible: a post or a story, with its text and the links of its pictures in order.</summary>
+/// <summary>Something the fake Meta made visible: a post, a story or a reel, with its text and the links of its pictures or its video in order.</summary>
 public sealed record FakePublished(string Where, string? Caption, IReadOnlyList<string> Pictures);
 
 /// <summary>
@@ -20,6 +20,7 @@ public sealed class FakeMeta : IMetaClient
     private readonly Dictionary<string, string> _photoLinks = [];
     private readonly Dictionary<string, MetaContainerRequest> _containers = [];
     private readonly HashSet<string> _publishedContainers = [];
+    private readonly Dictionary<string, string> _videoLinks = [];
     private int _lastId;
 
     public MetaToken Token { get; set; } = new(true, EveryPermission, null);
@@ -134,6 +135,22 @@ public sealed class FakeMeta : IMetaClient
     public Task<string?> GetPagePostLinkAsync(string pageToken, string postId, CancellationToken cancellationToken = default)
         => Do<string?>(nameof(GetPagePostLinkAsync), () => $"https://facebook.test/{postId}");
 
+    public Task<string> StartPageVideoAsync(string pageToken, bool story, CancellationToken cancellationToken = default)
+        => Do(nameof(StartPageVideoAsync), NewId);
+
+    public Task UploadPageVideoAsync(string pageToken, string videoId, string fileUrl, CancellationToken cancellationToken = default)
+        => Do(nameof(UploadPageVideoAsync), () => _videoLinks[videoId] = fileUrl);
+
+    public Task<string> FinishPageVideoAsync(string pageToken, string videoId, bool story, string? description, CancellationToken cancellationToken = default)
+        => Do(nameof(FinishPageVideoAsync), () =>
+        {
+            Published.Add(new FakePublished(story ? "facebook:story" : "facebook:reel", story ? null : description, [_videoLinks[videoId]]));
+            return story ? NewId() : videoId;
+        });
+
+    public Task<string?> GetPageVideoLinkAsync(string pageToken, string videoId, CancellationToken cancellationToken = default)
+        => Do<string?>(nameof(GetPageVideoLinkAsync), () => $"https://facebook.test/reel/{videoId}");
+
     public Task<string> AddInstagramContainerAsync(string instagramAccountId, MetaContainerRequest request, CancellationToken cancellationToken = default)
         => Do(nameof(AddInstagramContainerAsync), () =>
         {
@@ -150,8 +167,11 @@ public sealed class FakeMeta : IMetaClient
         => Do(nameof(PublishInstagramContainerAsync), () =>
         {
             var container = _containers[containerId];
-            var pictures = container.Children is null ? [container.ImageUrl!] : container.Children.Select(child => _containers[child].ImageUrl!).ToList();
-            Published.Add(new FakePublished(container.Story ? "instagram:story" : "instagram:post", container.Caption, pictures));
+            var pictures = container.Children is null
+                ? [container.VideoUrl ?? container.ImageUrl!]
+                : container.Children.Select(child => _containers[child].ImageUrl!).ToList();
+            Published.Add(new FakePublished(
+                container.Reel ? "instagram:reel" : container.Story ? "instagram:story" : "instagram:post", container.Caption, pictures));
             _publishedContainers.Add(containerId);
             return NewId();
         });

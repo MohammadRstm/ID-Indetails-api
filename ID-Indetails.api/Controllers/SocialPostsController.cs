@@ -17,7 +17,7 @@ namespace ID_Indetails.api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/social/posts")]
-public sealed class SocialPostsController(ISocialPostService posts, ISocialPostPictureService pictures) : ControllerBase
+public sealed class SocialPostsController(ISocialPostService posts, ISocialPostPictureService pictures, ISocialPostVideoService videos) : ControllerBase
 {
     [HttpGet]
     [HasAnyPermission(PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialPublish)]
@@ -78,6 +78,27 @@ public sealed class SocialPostsController(ISocialPostService posts, ISocialPostP
     public async Task<SocialPostResponse> RemoveRender(long id, long mediaId, SocialShape shape, CancellationToken cancellationToken)
     {
         await pictures.RemoveAsync(id, mediaId, shape, cancellationToken);
+        return await posts.GetAsync(id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Cuts a post's video for a reel or a story: the part kept, whether it fills the frame, its cover, a title and the
+    /// logo. The file is made in the background; the post says when it is ready.
+    /// </summary>
+    [HttpPut("{id:long}/media/{mediaId:long}/video")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    public async Task<SocialPostResponse> SaveVideo(long id, long mediaId, SocialVideoCutRequest request, CancellationToken cancellationToken)
+    {
+        await videos.SaveAsync(id, mediaId, request, cancellationToken);
+        return await posts.GetAsync(id, cancellationToken);
+    }
+
+    /// <summary>Drops a video's cut, so it goes out whole again.</summary>
+    [HttpDelete("{id:long}/media/{mediaId:long}/video")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    public async Task<SocialPostResponse> RemoveVideo(long id, long mediaId, CancellationToken cancellationToken)
+    {
+        await videos.RemoveAsync(id, mediaId, cancellationToken);
         return await posts.GetAsync(id, cancellationToken);
     }
 

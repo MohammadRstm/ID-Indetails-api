@@ -63,6 +63,16 @@ public interface ISocialPostPictureService
     Task RemoveAsync(long postId, long mediaId, SocialShape shape, CancellationToken cancellationToken = default);
 }
 
+/// <summary>How a post's video is cut for a reel or a story (docs/social-media.md, "Video").</summary>
+public interface ISocialPostVideoService
+{
+    /// <summary>Keeps the cut and asks for its file, which the library's worker makes.</summary>
+    Task SaveAsync(long postId, long mediaId, SocialVideoCutRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Drops the cut, so the video goes out whole again.</summary>
+    Task RemoveAsync(long postId, long mediaId, CancellationToken cancellationToken = default);
+}
+
 /// <summary>Campaigns: a named run of posts about one thing (docs/social-media.md, "Campaigns").</summary>
 public interface ISocialCampaignService
 {
