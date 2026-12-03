@@ -101,6 +101,11 @@ public static class PermissionCodes
     public const string WebsiteManage = "website:manage";
     public const string WebsiteAnalyticsView = "website_analytics:view";
 
+    // Social media: the company's posts on its platforms
+    public const string SocialView = "social:view";
+    public const string SocialManage = "social:manage";
+    public const string SocialPublish = "social:publish";
+
     // Proton, the company assistant
     public const string ProtonUse = "proton:use";
     public const string ProtonBudgetManage = "proton_budget:manage";

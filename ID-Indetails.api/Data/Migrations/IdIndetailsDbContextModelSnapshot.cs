@@ -1353,6 +1353,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             Code = "website",
                             Name = "Website"
+                        },
+                        new
+                        {
+                            Code = "social",
+                            Name = "Social media"
                         });
                 });
 
@@ -3177,6 +3182,24 @@ namespace ID_Indetails.api.Data.Migrations
                             Code = "website_analytics:view",
                             Description = "See the company website's visitor statistics from Google Analytics",
                             DomainCode = "website"
+                        },
+                        new
+                        {
+                            Code = "social:view",
+                            Description = "View the company's social media posts, library and calendar",
+                            DomainCode = "social"
+                        },
+                        new
+                        {
+                            Code = "social:manage",
+                            Description = "Add media to the social media library, write draft posts and send them for approval",
+                            DomainCode = "social"
+                        },
+                        new
+                        {
+                            Code = "social:publish",
+                            Description = "Approve, schedule and publish social media posts, and change the social media settings",
+                            DomainCode = "social"
                         },
                         new
                         {
@@ -5937,25 +5960,6 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("ID_Indetails.api.Models.RequirementAssignee", b =>
-                {
-                    b.Property<long>("RequirementId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("requirement_id");
-
-                    b.Property<long>("UserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("RequirementId", "UserId")
-                        .HasName("pk_requirement_assignees");
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_requirement_assignees_user_id");
-
-                    b.ToTable("requirement_assignees", (string)null);
-                });
-
             modelBuilder.Entity("ID_Indetails.api.Models.ReopenedMonth", b =>
                 {
                     b.Property<DateOnly>("Month")
@@ -5988,6 +5992,25 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasDatabaseName("ix_reopened_months_reopened_by_id");
 
                     b.ToTable("reopened_months", (string)null);
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.RequirementAssignee", b =>
+                {
+                    b.Property<long>("RequirementId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("requirement_id");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("RequirementId", "UserId")
+                        .HasName("pk_requirement_assignees");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_requirement_assignees_user_id");
+
+                    b.ToTable("requirement_assignees", (string)null);
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.Role", b =>
@@ -6377,6 +6400,21 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             RoleCode = "super_admin",
+                            PermissionCode = "social:view"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
+                            PermissionCode = "social:manage"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
+                            PermissionCode = "social:publish"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
                             PermissionCode = "proton:use"
                         },
                         new
@@ -6538,6 +6576,16 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             RoleCode = "admin",
                             PermissionCode = "website_analytics:view"
+                        },
+                        new
+                        {
+                            RoleCode = "admin",
+                            PermissionCode = "social:view"
+                        },
+                        new
+                        {
+                            RoleCode = "admin",
+                            PermissionCode = "social:manage"
                         },
                         new
                         {
@@ -6887,7 +6935,6 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_site_expenses_amount_positive", "`amount` IS NULL OR `amount` > 0");
 
-
                             t.HasCheckConstraint("ck_site_expenses_has_cost", "(COALESCE(`quantity`, 0) > 0 AND COALESCE(`unit_cost`, 0) > 0) OR COALESCE(`amount`, 0) > 0");
 
                             t.HasCheckConstraint("ck_site_expenses_quantity_positive", "`quantity` IS NULL OR `quantity` > 0");
@@ -6936,16 +6983,121 @@ namespace ID_Indetails.api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_site_logs");
 
+                    b.HasIndex("VoiceFileId")
+                        .HasDatabaseName("ix_site_logs_voice_file_id");
+
                     b.HasIndex("ProjectId", "CreatedAt")
                         .HasDatabaseName("ix_site_logs_project_id_created_at");
 
                     b.HasIndex("UserId", "CreatedAt")
                         .HasDatabaseName("ix_site_logs_user_id_created_at");
 
-                    b.HasIndex("VoiceFileId")
-                        .HasDatabaseName("ix_site_logs_voice_file_id");
-
                     b.ToTable("site_logs", (string)null);
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialAccount", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("external_id");
+
+                    b.Property<DateTime>("LastCheckedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("last_checked_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("platform");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StatusNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("status_note");
+
+                    b.Property<string>("Username")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("username");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_accounts");
+
+                    b.HasIndex("Platform", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_social_accounts_platform_external_id");
+
+                    b.ToTable("social_accounts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_social_accounts_platform", "`platform` IN ('facebook', 'instagram')");
+
+                            t.HasCheckConstraint("ck_social_accounts_status", "`status` IN ('ok', 'needs_attention', 'disconnected')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialSettings", b =>
+                {
+                    b.Property<byte>("Id")
+                        .HasColumnType("tinyint unsigned")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("KeepOriginals")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("keep_originals");
+
+                    b.Property<int>("RetentionDays")
+                        .HasColumnType("int")
+                        .HasColumnName("retention_days");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long?>("UpdatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_settings");
+
+                    b.HasIndex("UpdatedById")
+                        .HasDatabaseName("ix_social_settings_updated_by_id");
+
+                    b.ToTable("social_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_social_settings_retention_days", "`retention_days` BETWEEN 30 AND 730");
+
+                            t.HasCheckConstraint("ck_social_settings_single_row", "`id` = 1");
+                        });
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.StoredFile", b =>
@@ -10130,6 +10282,15 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialSettings", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_social_settings_users_updated_by_id");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.StoredFile", b =>

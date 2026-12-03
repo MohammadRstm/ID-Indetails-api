@@ -6,6 +6,7 @@ using ID_Indetails.api.Services.Geocoding.Abstraction;
 using ID_Indetails.api.Services.GoogleAnalytics.Abstraction;
 using ID_Indetails.api.Services.Push.Abstraction;
 using ID_Indetails.api.Services.Realtime.Abstraction;
+using ID_Indetails.api.Services.Social.Abstraction;
 using ID_Indetails.IntegrationTests.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -33,6 +34,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     /// <summary>Google Analytics, answered by the tests: the website's analytics never reach Google.</summary>
     public FakeGoogleAnalytics Analytics { get; } = new();
+
+    /// <summary>Meta, answered by the tests: social media's connection never reaches Facebook or Instagram.</summary>
+    public FakeMeta Meta { get; } = new();
 
     public CapturingLivePublisher Live { get; } = new();
 
@@ -116,6 +120,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IGeocoder>(Geocoder);
             services.RemoveAll<IGoogleAnalyticsClient>();
             services.AddSingleton<IGoogleAnalyticsClient>(Analytics);
+            services.RemoveAll<IMetaClient>();
+            services.AddSingleton<IMetaClient>(Meta);
             services.RemoveAll<IPlaceDirectory>();
             services.AddSingleton<IPlaceDirectory>(TestPlaces.Directory());
             services.RemoveAll<ILivePublisher>();

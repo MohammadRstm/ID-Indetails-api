@@ -62,6 +62,9 @@ The API refuses to start in Production with development settings:
 - With `GoogleAnalytics:Enabled` true, a numeric `GoogleAnalytics:PropertyId` and a service account's JSON key in
   `GoogleAnalytics:ServiceAccountKeyBase64` are required (`GA_ENABLED`, `GA_PROPERTY_ID`, `GA_SERVICE_ACCOUNT_KEY_BASE64`;
   off by default, see [website.md](website.md#analytics)).
+- With `Social:Meta:Enabled` true, the Meta app's ID and secret, the access token and the Facebook Page's ID are
+  required (`META_ENABLED`, `META_APP_ID`, `META_APP_SECRET`, `META_ACCESS_TOKEN`, `META_PAGE_ID`; off by default, see
+  [social-media.md](social-media.md#setting-it-up)).
 - With `Proton:Enabled` true, `Proton:ApiKey` is required (`PROTON_ENABLED`, `PROTON_API_KEY` and
   `PROTON_MONTHLY_BUDGET_USD` in the server's `.env`; Proton is off by default, see [proton.md](proton.md)).
 - With `Proton:Voice:Enabled` true, `Proton:Voice:ApiKey` (an OpenAI project key) is required

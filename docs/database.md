@@ -64,6 +64,7 @@ An Execution project has a **work price** (`projects.project_fee`, 0 until a BOQ
 - **Time off** (`time_off_requests`, 9 Nov 2026) holds a Design employee's request for whole days off ([time-off.md](time-off.md)): the first and last day, the reason (500 characters), a `status` (`pending`, `approved`, `declined`, `withdrawn`, `expired`, `cancelled`, `rejected`, `ended`), `is_paid` (null until approved), who decided and when, and, once rejected or cut short, the first day no longer off (`ended_on`) with who and why. Its taken days are not stored: they are worked out from the row and read as day excuses by pay.
 | Activity, messaging, files | `activity_events`, `notifications` (kept a week), `notification_sent_keys` (who was sent each once-only notification), `conversations` (a `dm`, a team's `group`, the one `announcements` row, which the `Announcements` migration inserts, or a `custom_group` with a name and an optional photo), `conversation_members` (who is in each custom group), `messages`, `message_mentions`, `message_attachments`, `conversation_reads` (each person's read and received markers), `message_reads` (when each person read each announcement), `files`, `user_board_layouts` |
 | Phone app | `user_devices`, `user_notification_settings`, `user_notification_mutes` |
+| Social media | `social_settings` (one row at most), `social_accounts` (the Facebook Page and Instagram account found by the connection check; never a token) |
 
 ## Accounts and sign-in
 
@@ -140,7 +141,7 @@ One value is a deliberate cache: `projects.progress_pct` (done ÷ total requirem
 ## Seed data
 
 The initial migration seeds:
-- **`domains`:** `design` and `execution`.
+- **`domains`:** `design` and `execution` (`website` and `social`, the services, came with their own migrations).
 - **`roles`:** `super_admin`, `admin` and `employee`.
 - **`permissions` and `role_permissions`:** from `Constants/PermissionCatalog.cs`.
 
@@ -236,6 +237,13 @@ The `BreakStaysInDecember` migration (1 Dec 2026) deletes the company week with 
 The `ManualProgress` migration (1 Dec 2026) adds `projects.progress_set_at` (datetime(3)) and `progress_set_by_id` (bigint, FK to `users`), both null: a project's progress set by hand, when and by whom ([projects.md](projects.md#progress)). Every existing project follows its requirements, as before. `Down` drops them.
 
 The `CompanyHolidays` migration (2 Dec 2026) adds `company_holidays` (`name` (100), `created_at`, `created_by_id`, a foreign key to `users`, RESTRICT) and `company_holiday_days` (`holiday_id`, a foreign key to its holiday that cascades, and `day`, a date with a unique index, so a day belongs to one holiday at most) ([company.md](company.md#company-holidays)). It creates the tables only: no existing table or data changes, and holidays given before as hand excuses stay as they were. `Down` drops both. The model now has 114 tables.
+
+The `SocialDomain` migration (3 Dec 2026) is additive ([social-media.md](social-media.md)): no existing table or row changes.
+- The `social` row in `domains` ("Social media"), a service like `website`.
+- The permissions `social:view`, `social:manage` and `social:publish`, limited to `social`: super admins hold all three, admins `social:view` and `social:manage` (which only social media's own admins get by default).
+- `social_settings`: `id` (checked to be 1, so one row at most), `keep_originals`, `retention_days` (checked from 30 to 730), `updated_at` and `updated_by_id` (a foreign key to `users`, RESTRICT). Not seeded: the defaults apply until it is saved.
+- `social_accounts`: `platform` (`facebook` or `instagram`) and `status` (`ok`, `needs_attention`, `disconnected`), both checked, `external_id` (the platform's own id, unique per platform), `name`, `username`, `status_note`, `last_checked_at` and `created_at`.
+- `Down` drops both tables, deletes people's grants and revokes of the three permissions, then the permissions and the domain (which fails on purpose while someone still belongs to it). The model now has 116 tables.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

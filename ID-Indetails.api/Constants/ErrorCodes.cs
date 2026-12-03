@@ -495,4 +495,10 @@ public static class ErrorCodes
 
     /// <summary>503. Google Analytics didn't answer, refused the request or is out of quota; the reason is in the server log.</summary>
     public const string WebsiteAnalyticsUnavailable = "website_analytics_unavailable";
+
+    /// <summary>503. Social media isn't connected: Meta's app, token or Page isn't set on the server.</summary>
+    public const string SocialNotConfigured = "social_not_configured";
+
+    /// <summary>503. Meta didn't answer, is failing or is limiting requests; the reason is in the server log.</summary>
+    public const string SocialUnavailable = "social_unavailable";
 }

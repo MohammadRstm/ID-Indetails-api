@@ -332,7 +332,7 @@ public sealed class ProtonChatAgent(
     private async Task<string> PageNoteAsync(ProtonPageContext page, ProtonToolContext context, CancellationToken cancellationToken)
     {
         var where = page.Page is { } known ? $"the {Words(known)} page" : "a page";
-        var note = $"{where} in {page.Area switch { "company" => "the company area", DomainCodes.Website => "the Website area", var area => area }}";
+        var note = $"{where} in {page.Area switch { "company" => "the company area", DomainCodes.Website => "the Website area", DomainCodes.Social => "the Social media area", var area => area }}";
         if (page.EntityType is { } type && page.EntityId is { } id
             && await records.FindAsync(type, id, context, cancellationToken) is { } record)
         {

@@ -43,6 +43,10 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<WebsiteLocation> WebsiteLocations => Set<WebsiteLocation>();
     public DbSet<WebsiteSocialLink> WebsiteSocialLinks => Set<WebsiteSocialLink>();
 
+    // Social media
+    public DbSet<SocialSettings> SocialSettings => Set<SocialSettings>();
+    public DbSet<SocialAccount> SocialAccounts => Set<SocialAccount>();
+
     // Clients and projects
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<ClientContact> ClientContacts => Set<ClientContact>();
@@ -225,6 +229,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<TimeOffStatus>(configurationBuilder);
         StoreAsSnakeCase<SalaryAdvanceStatus>(configurationBuilder);
         StoreAsSnakeCase<SalaryAdvanceSettlement>(configurationBuilder);
+        StoreAsSnakeCase<SocialPlatform>(configurationBuilder);
+        StoreAsSnakeCase<SocialAccountStatus>(configurationBuilder);
     }
 
     private static void StoreAsSnakeCase<TEnum>(ModelConfigurationBuilder configurationBuilder)
