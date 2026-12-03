@@ -1,5 +1,6 @@
 using ID_Indetails.api.DTO.Request.Social;
 using ID_Indetails.api.DTO.Response.Social;
+using ID_Indetails.api.Enums;
 
 namespace ID_Indetails.api.Services.Social.Abstraction;
 
@@ -44,6 +45,19 @@ public interface ISocialPostService
 
     /// <summary>Records what became of a place nobody could tell had gone out.</summary>
     Task<SocialPostResponse> ResolveTargetAsync(long id, long targetId, ResolveSocialTargetRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>A post's pictures as edited by hand (docs/social-media.md, "The image editor").</summary>
+public interface ISocialPostPictureService
+{
+    /// <summary>A picture's ready file for a shape, with the editor's saved state.</summary>
+    Task<SocialRenderDetailResponse> GetAsync(long postId, long mediaId, SocialShape shape, CancellationToken cancellationToken = default);
+
+    /// <summary>Keeps what the editor made as the picture's ready file for a shape.</summary>
+    Task SaveAsync(long postId, long mediaId, SocialShape shape, Stream picture, string? designState, CancellationToken cancellationToken = default);
+
+    /// <summary>Drops a picture's ready file for a shape, so it is fitted automatically again.</summary>
+    Task RemoveAsync(long postId, long mediaId, SocialShape shape, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The Social media calendar (docs/social-media.md, "The calendar").</summary>

@@ -41,7 +41,7 @@ public sealed class SocialRenderer(IContentStore store, IClock clock)
         var render = new SocialRender
         {
             Shape = shape,
-            StorageKey = $"{SocialMediaRules.KeyPrefix}renders/{Guid.NewGuid():N}.jpg",
+            StorageKey = NewKey(),
             Width = made.Value.Width,
             Height = made.Value.Height,
             SizeBytes = made.Value.Jpeg.Length,
@@ -51,6 +51,9 @@ public sealed class SocialRenderer(IContentStore store, IClock clock)
         media.Renders.Add(render);
         return render;
     }
+
+    /// <summary>Where a new ready file goes in the content store.</summary>
+    public static string NewKey() => $"{SocialMediaRules.KeyPrefix}renders/{Guid.NewGuid():N}.jpg";
 
     /// <summary>The fitted JPEG and its size; null when the picture can't be read.</summary>
     public static (byte[] Jpeg, int Width, int Height)? Render(byte[] workingCopy, SocialShape shape)

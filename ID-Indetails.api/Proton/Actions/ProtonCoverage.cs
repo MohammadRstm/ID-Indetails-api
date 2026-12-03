@@ -407,6 +407,7 @@ public static class ProtonCoverage
         Elsewhere("PublicWebsite.SendContactMessage", "a website visitor's message, sent without signing in", externalSend: true),
         // Social media: Proton's tools and cards come with its own phase (docs/proton.md); until then the person does these on the page
         Open("Social.UpdateSettings", "the Social media area's settings are changed on its Settings page"),
+        Open("Social.UpdateBranding", "the logo and the closing line of captions are set on the Social media area's Settings page"),
         Open("Social.CheckConnection", "the connection to Meta is checked from the Social media area's Settings page"),
         Open("SocialAssets.StartUpload", "it needs a file from the person's own device, which Proton doesn't have: it opens the library to add it"),
         Open("SocialAssets.PartLinks", "part of sending a file from the person's own device"),
@@ -418,6 +419,8 @@ public static class ProtonCoverage
         Open("SocialPosts.Create", "a post is written in the Social media area's composer"),
         Open("SocialPosts.Update", "a post is changed in the composer"),
         Open("SocialPosts.Delete", "a post is removed from the Posts page"),
+        Open("SocialPosts.SaveRender", "a picture is edited in the image editor, which works on the person's own screen"),
+        Open("SocialPosts.RemoveRender", "an edit is undone from the composer, which fits the picture automatically again"),
         Open("SocialPosts.Submit", "a post is sent for approval from the composer"),
         Open("SocialPosts.Withdraw", "a post is moved back to drafts from the post"),
         Open("SocialPosts.Schedule", "a post is given its time in the composer or on the calendar, by someone who publishes"),

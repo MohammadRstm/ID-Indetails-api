@@ -28,6 +28,7 @@ public sealed class SocialPostService(
     IContentStore store,
     SocialPostViews views,
     SocialNotifier notifier,
+    SocialPostChanges changes,
     SocialPublishSignal signal,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
@@ -35,7 +36,7 @@ public sealed class SocialPostService(
     IOptions<MetaOptions> meta,
     IOptions<SocialPublishingOptions> publishing) : ISocialPostService
 {
-    private const string NotFound = "Post not found.";
+    private const string NotFound = SocialPostChanges.NotFound;
 
     public async Task<SocialPostsResponse> ListAsync(SocialPostsQuery query, CancellationToken cancellationToken = default)
     {
@@ -85,49 +86,11 @@ public sealed class SocialPostService(
         IReadOnlyList<string> gone = [];
         await using (var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken))
         {
-            var post = await LockedAsync(id, SocialPostAction.Change, cancellationToken);
+            var post = await changes.LockedAsync(id, SocialPostAction.Change, cancellationToken);
             var before = post.Status;
             var now = clock.UtcNow;
             gone = await ApplyAsync(post, request, now, cancellationToken);
-            post.Status = SocialPostFlow.AfterChange(before, publishes);
-            if (before == SocialPostStatus.Failed)
-            {
-                // nothing of it went out: it is a draft again, with every place still to send
-                post.ScheduledAt = null;
-                post.PublishedAt = null;
-                foreach (var target in post.Targets)
-                {
-                    Reset(target);
-                }
-            }
-            else if (before == SocialPostStatus.Scheduled && publishes)
-            {
-                // whoever publishes stands behind what it now says
-                post.ApprovedById = currentUser.Id;
-                post.ApprovedAt = now;
-            }
-            else if (before == SocialPostStatus.Scheduled)
-            {
-                post.SubmittedById = currentUser.Id;
-                post.SubmittedAt = now;
-                post.ApprovedById = null;
-                post.ApprovedAt = null;
-            }
-
-            await notifier.ChangedAsync(cancellationToken);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-            if (SocialPostFlow.MustStayReady(before))
-            {
-                // read again as saved, with the pictures and places it now has; a refusal undoes the save
-                var saved = await posts.GetAsync(id, cancellationToken: cancellationToken) ?? throw new NotFoundException(NotFound);
-                RequireReady(saved, "This post is waiting to go out, and it couldn't with this change. Move it back to drafts to keep working on it.");
-                if (before == SocialPostStatus.Scheduled && !publishes)
-                {
-                    await notifier.SubmittedAsync(saved, currentUser.Id, changed: true, cancellationToken);
-                    await unitOfWork.SaveChangesAsync(cancellationToken);
-                }
-            }
-
+            await changes.SaveAsync(post, before, changes.Changed(post, publishes, now), mustStayReady: true, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
@@ -140,7 +103,7 @@ public sealed class SocialPostService(
         List<string> gone;
         await using (var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken))
         {
-            var post = await LockedAsync(id, SocialPostAction.Remove, cancellationToken);
+            var post = await changes.LockedAsync(id, SocialPostAction.Remove, cancellationToken);
             gone = post.Media.SelectMany(m => m.Renders).Select(r => r.StorageKey).ToList();
             foreach (var render in post.Media.SelectMany(m => m.Renders).ToList())
             {
@@ -304,7 +267,7 @@ public sealed class SocialPostService(
     {
         await using (var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken))
         {
-            var post = await LockedAsync(id, action, cancellationToken);
+            var post = await changes.LockedAsync(id, action, cancellationToken);
             await change(post, clock.UtcNow);
             await notifier.ChangedAsync(cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -312,15 +275,6 @@ public sealed class SocialPostService(
         }
 
         return await GetAsync(id, cancellationToken);
-    }
-
-    /// <summary>The post, locked for this transaction and whole, once its status allows <paramref name="action"/>.</summary>
-    private async Task<SocialPost> LockedAsync(long id, SocialPostAction action, CancellationToken cancellationToken)
-    {
-        await posts.LockAsync(id, cancellationToken);
-        var post = await posts.GetAsync(id, forUpdate: true, cancellationToken) ?? throw new NotFoundException(NotFound);
-        SocialPostFlow.Check(post.Status, action).ThrowIfDenied();
-        return post;
     }
 
     /// <summary>Approved by the caller to go out at <paramref name="at"/>, every place still to send.</summary>
@@ -334,14 +288,7 @@ public sealed class SocialPostService(
         ResetTargets(post);
     }
 
-    private void RequireReady(SocialPost post, string lead)
-    {
-        var checks = views.Check(post);
-        if (checks.Problems.Count > 0)
-        {
-            throw new BusinessRuleException(ErrorCodes.SocialPostNotReady, $"{lead} {string.Join(' ', checks.Problems)}");
-        }
-    }
+    private void RequireReady(SocialPost post, string lead) => changes.RequireReady(post, lead);
 
     private void RequireConnected()
     {
@@ -421,25 +368,7 @@ public sealed class SocialPostService(
         return gone;
     }
 
-    private static void ResetTargets(SocialPost post)
-    {
-        foreach (var target in post.Targets)
-        {
-            Reset(target);
-        }
-    }
+    private static void ResetTargets(SocialPost post) => SocialPostChanges.ResetTargets(post);
 
-    /// <summary>Makes a target one that has never been sent.</summary>
-    private static void Reset(SocialPostTarget target)
-    {
-        target.Status = SocialTargetStatus.Pending;
-        target.Progress = null;
-        target.Attempts = 0;
-        target.NextAttemptAt = null;
-        target.ErrorMessage = null;
-        target.PublishingStartedAt = null;
-        target.ExternalId = null;
-        target.Permalink = null;
-        target.PublishedAt = null;
-    }
+    private static void Reset(SocialPostTarget target) => SocialPostChanges.Reset(target);
 }

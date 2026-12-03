@@ -24,6 +24,12 @@ public sealed class SocialController(ISocialSettingsService settings, ISocialCon
     public Task<SocialSettingsResponse> UpdateSettings(UpdateSocialSettingsRequest request, CancellationToken cancellationToken)
         => settings.UpdateAsync(request, cancellationToken);
 
+    /// <summary>Sets the logo the editor offers and the closing line the composer can add to a post's text.</summary>
+    [HttpPut("settings/branding")]
+    [HasPermission(PermissionCodes.SocialPublish)]
+    public Task<SocialSettingsResponse> UpdateBranding(UpdateSocialBrandingRequest request, CancellationToken cancellationToken)
+        => settings.UpdateBrandingAsync(request, cancellationToken);
+
     /// <summary>The Facebook Page and Instagram account Hourline publishes to, as of the last check.</summary>
     [HttpGet("connection")]
     [HasAnyPermission(PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialPublish)]

@@ -7520,9 +7520,18 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("tinyint unsigned")
                         .HasColumnName("id");
 
+                    b.Property<string>("CaptionSignOff")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("caption_sign_off");
+
                     b.Property<bool>("KeepOriginals")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("keep_originals");
+
+                    b.Property<long?>("LogoAssetId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("logo_asset_id");
 
                     b.Property<int>("RetentionDays")
                         .HasColumnType("int")
@@ -7539,6 +7548,9 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_social_settings");
+
+                    b.HasIndex("LogoAssetId")
+                        .HasDatabaseName("ix_social_settings_logo_asset_id");
 
                     b.HasIndex("UpdatedById")
                         .HasDatabaseName("ix_social_settings_updated_by_id");
@@ -10912,6 +10924,12 @@ namespace ID_Indetails.api.Data.Migrations
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialSettings", b =>
                 {
+                    b.HasOne("ID_Indetails.api.Models.SocialAsset", null)
+                        .WithMany()
+                        .HasForeignKey("LogoAssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_social_settings_social_assets_logo_asset_id");
+
                     b.HasOne("ID_Indetails.api.Models.User", null)
                         .WithMany()
                         .HasForeignKey("UpdatedById")

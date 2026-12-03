@@ -10,6 +10,9 @@ public interface ISocialSettingsService
     Task<SocialSettingsResponse> GetAsync(CancellationToken cancellationToken = default);
 
     Task<SocialSettingsResponse> UpdateAsync(UpdateSocialSettingsRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the logo the editor offers and the closing line the composer can add to a post's text.</summary>
+    Task<SocialSettingsResponse> UpdateBrandingAsync(UpdateSocialBrandingRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Hourline's connection to Meta: the Facebook Page and the Instagram account it publishes to.</summary>

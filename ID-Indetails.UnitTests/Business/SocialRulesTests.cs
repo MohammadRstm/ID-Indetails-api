@@ -115,4 +115,12 @@ public class SocialRulesTests
         new MetaOptions { Enabled = true, AppId = "123", AppSecret = "s", AccessToken = "t", PageId = "my-page" }.Problem()!.ShouldContain("PageId");
         new MetaOptions { Enabled = true, AppId = "123", AppSecret = "s", AccessToken = "t", PageId = "456" }.Problem().ShouldBeNull();
     }
+
+    [Fact]
+    public void Until_the_settings_are_saved_originals_are_kept_and_media_stays_ninety_days()
+    {
+        var settings = new ID_Indetails.api.Models.SocialSettings();
+
+        (settings.KeepOriginals, settings.RetentionDays, settings.LogoAssetId, settings.CaptionSignOff).ShouldBe((true, 90, null, null));
+    }
 }

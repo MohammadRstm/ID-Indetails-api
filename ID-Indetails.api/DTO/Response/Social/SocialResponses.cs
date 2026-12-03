@@ -5,7 +5,21 @@ namespace ID_Indetails.api.DTO.Response.Social;
 /// <param name="MinRetentionDays">The fewest days media can be kept.</param>
 /// <param name="MaxRetentionDays">The most days media can be kept.</param>
 /// <param name="UpdatedAt">Null while the defaults apply.</param>
-public sealed record SocialSettingsResponse(bool KeepOriginals, int RetentionDays, int MinRetentionDays, int MaxRetentionDays, DateTime? UpdatedAt);
+/// <param name="Logo">The library picture the editor offers as the company's logo; null when none is chosen.</param>
+/// <param name="CaptionSignOff">A closing line the composer can add to a post's text.</param>
+public sealed record SocialSettingsResponse(
+    bool KeepOriginals,
+    int RetentionDays,
+    int MinRetentionDays,
+    int MaxRetentionDays,
+    DateTime? UpdatedAt,
+    SocialLogoResponse? Logo,
+    string? CaptionSignOff,
+    int MaxSignOffLength);
+
+/// <summary>The company's logo, as the editor needs it.</summary>
+/// <param name="Url">A short-lived link to the picture itself (its working copy, with its see-through parts kept).</param>
+public sealed record SocialLogoResponse(long AssetId, string Name, int? Width, int? Height, string? ThumbnailUrl, string? Url, DateTime LinksExpireAt);
 
 /// <param name="ExternalId">The platform's own id: the Page's, or the Instagram account's.</param>
 /// <param name="Username">The Instagram handle, without the @; null for a Page.</param>

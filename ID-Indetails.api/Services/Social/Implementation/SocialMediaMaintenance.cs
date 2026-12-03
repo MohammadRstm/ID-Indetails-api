@@ -47,9 +47,10 @@ public sealed class SocialMediaMaintenance(
             social.RemoveUpload(upload);
         }
 
-        var retentionDays = (await social.GetSettingsAsync(cancellationToken: cancellationToken))?.RetentionDays ?? SocialSettings.DefaultRetentionDays;
-        var keptSince = now.AddDays(-retentionDays);
-        var assets = await social.AssetsToClearAsync(keptSince, now - KeepEnded, Batch, cancellationToken);
+        var settings = await social.GetSettingsAsync(cancellationToken: cancellationToken);
+        var keptSince = now.AddDays(-(settings?.RetentionDays ?? SocialSettings.DefaultRetentionDays));
+        // the company's logo stays for as long as it is the logo
+        var assets = await social.AssetsToClearAsync(keptSince, now - KeepEnded, settings?.LogoAssetId, Batch, cancellationToken);
         var uses = await posts.AssetUsesAsync(assets.Select(a => a.Id).ToList(), cancellationToken);
         var keys = new List<string>();
         foreach (var asset in assets)

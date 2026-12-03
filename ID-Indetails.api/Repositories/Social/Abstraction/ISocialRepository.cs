@@ -60,7 +60,8 @@ public interface ISocialRepository
     /// <paramref name="failedBefore"/>, oldest first. An item has outstayed them when it was added before
     /// <paramref name="keptSince"/>, is in no post still to go out, and no post using it went out since then. Tracked.
     /// </summary>
-    Task<IReadOnlyList<SocialAsset>> AssetsToClearAsync(DateTime keptSince, DateTime failedBefore, int take, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SocialAsset>> AssetsToClearAsync(
+        DateTime keptSince, DateTime failedBefore, long? logoAssetId, int take, CancellationToken cancellationToken = default);
 
     /// <summary>Several library items by id, removed ones too (a post keeps showing a picture whose files are gone). Untracked.</summary>
     Task<IReadOnlyList<SocialAsset>> GetAssetsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);

@@ -47,6 +47,8 @@ public static class SocialRules
 
     public const int MaxRetentionDays = 730;
 
+    public const int MaxSignOffLength = 500;
+
     /// <summary>A token that ends within this many days is reported, so it is replaced in time.</summary>
     public const int ExpiryWarningDays = 14;
 

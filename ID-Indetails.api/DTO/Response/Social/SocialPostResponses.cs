@@ -6,11 +6,23 @@ namespace ID_Indetails.api.DTO.Response.Social;
 /// <summary>The part of a picture a shape keeps (in the picture's own pixels) and the size it is made ready at.</summary>
 public sealed record SocialPictureFitResponse(int X, int Y, int CropWidth, int CropHeight, int Width, int Height);
 
+/// <summary>A post picture made ready for a shape: what the platforms download.</summary>
+/// <param name="Edited">Whether someone made it in the editor; false for one fitted automatically.</param>
+/// <param name="Url">A short-lived link to it.</param>
+public sealed record SocialRenderResponse(int Width, int Height, long SizeBytes, bool Edited, string? Url);
+
+/// <summary>A ready picture with the editor's saved state, to carry on editing it.</summary>
+/// <param name="DesignState">What the editor saved (its crop, adjustments, text and logo), as it sent it; null for one fitted automatically.</param>
+public sealed record SocialRenderDetailResponse(
+    SocialShape Shape, int Width, int Height, bool Edited, string? Url, string? DesignState, DateTime LinksExpireAt);
+
 /// <summary>A picture of a post.</summary>
 /// <param name="Available">False once its files have left storage: it still shows, but can't go out again.</param>
 /// <param name="WorkingUrl">A short-lived link to the picture as the library keeps it, for the preview.</param>
 /// <param name="Feed">How it is fitted for a feed post when nobody edited it; null until its size is known.</param>
 /// <param name="Vertical">How it is fitted for a story.</param>
+/// <param name="FeedRender">The picture made ready for a feed post, once there is one: edited by hand, or made when it went out.</param>
+/// <param name="VerticalRender">The same for a story.</param>
 public sealed record SocialPostMediaResponse(
     long Id,
     long AssetId,
@@ -22,7 +34,9 @@ public sealed record SocialPostMediaResponse(
     string? ThumbnailUrl,
     string? WorkingUrl,
     SocialPictureFitResponse? Feed,
-    SocialPictureFitResponse? Vertical);
+    SocialPictureFitResponse? Vertical,
+    SocialRenderResponse? FeedRender,
+    SocialRenderResponse? VerticalRender);
 
 /// <summary>One place a post goes, and how that went.</summary>
 /// <param name="Caption">This place's own text; null takes the post's.</param>
