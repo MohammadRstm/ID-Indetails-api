@@ -30,6 +30,16 @@ public sealed class SocialPublishingOptions
     [Range(2, 240)]
     public int StaleAfterMinutes { get; init; } = 10;
 
+    /// <summary>
+    /// A scheduled post found this long after its time (the API was down) isn't sent: it is marked missed and its
+    /// people are told.
+    /// </summary>
+    [Range(5, 1440)]
+    public int LateAfterMinutes { get; init; } = 60;
+
+    /// <summary>The daily look at the connection to Meta. The integration tests switch it off and run it by hand.</summary>
+    public bool ConnectionCheckEnabled { get; init; } = true;
+
     /// <summary>The most pictures an Instagram post takes. Meta's pages say 10 in places and 20 in others; 10 is safe.</summary>
     [Range(2, 20)]
     public int InstagramPictures { get; init; } = 10;

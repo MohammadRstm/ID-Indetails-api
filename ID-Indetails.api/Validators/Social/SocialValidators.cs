@@ -123,3 +123,41 @@ public sealed class SocialPostsQueryValidator : AbstractValidator<SocialPostsQue
         RuleFor(x => x).Must(x => x.From is null || x.To is null || x.From <= x.To).WithName("to").WithMessage("The last day comes before the first.");
     }
 }
+
+public sealed class ScheduleSocialPostRequestValidator : AbstractValidator<ScheduleSocialPostRequest>
+{
+    public ScheduleSocialPostRequestValidator()
+    {
+        RuleFor(x => x.ScheduledAt).NotEqual(default(DateTime)).WithMessage("Choose when it goes out.");
+    }
+}
+
+public sealed class SubmitSocialPostRequestValidator : AbstractValidator<SubmitSocialPostRequest>
+{
+    public SubmitSocialPostRequestValidator()
+    {
+        RuleFor(x => x.ScheduledAt).NotEqual(default(DateTime)).WithMessage("Choose a time, or leave it empty.").When(x => x.ScheduledAt is not null);
+    }
+}
+
+public sealed class ReturnSocialPostRequestValidator : AbstractValidator<ReturnSocialPostRequest>
+{
+    public ReturnSocialPostRequestValidator()
+    {
+        RuleFor(x => x.Note).MaximumLength(SocialPostFlow.ReturnNoteLength).WithMessage($"The note can be at most {SocialPostFlow.ReturnNoteLength} characters.");
+    }
+}
+
+public sealed class SocialCalendarQueryValidator : AbstractValidator<SocialCalendarQuery>
+{
+    public SocialCalendarQueryValidator()
+    {
+        RuleFor(x => x.From).NotEqual(default(DateOnly)).WithMessage("The first day is missing.");
+        RuleFor(x => x.To).NotEqual(default(DateOnly)).WithMessage("The last day is missing.");
+        RuleFor(x => x.To)
+            .Must((query, to) => to >= query.From).WithMessage("The last day comes before the first.")
+            .Must((query, to) => to.DayNumber - query.From.DayNumber < SocialPostFlow.MaxCalendarDays)
+            .WithMessage($"The calendar shows at most {SocialPostFlow.MaxCalendarDays} days at a time.")
+            .When(x => x.From != default && x.To != default);
+    }
+}

@@ -77,6 +77,9 @@ public sealed record SocialPostFilter(SocialPostStatus? Status, DateTime? From, 
 /// <param name="LastPublishedAt">When the last post using it went out; null when none has.</param>
 public sealed record SocialAssetUse(long AssetId, bool InOpenPost, DateTime? LastPublishedAt);
 
+/// <summary>A scheduled post whose time has come.</summary>
+public sealed record SocialDuePost(long Id, DateTime ScheduledAt);
+
 /// <summary>Posts, their pictures and their targets.</summary>
 public interface ISocialPostRepository
 {
@@ -99,8 +102,35 @@ public interface ISocialPostRepository
 
     void Remove(SocialRender render);
 
-    /// <summary>Posts whose time has come and that haven't started going out. Tracked, with their targets.</summary>
-    Task<IReadOnlyList<SocialPost>> DueAsync(DateTime now, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Locks a post's row until the current transaction ends (<c>SELECT … FOR UPDATE</c>), so it is changed by one
+    /// request at a time and never while the publishing job starts it.
+    /// </summary>
+    Task LockAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>Scheduled posts whose time has come, earliest first.</summary>
+    Task<IReadOnlyList<SocialDuePost>> DueAsync(DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes a due post out of "scheduled" in one step: it starts going out (<c>publishing</c>), or it has failed
+    /// (too late to send). False when it is no longer scheduled: someone took it back or changed its time a moment ago.
+    /// </summary>
+    Task<bool> StartAsync(long id, SocialPostStatus status, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>Marks every target of a post still to send as missed.</summary>
+    Task MissTargetsAsync(long postId, string note, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The posts that go or went out in a span of time (see <c>SocialPostFlow.CalendarTime</c>), earliest first, with
+    /// their pictures' library items and their targets' accounts. Untracked.
+    /// </summary>
+    Task<IReadOnlyList<SocialPost>> CalendarAsync(DateTime fromUtc, DateTime toUtc, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>Posts with pictures still to go to an Instagram feed at a set time, the last to go out first. Untracked.</summary>
+    Task<IReadOnlyList<SocialPost>> GridUpcomingAsync(int take, CancellationToken cancellationToken = default);
+
+    /// <summary>Posts with pictures that are out on an Instagram feed, newest first. Untracked.</summary>
+    Task<IReadOnlyList<SocialPost>> GridPublishedAsync(int take, CancellationToken cancellationToken = default);
 
     /// <summary>The next target to send: pending, of a post that is going out, and not waiting to be tried later.</summary>
     Task<long?> NextTargetAsync(DateTime now, CancellationToken cancellationToken = default);

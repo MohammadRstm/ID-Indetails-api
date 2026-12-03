@@ -15,6 +15,7 @@ public sealed class LiveUpdates(ILivePublisher publisher, IPortalLivePublisher p
     private readonly HashSet<(long ProjectId, long AccountId)> _portalClients = [];
     private readonly HashSet<long> _portalNotifications = [];
     private readonly HashSet<long> _portalAccess = [];
+    private readonly HashSet<long> _social = [];
 
     public void NotificationsChanged(IEnumerable<long> userIds) => _notifications.UnionWith(userIds);
 
@@ -31,6 +32,8 @@ public sealed class LiveUpdates(ILivePublisher publisher, IPortalLivePublisher p
     public void PortalNotificationsChanged(IEnumerable<long> accountIds) => _portalNotifications.UnionWith(accountIds);
 
     public void PortalAccessChanged(IEnumerable<long> accountIds) => _portalAccess.UnionWith(accountIds);
+
+    public void SocialChanged(IEnumerable<long> userIds) => _social.UnionWith(userIds);
 
     public async Task FlushAsync(CancellationToken cancellationToken = default)
     {
@@ -69,6 +72,11 @@ public sealed class LiveUpdates(ILivePublisher publisher, IPortalLivePublisher p
             await portalPublisher.PublishAsync(_portalAccess.ToList(), LiveSignals.Access, null, cancellationToken);
         }
 
+        if (_social.Count > 0)
+        {
+            await publisher.PublishAsync(_social.ToList(), LiveSignals.Social, null, cancellationToken);
+        }
+
         Discard();
     }
 
@@ -81,6 +89,7 @@ public sealed class LiveUpdates(ILivePublisher publisher, IPortalLivePublisher p
         _portalClients.Clear();
         _portalNotifications.Clear();
         _portalAccess.Clear();
+        _social.Clear();
     }
 }
 

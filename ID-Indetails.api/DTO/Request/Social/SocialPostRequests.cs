@@ -53,3 +53,31 @@ public sealed record ResolveSocialTargetRequest
     /// <summary>True when it is on the platform; false when it isn't, so it can be sent again.</summary>
     public bool Published { get; init; }
 }
+
+/// <summary>Sends a post for approval, with the time its writer would like it to go out, if any.</summary>
+public sealed record SubmitSocialPostRequest
+{
+    /// <summary>The time asked for; null leaves it to whoever approves.</summary>
+    public DateTime? ScheduledAt { get; init; }
+}
+
+/// <summary>Sets a post to go out at a time.</summary>
+public sealed record ScheduleSocialPostRequest
+{
+    public DateTime ScheduledAt { get; init; }
+}
+
+/// <summary>Sends a post that waits for approval back to drafts.</summary>
+public sealed record ReturnSocialPostRequest
+{
+    /// <summary>What to change, for whoever wrote it. Up to 500 characters.</summary>
+    public string? Note { get; init; }
+}
+
+/// <summary>The calendar: every post that goes or went out from one day to another (company time), both included.</summary>
+public sealed record SocialCalendarQuery
+{
+    public DateOnly From { get; init; }
+
+    public DateOnly To { get; init; }
+}

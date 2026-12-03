@@ -22,9 +22,6 @@ public sealed class SocialPostViews(
 {
     private const int SummaryLength = 160;
 
-    /// <summary>A post that can still be changed, or removed: nothing of it has reached a platform.</summary>
-    public static bool IsEditable(SocialPostStatus status) => status is SocialPostStatus.Draft or SocialPostStatus.Failed;
-
     public PostChecks Check(SocialPost post)
         => SocialPostRules.Check(
             post.Targets.Select(t => new PostTargetFacts(
@@ -43,7 +40,9 @@ public sealed class SocialPostViews(
     {
         var (manage, publish) = await AccessAsync(cancellationToken);
         var expiresAt = assets.PreviewLinksExpireAt();
-        var names = await posts.NamesAsync([post.CreatedById], cancellationToken);
+        var names = await posts.NamesAsync(
+            new[] { post.CreatedById, post.SubmittedById ?? post.CreatedById, post.ApprovedById ?? post.CreatedById }.Distinct().ToList(), cancellationToken);
+        PersonRefResponse? Person(long? id) => id is { } known && names.TryGetValue(known, out var name) ? new PersonRefResponse(known, name) : null;
         var checks = Check(post);
         var media = new List<SocialPostMediaResponse>(post.Media.Count);
         foreach (var item in post.Media.OrderBy(m => m.Position))
@@ -76,14 +75,23 @@ public sealed class SocialPostViews(
                 t.Id, t.AccountId, t.Account.Platform, t.Account.Name, t.Placement, t.Caption, t.Status, t.Permalink, t.ErrorMessage, t.PublishedAt)).ToList(),
             checks.Problems,
             checks.Warnings,
-            manage && IsEditable(post.Status),
-            publish && IsEditable(post.Status),
+            manage && SocialPostFlow.Allows(post.Status, SocialPostAction.Change),
+            publish && SocialPostFlow.Allows(post.Status, SocialPostAction.PublishNow),
             publish && post.Status is SocialPostStatus.PartlyPublished or SocialPostStatus.Failed
                 && post.Targets.Any(t => t.Status is SocialTargetStatus.Failed or SocialTargetStatus.Missed),
+            manage && SocialPostFlow.Allows(post.Status, SocialPostAction.Remove),
+            manage && post.Status is SocialPostStatus.Draft or SocialPostStatus.Failed,
+            publish && SocialPostFlow.Allows(post.Status, SocialPostAction.Schedule),
+            publish && SocialPostFlow.Allows(post.Status, SocialPostAction.Return),
+            manage && SocialPostFlow.Allows(post.Status, SocialPostAction.Withdraw),
             post.ByProton,
-            names.TryGetValue(post.CreatedById, out var name) ? new PersonRefResponse(post.CreatedById, name) : null,
+            Person(post.CreatedById),
             post.CreatedAt,
             post.UpdatedAt,
+            Person(post.SubmittedById),
+            post.SubmittedAt,
+            Person(post.ApprovedById),
+            post.ApprovedAt,
             expiresAt);
     }
 

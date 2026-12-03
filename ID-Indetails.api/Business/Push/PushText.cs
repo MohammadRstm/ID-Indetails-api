@@ -110,6 +110,21 @@ public static class PushText
             NotificationKinds.BoqSubmitted => new("BOQ submitted", $"{Named(Text(payload, "authorName"), actor)} submitted {Named(Text(payload, "title"), "a BOQ draft")} on {project}."),
             NotificationKinds.BoqDraftEdited => new("BOQ draft changed", $"{Named(Text(payload, "editorName"), actor)} changed your BOQ draft {Named(Text(payload, "title"), "")} on {Named(Text(payload, "projectTitle"), AProject)}."),
 
+            // social media: who and when; a post's text isn't put on a lock screen
+            NotificationKinds.SocialPostSubmitted => Bool(payload, "changed") == true
+                ? new("Post to approve", $"{actor} changed a scheduled post. It waits for approval again.")
+                : new("Post to approve", $"{actor} sent a post for approval."),
+            NotificationKinds.SocialPostApproved => new("Post approved", Date(payload, "day") is { } goesOut
+                ? $"{actor} approved your post. It goes out on {Day(goesOut)}{At(payload)}."
+                : $"{actor} approved your post. It is going out now."),
+            NotificationKinds.SocialPostReturned => new("Post sent back", $"{actor} sent your post back to drafts."),
+            NotificationKinds.SocialPostPublished => new("Post published", $"A post is out{On(payload)}."),
+            NotificationKinds.SocialPostFailed => Bool(payload, "partly") == true
+                ? new("Post needs a look", "A post went out only in part. Open ID InDetails to see what is left.")
+                : new("Post not published", "A post couldn't be published. Open ID InDetails to see why."),
+            NotificationKinds.SocialPostMissed => new("Post missed", "A scheduled post came too late to send. Open ID InDetails to send it or set a new time."),
+            NotificationKinds.SocialConnectionProblem => new("Social media", "The connection to Facebook and Instagram needs attention."),
+
             // time off: who and when, never why or whether it is paid
             NotificationKinds.TimeOffRequested => new("Time off", $"{Named(Text(payload, "name"), Someone)} asks for time off{From(payload)}."),
             NotificationKinds.TimeOffUndecided => new("Time off", $"{Named(Text(payload, "name"), Someone)}'s time off{From(payload)} is still undecided."),
@@ -285,6 +300,12 @@ public static class PushText
     };
 
     private static string From(JsonElement? payload) => Date(payload, "firstDay") is { } first ? $" from {Day(first)}" : "";
+
+    /// <summary>" at 09:30", from a payload's company-time <c>time</c>.</summary>
+    private static string At(JsonElement? payload) => Text(payload, "time") is { Length: > 0 } time ? $" at {time}" : "";
+
+    /// <summary>" on Facebook and Instagram", from a payload's <c>platforms</c>.</summary>
+    private static string On(JsonElement? payload) => Text(payload, "platforms") is { Length: > 0 } platforms ? $" on {platforms}" : "";
 
     private static JsonElement? Property(JsonElement? payload, string name)
         => payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var value) ? value : null;

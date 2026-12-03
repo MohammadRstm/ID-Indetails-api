@@ -1,4 +1,6 @@
 using ID_Indetails.api.Configuration.Options;
+using ID_Indetails.api.Services.Push.Abstraction;
+using ID_Indetails.api.Services.Realtime.Abstraction;
 using ID_Indetails.api.Services.Social.Abstraction;
 using ID_Indetails.api.Services.Social.Implementation;
 using Microsoft.Extensions.Options;
@@ -31,6 +33,9 @@ public sealed class SocialPublishJob(
                 await using (var scope = scopes.CreateAsyncScope())
                 {
                     await scope.ServiceProvider.GetRequiredService<ISocialPublisher>().RunAsync(stoppingToken);
+                    // what the run staged for people: the live signal and the pushes of its notifications
+                    await scope.ServiceProvider.GetRequiredService<ILiveUpdates>().FlushAsync(stoppingToken);
+                    await scope.ServiceProvider.GetRequiredService<IPushQueue>().FlushAsync(stoppingToken);
                 }
 
                 await signal.WaitAsync(LookEvery, stoppingToken);

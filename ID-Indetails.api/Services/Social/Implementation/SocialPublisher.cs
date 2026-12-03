@@ -31,6 +31,7 @@ public sealed class SocialPublisher(
     IMetaClient meta,
     IContentStore store,
     SocialRenderer renderer,
+    SocialNotifier notifier,
     IUnitOfWork unitOfWork,
     IClock clock,
     IOptions<MetaOptions> metaOptions,
@@ -39,6 +40,8 @@ public sealed class SocialPublisher(
 {
     private const string UnknownNote =
         "No answer came back when this was sent, so it may or may not be out. Look at the page, then say whether it is there.";
+
+    private const string MissedNote = "Hourline wasn't running at its time, so it wasn't sent. Send it again, or set a new time.";
 
     /// <summary>How long to wait before each new try when the platform can't be reached.</summary>
     private static readonly TimeSpan[] Waits = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)];
@@ -70,6 +73,7 @@ public sealed class SocialPublisher(
     private sealed class Stopped(string message) : Exception(message);
 
     private string? _pageToken;
+    private bool _changed;
 
     public async Task<int> RunAsync(CancellationToken cancellationToken = default)
     {
@@ -79,14 +83,24 @@ public sealed class SocialPublisher(
         }
 
         var now = clock.UtcNow;
-        foreach (var post in await posts.DueAsync(now, cancellationToken))
+        var handled = 0;
+        foreach (var due in await posts.DueAsync(now, cancellationToken))
         {
-            post.Status = SocialPostStatus.Publishing;
+            var late = SocialPostFlow.IsLate(due.ScheduledAt, now, options.Value.LateAfterMinutes);
+            if (!await posts.StartAsync(due.Id, late ? SocialPostStatus.Failed : SocialPostStatus.Publishing, now, cancellationToken))
+            {
+                // someone took it back or changed its time a moment ago
+                continue;
+            }
+
+            _changed = true;
+            if (late)
+            {
+                await MissAsync(due.Id, cancellationToken);
+                handled++;
+            }
         }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var handled = 0;
         foreach (var id in await posts.StaleTargetsAsync(now.AddMinutes(-options.Value.StaleAfterMinutes), cancellationToken))
         {
             if (await posts.GetTargetAsync(id, cancellationToken) is { Status: SocialTargetStatus.Publishing } cutOff)
@@ -111,7 +125,25 @@ public sealed class SocialPublisher(
             handled++;
         }
 
+        if (_changed || handled > 0)
+        {
+            // the area's open pages load their posts again
+            await notifier.ChangedAsync(cancellationToken);
+        }
+
         return handled;
+    }
+
+    /// <summary>A post found too long after its time: none of it is sent, and its people are told.</summary>
+    private async Task MissAsync(long postId, CancellationToken cancellationToken)
+    {
+        await posts.MissTargetsAsync(postId, MissedNote, cancellationToken);
+        if (await posts.GetAsync(postId, cancellationToken: cancellationToken) is { } missed)
+        {
+            logger.LogWarning("Post {PostId} was found too long after its time ({ScheduledAt:u}) and wasn't sent.", postId, missed.ScheduledAt);
+            await notifier.MissedAsync(missed, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private async Task SendAsync(SocialPostTarget target, CancellationToken cancellationToken)
@@ -381,6 +413,8 @@ public sealed class SocialPublisher(
         {
             post.Status = status;
             post.PublishedAt = clock.UtcNow;
+            // its last place has finished: its people hear how it went
+            await notifier.FinishedAsync(post, cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

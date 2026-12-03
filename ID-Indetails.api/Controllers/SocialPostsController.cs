@@ -8,9 +8,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace ID_Indetails.api.Controllers;
 
 /// <summary>
-/// Social media posts. Reading needs any of the area's permissions; writing drafts needs <c>social:manage</c>; sending
-/// a post out, sending failed places again and settling an unknown one need <c>social:publish</c>. See
-/// docs/social-media.md, "Posts".
+/// Social media posts. Reading needs any of the area's permissions; writing drafts, sending them for approval and
+/// taking them back need <c>social:manage</c>; setting a time, sending a post out, sending it back to its writer,
+/// sending failed places again and settling an unknown one need <c>social:publish</c>. See docs/social-media.md,
+/// "Posts" and "Approval and scheduling".
 /// </summary>
 [ApiController]
 [Route("api/social/posts")]
@@ -47,6 +48,29 @@ public sealed class SocialPostsController(ISocialPostService posts) : Controller
         await posts.DeleteAsync(id, cancellationToken);
         return NoContent();
     }
+
+    /// <summary>Sends a post for approval, with the time its writer would like it to go out, if any.</summary>
+    [HttpPost("{id:long}/submit")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    public Task<SocialPostResponse> Submit(long id, SubmitSocialPostRequest request, CancellationToken cancellationToken)
+        => posts.SubmitAsync(id, request, cancellationToken);
+
+    /// <summary>Moves a post that waits for approval, or is scheduled, back to drafts.</summary>
+    [HttpPost("{id:long}/withdraw")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    public Task<SocialPostResponse> Withdraw(long id, CancellationToken cancellationToken) => posts.WithdrawAsync(id, cancellationToken);
+
+    /// <summary>Approves a post to go out at a time, or gives a scheduled one another time.</summary>
+    [HttpPost("{id:long}/schedule")]
+    [HasPermission(PermissionCodes.SocialPublish)]
+    public Task<SocialPostResponse> Schedule(long id, ScheduleSocialPostRequest request, CancellationToken cancellationToken)
+        => posts.ScheduleAsync(id, request, cancellationToken);
+
+    /// <summary>Sends a post that waits for approval back to its writer, with a note.</summary>
+    [HttpPost("{id:long}/return")]
+    [HasPermission(PermissionCodes.SocialPublish)]
+    public Task<SocialPostResponse> Return(long id, ReturnSocialPostRequest request, CancellationToken cancellationToken)
+        => posts.ReturnAsync(id, request, cancellationToken);
 
     /// <summary>Sends a post out now, once it passes the checks.</summary>
     [HttpPost("{id:long}/publish")]
