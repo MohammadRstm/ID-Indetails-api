@@ -312,6 +312,7 @@ public static class ApplicationServiceCollectionExtensions
             .RemoveAllLoggers();
         services.AddScoped<ISocialSettingsService, SocialSettingsService>();
         services.AddScoped<ISocialConnectionService, SocialConnectionService>();
+        services.AddScoped<ISocialPermissionLetterService, SocialPermissionLetterService>();
         services.AddOptions<SocialMediaOptions>().BindConfiguration(SocialMediaOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<SocialMediaSignal>();
         services.AddScoped<SocialAssetViews>();

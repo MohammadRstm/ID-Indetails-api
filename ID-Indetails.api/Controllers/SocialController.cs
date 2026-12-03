@@ -2,8 +2,10 @@ using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Request.Social;
 using ID_Indetails.api.DTO.Response.Social;
+using ID_Indetails.api.RateLimiting;
 using ID_Indetails.api.Services.Social.Abstraction;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ID_Indetails.api.Controllers;
 
@@ -13,7 +15,8 @@ namespace ID_Indetails.api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/social")]
-public sealed class SocialController(ISocialSettingsService settings, ISocialConnectionService connection) : ControllerBase
+public sealed class SocialController(
+    ISocialSettingsService settings, ISocialConnectionService connection, ISocialPermissionLetterService letters) : ControllerBase
 {
     [HttpGet("settings")]
     [HasAnyPermission(PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialPublish)]
@@ -34,6 +37,29 @@ public sealed class SocialController(ISocialSettingsService settings, ISocialCon
     [HttpGet("connection")]
     [HasAnyPermission(PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialPublish)]
     public Task<SocialConnectionResponse> Connection(CancellationToken cancellationToken) => connection.GetAsync(cancellationToken);
+
+    /// <summary>
+    /// The letter that asks a client whether their project may be shown on the company's social media, as a PDF.
+    /// Nothing is saved.
+    /// </summary>
+    [HttpPost("permission-letter/pdf")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    [EnableRateLimiting(RateLimitPolicies.Export)]
+    public async Task<IActionResult> PermissionLetter(SocialPermissionLetterRequest request, CancellationToken cancellationToken)
+    {
+        var pdf = await letters.PdfAsync(request, cancellationToken);
+        return File(pdf.Content, "application/pdf", pdf.FileName);
+    }
+
+    /// <summary>Emails the permission letter to the client, with the PDF attached.</summary>
+    [HttpPost("permission-letter/send")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    [EnableRateLimiting(RateLimitPolicies.Email)]
+    public async Task<IActionResult> SendPermissionLetter(SendSocialPermissionLetterRequest request, CancellationToken cancellationToken)
+    {
+        await letters.SendAsync(request, cancellationToken);
+        return NoContent();
+    }
 
     /// <summary>Asks Meta where the connection stands now. Nothing is published.</summary>
     [HttpPost("connection/check")]
