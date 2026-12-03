@@ -80,6 +80,23 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
             .Select(e => new WorkRow(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.DurationMinutes, e.CreatedAt))
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<CalendarEntry>> CalendarEntriesAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default)
+    {
+        var rows = await Filter(new WorkEntrySearch(From: from, To: to), withText: false)
+            .OrderBy(e => e.StartedAt).ThenBy(e => e.Id)
+            .Select(e => new
+            {
+                e.Id, e.UserId, e.User.FirstName, e.User.LastName, e.User.Email, e.ProjectId, e.Project.Title,
+                Code = e.Project.ProjectCode + "-" + e.Project.BuildingCode, e.Project.Tint,
+                Department = db.Teams.Where(t => t.Id == e.TeamId).Select(t => t.Name).FirstOrDefault(),
+                e.StartedAt, e.EndedAt, e.DurationMinutes, e.Description,
+            })
+            .ToListAsync(cancellationToken);
+        return rows.Select(r => new CalendarEntry(
+            r.Id, r.UserId, PersonName.Of(r.FirstName, r.LastName, r.Email), r.ProjectId, r.Title, r.Code, r.Tint, r.Department,
+            r.StartedAt, r.EndedAt, r.DurationMinutes, r.Description)).ToList();
+    }
+
     public async Task<int> MinutesAsync(WorkEntrySearch search, CancellationToken cancellationToken = default)
         => await Filter(search, withText: false).SumAsync(e => (int?)e.DurationMinutes, cancellationToken) ?? 0;
 

@@ -318,6 +318,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IAccountLabelService, AccountLabelService>();
         services.AddScoped<IHolidayCalendar, HolidayCalendar>();
         services.AddScoped<IHolidayService, HolidayService>();
+        services.AddScoped<ICompanyCalendarService, CompanyCalendarService>();
         services.AddScoped<ICompanyOverviewService, CompanyOverviewService>();
         services.AddScoped<IPayrollInputs, PayrollInputs>();
         services.AddScoped<IOvertimeService, OvertimeService>();

@@ -113,7 +113,7 @@ public enum ProtonSurface
     AskPocket,
     /// <summary>A Design client project's departments window: which departments work on it.</summary>
     ProjectDepartments,
-    /// <summary>The Holidays card on the company overview, where super admins add, change and remove company holidays.</summary>
+    /// <summary>The company calendar, where super admins add, change and remove company holidays.</summary>
     Holidays,
 }
 
