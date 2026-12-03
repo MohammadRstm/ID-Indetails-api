@@ -45,6 +45,9 @@ ID InDetails is a company of architectural engineers. This repository is the API
     weekly ground labour and site staff with daily logs. Payments and expenses are filed under company account labels,
     and the supervision the company takes from a site is recorded. **Pocket money** is money super admins set aside from Execution sites by hand and pay back, on request, to sites that run short.
   - **Website** is a third domain for the company's public website. Its staff are admins only.
+  - **Social media** is a fourth domain, a service like Website: the company's posts on its platforms (Facebook and
+    Instagram first). Its staff are admins only, and they only draft: nothing reaches a platform without
+    `social:publish`.
 - **The company area** sits above the domains: the overview, salaries, schedules, overhead, settings and permissions.
 - **Roles** (`super_admin`, `admin`, `employee`) only supply *default* permissions. Endpoints check **permissions**,
   never roles. A domain the caller can't see reads as `404`.
@@ -83,6 +86,7 @@ Feature work usually touches the API and the client together: one `MR-<Topic>` b
 | Chats, notifications, live updates, search | [messaging.md](docs/messaging.md), [notifications.md](docs/notifications.md), [search.md](docs/search.md) |
 | PDFs (invoices, quotes, BOQs, reports) | [documents.md](docs/documents.md) |
 | The public website and its dashboard | [website.md](docs/website.md) |
+| Social media: the domain, its settings, the connection to Meta, what Meta allows | [social-media.md](docs/social-media.md) |
 | Proton, the assistant | [proton.md](docs/proton.md). The `proton-stage-*-plan.md` files are history. |
 | Tables, migrations, seed data | [database.md](docs/database.md) |
 | Local setup, deployment, the server | [local-development.md](docs/local-development.md), [deployment.md](docs/deployment.md), [server-setup.md](docs/server-setup.md) |
@@ -230,6 +234,8 @@ This file is how every new session learns the project, so keep it true:
   so no cost slips past profit and the profit floor. A daily feed (`ExchangeRateFeedJob`, ExchangeRate-API) adds today's
   LBP rate each morning unless the currency already has one from today, and skips a rate more than 10% from the last.
   Rates stay append-only, so a correction applies from tomorrow.
+- **Meta (social media):** Hourline publishes with one company access token set on the server (`Social:Meta`), never
+  stored in the database or logged. Tests use `FakeMeta`; nothing in a test calls Meta.
 
 ---
 
