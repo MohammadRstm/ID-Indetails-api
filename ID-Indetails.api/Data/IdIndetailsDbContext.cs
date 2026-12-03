@@ -53,6 +53,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<SocialPostTarget> SocialPostTargets => Set<SocialPostTarget>();
     public DbSet<SocialRender> SocialRenders => Set<SocialRender>();
     public DbSet<SocialCampaign> SocialCampaigns => Set<SocialCampaign>();
+    public DbSet<SocialPostMetric> SocialPostMetrics => Set<SocialPostMetric>();
+    public DbSet<SocialAccountMetric> SocialAccountMetrics => Set<SocialAccountMetric>();
 
     // Clients and projects
     public DbSet<Client> Clients => Set<Client>();

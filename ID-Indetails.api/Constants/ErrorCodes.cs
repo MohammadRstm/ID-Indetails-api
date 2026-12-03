@@ -528,4 +528,7 @@ public static class ErrorCodes
 
     /// <summary>422. A post doesn't pass the checks to go out; the message says what to fix.</summary>
     public const string SocialPostNotReady = "social_post_not_ready";
+
+    /// <summary>422. The social media figures were read from the platforms a few minutes ago; they aren't read again yet.</summary>
+    public const string SocialFiguresJustRead = "social_figures_just_read";
 }

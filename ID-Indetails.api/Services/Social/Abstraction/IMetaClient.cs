@@ -43,6 +43,18 @@ public interface IMetaClient
 
     /// <summary>The address of a published Instagram post; null when Meta doesn't give one.</summary>
     Task<string?> GetInstagramMediaLinkAsync(string mediaId, CancellationToken cancellationToken = default);
+
+    /// <summary>How a Page post is doing: its reactions, comments and shares, and its reach and views where Meta still gives them.</summary>
+    Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, CancellationToken cancellationToken = default);
+
+    /// <summary>How an Instagram post or story is doing. A story's figures last a day.</summary>
+    Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, bool story, CancellationToken cancellationToken = default);
+
+    /// <summary>The Page's followers, and its reach of the last day where Meta gives it.</summary>
+    Task<MetaAccountFigures> GetPageFiguresAsync(string pageToken, CancellationToken cancellationToken = default);
+
+    /// <summary>The Instagram account's followers, and its reach of the last day where Meta gives it.</summary>
+    Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Meta answered a call with a refusal. The message is Meta's own.</summary>

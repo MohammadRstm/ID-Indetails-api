@@ -176,7 +176,8 @@ public class EffectivePermissionsTests
 
         var access = EffectivePermissions.Resolve(1, RoleCodes.Admin, DomainCodes.Social, catalog, adminGrants, []);
 
-        access.Permissions.ShouldBe([PermissionCodes.SocialManage, PermissionCodes.SocialView]);
+        // they see how their own posts do, too
+        access.Permissions.ShouldBe([PermissionCodes.SocialManage, PermissionCodes.SocialView, PermissionCodes.SocialAnalyticsView], ignoreOrder: true);
         access.VisibleDomains.ShouldBe([DomainCodes.Social]);
         access.VisibleBusinesses.ShouldBeEmpty();
     }

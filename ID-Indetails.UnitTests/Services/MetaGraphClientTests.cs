@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Exceptions.Base;
@@ -253,5 +254,63 @@ public class MetaGraphClientTests
             () => Client(new Meta(HttpStatusCode.OK, "{}") { Unreachable = true }).InspectTokenAsync());
 
         failure.Code.ShouldBe(ErrorCodes.SocialUnavailable);
+    }
+
+    [Fact]
+    public async Task An_instagram_post_s_figures_are_read_from_its_fields_and_its_insights()
+    {
+        // one answer serves both calls: the post's own counts, and its insights as a total or as a list of values
+        var meta = new Meta(HttpStatusCode.OK, """
+            {"like_count":14,"comments_count":3,"data":[
+              {"name":"reach","values":[{"value":90},{"value":120}]},
+              {"name":"views","total_value":{"value":300}},
+              {"name":"saved","values":[{"value":5}]},
+              {"name":"shares","values":[{"value":2}]}]}
+            """);
+
+        var figures = await Client(meta).GetInstagramMediaFiguresAsync("17900", story: false);
+
+        figures.ShouldBe(new MetaPostFigures(120, 300, 14, 3, 2, 5));
+        meta.Asked[0].RequestUri!.PathAndQuery.ShouldStartWith("/v27.0/17900?fields=like_count,comments_count&appsecret_proof=");
+        meta.Asked[1].RequestUri!.PathAndQuery.ShouldStartWith("/v27.0/17900/insights?metric=reach,views,saved,shares&appsecret_proof=");
+        // a story has no saves or shares to ask for
+        var story = new Meta(HttpStatusCode.OK, "{}");
+        (await Client(story).GetInstagramMediaFiguresAsync("17901", story: true)).ShouldBe(new MetaPostFigures(null, null, null, null, null, null));
+        story.Asked[1].RequestUri!.PathAndQuery.ShouldContain("/insights?metric=reach,views&");
+    }
+
+    [Fact]
+    public async Task A_page_post_s_figures_use_the_page_s_token_and_count_reactions_comments_and_shares()
+    {
+        var meta = new Meta(HttpStatusCode.OK, """
+            {"shares":{"count":4},"comments":{"summary":{"total_count":6}},"reactions":{"summary":{"total_count":31}},
+             "data":[{"name":"post_impressions_unique","values":[{"value":410}]}]}
+            """);
+
+        var figures = await Client(meta).GetPagePostFiguresAsync("page-token", "111_950");
+
+        // what Meta doesn't give stays unknown, never zero
+        figures.ShouldBe(new MetaPostFigures(410, null, 31, 6, 4, null));
+        meta.Asked.ShouldAllBe(r => r.Headers.Authorization!.Parameter == "page-token");
+        meta.Asked[0].RequestUri!.Query.ShouldContain($"appsecret_proof={ProofOf("page-token")}");
+    }
+
+    [Fact]
+    public async Task An_account_s_followers_and_reach_are_read()
+    {
+        var page = new Meta(HttpStatusCode.OK, """{"followers_count":1500,"fan_count":1400,"data":[{"name":"page_impressions_unique","values":[{"value":700},{"value":800}]}]}""");
+        (await Client(page).GetPageFiguresAsync("page-token")).ShouldBe(new MetaAccountFigures(1500, 800, null));
+
+        var instagram = new Meta(HttpStatusCode.OK, """{"followers_count":2400,"data":[{"name":"reach","values":[{"value":1900}]}]}""");
+        (await Client(instagram).GetInstagramAccountFiguresAsync("222")).ShouldBe(new MetaAccountFigures(2400, 1900, null));
+        instagram.Asked[0].RequestUri!.PathAndQuery.ShouldStartWith("/v27.0/222?fields=followers_count&appsecret_proof=");
+    }
+
+    [Fact]
+    public async Task A_post_meta_no_longer_has_is_refused_for_the_reader_to_skip()
+    {
+        var gone = new Meta(HttpStatusCode.BadRequest, """{"error":{"message":"Object does not exist","type":"GraphMethodException","code":100}}""");
+
+        await Should.ThrowAsync<MetaRefusedException>(() => Client(gone).GetInstagramMediaFiguresAsync("17900", story: false));
     }
 }

@@ -157,6 +157,98 @@ public sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> optio
         return Text(json.RootElement, "permalink");
     }
 
+    public async Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, CancellationToken cancellationToken = default)
+    {
+        var id = Uri.EscapeDataString(postId);
+        var proof = Proof(pageToken);
+        using var json = await GetAsync(
+            $"{id}?fields=shares,comments.summary(true).limit(0),reactions.summary(true).limit(0)&appsecret_proof={proof}", pageToken, cancellationToken);
+        var insights = await InsightsAsync($"{id}/insights?metric=post_impressions_unique,post_media_view&appsecret_proof={proof}", pageToken, cancellationToken);
+        return new MetaPostFigures(
+            Of(insights, "post_impressions_unique"), Of(insights, "post_media_view"),
+            Number(json.RootElement, "reactions", "summary", "total_count"), Number(json.RootElement, "comments", "summary", "total_count"),
+            Number(json.RootElement, "shares", "count"), null);
+    }
+
+    public async Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, bool story, CancellationToken cancellationToken = default)
+    {
+        var id = Uri.EscapeDataString(mediaId);
+        using var json = await GetAsync($"{id}?fields=like_count,comments_count&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
+        var insights = await InsightsAsync(
+            $"{id}/insights?metric={(story ? "reach,views" : "reach,views,saved,shares")}&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
+        return new MetaPostFigures(
+            Of(insights, "reach"), Of(insights, "views"), Number(json.RootElement, "like_count"), Number(json.RootElement, "comments_count"),
+            Of(insights, "shares"), Of(insights, "saved"));
+    }
+
+    public async Task<MetaAccountFigures> GetPageFiguresAsync(string pageToken, CancellationToken cancellationToken = default)
+    {
+        var proof = Proof(pageToken);
+        using var json = await GetAsync($"{Settings.PageId}?fields=followers_count,fan_count&appsecret_proof={proof}", pageToken, cancellationToken);
+        var insights = await InsightsAsync($"{Settings.PageId}/insights?metric=page_impressions_unique&period=day&appsecret_proof={proof}", pageToken, cancellationToken);
+        return new MetaAccountFigures(
+            Number(json.RootElement, "followers_count") ?? Number(json.RootElement, "fan_count"), Of(insights, "page_impressions_unique"), null);
+    }
+
+    public async Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default)
+    {
+        var id = Uri.EscapeDataString(instagramAccountId);
+        using var json = await GetAsync($"{id}?fields=followers_count&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
+        var insights = await InsightsAsync($"{id}/insights?metric=reach&period=day&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
+        return new MetaAccountFigures(Number(json.RootElement, "followers_count"), Of(insights, "reach"), null);
+    }
+
+    /// <summary>
+    /// The figures of an insights answer, by metric: each metric's total, or its latest value. Meta renames and retires
+    /// metrics between versions, so a refusal here means "no such figure", not a failure: what else was read still counts.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, long>> InsightsAsync(string pathAndQuery, string bearer, CancellationToken cancellationToken)
+    {
+        var figures = new Dictionary<string, long>(StringComparer.Ordinal);
+        try
+        {
+            using var json = await GetAsync(pathAndQuery, bearer, cancellationToken);
+            if (!json.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
+            {
+                return figures;
+            }
+
+            foreach (var metric in data.EnumerateArray())
+            {
+                var value = Number(metric, "total_value", "value")
+                    ?? (metric.TryGetProperty("values", out var values) && values.ValueKind == JsonValueKind.Array && values.GetArrayLength() > 0
+                        ? Number(values[values.GetArrayLength() - 1], "value")
+                        : null);
+                if (Text(metric, "name") is { } name && value is { } known)
+                {
+                    figures[name] = known;
+                }
+            }
+        }
+        catch (MetaRefusedException refused)
+        {
+            logger.LogInformation("Meta gave no insights ({Status}, code {Code}).", refused.Status, refused.Code);
+        }
+
+        return figures;
+    }
+
+    private static long? Of(IReadOnlyDictionary<string, long> figures, string metric) => figures.TryGetValue(metric, out var value) ? value : null;
+
+    /// <summary>A whole number at the end of a path of properties; null when any step is missing or it isn't one.</summary>
+    private static long? Number(JsonElement element, params string[] path)
+    {
+        foreach (var name in path)
+        {
+            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out element))
+            {
+                return null;
+            }
+        }
+
+        return element.ValueKind == JsonValueKind.Number && element.TryGetInt64(out var number) ? number : null;
+    }
+
     /// <summary>HMAC-SHA256 of an access token under the app secret, as Meta's "app secret proof" asks: the configured token's unless another is given.</summary>
     private string Proof(string? token = null)
         => Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Settings.AppSecret), Encoding.UTF8.GetBytes(token ?? Settings.AccessToken)));

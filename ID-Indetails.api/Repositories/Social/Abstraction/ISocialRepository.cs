@@ -188,3 +188,36 @@ public interface ISocialCampaignRepository
     /// <summary>Puts a post in a campaign or takes it out. False when the post doesn't exist.</summary>
     Task<bool> SetPostCampaignAsync(long postId, long? campaignId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>A place of a post that is out, whose figures the platform can be asked for.</summary>
+public sealed record SocialTargetToRead(long Id, SocialPlatform Platform, SocialPlacement Placement, string ExternalId);
+
+/// <summary>The figures read from the platforms: one reading a day for each account and each place of a post.</summary>
+public interface ISocialAnalyticsRepository
+{
+    /// <summary>The places that went out since <paramref name="publishedSince"/> and that the platform gave an id for, newest first.</summary>
+    Task<IReadOnlyList<SocialTargetToRead>> TargetsToReadAsync(DateTime publishedSince, CancellationToken cancellationToken = default);
+
+    /// <summary>A place's reading of a day, tracked; null when there is none yet.</summary>
+    Task<SocialPostMetric?> GetPostMetricAsync(long targetId, DateOnly day, CancellationToken cancellationToken = default);
+
+    Task<SocialAccountMetric?> GetAccountMetricAsync(long accountId, DateOnly day, CancellationToken cancellationToken = default);
+
+    void Add(SocialPostMetric metric);
+
+    void Add(SocialAccountMetric metric);
+
+    /// <summary>Posts with a place that went out in the span, latest first, as a list shows them. Untracked.</summary>
+    Task<IReadOnlyList<SocialPost>> PublishedPostsAsync(DateTime fromUtc, DateTime toUtc, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>Each place's latest reading.</summary>
+    Task<IReadOnlyDictionary<long, SocialPostMetric>> LatestPostMetricsAsync(IReadOnlyCollection<long> targetIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Every reading of these places, oldest first.</summary>
+    Task<IReadOnlyList<SocialPostMetric>> PostMetricsAsync(IReadOnlyCollection<long> targetIds, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SocialAccountMetric>> AccountMetricsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
+    /// <summary>When figures were last read; null before the first reading.</summary>
+    Task<DateTime?> LastReadAtAsync(CancellationToken cancellationToken = default);
+}

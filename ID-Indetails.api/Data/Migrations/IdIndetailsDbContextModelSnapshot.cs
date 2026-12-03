@@ -3203,6 +3203,12 @@ namespace ID_Indetails.api.Data.Migrations
                         },
                         new
                         {
+                            Code = "social_analytics:view",
+                            Description = "See how the company's social media posts and accounts perform",
+                            DomainCode = "social"
+                        },
+                        new
+                        {
                             Code = "proton:use",
                             Description = "Ask Proton, the company assistant, which proposes changes only for the person to confirm"
                         },
@@ -6415,6 +6421,11 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             RoleCode = "super_admin",
+                            PermissionCode = "social_analytics:view"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
                             PermissionCode = "proton:use"
                         },
                         new
@@ -6586,6 +6597,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             RoleCode = "admin",
                             PermissionCode = "social:manage"
+                        },
+                        new
+                        {
+                            RoleCode = "admin",
+                            PermissionCode = "social_analytics:view"
                         },
                         new
                         {
@@ -7063,6 +7079,50 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialAccountMetric", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("fetched_at");
+
+                    b.Property<long?>("Followers")
+                        .HasColumnType("bigint")
+                        .HasColumnName("followers");
+
+                    b.Property<long?>("Reach")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reach");
+
+                    b.Property<long?>("Views")
+                        .HasColumnType("bigint")
+                        .HasColumnName("views");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_account_metrics");
+
+                    b.HasIndex("AccountId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_social_account_metrics_account_id_day");
+
+                    b.ToTable("social_account_metrics", (string)null);
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.SocialAsset", b =>
                 {
                     b.Property<long>("Id")
@@ -7435,6 +7495,62 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasDatabaseName("ix_social_post_media_post_id_asset_id");
 
                     b.ToTable("social_post_media", (string)null);
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialPostMetric", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("Comments")
+                        .HasColumnType("bigint")
+                        .HasColumnName("comments");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("fetched_at");
+
+                    b.Property<long?>("Likes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("likes");
+
+                    b.Property<long?>("Reach")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reach");
+
+                    b.Property<long?>("Saves")
+                        .HasColumnType("bigint")
+                        .HasColumnName("saves");
+
+                    b.Property<long?>("Shares")
+                        .HasColumnType("bigint")
+                        .HasColumnName("shares");
+
+                    b.Property<long>("TargetId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("target_id");
+
+                    b.Property<long?>("Views")
+                        .HasColumnType("bigint")
+                        .HasColumnName("views");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_post_metrics");
+
+                    b.HasIndex("TargetId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_social_post_metrics_target_id_day");
+
+                    b.ToTable("social_post_metrics", (string)null);
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialPostTarget", b =>
@@ -10916,6 +11032,16 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialAccountMetric", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.SocialAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_social_account_metrics_social_accounts_account_id");
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.SocialAsset", b =>
                 {
                     b.HasOne("ID_Indetails.api.Models.Project", null)
@@ -11006,6 +11132,16 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasConstraintName("fk_social_post_media_social_posts_post_id");
 
                     b.Navigation("Asset");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialPostMetric", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.SocialPostTarget", null)
+                        .WithMany()
+                        .HasForeignKey("TargetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_social_post_metrics_social_post_targets_target_id");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialPostTarget", b =>
