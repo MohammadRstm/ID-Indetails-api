@@ -33,7 +33,7 @@ public sealed record SocialPlaceInput
     [Description("facebook or instagram.")]
     public required SocialPlatform Platform { get; init; }
 
-    [Description("feed for a post, story for a story.")]
+    [Description("feed for a post, story for a story, reel for a reel (which takes exactly one video).")]
     public required SocialPlacement Placement { get; init; }
 
     [Description("This place's own text, when it should differ from the post's (Instagram wants hashtags, Facebook reads longer). Leave out to use the post's.")]
@@ -48,10 +48,10 @@ public sealed record SocialDraftInput
     [Description("The kind of content, in a word or two (Projects, Process, Team), to keep a mix. Optional.")]
     public string? Kind { get; init; }
 
-    [Description("Its pictures in order. Each names exactly one source. An Instagram post needs at least one; a story takes exactly one.")]
+    [Description("Its pictures in order, or its one video from the library. Each names exactly one source. An Instagram post needs at least one picture; a story takes exactly one picture or video; a reel exactly one video, and a video goes nowhere else.")]
     public IReadOnlyList<SocialPictureInput> Pictures { get; init; } = [];
 
-    [Description("Where it goes: at least one of facebook or instagram, as a feed post or a story.")]
+    [Description("Where it goes: at least one of facebook or instagram, as a feed post, a story or a reel.")]
     public required IReadOnlyList<SocialPlaceInput> Places { get; init; }
 
     [Description("The day it would like to go out (yyyy-MM-dd, company time), with `time`. Only a wish: someone who publishes sets the real time. Leave both out for none.")]
@@ -80,7 +80,7 @@ public sealed class SocialDrafts(ISocialPostService posts, ISocialProjectPicture
     {
         if (input.Places.Count == 0)
         {
-            throw new ProtonToolInputException("Say where the post goes: facebook or instagram, as a feed post or a story.");
+            throw new ProtonToolInputException("Say where the post goes: facebook or instagram, as a feed post, a story or a reel.");
         }
 
         var accounts = (await posts.OptionsAsync(cancellationToken)).Accounts;
@@ -237,7 +237,7 @@ public sealed class ProposeSocialPostTool(ISocialPostService posts, SocialDrafts
 
     public override string Description =>
         "Propose saving a social media post as a draft, or changing a draft (post_id): its text, pictures with their descriptions, " +
-        "where it goes (Facebook or Instagram, post or story, each with its own text if wanted) and the time it would like to go out. " +
+        "where it goes (Facebook or Instagram, as a post, a story or a reel, each with its own text if wanted) and the time it would like to go out. " +
         "A draft only: someone who publishes approves and sends it. Use propose_social_campaign for several posts about one project.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;

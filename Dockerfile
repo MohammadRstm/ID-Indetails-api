@@ -39,7 +39,8 @@ ENTRYPOINT ["/efbundle"]
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS runtime
 WORKDIR /app
 # Ubuntu's security fixes, without waiting for the base image to be rebuilt with them. ffmpeg (with ffprobe) lets
-# Proton take pictures through a project's video to read it (Proton/Files/ProtonVideoFrames.cs); nothing else uses it.
+# Proton take pictures through a project's video to read it (Proton/Files/ProtonVideoFrames.cs), and makes the social
+# media library's videos and their cuts (Services/Social/Implementation/SocialVideos.cs).
 # A new SECURITY_REFRESH (CI passes the day) fetches them again; a deployment builds this stage uncached.
 ARG SECURITY_REFRESH
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \

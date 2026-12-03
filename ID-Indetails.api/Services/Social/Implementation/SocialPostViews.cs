@@ -28,8 +28,38 @@ public sealed class SocialPostViews(
             post.Targets.Select(t => new PostTargetFacts(
                 t.Account.Platform, t.Placement, t.Account.Name, t.Account.Status, SocialPostRules.CaptionOf(post.Caption, t.Caption))).ToList(),
             post.Media.Select(m => new PostMediaFacts(
-                m.Asset.Name, m.Asset.Status, m.Asset.WorkingKey is not null, m.Asset.Width, m.Asset.Height, !string.IsNullOrWhiteSpace(m.AltText))).ToList(),
-            publishing.Value.InstagramPictures);
+                m.Asset.Name, m.Asset.Status, m.Asset.WorkingKey is not null, m.Asset.Width, m.Asset.Height, !string.IsNullOrWhiteSpace(m.AltText),
+                m.Asset.Kind, SecondsOf(m), StateOf(m) == SocialVideoState.Failed)).ToList(),
+            publishing.Value.InstagramPictures,
+            publishing.Value.FacebookReelSeconds);
+
+    /// <summary>The file a video's reel or story is made from, once one was asked for.</summary>
+    public static SocialRender? VideoFile(SocialPostMedia media) => media.Renders.FirstOrDefault(r => r.Shape == SocialShape.Vertical);
+
+    /// <summary>How a post's video stands for a reel or a story; null for a picture.</summary>
+    public static SocialVideoState? StateOf(SocialPostMedia media)
+    {
+        if (media.Asset.Kind != SocialAssetKind.Video)
+        {
+            return null;
+        }
+
+        return VideoFile(media) switch
+        {
+            { SizeBytes: > 0 } => SocialVideoState.Ready,
+            { SizeBytes: SocialVideoRules.BeingMade } => SocialVideoState.Processing,
+            { } => SocialVideoState.Failed,
+            null => media.Asset is { Width: > 0, Height: > 0 } && SocialVideoRules.NeedsFitting(media.Asset.Width.Value, media.Asset.Height.Value)
+                ? SocialVideoState.ToFit
+                : SocialVideoState.AsIs,
+        };
+    }
+
+    /// <summary>How long a post's video plays as it goes out; null for a picture, and until the video has been read.</summary>
+    public static double? SecondsOf(SocialPostMedia media)
+        => media.Asset is { Kind: SocialAssetKind.Video, DurationMs: { } milliseconds }
+            ? SocialVideoRules.LengthOf(SocialVideoRules.Read(VideoFile(media)?.DesignState), milliseconds / 1000d)
+            : null;
 
     public async Task<(bool Manage, bool Publish)> AccessAsync(CancellationToken cancellationToken)
     {
@@ -49,10 +79,12 @@ public sealed class SocialPostViews(
         foreach (var item in post.Media.OrderBy(m => m.Position))
         {
             var asset = item.Asset;
-            var sized = asset is { Width: > 0, Height: > 0 };
+            var photo = asset.Kind == SocialAssetKind.Photo;
+            var sized = photo && asset is { Width: > 0, Height: > 0 };
             media.Add(new SocialPostMediaResponse(
                 item.Id,
                 asset.Id,
+                asset.Kind,
                 asset.Name,
                 asset.Width,
                 asset.Height,
@@ -62,8 +94,10 @@ public sealed class SocialPostViews(
                 await assets.PreviewUrlAsync(asset.WorkingKey, asset.Name, asset.WorkingContentType ?? "image/jpeg", expiresAt, cancellationToken),
                 sized ? Fit(asset, SocialShape.Feed) : null,
                 sized ? Fit(asset, SocialShape.Vertical) : null,
-                await RenderAsync(item, SocialShape.Feed, expiresAt, cancellationToken),
-                await RenderAsync(item, SocialShape.Vertical, expiresAt, cancellationToken)));
+                photo ? await RenderAsync(item, SocialShape.Feed, expiresAt, cancellationToken) : null,
+                photo ? await RenderAsync(item, SocialShape.Vertical, expiresAt, cancellationToken) : null,
+                asset.DurationMs / 1000d,
+                await VideoAsync(item, expiresAt, cancellationToken)));
         }
 
         return new SocialPostResponse(
@@ -139,6 +173,24 @@ public sealed class SocialPostViews(
             ? new SocialRenderResponse(
                 render.Width, render.Height, render.SizeBytes, render.DesignState is not null, await RenderUrlAsync(render, expiresAt, cancellationToken))
             : null;
+
+    private async Task<SocialPostVideoResponse?> VideoAsync(SocialPostMedia media, DateTime expiresAt, CancellationToken cancellationToken)
+    {
+        if (StateOf(media) is not { } state)
+        {
+            return null;
+        }
+
+        var file = VideoFile(media);
+        var cut = SocialVideoRules.Read(file?.DesignState);
+        return new SocialPostVideoResponse(
+            state,
+            SecondsOf(media) ?? 0,
+            cut is null ? null : new SocialVideoCutResponse(cut.Start, cut.End, cut.Fill, cut.CoverAt, cut.Title, cut.Logo),
+            state == SocialVideoState.Ready
+                ? await assets.PreviewUrlAsync(file!.StorageKey, "video.mp4", SocialMediaRules.VideoContentType, expiresAt, cancellationToken)
+                : null);
+    }
 
     private static SocialPictureFitResponse Fit(SocialAsset asset, SocialShape shape)
     {

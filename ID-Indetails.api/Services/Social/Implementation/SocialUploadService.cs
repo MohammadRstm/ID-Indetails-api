@@ -42,7 +42,7 @@ public sealed class SocialUploadService(
     {
         views.RequireStore();
         var name = PortalContentRules.SafeName(request.FileName);
-        SocialMediaRules.CheckUpload(name, request.Size).ThrowIfDenied();
+        SocialMediaRules.CheckUpload(name, request.Size, options.Value.MaxVideoBytes).ThrowIfDenied();
         var type = SocialMediaRules.TypeOf(name)!;
 
         var now = clock.UtcNow;
@@ -146,13 +146,13 @@ public sealed class SocialUploadService(
             var header = await store.ReadStartAsync(upload.StorageKey, PortalContentRules.HeaderLength, cancellationToken);
             if (!PortalContentRules.MatchesContent(type, header))
             {
-                await RejectAsync(upload, $"This isn't a real .{type.Extension} picture, so it was refused.", cancellationToken);
+                await RejectAsync(upload, $"This isn't a real .{type.Extension} file, so it was refused.", cancellationToken);
             }
 
             var now = clock.UtcNow;
             var asset = new SocialAsset
             {
-                Kind = SocialAssetKind.Photo,
+                Kind = SocialMediaRules.KindOf(type) ?? SocialAssetKind.Photo,
                 Status = SocialAssetStatus.Processing,
                 Source = SocialAssetSource.Upload,
                 Name = SocialMediaRules.NameOf(upload.FileName),

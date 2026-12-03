@@ -22,6 +22,9 @@ public class SocialMediaRulesTests
         return encoded.ToArray();
     }
 
+    /// <summary>The largest video the server takes in these tests.</summary>
+    private const long Videos = 1024L * 1024 * 1024;
+
     private static (int Width, int Height, SKEncodedImageFormat Format) Read(byte[] picture)
     {
         using var codec = SKCodec.Create(new MemoryStream(picture))!;
@@ -34,17 +37,39 @@ public class SocialMediaRulesTests
     [InlineData("plan.png")]
     [InlineData("render.webp")]
     public void The_library_takes_pictures(string name)
-        => SocialMediaRules.CheckUpload(name, 5_000_000).ShouldBeNull();
+        => SocialMediaRules.CheckUpload(name, 5_000_000, Videos).ShouldBeNull();
+
+    [Theory]
+    [InlineData("walkthrough.mp4")]
+    [InlineData("Site Visit.MOV")]
+    [InlineData("reel.m4v")]
+    public void The_library_takes_videos_up_to_the_server_s_limit(string name)
+    {
+        SocialMediaRules.CheckUpload(name, Videos, Videos).ShouldBeNull();
+
+        var tooLarge = SocialMediaRules.CheckUpload(name, Videos + 1, Videos)!;
+        (tooLarge.Code, tooLarge.Field).ShouldBe((ErrorCodes.SocialFileTooLarge, "size"));
+        tooLarge.Message.ShouldStartWith("A video can be at most ");
+    }
+
+    [Fact]
+    public void A_server_without_ffmpeg_takes_pictures_only()
+    {
+        var denial = SocialMediaRules.CheckUpload("walkthrough.mp4", 5_000_000, maxVideoBytes: 0)!;
+
+        (denial.Code, denial.Field).ShouldBe((ErrorCodes.SocialFileTypeNotAllowed, "fileName"));
+        SocialMediaRules.CheckUpload("villa.jpg", 5_000_000, maxVideoBytes: 0).ShouldBeNull();
+    }
 
     [Theory]
     [InlineData("photo.heic")]
-    [InlineData("walkthrough.mp4")]
+    [InlineData("walkthrough.webm")]
     [InlineData("presentation.pdf")]
     [InlineData("logo.svg")]
     [InlineData("noextension")]
     public void Anything_else_is_refused_by_its_name(string name)
     {
-        var denial = SocialMediaRules.CheckUpload(name, 5_000_000)!;
+        var denial = SocialMediaRules.CheckUpload(name, 5_000_000, Videos)!;
 
         denial.Code.ShouldBe(ErrorCodes.SocialFileTypeNotAllowed);
         denial.Field.ShouldBe("fileName");
@@ -53,8 +78,8 @@ public class SocialMediaRulesTests
     [Fact]
     public void A_picture_over_64_mb_is_too_large()
     {
-        SocialMediaRules.CheckUpload("villa.jpg", SocialMediaRules.MaxPhotoBytes).ShouldBeNull();
-        SocialMediaRules.CheckUpload("villa.jpg", SocialMediaRules.MaxPhotoBytes + 1)!.Code.ShouldBe(ErrorCodes.SocialFileTooLarge);
+        SocialMediaRules.CheckUpload("villa.jpg", SocialMediaRules.MaxPhotoBytes, Videos).ShouldBeNull();
+        SocialMediaRules.CheckUpload("villa.jpg", SocialMediaRules.MaxPhotoBytes + 1, Videos)!.Code.ShouldBe(ErrorCodes.SocialFileTooLarge);
     }
 
     [Fact]

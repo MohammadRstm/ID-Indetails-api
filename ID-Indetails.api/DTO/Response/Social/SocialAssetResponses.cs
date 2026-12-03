@@ -6,6 +6,7 @@ namespace ID_Indetails.api.DTO.Response.Social;
 /// <summary>A library item as the list shows it.</summary>
 /// <param name="FailureNote">Why it couldn't be read, while its status is <c>failed</c>.</param>
 /// <param name="Width">The original's size in pixels, upright; null until it has been read.</param>
+/// <param name="DurationSeconds">A video's length; null for a picture.</param>
 /// <param name="OriginalBytes">The size of the file as it arrived.</param>
 /// <param name="StoredBytes">What it holds in storage now.</param>
 /// <param name="HasOriginal">Whether the file is still kept exactly as it arrived.</param>
@@ -21,6 +22,7 @@ public sealed record SocialAssetResponse(
     string Name,
     int? Width,
     int? Height,
+    double? DurationSeconds,
     long OriginalBytes,
     long StoredBytes,
     bool HasOriginal,
@@ -33,7 +35,7 @@ public sealed record SocialAssetResponse(
     string? ThumbnailUrl);
 
 /// <summary>One library item, with a link to its working copy.</summary>
-/// <param name="WorkingUrl">A short-lived link to the working copy (JPEG, or PNG with transparency, at most 4096 px); null until it is ready.</param>
+/// <param name="WorkingUrl">A short-lived link to the working copy (a JPEG, or a PNG with transparency, at most 4096 px; for a video, an MP4 no larger than full HD); null until it is ready.</param>
 /// <param name="LinksExpireAt">When the links stop working; ask again for new ones.</param>
 public sealed record SocialAssetDetailResponse(SocialAssetResponse Asset, string? WorkingUrl, string? WorkingContentType, DateTime LinksExpireAt);
 
@@ -45,6 +47,8 @@ public sealed record SocialUsageResponse(int Items, long Bytes);
 /// <param name="StorageReady">False while the server has no file storage set up: nothing can be added then.</param>
 /// <param name="CanManage">Whether the caller may add, change and remove items.</param>
 /// <param name="LinksExpireAt">When the thumbnail links stop working.</param>
+/// <param name="MaxBytes">The largest picture the library takes.</param>
+/// <param name="MaxVideoBytes">The largest video it takes; 0 while the server takes none.</param>
 public sealed record SocialAssetsResponse(
     IReadOnlyList<SocialAssetResponse> Items,
     int Page,
@@ -56,6 +60,7 @@ public sealed record SocialAssetsResponse(
     int RetentionDays,
     IReadOnlyList<string> AcceptedExtensions,
     long MaxBytes,
+    long MaxVideoBytes,
     DateTime LinksExpireAt);
 
 /// <param name="PartSize">Every part is this many bytes, except the last, which may be smaller.</param>

@@ -2,6 +2,28 @@ using ID_Indetails.api.Enums;
 
 namespace ID_Indetails.api.DTO.Request.Social;
 
+/// <summary>How a post's video is cut for a reel or a story. Whole each time; times are in seconds.</summary>
+public sealed record SocialVideoCutRequest
+{
+    /// <summary>Where the kept part starts.</summary>
+    public double Start { get; init; }
+
+    /// <summary>Where it ends; null keeps it to the end.</summary>
+    public double? End { get; init; }
+
+    /// <summary>True fills the 9:16 frame, cropping what doesn't fit; false keeps the whole picture on a black ground.</summary>
+    public bool Fill { get; init; }
+
+    /// <summary>The moment of the cut used as its cover on Instagram, counted from the cut's start.</summary>
+    public double? CoverAt { get; init; }
+
+    /// <summary>Words shown over the first seconds. Up to 60 characters.</summary>
+    public string? Title { get; init; }
+
+    /// <summary>Puts the company's logo in the corner.</summary>
+    public bool Logo { get; init; }
+}
+
 /// <summary>A post, whole each time: its text, its pictures in order and where it goes.</summary>
 public sealed record SocialPostRequest
 {

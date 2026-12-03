@@ -40,7 +40,7 @@ public sealed class SocialAssetService(
     public async Task<SocialAssetsResponse> ListAsync(SocialAssetsQuery query, CancellationToken cancellationToken = default)
     {
         var (rows, total) = await social.ListAssetsAsync(
-            new SocialAssetFilter(query.Search, query.Source, query.Status, query.Page, query.PageSize), cancellationToken);
+            new SocialAssetFilter(query.Search, query.Source, query.Status, query.Page, query.PageSize, query.Kind), cancellationToken);
         var retentionDays = await views.RetentionDaysAsync(cancellationToken);
         var expiresAt = views.PreviewLinksExpireAt();
         var items = await views.ToResponsesAsync(rows, cancellationToken);
@@ -55,8 +55,9 @@ public sealed class SocialAssetService(
             store.IsAvailable,
             canManage,
             retentionDays,
-            SocialMediaRules.PhotoExtensions,
+            options.Value.MaxVideoBytes > 0 ? [.. SocialMediaRules.PhotoExtensions, .. SocialMediaRules.VideoExtensions] : SocialMediaRules.PhotoExtensions,
             SocialMediaRules.MaxPhotoBytes,
+            options.Value.MaxVideoBytes,
             expiresAt);
     }
 
@@ -104,7 +105,7 @@ public sealed class SocialAssetService(
     public async Task<SocialPictureBytes?> ReadWorkingCopyAsync(long id, CancellationToken cancellationToken = default)
     {
         var asset = await social.GetAssetAsync(id, cancellationToken: cancellationToken) ?? throw new NotFoundException(NotFound);
-        if (asset.WorkingKey is null || !store.IsAvailable)
+        if (asset.Kind != SocialAssetKind.Photo || asset.WorkingKey is null || !store.IsAvailable)
         {
             return null;
         }
@@ -285,6 +286,8 @@ public sealed class SocialAssetService(
     {
         "image/png" => "png",
         "image/webp" => "webp",
+        "video/mp4" => "mp4",
+        "video/quicktime" => "mov",
         _ => "jpg",
     };
 

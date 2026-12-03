@@ -531,4 +531,7 @@ public static class ErrorCodes
 
     /// <summary>422. The social media figures were read from the platforms a few minutes ago; they aren't read again yet.</summary>
     public const string SocialFiguresJustRead = "social_figures_just_read";
+
+    /// <summary>503. Videos can't be cut on this server: ffmpeg isn't set up.</summary>
+    public const string SocialVideoUnavailable = "social_video_unavailable";
 }

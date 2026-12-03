@@ -24,6 +24,7 @@ public sealed class SocialAssetsQueryValidator : AbstractValidator<SocialAssetsQ
         RuleFor(x => x.Search).MaximumLength(100).WithMessage("Search for at most 100 characters.");
         RuleFor(x => x.Source).IsInEnum().WithMessage("Choose where the items came from.").When(x => x.Source is not null);
         RuleFor(x => x.Status).IsInEnum().WithMessage("Choose a status.").When(x => x.Status is not null);
+        RuleFor(x => x.Kind).IsInEnum().WithMessage("Choose pictures or videos.").When(x => x.Kind is not null);
     }
 }
 
@@ -110,6 +111,17 @@ public sealed class SocialPostRequestValidator : AbstractValidator<SocialPostReq
             target.RuleFor(t => t.Caption).MaximumLength(SocialPostRules.FacebookCaptionLength)
                 .WithMessage($"The text can be at most {SocialPostRules.FacebookCaptionLength:N0} characters.");
         });
+    }
+}
+
+public sealed class SocialVideoCutRequestValidator : AbstractValidator<SocialVideoCutRequest>
+{
+    public SocialVideoCutRequestValidator()
+    {
+        RuleFor(x => x.Start).InclusiveBetween(0, SocialVideoRules.MaxMinutes * 60).WithMessage("The cut starts inside the video.");
+        RuleFor(x => x.End).GreaterThan(x => x.Start).WithMessage("The cut ends after it starts.").When(x => x.End is not null);
+        RuleFor(x => x.CoverAt).GreaterThanOrEqualTo(0).WithMessage("The cover is a moment of the cut.").When(x => x.CoverAt is not null);
+        RuleFor(x => x.Title).MaximumLength(SocialVideoRules.TitleLength).WithMessage($"A title can be at most {SocialVideoRules.TitleLength} characters.");
     }
 }
 

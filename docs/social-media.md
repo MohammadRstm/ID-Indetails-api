@@ -120,12 +120,12 @@ can't be reached teaches nothing and tells nobody.
 
 ## The library
 
-The pictures posts are made from. (Videos come with their own phase.) The files live in the content store
+The pictures and videos posts are made from ([Video](#video) says what differs for a video). The files live in the content store
 ([content-storage.md](content-storage.md)), under keys that start with `social/`, never on the API's disk.
 
-**What it takes:** JPEG, PNG and WebP pictures of at most 64 MB (`SocialMediaRules`). What a file is comes from its
-name's extension, checked against its first bytes once it has arrived, as for project files. An iPhone HEIC photo is
-refused with a note to save it as JPEG.
+**What it takes:** JPEG, PNG and WebP pictures of at most 64 MB, and MP4 and MOV videos (`SocialMediaRules`). What a
+file is comes from its name's extension, checked against its first bytes once it has arrived, as for project files. An
+iPhone HEIC photo is refused with a note to save it as JPEG.
 
 **How a picture arrives** (`SocialUploadService`, the same way a project file travels):
 1. `POST /api/social/assets/uploads` writes a `social_uploads` row and starts the upload in the store. The same
@@ -193,7 +193,7 @@ All under `/api/social/assets`. Reading needs any of the three permissions; ever
 
 | Endpoint | What |
 |---|---|
-| `GET ?search=&source=&status=&page=&pageSize=` | A page, newest first (60 by default, at most 100), narrowed by words in the name, note or credit. With `usage` (items and bytes in storage), `storageReady`, `canManage`, `retentionDays`, `acceptedExtensions`, `maxBytes` and `linksExpireAt` |
+| `GET ?search=&source=&status=&kind=&page=&pageSize=` | A page, newest first (60 by default, at most 100), narrowed by words in the name, note or credit, and to `photo` or `video`. With `usage` (items and bytes in storage), `storageReady`, `canManage`, `retentionDays`, `acceptedExtensions`, `maxBytes` (a picture), `maxVideoBytes` (0 while the server takes no videos) and `linksExpireAt` |
 | `GET /{id}` | The item, with `workingUrl` and `workingContentType` |
 | `GET /{id}/link?original=` | `{ url, expiresAt }` to download it |
 | `PUT /{id}` | `{ name, note, credit }`, all three each time; an empty note or credit clears it |
@@ -201,8 +201,8 @@ All under `/api/social/assets`. Reading needs any of the three permissions; ever
 | `POST /uploads`, `POST /uploads/{id}/parts`, `POST /uploads/{id}/complete`, `DELETE /uploads/{id}` | The upload, as above. Starting answers `201` with `{ uploadId, partSize, partCount }` |
 | `GET /website-pictures`, `POST /website-pictures/import` | `{ fileIds }`, at most 50 at a time; answers the items added |
 
-An item is `{ id, kind, status, failureNote, source, name, width, height, originalBytes, storedBytes, hasOriginal,
-note, credit, uploadedBy, createdAt, inUse, deletesOn, thumbnailUrl }`.
+An item is `{ id, kind, status, failureNote, source, name, width, height, durationSeconds, originalBytes, storedBytes,
+hasOriginal, note, credit, uploadedBy, createdAt, inUse, deletesOn, thumbnailUrl }`.
 
 ### Configuration (`Social:Media`)
 
@@ -213,17 +213,19 @@ note, credit, uploadedBy, createdAt, inUse, deletesOn, thumbnailUrl }`.
 | `PreviewLinkMinutes` | `60` | How long a thumbnail's or working copy's link works |
 | `DownloadLinkMinutes` | `5` | How long a download link works |
 | `UploadInactivityHours` | `24` | When an unfinished upload is abandoned |
+| `FfmpegPath`, `FfprobePath` | `ffmpeg`, `ffprobe` | The two programs videos are read and made with (the API's image has them). Empty turns videos off |
+| `VideoTimeoutMinutes` | `30` | How long ffmpeg may work on one video (1 to 240) |
+| `MaxVideoMegabytes` | `1024` | The largest video the library takes (16 to 4096) |
 
 The library needs the content store: with `ContentStore:Provider` `None`, lists still answer (`storageReady: false`)
 and anything that would send or open a file answers `503 content_storage_unavailable`.
 
 ## Posts
 
-A post is what goes out: a text, pictures from the library in order, and one **target** for each place it goes
-(`social_posts`, `social_post_media`, `social_post_targets`).
-- **A target** is an account and a placement: `feed` (a post) or `story`, on Facebook and on Instagram. `reel` is known
-  to the model and refused by the checks until video arrives. A target may carry its own text; without one it takes the
-  post's.
+A post is what goes out: a text, pictures from the library in order (or one video, see [Video](#video)), and one
+**target** for each place it goes (`social_posts`, `social_post_media`, `social_post_targets`).
+- **A target** is an account and a placement: `feed` (a post), `story` or `reel`, on Facebook and on Instagram. A
+  target may carry its own text; without one it takes the post's.
 - **A picture** carries a description for people who can't see it (alt text), and stays a library item: the post
   points at it, and holds no copy until it is made ready (below).
 - **A pillar** is the kind of content a post is ("Projects", "Team"): free text of at most 40 characters, offered back
@@ -250,7 +252,8 @@ out is done on the platform. Until then it follows the steps of [Approval and sc
 (`422 social_post_not_ready`, naming each).
 - No target; more than 20 pictures; a picture still being prepared, or whose files have left storage.
 - An account that isn't `ok` ([The connection](#the-connection)).
-- **A story** takes exactly one picture.
+- **A story** takes exactly one picture or one video.
+- **A video** has its own checks ([Video](#video)).
 - **Instagram** needs at least one picture, at most `Social:Publishing:InstagramPictures` (10) in a post, each at least
   320 px wide once fitted; a caption of at most 2,200 characters with at most 30 hashtags and 20 mentions.
 - **A Facebook post** needs a picture or some text, of at most 63,206 characters.
@@ -270,6 +273,77 @@ picture out of a post, or removing the post, deletes what was made ready for it.
 
 **The library and posts.** A picture in a post that hasn't finished going out can't be removed from the library
 (`422 social_asset_in_use`), and the clean-up leaves it alone ([Clean-up](#clean-up)).
+
+## Video
+
+A video is a library item like a picture, and a post holds **one video and nothing else**. It goes out as a **reel** or
+a **story**, on Facebook and on Instagram; never as a feed post.
+
+**In the library** (`SocialMediaProcessor`, with ffmpeg through `SocialVideos`). The library takes MP4 and MOV files of
+at most `Social:Media:MaxVideoMegabytes` (1,024 MB) and at most 15 minutes. A video is worked on as files in a
+temporary folder, never in memory. It gets:
+
+| Kept | What |
+|---|---|
+| The **original** | As it arrived, only while `keepOriginals` is on |
+| A **working copy** | An MP4 both platforms take: H.264 with AAC sound, no larger than full HD (1920 px on its longest side), upright, starting to play before it has fully arrived, with none of the phone's data (where it was filmed, the device). A rate outside 23 to 60 pictures a second (slow motion, a screen recording) is made 30 |
+| A **thumbnail** | A picture taken a second in |
+
+- Its `width` and `height` are the video's as it plays (a phone stores an upright video on its side), and
+  `durationSeconds` its length.
+- A file that isn't a video, is shorter than 3 seconds or longer than 15 minutes becomes `failed` with a note, like a
+  picture that can't be read.
+- **HDR videos** (an iPhone's default) are made ordinary without their colours being mapped, so they can look paler.
+  Filming in SDR avoids it.
+
+**In a post.** The checks (`SocialPostRules.Check`):
+- A video shares its post with nothing; a reel takes exactly one video; a story one picture or one video; a feed post
+  takes no video.
+- **Length**, as it goes out: at least 3 seconds; a story at most 60; an Instagram reel at most 15 minutes; a Facebook
+  reel at most `Social:Publishing:FacebookReelSeconds` (90: Meta's developer pages say so, while the app takes longer
+  ones, so it is a setting).
+- A reel's text is checked like a post's. A video has no description for people who can't see it: neither platform's
+  API takes one.
+
+**The cut** (`PUT /api/social/posts/{id}/media/{mediaId}/video`, `social:manage`): how the video goes out.
+
+| Field | What |
+|---|---|
+| `start`, `end` | The part kept, in seconds. `end` left out keeps it to the end. At least 3 seconds |
+| `fill` | `true` fills the 9:16 frame and crops what doesn't fit; `false` keeps the whole picture on a black ground |
+| `coverAt` | The moment of the cut Instagram shows as the reel's cover, in seconds from the cut's start |
+| `title` | Up to 60 characters shown over the first 4 seconds. Left-to-right letters only for now: Arabic and Hebrew would come out backwards and unjoined, so they are refused, not drawn wrong |
+| `logo` | The company's logo ([The image editor](#the-image-editor)) in the upper right corner. Refused while the company has none |
+
+- `DELETE` on the same address drops the cut. Both answer the post.
+- **A video goes out as the library keeps it** when it is 9:16 and its cut changes nothing. Anything else needs a
+  **file made for it**: a cut, or, for a video that isn't 9:16 and that nobody cut, the whole of it on a black ground.
+- **Saving a cut makes nothing itself.** It writes what is asked for (`social_renders`, shape `vertical`, the cut as
+  `design_state`) and wakes the library's worker, which makes the file (`SocialVideoRenderer`): ffmpeg takes far longer
+  than a request should. The row carries the key its file will have and a size of **0 while it is being made** and
+  **-1 when it couldn't be made**; no column was added for it.
+- The worker also makes the file of a video nobody cut that isn't 9:16, once its post is waiting to go out.
+- A file made for a cut that was changed meanwhile is thrown away: the row has a new key by then.
+- **The title and the logo are drawn by the API as pictures** and laid over the video. No text of a person's is ever
+  part of what ffmpeg is told.
+
+A post's video is `{ kind: "video", durationSeconds, workingUrl, video: { state, seconds, cut, url } }`:
+
+| `state` | Meaning |
+|---|---|
+| `as_is` | The library's copy goes out |
+| `to_fit` | It isn't 9:16 and nobody cut it: it is set whole on a black ground when the post is sent |
+| `processing` | Its file is being made |
+| `ready` | Its file is made; `url` plays it |
+| `failed` | Its file couldn't be made. The post can't go out (a problem says so) until its cut is saved again |
+
+**ffmpeg is held in** as it is for Proton: local files only, read as MP4/MOV whatever they claim, a time limit
+(`Social:Media:VideoTimeoutMinutes`), no shell, and a temporary folder that is always deleted. `SocialVideoRules`
+(pure) builds every instruction it is given. With `FfmpegPath` empty the library takes pictures only and a cut answers
+`503 social_video_unavailable`.
+
+**Not built:** a cover on Facebook (it picks its own), a title in Arabic, sound of one's own, subtitles, and bringing
+a video in from a project's files.
 
 ## Approval and scheduling
 
@@ -486,11 +560,19 @@ does nothing while Meta isn't set up or the content store can't be reached.
 | Instagram post, one picture | A container with the caption, then its publication |
 | Instagram post, several pictures | A container per picture (carousel items), the carousel's container with the caption, then its publication |
 | Instagram story | A story container, then its publication |
+| Facebook reel, Facebook video story | An upload opened, the video's file fetched by Facebook from its link, then the reel (with the text) or the story published. Each step is saved |
+| Instagram reel, Instagram video story | A container with the video's link (a reel with the text, its cover's moment, and shown among the posts too), then its publication |
 
 - **The platforms download each picture** from a signed link to the content store that works for
   `Social:Publishing:MediaLinkMinutes` (60). Nothing is made public. The local store's links start with `/`, so
   sending from a development machine needs `Social:Publishing:PublicBaseUrl` (a tunnel's address) and fails with a note
   saying so without it.
+- **A video is never made here.** A target whose video's file isn't ready waits a minute at a time, up to 30 times,
+  with the note "The video is being made ready", while the library's worker makes it. One whose file couldn't be made
+  fails with a note to save its cut again.
+- **Facebook fetches a video's file in one call** that lasts as long as the download, so that call alone may take
+  `Social:Meta:UploadTimeoutSeconds` (180). The file's link goes to Facebook's own upload address, written in the
+  code: the Page's token is never sent to an address read from an answer.
 - **The Page's own token**, which Facebook's publishing calls need, is asked for once per run and never kept.
 - **Instagram's allowance** is read before each Instagram target. When it is used up, the target waits an hour.
 - **Instagram prepares a container before it can be published.** While it says `IN_PROGRESS` the target waits a minute,
@@ -533,13 +615,15 @@ one `social:publish`. The calendar's two endpoints are under [The calendar](#the
 | `POST /{id}/publish` | `social:publish` | Sends it now, once it passes the checks. `503 social_not_configured` until Meta is set up |
 | `POST /{id}/retry` | `social:publish` | Sends its failed targets again |
 | `POST /{id}/targets/{targetId}/resolve` | `social:publish` | `{ published }`: says what became of an `unknown` target |
+| `PUT /{id}/media/{mediaId}/video`, `DELETE …/video` | `social:manage` | A video's cut ([Video](#video)) |
 
 A post is `{ id, status, caption, pillar, scheduledAt, publishedAt, media, targets, problems, warnings, canEdit,
 canPublish, canRetry, canDelete, canSubmit, canSchedule, canReturn, canWithdraw, byProton, createdBy, createdAt,
 updatedAt, submittedBy, submittedAt, approvedBy, approvedAt, linksExpireAt }`. The `can…` fields say what the caller
 may do with it now, so no client works that out from the status.
-- A picture is `{ id, assetId, name, width, height, altText, available, thumbnailUrl, workingUrl, feed, vertical,
-  feedRender, verticalRender }`; `available` is false once its files have left storage.
+- A picture is `{ id, assetId, kind, name, width, height, altText, available, thumbnailUrl, workingUrl, feed, vertical,
+  feedRender, verticalRender, durationSeconds, video }`; `available` is false once its files have left storage. For a
+  video the four fitting fields are null and `video` says how it goes out.
 - A target is `{ id, accountId, platform, accountName, placement, caption, status, permalink, errorMessage,
   publishedAt }`, with a status of `pending`, `publishing`, `published`, `failed`, `unknown` or `missed` (a scheduled
   post found too late to send).
@@ -556,6 +640,7 @@ may do with it now, so no client works that out from the status.
 | `LateAfterMinutes` | `60` | How long after its time a scheduled post is still sent; found later, it is missed (5 to 1440) |
 | `ConnectionCheckEnabled` | `true` | The daily look at the connection. The integration tests switch it off and run it by hand |
 | `InstagramPictures` | `10` | The most pictures in an Instagram post. Meta's pages say 10 in places and 20 in others (2 to 20) |
+| `FacebookReelSeconds` | `90` | The longest reel sent to Facebook. Its developer pages say 90 seconds; the first real reels settle it (15 to 900) |
 
 ## The permission letter
 
@@ -645,6 +730,7 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
 | `PageId` | empty | The Facebook Page's ID, a number. The Instagram account is the one linked to it. `META_PAGE_ID` |
 | `GraphVersion` | `v27.0` | The Graph API version every call names. Meta keeps a version for about two years |
 | `TimeoutSeconds` | `15` | How long one call to Meta may take (1 to 60) |
+| `UploadTimeoutSeconds` | `180` | How long Facebook may take to fetch a video it is handed (15 to 900) |
 
 ### Setting it up
 
@@ -704,7 +790,7 @@ marked "to settle" will be settings, not constants, and the first real posts set
 | 4. Scheduling, approval and the Calendar | Posts set for a later time, sent for approval, sent back or taken back; the calendar and the Instagram grid; notifications, the live signal, late posts and the daily look at the connection | **Built** |
 | 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | **API built** (an edited picture kept as the ready file, with the editor's saved state; the logo and the closing line). The editor itself is the client's |
 | 6. Proton | Campaigns, a project's pictures brought into the library, Proton's read tools and pages, looking at pictures, and its cards to draft a post, plan a campaign and send a draft for approval | **API built** |
-| 7. Video | Reels and video stories, rendered with ffmpeg | |
+| 7. Video | Videos in the library, a post's video cut with ffmpeg (the part kept, 9:16, a cover, a title, the logo), reels and video stories on both platforms | **API built** |
 | 8. Permission-request PDF | A letter asking a client's permission to share their project, to download or email; never required | **API built** |
 | 9. Analytics | Each account's followers and each post's reach, views and interactions read from the platforms once a day, shown by span and by post, with a Proton tool | **API built** (ahead of video and the permission letter, which don't depend on it) |
 

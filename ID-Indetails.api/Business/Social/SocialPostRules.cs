@@ -9,8 +9,12 @@ public sealed record PictureFit(int X, int Y, int CropWidth, int CropHeight, int
 /// <summary>What the checks need to know of one place a post goes.</summary>
 public sealed record PostTargetFacts(SocialPlatform Platform, SocialPlacement Placement, string AccountName, SocialAccountStatus AccountStatus, string Caption);
 
-/// <summary>What the checks need to know of one picture in a post.</summary>
-public sealed record PostMediaFacts(string Name, SocialAssetStatus Status, bool HasFile, int? Width, int? Height, bool HasAltText);
+/// <summary>What the checks need to know of one picture or video in a post.</summary>
+/// <param name="Seconds">A video's length as it goes out (its cut's); null for a picture.</param>
+/// <param name="VideoFailed">Whether the video's file for a reel or a story couldn't be made.</param>
+public sealed record PostMediaFacts(
+    string Name, SocialAssetStatus Status, bool HasFile, int? Width, int? Height, bool HasAltText,
+    SocialAssetKind Kind = SocialAssetKind.Photo, double? Seconds = null, bool VideoFailed = false);
 
 /// <summary>What stands in the way of a post going out, and what is only worth a look.</summary>
 public sealed record PostChecks(IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings);
@@ -18,7 +22,8 @@ public sealed record PostChecks(IReadOnlyList<string> Problems, IReadOnlyList<st
 /// <summary>
 /// The rules of a social media post (docs/social-media.md, "Posts"): the shape each picture is made ready in, what
 /// each platform takes, and the checks a post must pass before it can go out. Pure. The limits are Meta's, read from
-/// its documentation; the one its own pages disagree on (pictures in an Instagram post) is passed in from the settings.
+/// its documentation; the ones its own pages disagree on (pictures in an Instagram post, a Facebook reel's length) are
+/// passed in from the settings.
 /// </summary>
 public static partial class SocialPostRules
 {
@@ -68,8 +73,8 @@ public static partial class SocialPostRules
     /// <summary>The shape a placement's pictures are made ready in.</summary>
     public static SocialShape ShapeOf(SocialPlacement placement) => placement == SocialPlacement.Feed ? SocialShape.Feed : SocialShape.Vertical;
 
-    /// <summary>Where a platform can be posted to today. Reels come with video.</summary>
-    public static IReadOnlyList<SocialPlacement> PlacementsOf(SocialPlatform platform) => [SocialPlacement.Feed, SocialPlacement.Story];
+    /// <summary>Where a platform can be posted to.</summary>
+    public static IReadOnlyList<SocialPlacement> PlacementsOf(SocialPlatform platform) => [SocialPlacement.Feed, SocialPlacement.Story, SocialPlacement.Reel];
 
     /// <summary>The text a target carries: its own, or the post's.</summary>
     public static string CaptionOf(string postCaption, string? targetCaption)
@@ -132,7 +137,8 @@ public static partial class SocialPostRules
             : targets.Any(t => t is SocialTargetStatus.Published or SocialTargetStatus.Unknown) ? SocialPostStatus.PartlyPublished
             : SocialPostStatus.Failed;
 
-    public static PostChecks Check(IReadOnlyList<PostTargetFacts> targets, IReadOnlyList<PostMediaFacts> media, int instagramPictures)
+    public static PostChecks Check(
+        IReadOnlyList<PostTargetFacts> targets, IReadOnlyList<PostMediaFacts> media, int instagramPictures, int facebookReelSeconds = 90)
     {
         var problems = new List<string>();
         var warnings = new List<string>();
@@ -146,16 +152,26 @@ public static partial class SocialPostRules
             problems.Add($"A post holds at most {MaxMedia} pictures.");
         }
 
-        foreach (var picture in media)
+        foreach (var item in media)
         {
-            if (picture.Status == SocialAssetStatus.Processing)
+            if (item.Status == SocialAssetStatus.Processing)
             {
-                problems.Add($"{picture.Name} is still being prepared.");
+                problems.Add($"{item.Name} is still being prepared.");
             }
-            else if (picture.Status == SocialAssetStatus.Failed || !picture.HasFile)
+            else if (item.Status == SocialAssetStatus.Failed || !item.HasFile)
             {
-                problems.Add($"{picture.Name} is no longer in storage. Take it out of the post, or add it to the library again.");
+                problems.Add($"{item.Name} is no longer in storage. Take it out of the post, or add it to the library again.");
             }
+            else if (item.VideoFailed)
+            {
+                problems.Add($"{item.Name} couldn't be made ready for a reel or a story. Open its cut and save it again, or take the video out of the post.");
+            }
+        }
+
+        var video = media.FirstOrDefault(m => m.Kind == SocialAssetKind.Video);
+        if (video is not null && media.Count > 1)
+        {
+            problems.Add("A video goes out on its own: take the pictures out of the post, or the video.");
         }
 
         foreach (var target in targets)
@@ -170,13 +186,26 @@ public static partial class SocialPostRules
 
             if (target.Placement == SocialPlacement.Reel)
             {
-                problems.Add($"{where}: reels need a video, which the library doesn't take yet.");
+                CheckReel(target, where, media, video, facebookReelSeconds, problems);
                 continue;
             }
 
-            if (target.Placement == SocialPlacement.Story && media.Count != 1)
+            if (video is not null && target.Placement == SocialPlacement.Feed)
             {
-                problems.Add($"{where} takes exactly one picture.");
+                problems.Add($"{where}: a video goes out as a reel or a story.");
+                continue;
+            }
+
+            if (target.Placement == SocialPlacement.Story)
+            {
+                if (media.Count != 1)
+                {
+                    problems.Add($"{where} takes exactly one picture or video.");
+                }
+                else if (video?.Seconds is { } seconds)
+                {
+                    CheckLength(where, seconds, SocialVideoRules.StorySeconds, problems);
+                }
             }
 
             if (target.Platform == SocialPlatform.Instagram)
@@ -190,14 +219,11 @@ public static partial class SocialPostRules
                     problems.Add($"{where} needs a picture or some text.");
                 }
 
-                if (target.Caption.Length > FacebookCaptionLength)
-                {
-                    problems.Add($"{where}: the text is {target.Caption.Length:N0} characters; Facebook takes {FacebookCaptionLength:N0}.");
-                }
+                CheckFacebookCaption(target, where, problems);
             }
         }
 
-        var undescribed = media.Count(m => !m.HasAltText);
+        var undescribed = media.Count(m => m.Kind == SocialAssetKind.Photo && !m.HasAltText);
         if (undescribed > 0)
         {
             warnings.Add(undescribed == 1
@@ -206,6 +232,42 @@ public static partial class SocialPostRules
         }
 
         return new PostChecks(problems.Distinct().ToList(), warnings);
+    }
+
+    private static void CheckReel(
+        PostTargetFacts target, string where, IReadOnlyList<PostMediaFacts> media, PostMediaFacts? video, int facebookReelSeconds, List<string> problems)
+    {
+        if (video is null || media.Count != 1)
+        {
+            problems.Add($"{where} takes exactly one video.");
+            return;
+        }
+
+        if (video.Seconds is { } seconds)
+        {
+            CheckLength(where, seconds, SocialVideoRules.ReelSeconds(target.Platform, facebookReelSeconds), problems);
+        }
+
+        if (target.Platform == SocialPlatform.Instagram)
+        {
+            CheckInstagramCaption(target, where, problems);
+        }
+        else
+        {
+            CheckFacebookCaption(target, where, problems);
+        }
+    }
+
+    private static void CheckLength(string where, double seconds, int longest, List<string> problems)
+    {
+        if (seconds < SocialVideoRules.MinSeconds - 0.05)
+        {
+            problems.Add($"{where}: the video is shorter than 3 seconds.");
+        }
+        else if (seconds > longest + 0.5)
+        {
+            problems.Add($"{where}: the video is {SocialVideoRules.Clock(seconds)} long, and at most {SocialVideoRules.Clock(longest)} is taken. Cut it shorter.");
+        }
     }
 
     private static void CheckInstagram(
@@ -222,7 +284,7 @@ public static partial class SocialPostRules
         }
 
         var shape = ShapeOf(target.Placement);
-        foreach (var picture in media.Where(m => m is { Width: not null, Height: not null }))
+        foreach (var picture in media.Where(m => m is { Kind: SocialAssetKind.Photo, Width: not null, Height: not null }))
         {
             if (Fit(picture.Width!.Value, picture.Height!.Value, shape).Width < MinWidth)
             {
@@ -230,11 +292,14 @@ public static partial class SocialPostRules
             }
         }
 
-        if (target.Placement != SocialPlacement.Feed)
+        if (target.Placement == SocialPlacement.Feed)
         {
-            return;
+            CheckInstagramCaption(target, where, problems);
         }
+    }
 
+    private static void CheckInstagramCaption(PostTargetFacts target, string where, List<string> problems)
+    {
         if (target.Caption.Length > InstagramCaptionLength)
         {
             problems.Add($"{where}: the caption is {target.Caption.Length:N0} characters; Instagram takes {InstagramCaptionLength:N0}.");
@@ -248,6 +313,14 @@ public static partial class SocialPostRules
         if (Mentions(target.Caption) is var mentions && mentions > InstagramMentions)
         {
             problems.Add($"{where}: the caption mentions {mentions} accounts; Instagram takes {InstagramMentions}.");
+        }
+    }
+
+    private static void CheckFacebookCaption(PostTargetFacts target, string where, List<string> problems)
+    {
+        if (target.Caption.Length > FacebookCaptionLength)
+        {
+            problems.Add($"{where}: the text is {target.Caption.Length:N0} characters; Facebook takes {FacebookCaptionLength:N0}.");
         }
     }
 

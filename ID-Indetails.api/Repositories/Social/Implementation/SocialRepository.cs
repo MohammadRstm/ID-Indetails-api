@@ -61,6 +61,11 @@ public sealed class SocialRepository(IdIndetailsDbContext db) : ISocialRepositor
             assets = assets.Where(a => a.Status == status);
         }
 
+        if (filter.Kind is { } kind)
+        {
+            assets = assets.Where(a => a.Kind == kind);
+        }
+
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var search = filter.Search.Trim();

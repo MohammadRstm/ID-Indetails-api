@@ -123,7 +123,7 @@ public class SocialPostsTests : IClassFixture<SocialPublishingApiFactory>
 
         var options = await (await Client.GetAsync($"{Posts}/options", s.Staff.AccessToken)).ReadAsync<SocialPostOptionsResponse>();
         options.Configured.ShouldBeTrue();
-        options.Accounts.Single(a => a.Id == s.Instagram).Placements.ShouldBe([SocialPlacement.Feed, SocialPlacement.Story]);
+        options.Accounts.Single(a => a.Id == s.Instagram).Placements.ShouldBe([SocialPlacement.Feed, SocialPlacement.Story, SocialPlacement.Reel]);
         (options.Limits.InstagramCaption, options.Limits.InstagramHashtags, options.Limits.InstagramPictures).ShouldBe((2200, 30, 10));
 
         var draft = await CreateAsync(s.Staff, new

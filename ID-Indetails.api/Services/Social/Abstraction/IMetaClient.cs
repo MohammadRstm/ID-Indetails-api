@@ -32,6 +32,18 @@ public interface IMetaClient
     /// <summary>The address of a Page post; null when Meta doesn't give one.</summary>
     Task<string?> GetPagePostLinkAsync(string pageToken, string postId, CancellationToken cancellationToken = default);
 
+    /// <summary>Opens the upload of a video for the Page: a reel, or a story. Returns Facebook's id of the video to be.</summary>
+    Task<string> StartPageVideoAsync(string pageToken, bool story, CancellationToken cancellationToken = default);
+
+    /// <summary>Has Facebook fetch the video's file from <paramref name="fileUrl"/>. It answers once it has it.</summary>
+    Task UploadPageVideoAsync(string pageToken, string videoId, string fileUrl, CancellationToken cancellationToken = default);
+
+    /// <summary>Publishes an uploaded video as a reel (with its text) or as a story. Returns the id of what it made.</summary>
+    Task<string> FinishPageVideoAsync(string pageToken, string videoId, bool story, string? description, CancellationToken cancellationToken = default);
+
+    /// <summary>The address of a Page's video; null when Meta doesn't give one.</summary>
+    Task<string?> GetPageVideoLinkAsync(string pageToken, string videoId, CancellationToken cancellationToken = default);
+
     /// <summary>Has Instagram prepare something to publish (a container). Returns the container's id.</summary>
     Task<string> AddInstagramContainerAsync(string instagramAccountId, MetaContainerRequest request, CancellationToken cancellationToken = default);
 

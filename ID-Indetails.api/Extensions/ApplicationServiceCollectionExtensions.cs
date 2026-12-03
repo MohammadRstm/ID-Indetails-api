@@ -308,7 +308,11 @@ public static class ApplicationServiceCollectionExtensions
             .ValidateOnStart();
         // nothing about its requests is logged by the client factory: one of them carries the access token in its address
         services.AddHttpClient<IMetaClient, MetaGraphClient>((provider, client) =>
-                client.Timeout = TimeSpan.FromSeconds(provider.GetRequiredService<IOptions<MetaOptions>>().Value.TimeoutSeconds))
+            {
+                // the client's own limit only has to outlast the longest call: each call is held to its own (MetaGraphClient.SendAsync)
+                var meta = provider.GetRequiredService<IOptions<MetaOptions>>().Value;
+                client.Timeout = TimeSpan.FromSeconds(Math.Max(meta.TimeoutSeconds, meta.UploadTimeoutSeconds) + 5);
+            })
             .RemoveAllLoggers();
         services.AddScoped<ISocialSettingsService, SocialSettingsService>();
         services.AddScoped<ISocialConnectionService, SocialConnectionService>();
@@ -318,6 +322,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<SocialAssetViews>();
         services.AddScoped<ISocialAssetService, SocialAssetService>();
         services.AddScoped<ISocialUploadService, SocialUploadService>();
+        services.AddSingleton<SocialVideos>();
+        services.AddScoped<SocialVideoRenderer>();
         services.AddScoped<ISocialMediaProcessor, SocialMediaProcessor>();
         services.AddScoped<ISocialMediaMaintenance, SocialMediaMaintenance>();
         services.AddHostedService<SocialMediaWorker>();
@@ -339,6 +345,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<SocialPostChanges>();
         services.AddScoped<ISocialPostService, SocialPostService>();
         services.AddScoped<ISocialPostPictureService, SocialPostPictureService>();
+        services.AddScoped<ISocialPostVideoService, SocialPostVideoService>();
         services.AddScoped<ISocialCalendarService, SocialCalendarService>();
         services.AddScoped<ISocialPublisher, SocialPublisher>();
         services.AddScoped<ISocialConnectionWatch, SocialConnectionWatch>();

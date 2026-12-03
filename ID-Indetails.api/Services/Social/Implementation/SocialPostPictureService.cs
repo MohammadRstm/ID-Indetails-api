@@ -35,7 +35,7 @@ public sealed class SocialPostPictureService(
     public async Task<SocialRenderDetailResponse> GetAsync(long postId, long mediaId, SocialShape shape, CancellationToken cancellationToken = default)
     {
         var post = await posts.GetAsync(postId, cancellationToken: cancellationToken) ?? throw new NotFoundException(SocialPostChanges.NotFound);
-        var render = post.Media.SingleOrDefault(m => m.Id == mediaId)?.Renders.FirstOrDefault(r => r.Shape == shape)
+        var render = post.Media.SingleOrDefault(m => m.Id == mediaId && m.Asset.Kind == SocialAssetKind.Photo)?.Renders.FirstOrDefault(r => r.Shape == shape)
             ?? throw new NotFoundException("This picture hasn't been made ready for that shape yet.");
         var expiresAt = views.LinksExpireAt();
         return new SocialRenderDetailResponse(
@@ -57,7 +57,7 @@ public sealed class SocialPostPictureService(
         {
             await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
             var post = await changes.LockedAsync(postId, SocialPostAction.Change, cancellationToken);
-            var media = post.Media.SingleOrDefault(m => m.Id == mediaId) ?? throw new NotFoundException(NoPicture);
+            var media = PictureOf(post, mediaId);
             var render = media.Renders.FirstOrDefault(r => r.Shape == shape);
             replaced = render?.StorageKey;
             if (render is null)
@@ -98,7 +98,7 @@ public sealed class SocialPostPictureService(
         await using (var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken))
         {
             var post = await changes.LockedAsync(postId, SocialPostAction.Change, cancellationToken);
-            var media = post.Media.SingleOrDefault(m => m.Id == mediaId) ?? throw new NotFoundException(NoPicture);
+            var media = PictureOf(post, mediaId);
             if (media.Renders.FirstOrDefault(r => r.Shape == shape) is { } render)
             {
                 // the next time it is needed it is fitted automatically again
@@ -117,6 +117,12 @@ public sealed class SocialPostPictureService(
             await SocialAssetService.DeleteObjectsAsync(store, [gone], cancellationToken);
         }
     }
+
+    /// <summary>A video isn't edited as a picture: it has its own cut.</summary>
+    private static SocialPostMedia PictureOf(SocialPost post, long mediaId)
+        => post.Media.SingleOrDefault(m => m.Id == mediaId) is { Asset.Kind: SocialAssetKind.Photo } media
+            ? media
+            : throw new NotFoundException(NoPicture);
 
     /// <summary>Reads what the editor sent, checks it is a picture of the shape, and makes it ready.</summary>
     private static async Task<(byte[] Jpeg, int Width, int Height)> ReadAsync(Stream picture, SocialShape shape, CancellationToken cancellationToken)

@@ -117,8 +117,8 @@ public class SocialPostRulesTests
     [Fact]
     public void A_story_takes_exactly_one_picture()
     {
-        Problems([Instagram(SocialPlacement.Story)], [Picture("One"), Picture("Two")]).ShouldBe(["Instagram story takes exactly one picture."]);
-        Problems([Facebook(SocialPlacement.Story)], []).ShouldBe(["Facebook story takes exactly one picture."]);
+        Problems([Instagram(SocialPlacement.Story)], [Picture("One"), Picture("Two")]).ShouldBe(["Instagram story takes exactly one picture or video."]);
+        Problems([Facebook(SocialPlacement.Story)], []).ShouldBe(["Facebook story takes exactly one picture or video."]);
         Problems([Instagram(SocialPlacement.Story), Facebook(SocialPlacement.Story)], [Picture()]).ShouldBeEmpty();
     }
 
