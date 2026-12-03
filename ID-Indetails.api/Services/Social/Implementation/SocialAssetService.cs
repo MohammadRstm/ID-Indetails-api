@@ -22,6 +22,7 @@ namespace ID_Indetails.api.Services.Social.Implementation;
 
 public sealed class SocialAssetService(
     ISocialRepository social,
+    ISocialPostRepository posts,
     IWebsiteRepository website,
     IFileRepository files,
     IFileStorage fileStorage,
@@ -42,12 +43,7 @@ public sealed class SocialAssetService(
             new SocialAssetFilter(query.Search, query.Source, query.Status, query.Page, query.PageSize), cancellationToken);
         var retentionDays = await views.RetentionDaysAsync(cancellationToken);
         var expiresAt = views.PreviewLinksExpireAt();
-        var items = new List<SocialAssetResponse>(rows.Count);
-        foreach (var row in rows)
-        {
-            items.Add(await views.ToResponseAsync(row, retentionDays, expiresAt, cancellationToken));
-        }
-
+        var items = await views.ToResponsesAsync(rows, cancellationToken);
         var usage = await social.UsageAsync(cancellationToken);
         var canManage = (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).Has(PermissionCodes.SocialManage);
         return new SocialAssetsResponse(
@@ -69,11 +65,10 @@ public sealed class SocialAssetService(
         var row = await social.GetAssetRowAsync(id, cancellationToken) ?? throw new NotFoundException(NotFound);
         var expiresAt = views.PreviewLinksExpireAt();
         var asset = row.Asset;
-        var working = asset is { WorkingKey: { } key, WorkingContentType: { } contentType } && store.IsAvailable
-            ? await store.GetDownloadUrlAsync(key, FileName(asset, original: false), contentType, inline: true, expiresAt, cancellationToken)
-            : null;
+        var working = await views.PreviewUrlAsync(
+            asset.WorkingKey, FileName(asset, original: false), asset.WorkingContentType ?? "image/jpeg", expiresAt, cancellationToken);
         return new SocialAssetDetailResponse(
-            await views.ToResponseAsync(row, await views.RetentionDaysAsync(cancellationToken), expiresAt, cancellationToken),
+            (await views.ToResponsesAsync([row], cancellationToken))[0],
             working,
             asset.WorkingContentType,
             expiresAt);
@@ -109,8 +104,15 @@ public sealed class SocialAssetService(
     public async Task DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
         var asset = await social.GetAssetAsync(id, forUpdate: true, cancellationToken) ?? throw new NotFoundException(NotFound);
-        var keys = Keys(asset);
-        Forget(asset, clock.UtcNow);
+        var use = (await posts.AssetUsesAsync([id], cancellationToken)).GetValueOrDefault(id);
+        if (use?.InOpenPost == true)
+        {
+            throw new BusinessRuleException(
+                ErrorCodes.SocialAssetInUse, "This picture is in a post that hasn't gone out yet. Take it out of the post first.");
+        }
+
+        // a post that went out keeps showing its picture's thumbnail
+        var keys = Forget(asset, clock.UtcNow, keepThumbnail: use?.LastPublishedAt is not null);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await DeleteObjectsAsync(store, keys, cancellationToken);
     }
@@ -197,15 +199,20 @@ public sealed class SocialAssetService(
     public static IReadOnlyList<string> Keys(SocialAsset asset)
         => new[] { asset.OriginalKey, asset.WorkingKey, asset.ThumbKey }.Where(k => k is not null).Select(k => k!).ToList();
 
-    /// <summary>Marks an item removed with nothing left in storage. Its objects are deleted once this is saved.</summary>
-    public static void Forget(SocialAsset asset, DateTime now)
+    /// <summary>
+    /// Marks an item removed and returns the keys to delete from storage once that is saved: all of them, or all but
+    /// the thumbnail when a post that went out still shows it.
+    /// </summary>
+    public static IReadOnlyList<string> Forget(SocialAsset asset, DateTime now, bool keepThumbnail)
     {
+        var keys = Keys(asset).Where(k => !keepThumbnail || k != asset.ThumbKey).ToList();
         asset.OriginalKey = null;
         asset.WorkingKey = null;
-        asset.ThumbKey = null;
+        asset.ThumbKey = keepThumbnail ? asset.ThumbKey : null;
         asset.StoredBytes = 0;
         asset.FilesDeletedAt = now;
         asset.DeletedAt = now;
+        return keys;
     }
 
     public static async Task DeleteObjectsAsync(IContentStore store, IEnumerable<string> keys, CancellationToken cancellationToken)

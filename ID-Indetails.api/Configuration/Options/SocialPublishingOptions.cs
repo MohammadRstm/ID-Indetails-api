@@ -1,0 +1,36 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace ID_Indetails.api.Configuration.Options;
+
+/// <summary>How posts go out to the platforms (docs/social-media.md, "Publishing").</summary>
+public sealed class SocialPublishingOptions
+{
+    public const string SectionName = "Social:Publishing";
+
+    /// <summary>The job that sends due posts. The integration tests switch it off and run it by hand.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>
+    /// The API's own address as the internet sees it, used only when the content store hands out links that start with
+    /// "/" (the local store, in development): a platform downloads each picture from a link, so it must reach one.
+    /// Empty in production, where the store's links are whole already.
+    /// </summary>
+    [Url]
+    public string? PublicBaseUrl { get; init; }
+
+    /// <summary>How long a platform has to download a picture from its link.</summary>
+    [Range(5, 1440)]
+    public int MediaLinkMinutes { get; init; } = 60;
+
+    /// <summary>How many times a target is tried when the platform can't be reached, before it fails.</summary>
+    [Range(1, 10)]
+    public int MaxAttempts { get; init; } = 3;
+
+    /// <summary>A target left "publishing" this long was cut off by a restart, and is picked up again.</summary>
+    [Range(2, 240)]
+    public int StaleAfterMinutes { get; init; } = 10;
+
+    /// <summary>The most pictures an Instagram post takes. Meta's pages say 10 in places and 20 in others; 10 is safe.</summary>
+    [Range(2, 20)]
+    public int InstagramPictures { get; init; } = 10;
+}

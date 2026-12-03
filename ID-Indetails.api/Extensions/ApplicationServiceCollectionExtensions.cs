@@ -321,6 +321,14 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialMediaMaintenance, SocialMediaMaintenance>();
         services.AddHostedService<SocialMediaWorker>();
         services.AddHostedService<SocialMediaCleanupJob>();
+        services.AddOptions<SocialPublishingOptions>().BindConfiguration(SocialPublishingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddScoped<ISocialPostRepository, SocialPostRepository>();
+        services.AddSingleton<SocialPublishSignal>();
+        services.AddScoped<SocialRenderer>();
+        services.AddScoped<SocialPostViews>();
+        services.AddScoped<ISocialPostService, SocialPostService>();
+        services.AddScoped<ISocialPublisher, SocialPublisher>();
+        services.AddHostedService<SocialPublishJob>();
         services.AddScoped<WebsitePlaceResolver>();
         services.AddSingleton<IPlaceDirectory, GeoNamesDirectory>();
         services.AddOptions<GeocodingOptions>().BindConfiguration(GeocodingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();

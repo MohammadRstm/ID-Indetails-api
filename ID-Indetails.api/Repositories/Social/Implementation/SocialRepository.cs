@@ -91,14 +91,21 @@ public sealed class SocialRepository(IdIndetailsDbContext db) : ISocialRepositor
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<SocialAsset>> AssetsToClearAsync(
-        DateTime addedBefore, DateTime failedBefore, int take, CancellationToken cancellationToken = default)
+        DateTime keptSince, DateTime failedBefore, int take, CancellationToken cancellationToken = default)
         => await db.SocialAssets
             .Where(a => a.DeletedAt == null
-                && ((a.Status == SocialAssetStatus.Ready && a.CreatedAt < addedBefore)
+                && ((a.Status == SocialAssetStatus.Ready && a.CreatedAt < keptSince
+                        && !db.SocialPostMedia.Any(m => m.AssetId == a.Id && db.SocialPosts.Any(p => p.Id == m.PostId && p.DeletedAt == null
+                            && (p.Status == SocialPostStatus.Draft || p.Status == SocialPostStatus.AwaitingApproval
+                                || p.Status == SocialPostStatus.Scheduled || p.Status == SocialPostStatus.Publishing
+                                || p.PublishedAt >= keptSince))))
                     || (a.Status == SocialAssetStatus.Failed && a.CreatedAt < failedBefore)))
             .OrderBy(a => a.CreatedAt)
             .Take(take)
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<SocialAsset>> GetAssetsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default)
+        => await db.SocialAssets.AsNoTracking().Where(a => ids.Contains(a.Id)).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<long>> ImportedAsync(
         SocialAssetSource source, IReadOnlyCollection<long> sourceRefs, CancellationToken cancellationToken = default)

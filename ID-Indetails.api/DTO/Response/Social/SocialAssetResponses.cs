@@ -9,7 +9,8 @@ namespace ID_Indetails.api.DTO.Response.Social;
 /// <param name="OriginalBytes">The size of the file as it arrived.</param>
 /// <param name="StoredBytes">What it holds in storage now.</param>
 /// <param name="HasOriginal">Whether the file is still kept exactly as it arrived.</param>
-/// <param name="DeletesOn">The day its files leave storage unless it is used before then; null once they have.</param>
+/// <param name="InUse">Whether it is in a post that hasn't gone out yet: it stays, and can't be removed, until then.</param>
+/// <param name="DeletesOn">The day its files leave storage unless it is used before then; null while it is in use, and once they have.</param>
 /// <param name="ThumbnailUrl">A short-lived link to its thumbnail; null until it is ready.</param>
 public sealed record SocialAssetResponse(
     long Id,
@@ -27,6 +28,7 @@ public sealed record SocialAssetResponse(
     string? Credit,
     PersonRefResponse? UploadedBy,
     DateTime CreatedAt,
+    bool InUse,
     DateOnly? DeletesOn,
     string? ThumbnailUrl);
 

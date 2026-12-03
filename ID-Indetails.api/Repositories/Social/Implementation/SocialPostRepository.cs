@@ -1,0 +1,137 @@
+using ID_Indetails.api.Data;
+using ID_Indetails.api.Enums;
+using ID_Indetails.api.Models;
+using ID_Indetails.api.Repositories.Social.Abstraction;
+using Microsoft.EntityFrameworkCore;
+
+namespace ID_Indetails.api.Repositories.Social.Implementation;
+
+public sealed class SocialPostRepository(IdIndetailsDbContext db) : ISocialPostRepository
+{
+    public void Add(SocialPost post) => db.SocialPosts.Add(post);
+
+    public Task<SocialPost?> GetAsync(long id, bool forUpdate = false, CancellationToken cancellationToken = default)
+        => Whole(forUpdate ? db.SocialPosts : db.SocialPosts.AsNoTracking())
+            .SingleOrDefaultAsync(p => p.Id == id && p.DeletedAt == null, cancellationToken);
+
+    public async Task<(IReadOnlyList<SocialPost> Items, int Total)> ListAsync(SocialPostFilter filter, CancellationToken cancellationToken = default)
+    {
+        var posts = db.SocialPosts.AsNoTracking().Where(p => p.DeletedAt == null);
+        if (filter.Status is { } status)
+        {
+            posts = posts.Where(p => p.Status == status);
+        }
+
+        if (filter.From is { } from)
+        {
+            posts = posts.Where(p => p.ScheduledAt >= from);
+        }
+
+        if (filter.To is { } to)
+        {
+            posts = posts.Where(p => p.ScheduledAt < to);
+        }
+
+        var total = await posts.CountAsync(cancellationToken);
+        var items = await Whole(posts)
+            .OrderByDescending(p => p.UpdatedAt).ThenByDescending(p => p.Id)
+            .Skip((filter.Page - 1) * filter.PageSize).Take(filter.PageSize)
+            .ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
+    public async Task<IReadOnlyDictionary<long, string>> NamesAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default)
+        => await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => (u.FirstName + " " + u.LastName).Trim(), cancellationToken);
+
+    public async Task<IReadOnlyList<string>> PillarsAsync(CancellationToken cancellationToken = default)
+        => await db.SocialPosts.AsNoTracking().Where(p => p.DeletedAt == null && p.Pillar != null)
+            .GroupBy(p => p.Pillar!)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
+            .Select(g => g.Key)
+            .Take(30)
+            .ToListAsync(cancellationToken);
+
+    public void Remove(SocialPostMedia media) => db.SocialPostMedia.Remove(media);
+
+    public void Remove(SocialPostTarget target) => db.SocialPostTargets.Remove(target);
+
+    public void Remove(SocialRender render) => db.SocialRenders.Remove(render);
+
+    public async Task<IReadOnlyList<SocialPost>> DueAsync(DateTime now, CancellationToken cancellationToken = default)
+        => await db.SocialPosts.Include(p => p.Targets)
+            .Where(p => p.DeletedAt == null && p.Status == SocialPostStatus.Scheduled && p.ScheduledAt <= now)
+            .OrderBy(p => p.ScheduledAt)
+            .ToListAsync(cancellationToken);
+
+    public async Task<long?> NextTargetAsync(DateTime now, CancellationToken cancellationToken = default)
+        => await (from target in db.SocialPostTargets.AsNoTracking()
+                  join post in db.SocialPosts.AsNoTracking() on target.PostId equals post.Id
+                  where target.Status == SocialTargetStatus.Pending && post.Status == SocialPostStatus.Publishing && post.DeletedAt == null
+                      && (target.NextAttemptAt == null || target.NextAttemptAt <= now)
+                  orderby post.ScheduledAt, target.Id
+                  select (long?)target.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<long>> StaleTargetsAsync(DateTime startedBefore, CancellationToken cancellationToken = default)
+        => await db.SocialPostTargets.AsNoTracking()
+            .Where(t => t.Status == SocialTargetStatus.Publishing && t.PublishingStartedAt < startedBefore)
+            .OrderBy(t => t.Id)
+            .Select(t => t.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<bool> ClaimTargetAsync(long targetId, DateTime now, CancellationToken cancellationToken = default)
+        => await db.SocialPostTargets
+            .Where(t => t.Id == targetId && t.Status == SocialTargetStatus.Pending)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(t => t.Status, SocialTargetStatus.Publishing).SetProperty(t => t.PublishingStartedAt, now),
+                cancellationToken) == 1;
+
+    public async Task<SocialPostTarget?> GetTargetAsync(long targetId, CancellationToken cancellationToken = default)
+    {
+        var target = await db.SocialPostTargets.Include(t => t.Account).SingleOrDefaultAsync(t => t.Id == targetId, cancellationToken);
+        if (target is not null)
+        {
+            // the post comes whole, so the same tracked target sits among its targets
+            await Whole(db.SocialPosts).SingleAsync(p => p.Id == target.PostId, cancellationToken);
+        }
+
+        return target;
+    }
+
+    public async Task<IReadOnlyDictionary<long, SocialAssetUse>> AssetUsesAsync(IReadOnlyCollection<long> assetIds, CancellationToken cancellationToken = default)
+    {
+        var uses = await (from media in db.SocialPostMedia.AsNoTracking()
+                          join post in db.SocialPosts.AsNoTracking() on media.PostId equals post.Id
+                          where assetIds.Contains(media.AssetId) && post.DeletedAt == null
+                          group post by media.AssetId into byAsset
+                          select new
+                          {
+                              AssetId = byAsset.Key,
+                              // a post that hasn't finished going out keeps its pictures in use
+                              Open = byAsset.Count(p => p.Status == SocialPostStatus.Draft || p.Status == SocialPostStatus.AwaitingApproval
+                                  || p.Status == SocialPostStatus.Scheduled || p.Status == SocialPostStatus.Publishing),
+                              LastPublishedAt = byAsset.Max(p => p.PublishedAt),
+                          })
+            .ToListAsync(cancellationToken);
+        return uses.ToDictionary(u => u.AssetId, u => new SocialAssetUse(u.AssetId, u.Open > 0, u.LastPublishedAt));
+    }
+
+    public async Task<IReadOnlyList<SocialRender>> RendersToClearAsync(DateTime publishedBefore, int take, CancellationToken cancellationToken = default)
+        => await (from render in db.SocialRenders
+                  join media in db.SocialPostMedia on render.PostMediaId equals media.Id
+                  join post in db.SocialPosts on media.PostId equals post.Id
+                  where (post.Status == SocialPostStatus.Published || post.Status == SocialPostStatus.PartlyPublished || post.Status == SocialPostStatus.Failed)
+                      && post.PublishedAt != null && post.PublishedAt < publishedBefore
+                  orderby render.Id
+                  select render)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+    private static IQueryable<SocialPost> Whole(IQueryable<SocialPost> posts)
+        => posts
+            .Include(p => p.Media.OrderBy(m => m.Position)).ThenInclude(m => m.Asset)
+            .Include(p => p.Media).ThenInclude(m => m.Renders)
+            .Include(p => p.Targets.OrderBy(t => t.Id)).ThenInclude(t => t.Account)
+            .AsSplitQuery();
+}

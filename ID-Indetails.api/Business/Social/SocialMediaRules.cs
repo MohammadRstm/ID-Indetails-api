@@ -49,10 +49,11 @@ public static class SocialMediaRules
     public static string ThumbKey(long assetId) => $"{KeyPrefix}assets/{assetId}/thumb.webp";
 
     /// <summary>
-    /// The day an unused item's files leave storage: <paramref name="retentionDays"/> after it arrived, in the
-    /// company's time zone. (Once posts exist, a used item counts from its last post instead.)
+    /// The day an item's files leave storage: <paramref name="retentionDays"/> after the last post using it went out,
+    /// or after it arrived when no post has (the later of the two, in the company's time zone).
     /// </summary>
-    public static DateOnly DeletesOn(DateOnly createdOn, int retentionDays) => createdOn.AddDays(retentionDays);
+    public static DateOnly DeletesOn(DateOnly createdOn, DateOnly? lastPublishedOn, int retentionDays)
+        => (lastPublishedOn > createdOn ? lastPublishedOn.Value : createdOn).AddDays(retentionDays);
 
     /// <summary>The name a file is listed under: its own without the extension, tidied, at most <see cref="MaxNameLength"/>.</summary>
     public static string NameOf(string fileName)

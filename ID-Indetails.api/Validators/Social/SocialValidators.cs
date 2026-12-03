@@ -77,3 +77,49 @@ public sealed class ImportWebsitePicturesRequestValidator : AbstractValidator<Im
             .Must(ids => ids.Count <= SocialMediaRules.MaxImport).WithMessage($"Bring in at most {SocialMediaRules.MaxImport} pictures at a time.");
     }
 }
+
+public sealed class SocialPostRequestValidator : AbstractValidator<SocialPostRequest>
+{
+    public SocialPostRequestValidator()
+    {
+        RuleFor(x => x.Caption)
+            .NotNull().WithMessage("The text is missing.")
+            .MaximumLength(SocialPostRules.FacebookCaptionLength).WithMessage($"The text can be at most {SocialPostRules.FacebookCaptionLength:N0} characters.");
+        RuleFor(x => x.Pillar).MaximumLength(SocialPostRules.PillarLength).WithMessage($"The kind of content can be at most {SocialPostRules.PillarLength} characters.");
+
+        RuleFor(x => x.Media)
+            .NotNull().WithMessage("The pictures are missing.")
+            .Must(media => media.Count <= SocialPostRules.MaxMedia).WithMessage($"A post holds at most {SocialPostRules.MaxMedia} pictures.")
+            .Must(media => media.Select(m => m.AssetId).Distinct().Count() == media.Count).WithMessage("A picture is in the post twice.");
+        RuleForEach(x => x.Media).ChildRules(media =>
+        {
+            media.RuleFor(m => m.AssetId).GreaterThan(0).WithMessage("Choose a picture from the library.");
+            media.RuleFor(m => m.AltText).MaximumLength(SocialPostRules.AltTextLength)
+                .WithMessage($"A picture's description can be at most {SocialPostRules.AltTextLength:N0} characters.");
+        });
+
+        RuleFor(x => x.Targets)
+            .NotNull().WithMessage("The places to post to are missing.")
+            .Must(targets => targets.Count <= 12).WithMessage("That is too many places to post to.")
+            .Must(targets => targets.Select(t => (t.AccountId, t.Placement)).Distinct().Count() == targets.Count)
+            .WithMessage("A place to post to is chosen twice.");
+        RuleForEach(x => x.Targets).ChildRules(target =>
+        {
+            target.RuleFor(t => t.AccountId).GreaterThan(0).WithMessage("Choose an account.");
+            target.RuleFor(t => t.Placement).IsInEnum().WithMessage("Choose where on the account it goes.");
+            target.RuleFor(t => t.Caption).MaximumLength(SocialPostRules.FacebookCaptionLength)
+                .WithMessage($"The text can be at most {SocialPostRules.FacebookCaptionLength:N0} characters.");
+        });
+    }
+}
+
+public sealed class SocialPostsQueryValidator : AbstractValidator<SocialPostsQuery>
+{
+    public SocialPostsQueryValidator()
+    {
+        RuleFor(x => x.Page).GreaterThanOrEqualTo(1).WithMessage("Pages start at 1.");
+        RuleFor(x => x.PageSize).InclusiveBetween(1, 100).WithMessage("A page holds 1 to 100 posts.");
+        RuleFor(x => x.Status).IsInEnum().WithMessage("Choose a status.").When(x => x.Status is not null);
+        RuleFor(x => x).Must(x => x.From is null || x.To is null || x.From <= x.To).WithName("to").WithMessage("The last day comes before the first.");
+    }
+}

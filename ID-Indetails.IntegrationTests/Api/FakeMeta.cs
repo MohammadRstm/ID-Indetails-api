@@ -5,17 +5,31 @@ using ID_Indetails.api.Services.Social.Abstraction;
 
 namespace ID_Indetails.IntegrationTests.Api;
 
-/// <summary>Meta for the tests: answers set by the test, calls counted, and switches to refuse or fail. Never the internet.</summary>
+/// <summary>Something the fake Meta made visible: a post or a story, with its text and the links of its pictures in order.</summary>
+public sealed record FakePublished(string Where, string? Caption, IReadOnlyList<string> Pictures);
+
+/// <summary>
+/// Meta for the tests: answers set by the test, everything it was asked kept, and switches to refuse, be unreachable
+/// or lose an answer. Never the internet.
+/// </summary>
 public sealed class FakeMeta : IMetaClient
 {
     public static readonly IReadOnlyList<string> EveryPermission =
         ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish"];
+
+    private readonly Dictionary<string, string> _photoLinks = [];
+    private readonly Dictionary<string, MetaContainerRequest> _containers = [];
+    private readonly HashSet<string> _publishedContainers = [];
+    private int _lastId;
 
     public MetaToken Token { get; set; } = new(true, EveryPermission, null);
 
     public MetaPage Page { get; set; } = new("111", "ID InDetails", true, new MetaInstagramAccount("222", "idindetails"));
 
     public MetaQuota Quota { get; set; } = new(0, 50);
+
+    /// <summary>What Instagram says of a container it hasn't published.</summary>
+    public string ContainerStatus { get; set; } = "FINISHED";
 
     /// <summary>Answers as Meta does when it fails or can't be reached.</summary>
     public bool Down { get; set; }
@@ -26,17 +40,42 @@ public sealed class FakeMeta : IMetaClient
     /// <summary>Meta refuses to open the Page.</summary>
     public bool RefusesPage { get; set; }
 
+    /// <summary>Calls (by method name) Meta refuses outright.</summary>
+    public HashSet<string> Refuses { get; } = [];
+
+    /// <summary>Calls (by method name) that never reach Meta.</summary>
+    public HashSet<string> Unreachable { get; } = [];
+
+    /// <summary>Calls (by method name) Meta carries out, whose answer never comes back.</summary>
+    public HashSet<string> LosesAnswerOf { get; } = [];
+
     public int Calls { get; private set; }
+
+    /// <summary>Everything made visible, in order.</summary>
+    public List<FakePublished> Published { get; } = [];
+
+    /// <summary>Every picture sent to the Page.</summary>
+    public List<MetaPagePhotoRequest> PagePhotos { get; } = [];
+
+    /// <summary>Every container Instagram was asked to prepare.</summary>
+    public List<MetaContainerRequest> Containers { get; } = [];
 
     public void Reset()
     {
         Token = new(true, EveryPermission, null);
         Page = new("111", "ID InDetails", true, new MetaInstagramAccount("222", "idindetails"));
         Quota = new(0, 50);
+        ContainerStatus = "FINISHED";
         Down = false;
         RefusesApp = false;
         RefusesPage = false;
+        Refuses.Clear();
+        Unreachable.Clear();
+        LosesAnswerOf.Clear();
         Calls = 0;
+        Published.Clear();
+        PagePhotos.Clear();
+        Containers.Clear();
     }
 
     public Task<MetaToken> InspectTokenAsync(CancellationToken cancellationToken = default)
@@ -48,11 +87,91 @@ public sealed class FakeMeta : IMetaClient
     public Task<MetaQuota> GetInstagramQuotaAsync(string instagramAccountId, CancellationToken cancellationToken = default)
         => Answer(false, Quota);
 
+    public Task<string> GetPageTokenAsync(CancellationToken cancellationToken = default)
+        => Do(nameof(GetPageTokenAsync), () => "page-token");
+
+    public Task<MetaPagePhoto> AddPagePhotoAsync(string pageToken, MetaPagePhotoRequest request, CancellationToken cancellationToken = default)
+        => Do(nameof(AddPagePhotoAsync), () =>
+        {
+            PagePhotos.Add(request);
+            var id = NewId();
+            _photoLinks[id] = request.Url;
+            if (request.Published)
+            {
+                Published.Add(new FakePublished("facebook:post", request.Caption, [request.Url]));
+            }
+
+            return new MetaPagePhoto(id, request.Published ? $"{Page.Id}_{id}" : null);
+        });
+
+    public Task<string> AddPagePostAsync(string pageToken, string message, IReadOnlyList<string> photoIds, CancellationToken cancellationToken = default)
+        => Do(nameof(AddPagePostAsync), () =>
+        {
+            Published.Add(new FakePublished("facebook:post", message, photoIds.Select(id => _photoLinks[id]).ToList()));
+            return $"{Page.Id}_{NewId()}";
+        });
+
+    public Task<string> AddPagePhotoStoryAsync(string pageToken, string photoId, CancellationToken cancellationToken = default)
+        => Do(nameof(AddPagePhotoStoryAsync), () =>
+        {
+            Published.Add(new FakePublished("facebook:story", null, [_photoLinks[photoId]]));
+            return NewId();
+        });
+
+    public Task<string?> GetPagePostLinkAsync(string pageToken, string postId, CancellationToken cancellationToken = default)
+        => Do<string?>(nameof(GetPagePostLinkAsync), () => $"https://facebook.test/{postId}");
+
+    public Task<string> AddInstagramContainerAsync(string instagramAccountId, MetaContainerRequest request, CancellationToken cancellationToken = default)
+        => Do(nameof(AddInstagramContainerAsync), () =>
+        {
+            Containers.Add(request);
+            var id = NewId();
+            _containers[id] = request;
+            return id;
+        });
+
+    public Task<string> GetInstagramContainerStatusAsync(string containerId, CancellationToken cancellationToken = default)
+        => Do(nameof(GetInstagramContainerStatusAsync), () => _publishedContainers.Contains(containerId) ? "PUBLISHED" : ContainerStatus);
+
+    public Task<string> PublishInstagramContainerAsync(string instagramAccountId, string containerId, CancellationToken cancellationToken = default)
+        => Do(nameof(PublishInstagramContainerAsync), () =>
+        {
+            var container = _containers[containerId];
+            var pictures = container.Children is null ? [container.ImageUrl!] : container.Children.Select(child => _containers[child].ImageUrl!).ToList();
+            Published.Add(new FakePublished(container.Story ? "instagram:story" : "instagram:post", container.Caption, pictures));
+            _publishedContainers.Add(containerId);
+            return NewId();
+        });
+
+    public Task<string?> GetInstagramMediaLinkAsync(string mediaId, CancellationToken cancellationToken = default)
+        => Do<string?>(nameof(GetInstagramMediaLinkAsync), () => $"https://instagram.test/p/{mediaId}");
+
+    private string NewId() => (++_lastId + 9000).ToString();
+
     private Task<T> Answer<T>(bool refused, T answer)
     {
         Calls++;
-        return Down ? throw new ServiceUnavailableException(ErrorCodes.SocialUnavailable, SocialRules.UnavailableMessage)
+        return Down ? throw NoAnswer()
             : refused ? throw new MetaRefusedException(400, 100, "Refused by the fake.")
             : Task.FromResult(answer);
     }
+
+    private Task<T> Do<T>(string call, Func<T> act)
+    {
+        Calls++;
+        if (Down || Unreachable.Contains(call))
+        {
+            throw NoAnswer();
+        }
+
+        if (Refuses.Contains(call))
+        {
+            throw new MetaRefusedException(400, 100, "Refused by the fake.", "The picture's shape isn't supported.");
+        }
+
+        var answer = act();
+        return LosesAnswerOf.Contains(call) ? throw NoAnswer() : Task.FromResult(answer);
+    }
+
+    private static ServiceUnavailableException NoAnswer() => new(ErrorCodes.SocialUnavailable, SocialRules.UnavailableMessage);
 }
