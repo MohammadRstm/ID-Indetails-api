@@ -34,6 +34,10 @@ public class HolidayTests(ApiFactory api) : IClassFixture<ApiFactory>
     private Task<HolidayResponse> AddAsync(AuthResponse superAdmin, string name, params string[] days)
         => OkAsync<HolidayResponse>(Client.PostJsonAsync("/api/holidays", new { name, days }, superAdmin.AccessToken));
 
+    private async Task<List<NotificationResponse>> HolidayNotificationsAsync(AuthResponse reader, long holidayId)
+        => (await OkAsync<PagedResponse<NotificationResponse>>(Client.GetAsync("/api/notifications?pageSize=100", reader.AccessToken)))
+            .Items.Where(n => n.SubjectType == "holiday" && n.SubjectId == holidayId).ToList();
+
     private Task<long> OvertimeMarkAsync(long entryId)
         => _steps.ScalarAsync<long>("SELECT time_off_overtime FROM work_entries WHERE id = @id", ("@id", entryId));
 
@@ -69,6 +73,33 @@ public class HolidayTests(ApiFactory api) : IClassFixture<ApiFactory>
         (await Client.DeleteAsync($"/api/holidays/{holiday.Id}", superAdmin.AccessToken)).StatusCode.ShouldBe(System.Net.HttpStatusCode.NoContent);
         (await OkAsync<List<HolidayResponse>>(Client.GetAsync("/api/holidays?year=2091", employee.AccessToken)))
             .ShouldNotContain(h => h.Id == holiday.Id);
+    }
+
+    [Fact]
+    public async Task Every_staff_member_is_told_when_a_holiday_is_added_changed_or_removed()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var (_, _, siteAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Execution);
+
+        var holiday = await AddAsync(superAdmin, "Harvest day", "2094-10-12", "2094-10-13");
+        await OkAsync<HolidayResponse>(Client.PutJsonAsync($"/api/holidays/{holiday.Id}",
+            new { name = "Harvest days", days = new[] { "2094-10-12", "2094-10-13", "2094-10-14" } }, superAdmin.AccessToken));
+        (await Client.DeleteAsync($"/api/holidays/{holiday.Id}", superAdmin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+
+        foreach (var staff in new[] { designer, siteAdmin })
+        {
+            var told = await HolidayNotificationsAsync(staff, holiday.Id);
+            told.Select(n => n.Kind).ShouldBe(
+                new[] { NotificationKinds.HolidayRemoved, NotificationKinds.HolidayChanged, NotificationKinds.HolidayAdded }, ignoreOrder: true);
+            var changed = told.Single(n => n.Kind == NotificationKinds.HolidayChanged).Payload!.Value;
+            changed.GetProperty("name").GetString().ShouldBe("Harvest days");
+            changed.GetProperty("firstDay").GetString().ShouldBe("2094-10-12");
+            changed.GetProperty("lastDay").GetString().ShouldBe("2094-10-14");
+        }
+
+        // whoever made the change isn't told of it
+        (await HolidayNotificationsAsync(superAdmin, holiday.Id)).ShouldBeEmpty();
     }
 
     [Fact]

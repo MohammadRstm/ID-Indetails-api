@@ -28,6 +28,8 @@ public sealed record ProtonEndpoint(string Name, IReadOnlyList<string> Policies,
     {
         "Messages.Contacts", "Messages.Conversations", "Notifications.List", "Teams.List",
         "Company.GetSettings", "DomainSettings.Get",
+        // the company holidays: every signed-in staff member reads them
+        "Holidays.List",
         // the person's own saved card order for a dashboard
         "BoardLayouts.Get",
         // the person's own phones and push settings: their service reads only the caller's

@@ -14,6 +14,7 @@ using ID_Indetails.api.Repositories.Company.Abstraction;
 using ID_Indetails.api.Repositories.TimeOff.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
+using ID_Indetails.api.Services.Notifications.Abstraction;
 using ID_Indetails.api.Services.Payroll.Abstraction;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -38,7 +39,8 @@ public sealed class HolidayCalendar(IHolidayRepository holidays, IMemoryCache ca
 /// <summary>
 /// Company holidays (see <see cref="HolidayRules"/>): set by holders of <c>working_time:manage</c>, on any day from
 /// <see cref="HolidayRules.FirstDay"/>, closed months included, since pay follows live. Adding or removing days marks the
-/// hours already logged on them as overtime, or takes the mark back off.
+/// hours already logged on them as overtime, or takes the mark back off. Every active staff member is told of each
+/// change; clients never are.
 /// </summary>
 public sealed class HolidayService(
     ICurrentUser currentUser,
@@ -47,6 +49,7 @@ public sealed class HolidayService(
     IPayrollInputs payrollInputs,
     ITimeOffRepository timeOff,
     IActivityEventRepository activity,
+    INotificationSender notifications,
     IUnitOfWork unitOfWork,
     IClock clock) : IHolidayService
 {
@@ -80,7 +83,7 @@ public sealed class HolidayService(
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         var holiday = await holidays.GetForUpdateAsync(id, cancellationToken) ?? throw new NotFoundException("Holiday not found.");
-        var days = holiday.Days.Select(d => d.Day).ToList();
+        var days = holiday.Days.Select(d => d.Day).Order().ToList();
 
         // the event keeps the name and days: the holiday itself is gone
         activity.Add(Event(holiday.Id, "removed", holiday.Name, days));
@@ -88,6 +91,7 @@ public sealed class HolidayService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         await RemarkAsync(days.ToHashSet(), cancellationToken);
+        await NotifyAsync(NotificationKinds.HolidayRemoved, holiday.Id, holiday.Name, days, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         calendar.Forget();
@@ -121,6 +125,7 @@ public sealed class HolidayService(
         await RemarkAsync(touched, cancellationToken);
 
         activity.Add(Event(holiday.Id, id is null ? "added" : "changed", name, days));
+        await NotifyAsync(id is null ? NotificationKinds.HolidayAdded : NotificationKinds.HolidayChanged, holiday.Id, name, days, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         calendar.Forget();
@@ -227,6 +232,22 @@ public sealed class HolidayService(
         SubjectId = holidayId,
         Payload = JsonSerializer.Serialize(new { change, name, days }),
     };
+
+    /// <summary>Every active staff member: each domain's people and the super admins. Clients aren't users, so never them.</summary>
+    private async Task NotifyAsync(string kind, long holidayId, string name, IReadOnlyList<DateOnly> days, CancellationToken cancellationToken)
+    {
+        var staff = new List<long>(await notifications.SuperAdminsAsync(cancellationToken));
+        foreach (var domain in DomainCodes.All)
+        {
+            staff.AddRange(await notifications.DomainMembersAsync(domain, cancellationToken));
+        }
+
+        await notifications.SendAsync(
+            new NotificationDraft(kind, currentUser.Id, null, null, "holiday", holidayId,
+                new { name, days, firstDay = days[0], lastDay = days[^1] }),
+            staff,
+            cancellationToken);
+    }
 
     private static HolidayResponse ToResponse(CompanyHoliday holiday)
         => new(holiday.Id, holiday.Name, holiday.Days.Select(d => d.Day).Order().ToList());
