@@ -454,7 +454,7 @@ public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonA
 
     private static string Status(JsonNode result) => result["status"]!.GetValue<string>();
 
-    /// <summary>Company holidays: every staff member reads them; only those who see the company overview open its Holidays card.</summary>
+    /// <summary>Company holidays: every staff member reads them; only those who see the company open the company calendar.</summary>
     [Fact]
     public async Task Holidays_are_read_by_everyone_and_their_card_opens_for_super_admins()
     {
@@ -469,7 +469,7 @@ public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonA
         holiday["days"]!.AsArray().Select(d => d!.GetValue<string>()).ShouldBe(["2095-06-07", "2095-06-08"]);
 
         var (opened, _) = await CallAsync(superAdmin, "open_surface", new { surface = "holidays" });
-        opened.ShouldBe(new ProtonUiCommand(ProtonUiCommandType.OpenSurface, "the Holidays card on the company overview", null, null, Surface: ProtonSurface.Holidays));
+        opened.ShouldBe(new ProtonUiCommand(ProtonUiCommandType.OpenSurface, "the company calendar", null, null, Surface: ProtonSurface.Holidays));
 
         var (refused, result) = await CallAsync(employee, "open_surface", new { surface = "holidays" });
         refused.ShouldBeNull();

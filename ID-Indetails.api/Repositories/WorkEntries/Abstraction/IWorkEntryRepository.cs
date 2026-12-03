@@ -71,6 +71,24 @@ public sealed record WorkProject(
     string? Location,
     string Code);
 
+/// <summary>
+/// An entry as the company calendar's day shows it: the project, and the department the hours were logged in (the
+/// logger's at the time, null when they had none).
+/// </summary>
+public sealed record CalendarEntry(
+    long Id,
+    long UserId,
+    string UserName,
+    long ProjectId,
+    string ProjectTitle,
+    string ProjectCode,
+    string? ProjectTint,
+    string? Department,
+    DateTime StartedAt,
+    DateTime EndedAt,
+    int Minutes,
+    string Description);
+
 /// <summary>One person's live work on one project.</summary>
 public sealed record Contribution(long ProjectId, long UserId, string UserName, int Minutes, int Entries, DateTime LastStartedAt);
 
@@ -127,6 +145,9 @@ public interface IWorkEntryRepository
 
     /// <summary>Every matching entry's totals fields, ignoring the search's text and paging. Not tracked.</summary>
     Task<IReadOnlyList<WorkRow>> RowsAsync(WorkEntrySearch search, CancellationToken cancellationToken = default);
+
+    /// <summary>Every live Design entry starting in [from, to), oldest first, with its project and department. Not tracked.</summary>
+    Task<IReadOnlyList<CalendarEntry>> CalendarEntriesAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default);
 
     /// <summary>The minutes of every matching entry, ignoring the search's text and paging, added up by the database.</summary>
     Task<int> MinutesAsync(WorkEntrySearch search, CancellationToken cancellationToken = default);
