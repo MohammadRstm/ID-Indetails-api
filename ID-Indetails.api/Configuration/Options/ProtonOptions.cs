@@ -252,6 +252,9 @@ public sealed class ProtonActionOptions
     /// <summary>Changing the company's public website: its projects, services, offices, and taking it down.</summary>
     public bool Website { get; init; }
 
+    /// <summary>Social media drafts: writing a post, planning a campaign, sending a draft for approval. Never publishing.</summary>
+    public bool Social { get; init; }
+
     /// <summary>Proposals waiting for a Confirm at once, per conversation.</summary>
     [Range(1, 10)]
     public int MaxPendingActions { get; init; } = 3;
@@ -280,6 +283,7 @@ public sealed class ProtonActionOptions
         Proton.Actions.ProtonFamily.Money => Money,
         Proton.Actions.ProtonFamily.Messaging => Messaging,
         Proton.Actions.ProtonFamily.Website => Website,
+        Proton.Actions.ProtonFamily.Social => Social,
         _ => false,
     };
 }

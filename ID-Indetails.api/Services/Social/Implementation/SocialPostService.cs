@@ -25,6 +25,7 @@ namespace ID_Indetails.api.Services.Social.Implementation;
 public sealed class SocialPostService(
     ISocialPostRepository posts,
     ISocialRepository social,
+    ISocialCampaignRepository campaigns,
     IContentStore store,
     SocialPostViews views,
     SocialNotifier notifier,
@@ -42,7 +43,8 @@ public sealed class SocialPostService(
     {
         var from = query.From is { } first ? clock.CompanyDayStartUtc(first) : (DateTime?)null;
         var to = query.To is { } last ? clock.CompanyDayStartUtc(last.AddDays(1)) : (DateTime?)null;
-        var (items, total) = await posts.ListAsync(new SocialPostFilter(query.Status, from, to, query.Page, query.PageSize), cancellationToken);
+        var (items, total) = await posts.ListAsync(
+            new SocialPostFilter(query.Status, from, to, query.Page, query.PageSize, query.CampaignId), cancellationToken);
         return await views.ToResponseAsync(items, query.Page, query.PageSize, total, cancellationToken);
     }
 
@@ -69,10 +71,20 @@ public sealed class SocialPostService(
             await posts.PillarsAsync(cancellationToken));
     }
 
-    public async Task<SocialPostResponse> CreateAsync(SocialPostRequest request, CancellationToken cancellationToken = default)
+    public Task<SocialPostResponse> CreateAsync(SocialPostRequest request, CancellationToken cancellationToken = default)
+        => CreateAsync(request, byProton: false, askedFor: null, cancellationToken);
+
+    public async Task<SocialPostResponse> CreateAsync(SocialPostRequest request, bool byProton, DateTime? askedFor, CancellationToken cancellationToken = default)
     {
         var now = clock.UtcNow;
-        var post = new SocialPost { Status = SocialPostStatus.Draft, CreatedById = currentUser.Id, CreatedAt = now };
+        var post = new SocialPost { Status = SocialPostStatus.Draft, CreatedById = currentUser.Id, CreatedAt = now, ByProton = byProton, ScheduledAt = askedFor };
+        if (request.CampaignId is { } campaignId)
+        {
+            post.CampaignId = await campaigns.GetAsync(campaignId, cancellationToken: cancellationToken) is not null
+                ? campaignId
+                : throw new RequestValidationException(ErrorCodes.ValidationFailed, "campaignId", "That campaign no longer exists.");
+        }
+
         await ApplyAsync(post, request, now, cancellationToken);
         posts.Add(post);
         await notifier.ChangedAsync(cancellationToken);

@@ -23,6 +23,9 @@ public class SocialAsset
     /// <summary>What it was brought in from: for a website picture, its file's id. Null for an upload.</summary>
     public long? SourceRef { get; set; }
 
+    /// <summary>The system project it was brought in from, for an item whose source is a project's files.</summary>
+    public long? ProjectId { get; set; }
+
     /// <summary>The name shown: the file's, or one given in the library.</summary>
     public string Name { get; set; } = string.Empty;
 

@@ -92,7 +92,11 @@ public sealed record SocialPostResponse(
     DateTime? SubmittedAt,
     PersonRefResponse? ApprovedBy,
     DateTime? ApprovedAt,
+    SocialPostCampaignResponse? Campaign,
     DateTime LinksExpireAt);
+
+/// <summary>The campaign a post belongs to.</summary>
+public sealed record SocialPostCampaignResponse(long Id, string Name);
 
 public sealed record SocialPostTargetSummaryResponse(SocialPlatform Platform, SocialPlacement Placement, SocialTargetStatus Status);
 

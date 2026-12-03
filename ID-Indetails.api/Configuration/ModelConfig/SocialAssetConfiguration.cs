@@ -41,5 +41,10 @@ public class SocialAssetConfiguration : IEntityTypeConfiguration<SocialAsset>
             .WithMany()
             .HasForeignKey(x => x.UploadedById)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Project>()
+            .WithMany()
+            .HasForeignKey(x => x.ProjectId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

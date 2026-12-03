@@ -13,6 +13,12 @@ public sealed record SocialPostRequest
     public IReadOnlyList<SocialPostMediaRequest> Media { get; init; } = [];
 
     public IReadOnlyList<SocialPostTargetRequest> Targets { get; init; } = [];
+
+    /// <summary>
+    /// The campaign a new post belongs to. Read only when the post is created: a saved post is moved between
+    /// campaigns with <c>PUT …/posts/{id}/campaign</c>, so saving its text never takes it out of one.
+    /// </summary>
+    public long? CampaignId { get; init; }
 }
 
 public sealed record SocialPostMediaRequest
@@ -37,6 +43,8 @@ public sealed record SocialPostTargetRequest
 public sealed record SocialPostsQuery
 {
     public SocialPostStatus? Status { get; init; }
+
+    public long? CampaignId { get; init; }
 
     public DateOnly? From { get; init; }
 
@@ -80,4 +88,25 @@ public sealed record SocialCalendarQuery
     public DateOnly From { get; init; }
 
     public DateOnly To { get; init; }
+}
+
+/// <summary>A campaign: its name, what its posts are to say, and the project it is about. All of it each time.</summary>
+public sealed record SocialCampaignRequest
+{
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>Up to 4,000 characters; empty clears it.</summary>
+    public string? Brief { get; init; }
+
+    /// <summary>The website project it is about, if any.</summary>
+    public long? WebsiteProjectId { get; init; }
+
+    /// <summary>The system project it is about, if any: one the caller can open.</summary>
+    public long? ProjectId { get; init; }
+}
+
+/// <summary>Puts a post in a campaign, or takes it out.</summary>
+public sealed record SetSocialPostCampaignRequest
+{
+    public long? CampaignId { get; init; }
 }

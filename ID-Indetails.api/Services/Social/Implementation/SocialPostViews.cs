@@ -15,6 +15,7 @@ namespace ID_Indetails.api.Services.Social.Implementation;
 /// <summary>Turns posts into what the API answers: their checks, what the caller may do, and links to their pictures.</summary>
 public sealed class SocialPostViews(
     ISocialPostRepository posts,
+    ISocialCampaignRepository campaigns,
     SocialAssetViews assets,
     ICurrentUser currentUser,
     IPermissionService permissions,
@@ -94,6 +95,9 @@ public sealed class SocialPostViews(
             post.SubmittedAt,
             Person(post.ApprovedById),
             post.ApprovedAt,
+            post.CampaignId is { } campaignId && (await campaigns.NamesAsync([campaignId], cancellationToken)).TryGetValue(campaignId, out var campaign)
+                ? new SocialPostCampaignResponse(campaignId, campaign)
+                : null,
             expiresAt);
     }
 

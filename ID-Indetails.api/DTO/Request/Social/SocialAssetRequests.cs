@@ -49,3 +49,12 @@ public sealed record ImportWebsitePicturesRequest
 {
     public IReadOnlyList<long> FileIds { get; init; } = [];
 }
+
+/// <summary>Brings pictures among a Design project's files into the library.</summary>
+public sealed record ImportProjectPicturesRequest
+{
+    public long ProjectId { get; init; }
+
+    /// <summary>The project files to bring in: JPEG, PNG or WebP pictures, up to 30 at a time.</summary>
+    public IReadOnlyList<long> ItemIds { get; init; } = [];
+}

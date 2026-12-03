@@ -44,6 +44,8 @@ public enum ProtonFamily
     Messaging,
     /// <summary>The company's public website, which anyone on the internet sees.</summary>
     Website,
+    /// <summary>Social media drafts: writing a post, planning a campaign, sending a draft for approval. Never publishing.</summary>
+    Social,
 }
 
 /// <param name="Endpoint">"Controller.Action", as <see cref="Tools.ProtonEndpoint"/> names it.</param>
@@ -405,7 +407,8 @@ public static class ProtonCoverage
         Action("Website.RemoveFavicon", "propose_remove_website_favicon", T2, ProtonFamily.Website),
         Action("Website.SetUnderConstruction", "propose_website_under_construction", T2, ProtonFamily.Website),
         Elsewhere("PublicWebsite.SendContactMessage", "a website visitor's message, sent without signing in", externalSend: true),
-        // Social media: Proton's tools and cards come with its own phase (docs/proton.md); until then the person does these on the page
+        // Social media: Proton drafts posts, plans campaigns and sends drafts for approval. Giving a post its time and
+        // sending it out stay with a person who publishes, on the page: they reach the public and can't be taken back
         Open("Social.UpdateSettings", "the Social media area's settings are changed on its Settings page"),
         Open("Social.UpdateBranding", "the logo and the closing line of captions are set on the Social media area's Settings page"),
         Open("Social.CheckConnection", "the connection to Meta is checked from the Social media area's Settings page"),
@@ -416,12 +419,17 @@ public static class ProtonCoverage
         Open("SocialAssets.Update", "a library item's name, note and credit are changed in the library"),
         Open("SocialAssets.Delete", "a library item is removed in the library"),
         Open("SocialAssets.ImportWebsitePictures", "website pictures are brought in from the library"),
-        Open("SocialPosts.Create", "a post is written in the Social media area's composer"),
-        Open("SocialPosts.Update", "a post is changed in the composer"),
+        Open("SocialAssets.ImportProjectPictures", "a project's pictures are brought in from the library"),
+        Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
+        Open("SocialCampaigns.Update", "a campaign is changed on the Plan page"),
+        Open("SocialCampaigns.Delete", "a campaign is removed on the Plan page"),
+        Open("SocialCampaigns.SetPostCampaign", "a post is put in a campaign, or taken out, from the post"),
+        Action("SocialPosts.Create", "propose_social_post", T2, ProtonFamily.Social),
+        Action("SocialPosts.Update", "propose_social_post", T2, ProtonFamily.Social),
         Open("SocialPosts.Delete", "a post is removed from the Posts page"),
         Open("SocialPosts.SaveRender", "a picture is edited in the image editor, which works on the person's own screen"),
         Open("SocialPosts.RemoveRender", "an edit is undone from the composer, which fits the picture automatically again"),
-        Open("SocialPosts.Submit", "a post is sent for approval from the composer"),
+        Action("SocialPosts.Submit", "propose_social_submit", T2, ProtonFamily.Social),
         Open("SocialPosts.Withdraw", "a post is moved back to drafts from the post"),
         Open("SocialPosts.Schedule", "a post is given its time in the composer or on the calendar, by someone who publishes"),
         Open("SocialPosts.Return", "a post is sent back to its writer from the post, by someone who publishes"),

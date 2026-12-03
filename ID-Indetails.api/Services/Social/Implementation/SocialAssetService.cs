@@ -101,6 +101,20 @@ public sealed class SocialAssetService(
         return await views.ToResponseAsync(id, cancellationToken);
     }
 
+    public async Task<SocialPictureBytes?> ReadWorkingCopyAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var asset = await social.GetAssetAsync(id, cancellationToken: cancellationToken) ?? throw new NotFoundException(NotFound);
+        if (asset.WorkingKey is null || !store.IsAvailable)
+        {
+            return null;
+        }
+
+        using var buffer = new MemoryStream();
+        return await store.DownloadAsync(asset.WorkingKey, buffer, cancellationToken)
+            ? new SocialPictureBytes(asset.Id, asset.Name, asset.WorkingContentType ?? "image/jpeg", buffer.ToArray())
+            : null;
+    }
+
     public async Task DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
         var asset = await social.GetAssetAsync(id, forUpdate: true, cancellationToken) ?? throw new NotFoundException(NotFound);
@@ -237,6 +251,9 @@ public sealed class SocialAssetService(
     private sealed record WebsitePicture(long FileId, string Kind, string? Alt);
 
     /// <summary>A website project's pictures, each once, in the order the website shows them.</summary>
+    /// <summary>How many pictures a website project offers the library.</summary>
+    internal static int WebsitePictureCount(WebsiteProject project) => WebsitePictures(project).Count;
+
     private static List<WebsitePicture> WebsitePictures(WebsiteProject project)
     {
         var pictures = new List<WebsitePicture>();

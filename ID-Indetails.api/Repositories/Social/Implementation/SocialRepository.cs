@@ -107,6 +107,15 @@ public sealed class SocialRepository(IdIndetailsDbContext db) : ISocialRepositor
     public async Task<IReadOnlyList<SocialAsset>> GetAssetsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default)
         => await db.SocialAssets.AsNoTracking().Where(a => ids.Contains(a.Id)).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<long, long>> AssetIdsBySourceAsync(
+        SocialAssetSource source, IReadOnlyCollection<long> sourceRefs, CancellationToken cancellationToken = default)
+        => (await db.SocialAssets.AsNoTracking()
+                .Where(a => a.DeletedAt == null && a.Source == source && a.SourceRef != null && sourceRefs.Contains(a.SourceRef.Value))
+                .Select(a => new { Ref = a.SourceRef!.Value, a.Id })
+                .ToListAsync(cancellationToken))
+            .GroupBy(a => a.Ref)
+            .ToDictionary(g => g.Key, g => g.Max(a => a.Id));
+
     public async Task<IReadOnlyList<long>> ImportedAsync(
         SocialAssetSource source, IReadOnlyCollection<long> sourceRefs, CancellationToken cancellationToken = default)
         => await db.SocialAssets.AsNoTracking()

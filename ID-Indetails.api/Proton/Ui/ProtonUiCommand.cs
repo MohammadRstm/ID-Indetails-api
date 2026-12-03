@@ -61,6 +61,12 @@ public enum ProtonPage
     WebsiteContact,
     WebsiteSite,
     WebsiteStaff,
+    // the Social media area: the company's posts on its own platforms, for those who may see it
+    SocialCalendar,
+    SocialPosts,
+    SocialLibrary,
+    SocialCampaigns,
+    SocialAccounts,
     // an employee's own month of meetings
     Calendar,
 }

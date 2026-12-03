@@ -64,7 +64,7 @@ An Execution project has a **work price** (`projects.project_fee`, 0 until a BOQ
 - **Time off** (`time_off_requests`, 9 Nov 2026) holds a Design employee's request for whole days off ([time-off.md](time-off.md)): the first and last day, the reason (500 characters), a `status` (`pending`, `approved`, `declined`, `withdrawn`, `expired`, `cancelled`, `rejected`, `ended`), `is_paid` (null until approved), who decided and when, and, once rejected or cut short, the first day no longer off (`ended_on`) with who and why. Its taken days are not stored: they are worked out from the row and read as day excuses by pay.
 | Activity, messaging, files | `activity_events`, `notifications` (kept a week), `notification_sent_keys` (who was sent each once-only notification), `conversations` (a `dm`, a team's `group`, the one `announcements` row, which the `Announcements` migration inserts, or a `custom_group` with a name and an optional photo), `conversation_members` (who is in each custom group), `messages`, `message_mentions`, `message_attachments`, `conversation_reads` (each person's read and received markers), `message_reads` (when each person read each announcement), `files`, `user_board_layouts` |
 | Phone app | `user_devices`, `user_notification_settings`, `user_notification_mutes` |
-| Social media | `social_settings` (one row at most), `social_accounts` (the Facebook Page and Instagram account found by the connection check; never a token), `social_uploads` (files on their way to the library), `social_assets` (the library's pictures; their bytes live in the content store), `social_posts` with `social_post_media` (its pictures in order) and `social_post_targets` (each place it goes, and how that went), `social_renders` (a post picture made ready for a shape) |
+| Social media | `social_settings` (one row at most), `social_accounts` (the Facebook Page and Instagram account found by the connection check; never a token), `social_uploads` (files on their way to the library), `social_assets` (the library's pictures; their bytes live in the content store), `social_posts` with `social_post_media` (its pictures in order) and `social_post_targets` (each place it goes, and how that went), `social_renders` (a post picture made ready for a shape), `social_campaigns` (a named run of posts about a project) |
 
 ## Accounts and sign-in
 
@@ -260,6 +260,12 @@ The `SocialPosts` migration (3 Dec 2026) creates four tables for social media po
 The `SocialNotifications` migration (3 Dec 2026) lets a person mute the new `social` group of pushes ([social-media.md](social-media.md#notifications)): the check `ck_user_notification_mutes_category` takes `social`. No table or row changes. `Down` deletes the `social` mutes, which the narrower check would refuse, then restores it.
 
 The `SocialBranding` migration (3 Dec 2026) adds two nullable columns to `social_settings` ([social-media.md](social-media.md#the-image-editor)): `logo_asset_id` (a foreign key to `social_assets`, RESTRICT, indexed) and `caption_sign_off` (500). No existing row changes. `Down` drops both.
+
+The `SocialCampaigns` migration (3 Dec 2026) is additive ([social-media.md](social-media.md#campaigns)): no existing row changes.
+- `social_campaigns`: `name` (150), `brief` (4,000), `website_project_id` (a foreign key to `website_projects`, SET NULL: a website project can be deleted and its campaign stays), `project_id` (a foreign key to `projects`, RESTRICT), `by_proton`, `created_by_id` (a foreign key to `users`, RESTRICT), `created_at`, `updated_at` and `deleted_at`. Indexed on `(deleted_at, created_at)`.
+- `social_posts.campaign_id` (nullable; a foreign key to `social_campaigns`, RESTRICT).
+- `social_assets.project_id` (nullable; a foreign key to `projects`, RESTRICT), and `project` joins the sources its check takes.
+- `Down` drops the table and both columns; library pictures brought in from a project stay, as uploaded ones. The model now has 123 tables.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

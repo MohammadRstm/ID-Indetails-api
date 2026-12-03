@@ -8,7 +8,7 @@ public sealed class ProtonAllActionsApiFactory : ProtonApiFactory
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
-        foreach (var family in new[] { "Lifecycle", "Deletes", "Access", "CompanyRules", "PayRules", "Money", "Messaging", "Website" })
+        foreach (var family in new[] { "Lifecycle", "Deletes", "Access", "CompanyRules", "PayRules", "Money", "Messaging", "Website", "Social" })
         {
             builder.UseSetting($"Proton:Actions:{family}", "true");
         }

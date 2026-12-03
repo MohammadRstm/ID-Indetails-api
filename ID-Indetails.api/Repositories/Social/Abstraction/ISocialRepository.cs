@@ -1,3 +1,4 @@
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Models;
 
@@ -47,6 +48,10 @@ public interface ISocialRepository
 
     Task<SocialAssetRow?> GetAssetRowAsync(long id, CancellationToken cancellationToken = default);
 
+    /// <summary>The library items brought in from these sources (a website picture's file id, a project file's item id), by source.</summary>
+    Task<IReadOnlyDictionary<long, long>> AssetIdsBySourceAsync(
+        SocialAssetSource source, IReadOnlyCollection<long> sourceRefs, CancellationToken cancellationToken = default);
+
     /// <summary>A page of the library, newest first, and how many items match. Untracked.</summary>
     Task<(IReadOnlyList<SocialAssetRow> Items, int Total)> ListAssetsAsync(SocialAssetFilter filter, CancellationToken cancellationToken = default);
 
@@ -71,7 +76,7 @@ public interface ISocialRepository
 }
 
 /// <summary>What the posts list is narrowed to. <paramref name="From"/> and <paramref name="To"/> bound the day a post goes or went out.</summary>
-public sealed record SocialPostFilter(SocialPostStatus? Status, DateTime? From, DateTime? To, int Page, int PageSize);
+public sealed record SocialPostFilter(SocialPostStatus? Status, DateTime? From, DateTime? To, int Page, int PageSize, long? CampaignId = null);
 
 /// <summary>How a library item is used by posts, which decides when its files may go.</summary>
 /// <param name="InOpenPost">In a post that hasn't finished going out.</param>
@@ -153,4 +158,33 @@ public interface ISocialPostRepository
     /// storage. Tracked.
     /// </summary>
     Task<IReadOnlyList<SocialRender>> RendersToClearAsync(DateTime publishedBefore, int take, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Campaigns and the posts that point at them.</summary>
+public interface ISocialCampaignRepository
+{
+    void Add(SocialCampaign campaign);
+
+    /// <summary>A campaign that wasn't removed.</summary>
+    Task<SocialCampaign?> GetAsync(long id, bool forUpdate = false, CancellationToken cancellationToken = default);
+
+    /// <summary>The newest campaigns. Untracked.</summary>
+    Task<IReadOnlyList<SocialCampaign>> ListAsync(int take, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<long, string>> NamesAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<long, SocialCampaignRules.PostCounts>> PostCountsAsync(
+        IReadOnlyCollection<long> campaignIds, CancellationToken cancellationToken = default);
+
+    /// <summary>A campaign's posts in the order they go out, the ones with no time last, as a list shows them. Untracked.</summary>
+    Task<IReadOnlyList<SocialPost>> PostsAsync(long campaignId, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>Takes every post out of a campaign.</summary>
+    Task ReleasePostsAsync(long campaignId, CancellationToken cancellationToken = default);
+
+    /// <summary>The website projects a campaign is already about.</summary>
+    Task<IReadOnlySet<long>> PlannedWebsiteProjectIdsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Puts a post in a campaign or takes it out. False when the post doesn't exist.</summary>
+    Task<bool> SetPostCampaignAsync(long postId, long? campaignId, CancellationToken cancellationToken = default);
 }

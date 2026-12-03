@@ -323,6 +323,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddHostedService<SocialMediaCleanupJob>();
         services.AddOptions<SocialPublishingOptions>().BindConfiguration(SocialPublishingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<ISocialPostRepository, SocialPostRepository>();
+        services.AddScoped<ISocialCampaignRepository, SocialCampaignRepository>();
+        services.AddScoped<ISocialCampaignService, SocialCampaignService>();
+        services.AddScoped<ISocialProjectPicturesService, SocialProjectPicturesService>();
         services.AddSingleton<SocialPublishSignal>();
         services.AddScoped<SocialRenderer>();
         services.AddScoped<SocialPostViews>();

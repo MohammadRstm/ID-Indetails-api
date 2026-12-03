@@ -118,6 +118,7 @@ services:
       Proton__Actions__Money: ${PROTON_ACTIONS_MONEY:-false}
       Proton__Actions__Messaging: ${PROTON_ACTIONS_MESSAGING:-false}
       Proton__Actions__Website: ${PROTON_ACTIONS_WEBSITE:-false}
+      Proton__Actions__Social: ${PROTON_ACTIONS_SOCIAL:-false}
       Proton__Voice__Enabled: ${PROTON_VOICE_ENABLED:-false}
       Proton__Voice__ApiKey: ${PROTON_VOICE_API_KEY:-}
       # Pushes to the phone app and browsers: off unless switched on; Expo's access token is optional, and browsers get
