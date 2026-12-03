@@ -207,3 +207,42 @@ public sealed class SocialAnalyticsQueryValidator : AbstractValidator<SocialAnal
             .When(x => x.From is not null && x.To is not null);
     }
 }
+
+public sealed class SocialPermissionLetterRequestValidator : AbstractValidator<SocialPermissionLetterRequest>
+{
+    public SocialPermissionLetterRequestValidator()
+    {
+        RuleFor(x => x.ClientName)
+            .Must(name => !string.IsNullOrWhiteSpace(name)).WithMessage("Say who the letter is to.")
+            .MaximumLength(SocialPermissionLetterRules.MaxClientNameLength)
+            .WithMessage($"The name can be at most {SocialPermissionLetterRules.MaxClientNameLength} characters.");
+        RuleFor(x => x.ProjectTitle)
+            .Must(title => !string.IsNullOrWhiteSpace(title)).WithMessage("Name the project.")
+            .MaximumLength(SocialPermissionLetterRules.MaxProjectTitleLength)
+            .WithMessage($"The project's name can be at most {SocialPermissionLetterRules.MaxProjectTitleLength} characters.");
+        RuleFor(x => x.WhatIsShared)
+            .Must(shared => !string.IsNullOrWhiteSpace(shared)).WithMessage("Say what would be shared.")
+            .MaximumLength(SocialPermissionLetterRules.MaxSharedLength)
+            .WithMessage($"What would be shared can be at most {SocialPermissionLetterRules.MaxSharedLength:N0} characters.");
+        RuleFor(x => x.Platforms)
+            .NotEmpty().WithMessage("Choose where it would be shown.")
+            .Must(platforms => platforms.Distinct().Count() == platforms.Count).WithMessage("A platform is chosen twice.");
+        RuleForEach(x => x.Platforms).IsInEnum().WithMessage("Choose Facebook or Instagram.");
+        RuleFor(x => x.Credit).MaximumLength(SocialPermissionLetterRules.MaxCreditLength)
+            .WithMessage($"How the client is named can be at most {SocialPermissionLetterRules.MaxCreditLength} characters.");
+    }
+}
+
+public sealed class SendSocialPermissionLetterRequestValidator : AbstractValidator<SendSocialPermissionLetterRequest>
+{
+    public SendSocialPermissionLetterRequestValidator()
+    {
+        RuleFor(x => x.Letter).NotNull().WithMessage("The letter is missing.").SetValidator(new SocialPermissionLetterRequestValidator());
+        RuleFor(x => x.To)
+            .Must(to => !string.IsNullOrWhiteSpace(to)).WithMessage("Enter the client's email address.")
+            .EmailAddress().WithMessage("Enter a valid email address.")
+            .MaximumLength(254).WithMessage("That email address is too long.");
+        RuleFor(x => x.Message).MaximumLength(SocialPermissionLetterRules.MaxMessageLength)
+            .WithMessage($"The message can be at most {SocialPermissionLetterRules.MaxMessageLength:N0} characters.");
+    }
+}

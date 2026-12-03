@@ -411,6 +411,8 @@ public static class ProtonCoverage
         // sending it out stay with a person who publishes, on the page: they reach the public and can't be taken back
         Open("Social.UpdateSettings", "the Social media area's settings are changed on its Settings page"),
         Open("SocialAnalytics.Refresh", "the figures are read again from the Social media area's Analytics page"),
+        ReadOnly("Social.PermissionLetter", "the permission letter's PDF, made on the Social media area's page and saved nowhere"),
+        Open("Social.SendPermissionLetter", "it emails someone outside the company about their own project: a person writes and sends it from the page", externalSend: true),
         Open("Social.UpdateBranding", "the logo and the closing line of captions are set on the Social media area's Settings page"),
         Open("Social.CheckConnection", "the connection to Meta is checked from the Social media area's Settings page"),
         Open("SocialAssets.StartUpload", "it needs a file from the person's own device, which Proton doesn't have: it opens the library to add it"),

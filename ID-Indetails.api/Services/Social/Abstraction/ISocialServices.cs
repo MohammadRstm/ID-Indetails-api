@@ -27,3 +27,12 @@ public interface ISocialConnectionService
     /// </summary>
     Task<SocialConnectionResponse> CheckAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>The letter that asks a client whether their project may be shown on the company's social media.</summary>
+public interface ISocialPermissionLetterService
+{
+    Task<ID_Indetails.api.Services.Documents.Abstraction.PdfFile> PdfAsync(SocialPermissionLetterRequest letter, CancellationToken cancellationToken = default);
+
+    /// <summary>Emails the letter with its PDF attached. Nothing is kept of it.</summary>
+    Task SendAsync(SendSocialPermissionLetterRequest request, CancellationToken cancellationToken = default);
+}

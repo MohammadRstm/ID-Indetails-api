@@ -557,6 +557,28 @@ may do with it now, so no client works that out from the status.
 | `ConnectionCheckEnabled` | `true` | The daily look at the connection. The integration tests switch it off and run it by hand |
 | `InstagramPictures` | `10` | The most pictures in an Instagram post. Meta's pages say 10 in places and 20 in others (2 to 20) |
 
+## The permission letter
+
+A letter that asks a client whether their project may be shown on the company's social media. It is a courtesy the
+company may send: **nothing in Hourline waits for its answer**, no post is held because of it, and nothing of it is
+kept.
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `POST /api/social/permission-letter/pdf` | `social:manage` | The letter as a PDF, named after the project (`permission-to-share-villa-rizk.pdf`). Rate limited as an export |
+| `POST /api/social/permission-letter/send` | `social:manage` | `{ letter, to, message }`: emails the letter to the client with the PDF attached, and answers `204`. Rate limited as an email. `503 email_delivery_failed` when it can't be sent |
+
+- **The letter** is `{ clientName, projectTitle, whatIsShared, platforms, credit, replyBy }`. Everything on it is typed
+  by whoever writes it: nothing is read from the company's clients or projects, so social media's own staff, who see
+  neither, can still write one.
+- **What it says** (`SocialPermissionLetterRules`, pure; the same words in the PDF and the email): that the company
+  would like to show the project on its Facebook page, its Instagram account or both; what would be shared; how the
+  client would be named, or that they wouldn't be; the day an answer is hoped for by, if one was given; and that the
+  client may say no, or change their mind later and have the posts taken down. The PDF ends with three answers to tick
+  and a place to sign.
+- **The PDF** carries the company's letterhead, like every document ([documents.md](documents.md)).
+- **Not built:** the letter isn't noted on a project's activity, because it names no project of the system.
+
 ## Analytics
 
 How the company's posts and accounts do, as Facebook and Instagram report it. Hourline reads the figures into its own
@@ -683,7 +705,7 @@ marked "to settle" will be settings, not constants, and the first real posts set
 | 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | **API built** (an edited picture kept as the ready file, with the editor's saved state; the logo and the closing line). The editor itself is the client's |
 | 6. Proton | Campaigns, a project's pictures brought into the library, Proton's read tools and pages, looking at pictures, and its cards to draft a post, plan a campaign and send a draft for approval | **API built** |
 | 7. Video | Reels and video stories, rendered with ffmpeg | |
-| 8. Permission-request PDF | A letter asking a client's permission to share their project; never required | |
+| 8. Permission-request PDF | A letter asking a client's permission to share their project, to download or email; never required | **API built** |
 | 9. Analytics | Each account's followers and each post's reach, views and interactions read from the platforms once a day, shown by span and by post, with a Proton tool | **API built** (ahead of video and the permission letter, which don't depend on it) |
 
 **Proton** reads the area and makes drafts ([Proton](#proton)); it never schedules or publishes.
