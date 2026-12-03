@@ -117,7 +117,9 @@ public class ProtonToolCatalogTests
                 // Financial Intelligence across a domain: every project's money, every expense, or every hour priced
                 "detect_project_financial_risks", "analyze_expense_trends", "analyze_labor_costs",
                 // every Design employee's hours ledger for a month
-                "analyze_employee_utilization"], ignoreOrder: true);
+                "analyze_employee_utilization",
+                // up to four of the social media library's pictures, read from storage and sent to the model
+                "look_at_social_pictures"], ignoreOrder: true);
     }
 
     [Fact]

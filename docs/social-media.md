@@ -5,8 +5,8 @@ Facebook and Instagram come first, straight through Meta's API. It is being buil
 ([What is built, and what comes next](#what-is-built-and-what-comes-next)); this page covers what the API does today.
 
 Code:
-- `Controllers/SocialController.cs`, `SocialAssetsController.cs`, `SocialPostsController.cs` and
-  `SocialCalendarController.cs`;
+- `Controllers/SocialController.cs`, `SocialAssetsController.cs`, `SocialPostsController.cs`,
+  `SocialCalendarController.cs` and `SocialCampaignsController.cs`;
 - `Services/Social/` (the settings, the connection, the library, posts, the publisher, and `MetaGraphClient`, the
   only code that talks to Meta);
 - `Business/Social/SocialRules.cs`, `SocialMediaRules.cs`, `SocialPostRules.cs` and `SocialPostFlow.cs`;
@@ -14,7 +14,8 @@ Code:
 - `Jobs/SocialMediaWorker.cs`, `Jobs/SocialMediaCleanupJob.cs`, `Jobs/SocialPublishJob.cs` and
   `Jobs/SocialConnectionJob.cs`;
 - the tables `social_settings`, `social_accounts`, `social_uploads`, `social_assets`, `social_posts`,
-  `social_post_media`, `social_post_targets` and `social_renders`.
+  `social_post_media`, `social_post_targets`, `social_renders` and `social_campaigns`;
+- Proton's part: `Proton/Tools/SocialTools.cs`, `Proton/Actions/SocialActions.cs` and `Proton/Prompts/social.md`.
 
 The website's footer links (`website_social_links`, "social links") are a different thing: they belong to the Website
 area ([website.md](website.md)).
@@ -377,6 +378,82 @@ both each time):
 - **The closing line** (up to 500 characters) is a line the composer can add to a post's text: a slogan, how to reach
   the company, its usual hashtags.
 
+## Campaigns
+
+A campaign is a named run of posts about one thing, usually a project (`social_campaigns`): a name, a short brief of
+what its posts are to say, and the project it is about. Its posts are ordinary posts that point at it
+(`social_posts.campaign_id`); nothing of a campaign goes out by itself.
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `GET /api/social/campaigns` | any | The newest campaigns, each with its posts counted: `posts`, `drafts` (drafts and failed), `waiting` (awaiting approval, scheduled, going out), `out` (published in whole or in part). With `canManage` |
+| `GET /api/social/campaigns/{id}` | any | The campaign with its `posts` in the order they go out, the ones with no time last |
+| `POST /api/social/campaigns`, `PUT …/{id}` | `social:manage` | `{ name, brief, websiteProjectId, projectId }`, all of it each time. Creating answers `201` |
+| `DELETE …/{id}` | `social:manage` | Removes the campaign. Its posts stay, as posts of no campaign |
+| `PUT /api/social/posts/{id}/campaign` | `social:manage` | `{ campaignId }`: puts a post in a campaign, or takes it out with null |
+| `GET /api/social/ideas` | any | What could be posted about: up to 8 published website projects no campaign is about yet, and the company holidays of the next 45 days |
+
+- **A new post names its campaign** in its body (`campaignId`). On a saved post that field is ignored, so saving a
+  post's text never takes it out of its campaign; `PUT …/posts/{id}/campaign` moves it.
+- **`GET /api/social/posts?campaignId=`** narrows the list to one campaign, and a post carries `campaign`
+  (`{ id, name }`).
+- **What a campaign is about.** A website project (`websiteProjectId`) is public, so anyone in the area reads it. A
+  system project (`projectId`) is named only to people who can see that project's domain: to anyone else the campaign
+  reads as about nothing in particular, and when they save it the project stays as it was. Only someone who sees the
+  project sets, changes or takes it off.
+
+## Project pictures
+
+A Design project's own pictures can be brought into the library by someone who may open that project's files:
+- `GET /api/social/assets/project-pictures/{projectId}` (`social:manage`): the JPEG, PNG and WebP pictures among the
+  project's files (`{ itemId, title, fileName, sizeBytes, previewUrl, inLibrary }`), and how many `others` it has.
+- `POST /api/social/assets/project-pictures/import` (`social:manage`): `{ projectId, itemIds }`, up to 30 at a time.
+  Each becomes a library item with source `project`; one already brought in is left alone.
+
+Both read the files **through the project files service itself** (`IPortalContentService`), so the rule of who may open
+a project's files lives in one place: someone who can't open them there is refused here the same way (`403`, or `404`
+for a project they can't see). Social media's own staff don't see Design, so for them this is the super admins' and
+Design's people's tool; the website's pictures are theirs to take ([The library](#the-library)).
+
+## Proton
+
+Proton reads the area, opens its pages and makes **drafts**. It never gives a post its time and never sends one out:
+those reach the public and can't be taken back, so a person who publishes does them on the post's page.
+
+**Reading** (each only for someone who sees the area and may call the endpoint behind it):
+
+| Tool | What |
+|---|---|
+| `get_social_overview` | The connected accounts and whether they can be published to, the campaigns with their posts counted, the website projects nobody planned posts for yet, the holidays coming up, the closing line |
+| `get_social_posts` | Posts by status or campaign, or a span of days as the calendar shows it, with the holidays |
+| `get_social_post` | One post in full: its text, each place with its status and what went wrong, its pictures, what stops it going out |
+| `get_social_library` | The library's pictures: names, source, size, whether a post uses them, when they go |
+| `get_social_campaign` | A campaign's brief and its posts in order |
+| `get_social_material` | A published website project's own description, concept and pictures: the material to plan its posts from |
+| `look_at_social_pictures` | Shows the model up to 4 library pictures (their working copy, at most 1568 px), to say what they show and write their descriptions. Heavy. It sends pictures to the model provider, so it runs only while the company's "Let Proton read project files" switch is on |
+
+**Pages** it opens: `social_calendar`, `social_posts`, `social_library`, `social_campaigns`, `social_accounts`.
+
+**Cards** (the `Social` family, `Proton:Actions:Social`, off until switched on; all strong, two steps to confirm, and
+only on a turn the user typed):
+
+| Card | Endpoint | What |
+|---|---|---|
+| `propose_social_post` | `SocialPosts.Create`, `SocialPosts.Update` | Saves a draft, or changes one: its text, pictures with their descriptions, places with their own text, the time asked for |
+| `propose_social_campaign` | `SocialCampaigns.Create` | A campaign and 1 to 12 draft posts, saved together |
+| `propose_social_submit` | `SocialPosts.Submit` | Sends a draft for approval |
+
+- **Pictures on a card** name a library item, a published website picture, or a file of a Design project. The last two
+  are brought into the library when the card is confirmed (`EnsureInLibraryAsync`), through the same services and
+  access rules as a person's own import, before anything of the plan is saved.
+- **A draft made by Proton** is marked (`byProton`), and so is its campaign.
+- **Planning a project's posts** is the chat itself: Proton reads the project (`get_social_material`, or the project
+  files tools for someone who sees Design), looks at pictures when it may, and proposes one campaign. `Proton/Prompts/social.md`
+  tells it how: a few posts spread over days or weeks, each showing something different, nothing the project's own text
+  and pictures don't support, a description for every picture, and what a person should check in a picture.
+- **Not built:** turning a PDF's pages into pictures (it needs a new dependency, `PDFtoImage`), the pictures inside a
+  PowerPoint or Word file, and tags Proton keeps on library items.
+
 ## Publishing
 
 `SocialPublishJob` looks every 30 seconds, and at once when a post is sent, and runs `SocialPublisher.RunAsync`. It
@@ -564,9 +641,9 @@ marked "to settle" will be settings, not constants, and the first real posts set
 | 3. Posts and publishing pictures | Posts, a target per place, the checks, pictures made ready, and Publish now to Facebook and Instagram (a post of one or several pictures, a story, text alone) | **Built** |
 | 4. Scheduling, approval and the Calendar | Posts set for a later time, sent for approval, sent back or taken back; the calendar and the Instagram grid; notifications, the live signal, late posts and the daily look at the connection | **Built** |
 | 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | **API built** (an edited picture kept as the ready file, with the editor's saved state; the logo and the closing line). The editor itself is the client's |
-| 6. Proton | Its read tools, describing media, planning a project's posts, its cards | |
+| 6. Proton | Campaigns, a project's pictures brought into the library, Proton's read tools and pages, looking at pictures, and its cards to draft a post, plan a campaign and send a draft for approval | **API built** |
 | 7. Video | Reels and video stories, rendered with ffmpeg | |
 | 8. Permission-request PDF | A letter asking a client's permission to share their project; never required | |
 | 9. Analytics | Each platform's figures brought into Hourline, with a page and a Proton tool | |
 
-**Proton** doesn't read or change anything here yet ([proton.md](proton.md), "Social media isn't covered yet").
+**Proton** reads the area and makes drafts ([Proton](#proton)); it never schedules or publishes.

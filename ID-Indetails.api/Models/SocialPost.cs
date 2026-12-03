@@ -42,6 +42,9 @@ public class SocialPost
     /// <summary>Whether Proton drafted it.</summary>
     public bool ByProton { get; set; }
 
+    /// <summary>The campaign it belongs to, if any.</summary>
+    public long? CampaignId { get; set; }
+
     /// <summary>When its last target finished.</summary>
     public DateTime? PublishedAt { get; set; }
 

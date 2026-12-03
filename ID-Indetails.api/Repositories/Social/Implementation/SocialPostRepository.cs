@@ -22,6 +22,11 @@ public sealed class SocialPostRepository(IdIndetailsDbContext db) : ISocialPostR
             posts = posts.Where(p => p.Status == status);
         }
 
+        if (filter.CampaignId is { } campaignId)
+        {
+            posts = posts.Where(p => p.CampaignId == campaignId);
+        }
+
         if (filter.From is { } from)
         {
             posts = posts.Where(p => p.ScheduledAt >= from);

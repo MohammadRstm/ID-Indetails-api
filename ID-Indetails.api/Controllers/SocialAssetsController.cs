@@ -14,7 +14,8 @@ namespace ID_Indetails.api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/social/assets")]
-public sealed class SocialAssetsController(ISocialAssetService assets, ISocialUploadService uploads) : ControllerBase
+public sealed class SocialAssetsController(
+    ISocialAssetService assets, ISocialUploadService uploads, ISocialProjectPicturesService projectPictures) : ControllerBase
 {
     [HttpGet]
     [HasAnyPermission(PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialPublish)]
@@ -72,6 +73,17 @@ public sealed class SocialAssetsController(ISocialAssetService assets, ISocialUp
     [HasPermission(PermissionCodes.SocialManage)]
     public Task<IReadOnlyList<WebsitePicturesProjectResponse>> WebsitePictures(CancellationToken cancellationToken)
         => assets.WebsitePicturesAsync(cancellationToken);
+
+    /// <summary>The pictures among a Design project's files, for someone who may open that project's files.</summary>
+    [HttpGet("project-pictures/{projectId:long}")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    public Task<ProjectPicturesResponse> ProjectPictures(long projectId, CancellationToken cancellationToken)
+        => projectPictures.ListAsync(projectId, cancellationToken);
+
+    [HttpPost("project-pictures/import")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    public Task<IReadOnlyList<SocialAssetResponse>> ImportProjectPictures(ImportProjectPicturesRequest request, CancellationToken cancellationToken)
+        => projectPictures.ImportAsync(request, cancellationToken);
 
     [HttpPost("website-pictures/import")]
     [HasPermission(PermissionCodes.SocialManage)]

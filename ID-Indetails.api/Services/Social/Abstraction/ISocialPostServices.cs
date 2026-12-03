@@ -16,6 +16,9 @@ public interface ISocialPostService
 
     Task<SocialPostResponse> CreateAsync(SocialPostRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>A draft with where it came from: whether Proton wrote it, and the time it would like to go out, if any.</summary>
+    Task<SocialPostResponse> CreateAsync(SocialPostRequest request, bool byProton, DateTime? askedFor, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Changes a post nothing of which is out. One that failed everywhere becomes a draft again; a scheduled one
     /// changed by someone who doesn't publish goes back to await approval.
@@ -59,6 +62,45 @@ public interface ISocialPostPictureService
     /// <summary>Drops a picture's ready file for a shape, so it is fitted automatically again.</summary>
     Task RemoveAsync(long postId, long mediaId, SocialShape shape, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Campaigns: a named run of posts about one thing (docs/social-media.md, "Campaigns").</summary>
+public interface ISocialCampaignService
+{
+    Task<SocialCampaignsResponse> ListAsync(CancellationToken cancellationToken = default);
+
+    Task<SocialCampaignResponse> GetAsync(long id, CancellationToken cancellationToken = default);
+
+    Task<SocialCampaignResponse> CreateAsync(SocialCampaignRequest request, bool byProton = false, CancellationToken cancellationToken = default);
+
+    Task<SocialCampaignResponse> UpdateAsync(long id, SocialCampaignRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes a campaign; its posts stay, as posts of no campaign.</summary>
+    Task DeleteAsync(long id, CancellationToken cancellationToken = default);
+
+    Task<SocialPostResponse> SetPostCampaignAsync(long postId, SetSocialPostCampaignRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>What could be posted about: website projects with no campaign yet, and the company holidays coming up.</summary>
+    Task<SocialIdeasResponse> IdeasAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>A Design project's pictures, for the library (docs/social-media.md, "Project pictures").</summary>
+public interface ISocialProjectPicturesService
+{
+    /// <summary>The pictures among a project's files that the library can take, and which it already has.</summary>
+    Task<ProjectPicturesResponse> ListAsync(long projectId, CancellationToken cancellationToken = default);
+
+    /// <summary>Copies the chosen pictures into the library; ones already brought in are left alone.</summary>
+    Task<IReadOnlyList<SocialAssetResponse>> ImportAsync(ImportProjectPicturesRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The library item of each of these pictures, one for one, bringing in the ones the library doesn't have yet
+    /// from the website or from <paramref name="projectId"/>'s files. Null for a picture that couldn't be brought in.
+    /// </summary>
+    Task<IReadOnlyList<long?>> EnsureInLibraryAsync(IReadOnlyList<SocialPictureSource> pictures, long? projectId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Where a picture comes from: exactly one of a library item, a published website picture, or a project file.</summary>
+public sealed record SocialPictureSource(long? AssetId, long? WebsiteFileId, long? ProjectItemId);
 
 /// <summary>The Social media calendar (docs/social-media.md, "The calendar").</summary>
 public interface ISocialCalendarService

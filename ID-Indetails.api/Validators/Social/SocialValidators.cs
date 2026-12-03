@@ -170,3 +170,28 @@ public sealed class UpdateSocialBrandingRequestValidator : AbstractValidator<Upd
         RuleFor(x => x.CaptionSignOff).MaximumLength(SocialRules.MaxSignOffLength).WithMessage($"The closing line can be at most {SocialRules.MaxSignOffLength} characters.");
     }
 }
+
+public sealed class SocialCampaignRequestValidator : AbstractValidator<SocialCampaignRequest>
+{
+    public SocialCampaignRequestValidator()
+    {
+        RuleFor(x => x.Name)
+            .Must(name => !string.IsNullOrWhiteSpace(name)).WithMessage("Give the campaign a name.")
+            .MaximumLength(SocialCampaignRules.MaxNameLength).WithMessage($"A name can be at most {SocialCampaignRules.MaxNameLength} characters.");
+        RuleFor(x => x.Brief).MaximumLength(SocialCampaignRules.MaxBriefLength).WithMessage($"The brief can be at most {SocialCampaignRules.MaxBriefLength:N0} characters.");
+        RuleFor(x => x.WebsiteProjectId).GreaterThan(0).WithMessage("Choose a website project.").When(x => x.WebsiteProjectId is not null);
+        RuleFor(x => x.ProjectId).GreaterThan(0).WithMessage("Choose a project.").When(x => x.ProjectId is not null);
+    }
+}
+
+public sealed class ImportProjectPicturesRequestValidator : AbstractValidator<ImportProjectPicturesRequest>
+{
+    public ImportProjectPicturesRequestValidator()
+    {
+        RuleFor(x => x.ProjectId).GreaterThan(0).WithMessage("Choose a project.");
+        RuleFor(x => x.ItemIds)
+            .NotEmpty().WithMessage("Choose at least one picture.")
+            .Must(ids => ids.Count <= SocialCampaignRules.MaxProjectPictures)
+            .WithMessage($"Bring in at most {SocialCampaignRules.MaxProjectPictures} pictures at a time.");
+    }
+}

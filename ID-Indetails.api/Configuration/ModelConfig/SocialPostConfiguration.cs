@@ -33,6 +33,8 @@ public class SocialPostConfiguration : IEntityTypeConfiguration<SocialPost>
             builder.HasOne<User>().WithMany().HasForeignKey(person).OnDelete(DeleteBehavior.Restrict);
         }
 
+        builder.HasOne<SocialCampaign>().WithMany().HasForeignKey(x => x.CampaignId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasMany(x => x.Media).WithOne().HasForeignKey(m => m.PostId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(x => x.Targets).WithOne(t => t.Post).HasForeignKey(t => t.PostId).OnDelete(DeleteBehavior.Cascade);
     }

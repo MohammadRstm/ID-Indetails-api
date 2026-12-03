@@ -7133,6 +7133,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("varchar(255)")
                         .HasColumnName("original_key");
 
+                    b.Property<long?>("ProjectId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("project_id");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -7179,6 +7183,9 @@ namespace ID_Indetails.api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_social_assets");
 
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_social_assets_project_id");
+
                     b.HasIndex("UploadedById")
                         .HasDatabaseName("ix_social_assets_uploaded_by_id");
 
@@ -7197,12 +7204,81 @@ namespace ID_Indetails.api.Data.Migrations
 
                             t.HasCheckConstraint("ck_social_assets_original_bytes_positive", "`original_bytes` > 0");
 
-                            t.HasCheckConstraint("ck_social_assets_source", "`source` IN ('upload', 'website')");
+                            t.HasCheckConstraint("ck_social_assets_source", "`source` IN ('upload', 'website', 'project')");
 
                             t.HasCheckConstraint("ck_social_assets_status", "`status` IN ('processing', 'ready', 'failed')");
 
                             t.HasCheckConstraint("ck_social_assets_stored_bytes_non_negative", "`stored_bytes` >= 0");
                         });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialCampaign", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Brief")
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)")
+                        .HasColumnName("brief");
+
+                    b.Property<bool>("ByProton")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("by_proton");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)")
+                        .HasColumnName("name");
+
+                    b.Property<long?>("ProjectId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("project_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long?>("WebsiteProjectId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("website_project_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_campaigns");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_social_campaigns_created_by_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_social_campaigns_project_id");
+
+                    b.HasIndex("WebsiteProjectId")
+                        .HasDatabaseName("ix_social_campaigns_website_project_id");
+
+                    b.HasIndex("DeletedAt", "CreatedAt")
+                        .HasDatabaseName("ix_social_campaigns_deleted_at_created_at");
+
+                    b.ToTable("social_campaigns", (string)null);
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialPost", b =>
@@ -7226,6 +7302,10 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Property<bool>("ByProton")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("by_proton");
+
+                    b.Property<long?>("CampaignId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("campaign_id");
 
                     b.Property<string>("Caption")
                         .IsRequired()
@@ -7291,6 +7371,9 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.HasIndex("ApprovedById")
                         .HasDatabaseName("ix_social_posts_approved_by_id");
+
+                    b.HasIndex("CampaignId")
+                        .HasDatabaseName("ix_social_posts_campaign_id");
 
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_social_posts_created_by_id");
@@ -10835,12 +10918,40 @@ namespace ID_Indetails.api.Data.Migrations
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialAsset", b =>
                 {
+                    b.HasOne("ID_Indetails.api.Models.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_social_assets_projects_project_id");
+
                     b.HasOne("ID_Indetails.api.Models.User", null)
                         .WithMany()
                         .HasForeignKey("UploadedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_social_assets_users_uploaded_by_id");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialCampaign", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_social_campaigns_users_created_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_social_campaigns_projects_project_id");
+
+                    b.HasOne("ID_Indetails.api.Models.WebsiteProject", null)
+                        .WithMany()
+                        .HasForeignKey("WebsiteProjectId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_social_campaigns_website_projects_website_project_id");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialPost", b =>
@@ -10850,6 +10961,12 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasForeignKey("ApprovedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_social_posts_users_approved_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.SocialCampaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_social_posts_social_campaigns_campaign_id");
 
                     b.HasOne("ID_Indetails.api.Models.User", null)
                         .WithMany()

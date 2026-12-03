@@ -10,6 +10,9 @@ public interface ISocialAssetService
 
     Task<SocialAssetDetailResponse> GetAsync(long id, CancellationToken cancellationToken = default);
 
+    /// <summary>A ready picture's working copy, whole, for Proton to look at; null when the item has no file to read.</summary>
+    Task<SocialPictureBytes?> ReadWorkingCopyAsync(long id, CancellationToken cancellationToken = default);
+
     /// <summary>A link that downloads the working copy, or the original while it is kept.</summary>
     Task<SocialAssetLinkResponse> LinkAsync(long id, bool original, CancellationToken cancellationToken = default);
 
@@ -54,3 +57,6 @@ public interface ISocialMediaMaintenance
     /// </summary>
     Task<int> CleanUpAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>A library picture as read whole.</summary>
+public sealed record SocialPictureBytes(long Id, string Name, string ContentType, byte[] Data);
