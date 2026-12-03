@@ -75,7 +75,7 @@ public static class ProtonSideEffectGuards
         }
     }
 
-    /// <summary>Starting, signing, completing, aborting and deleting are refused; reads and download links pass through.</summary>
+    /// <summary>Starting, signing, completing, aborting, writing and deleting are refused; reads and download links pass through.</summary>
     private sealed class GuardedContentStore(IContentStore inner) : IContentStore
     {
         public bool IsAvailable => inner.IsAvailable;
@@ -116,6 +116,15 @@ public static class ProtonSideEffectGuards
         public Task<string> GetDownloadUrlAsync(
             string key, string fileName, string contentType, bool inline, DateTime expiresAt, CancellationToken cancellationToken = default)
             => inner.GetDownloadUrlAsync(key, fileName, contentType, inline, expiresAt, cancellationToken);
+
+        public Task<bool> DownloadAsync(string key, Stream destination, CancellationToken cancellationToken = default)
+            => inner.DownloadAsync(key, destination, cancellationToken);
+
+        public Task PutAsync(string key, Stream content, string contentType, CancellationToken cancellationToken = default)
+        {
+            ProtonReadOnly.ThrowIfActive("writing a stored file");
+            return inner.PutAsync(key, content, contentType, cancellationToken);
+        }
 
         public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
         {

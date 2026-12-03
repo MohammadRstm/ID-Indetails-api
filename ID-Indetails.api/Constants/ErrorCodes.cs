@@ -501,4 +501,22 @@ public static class ErrorCodes
 
     /// <summary>503. Meta didn't answer, is failing or is limiting requests; the reason is in the server log.</summary>
     public const string SocialUnavailable = "social_unavailable";
+
+    /// <summary>400. The social media library doesn't take this kind of file.</summary>
+    public const string SocialFileTypeNotAllowed = "social_file_type_not_allowed";
+
+    /// <summary>400. The file is larger than the social media library takes.</summary>
+    public const string SocialFileTooLarge = "social_file_too_large";
+
+    /// <summary>400. What arrived isn't the kind of file its name says, or not the size announced; it was removed.</summary>
+    public const string SocialFileContentMismatch = "social_file_content_mismatch";
+
+    /// <summary>409. Some parts of a library upload haven't fully arrived: send them again, then complete it.</summary>
+    public const string SocialUploadIncomplete = "social_upload_incomplete";
+
+    /// <summary>409. A library upload was cancelled, refused or has expired: upload the file again.</summary>
+    public const string SocialUploadEnded = "social_upload_ended";
+
+    /// <summary>422. A library item is still being prepared, or failed, so it has nothing to open yet.</summary>
+    public const string SocialAssetNotReady = "social_asset_not_ready";
 }

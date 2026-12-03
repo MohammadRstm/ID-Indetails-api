@@ -90,7 +90,7 @@ public static class Pictures
     private static int Scaled(int side, int maxEdge, int longest) => Math.Max(1, (int)Math.Round(side * (double)maxEdge / longest));
 
     /// <summary>The photo turned as its camera says it was held; null when it already is.</summary>
-    private static SKBitmap? Upright(SKBitmap photo, SKEncodedOrigin origin)
+    internal static SKBitmap? Upright(SKBitmap photo, SKEncodedOrigin origin)
     {
         var degrees = origin switch
         {

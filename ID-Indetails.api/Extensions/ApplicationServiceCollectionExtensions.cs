@@ -312,6 +312,15 @@ public static class ApplicationServiceCollectionExtensions
             .RemoveAllLoggers();
         services.AddScoped<ISocialSettingsService, SocialSettingsService>();
         services.AddScoped<ISocialConnectionService, SocialConnectionService>();
+        services.AddOptions<SocialMediaOptions>().BindConfiguration(SocialMediaOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<SocialMediaSignal>();
+        services.AddScoped<SocialAssetViews>();
+        services.AddScoped<ISocialAssetService, SocialAssetService>();
+        services.AddScoped<ISocialUploadService, SocialUploadService>();
+        services.AddScoped<ISocialMediaProcessor, SocialMediaProcessor>();
+        services.AddScoped<ISocialMediaMaintenance, SocialMediaMaintenance>();
+        services.AddHostedService<SocialMediaWorker>();
+        services.AddHostedService<SocialMediaCleanupJob>();
         services.AddScoped<WebsitePlaceResolver>();
         services.AddSingleton<IPlaceDirectory, GeoNamesDirectory>();
         services.AddOptions<GeocodingOptions>().BindConfiguration(GeocodingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
