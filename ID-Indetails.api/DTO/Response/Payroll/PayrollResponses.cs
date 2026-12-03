@@ -231,11 +231,12 @@ public sealed record SalaryProjectResponse(
 
 /// <param name="MissedDays">Working days with no work within hours and no excuse.</param>
 /// <param name="DeductionMinutes">Shortfall (with the paid break of each missed day) and unpaid excuses.</param>
-/// <param name="WorkingDays">The month's working days while the person was employed, to choose days to excuse from.</param>
+/// <param name="WorkingDays">The month's working days while the person was employed, to choose days to excuse from (company holidays left out).</param>
 /// <param name="Projects">Where their hours and overtime went, most time first. Empty for people who don't log hours.</param>
 /// <param name="TimeOff">The month's days of approved time off: read-only here, decided on Company › Time off.</param>
 /// <param name="Advances">The person's advances that are waiting, open or come off this month.</param>
 /// <param name="Parts">The stretches of the month on one salary, oldest first: two or more when the pay changed in it.</param>
+/// <param name="Holidays">The month's company holidays on the person's working days while employed: paid days off, set on the company overview. Empty where the hours ledger doesn't apply.</param>
 public sealed record SalaryDetailResponse(
     SalaryRowResponse Salary,
     bool InProgress,
@@ -247,7 +248,11 @@ public sealed record SalaryDetailResponse(
     IReadOnlyList<SalaryProjectResponse> Projects,
     IReadOnlyList<MonthTimeOffResponse> TimeOff,
     IReadOnlyList<SalaryAdvanceResponse> Advances,
-    IReadOnlyList<SalaryPartResponse> Parts);
+    IReadOnlyList<SalaryPartResponse> Parts,
+    IReadOnlyList<HolidayDayResponse> Holidays);
+
+/// <summary>A day of a company holiday, with the holiday's name.</summary>
+public sealed record HolidayDayResponse(DateOnly Day, string Name);
 
 /// <summary>A stretch of a month paid on one salary: its working days and what they earned before any deduction.</summary>
 /// <param name="From">Its first working day the person was employed on.</param>
@@ -268,7 +273,7 @@ public sealed record MonthTimeOffResponse(long RequestId, DateOnly FirstDay, Dat
                 p.LastTaken,
                 p.IsPaid ?? false,
                 ID_Indetails.api.Business.TimeOff.TimeOffRules.DaysBetween(p.FirstDay < input.Month ? input.Month : p.FirstDay, p.LastTaken < next ? p.LastTaken : next.AddDays(-1))
-                    .Where(d => input.Calendar.HoursOn(d) is not null)
+                    .Where(d => input.Calendar.WorkingHoursOn(d) is not null)
                     .ToList()))
             .OrderBy(t => t.FirstDay)
             .ToList();

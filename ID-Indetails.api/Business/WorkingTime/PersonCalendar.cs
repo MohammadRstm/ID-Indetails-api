@@ -51,16 +51,32 @@ public sealed class PersonCalendar
 
     private readonly List<Policy> _policies;
     private readonly List<Schedule> _schedules;
+    private readonly IReadOnlyDictionary<DateOnly, string> _holidays;
 
-    public PersonCalendar(IEnumerable<Policy> policies, IEnumerable<Schedule> schedules)
+    /// <param name="holidays">The company holidays, each day with its holiday's name.</param>
+    public PersonCalendar(IEnumerable<Policy> policies, IEnumerable<Schedule> schedules, IReadOnlyDictionary<DateOnly, string>? holidays = null)
     {
         _policies = policies.OrderBy(p => p.EffectiveFrom).ToList();
         _schedules = schedules.OrderBy(s => s.EffectiveFrom).ToList();
+        _holidays = holidays ?? new Dictionary<DateOnly, string>();
+        Holidays = _holidays.Keys.ToHashSet();
     }
+
+    /// <summary>Every company holiday day, working day or not.</summary>
+    public IReadOnlySet<DateOnly> Holidays { get; }
 
     public Policy PolicyOn(DateOnly day) => _policies.LastOrDefault(p => p.EffectiveFrom <= day) ?? _policies[0];
 
-    /// <returns>The hours worked that day, or null on a day off.</returns>
+    /// <summary>The name of the company holiday on <paramref name="day"/>, if it is one.</summary>
+    public string? HolidayOn(DateOnly day) => _holidays.GetValueOrDefault(day);
+
+    /// <summary>
+    /// The hours expected of them that day: their scheduled hours, or null on a day off or a company holiday. Pay keeps
+    /// <see cref="HoursOn"/>, so a holiday is still paid and the month's hourly rate doesn't change.
+    /// </summary>
+    public WorkHours? WorkingHoursOn(DateOnly day) => _holidays.ContainsKey(day) ? null : HoursOn(day);
+
+    /// <returns>The hours scheduled that day, holiday or not, or null on a day off.</returns>
     public WorkHours? HoursOn(DateOnly day)
     {
         var policy = PolicyOn(day);

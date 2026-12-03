@@ -840,6 +840,69 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.CompanyHoliday", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("CreatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_holidays");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_company_holidays_created_by_id");
+
+                    b.ToTable("company_holidays", (string)null);
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.CompanyHolidayDay", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<long>("HolidayId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("holiday_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_holiday_days");
+
+                    b.HasIndex("Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_holiday_days_day");
+
+                    b.HasIndex("HolidayId")
+                        .HasDatabaseName("ix_company_holiday_days_holiday_id");
+
+                    b.ToTable("company_holiday_days", (string)null);
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.CompanySettings", b =>
                 {
                     b.Property<byte>("Id")
@@ -8456,6 +8519,27 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Client");
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.CompanyHoliday", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_company_holidays_users_created_by_id");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.CompanyHolidayDay", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.CompanyHoliday", "Holiday")
+                        .WithMany("Days")
+                        .HasForeignKey("HolidayId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_holiday_days_company_holidays_holiday_id");
+
+                    b.Navigation("Holiday");
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.CompanySettings", b =>
                 {
                     b.HasOne("ID_Indetails.api.Models.StoredFile", null)
@@ -10435,6 +10519,11 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Contacts");
 
                     b.Navigation("Projects");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.CompanyHoliday", b =>
+                {
+                    b.Navigation("Days");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.Conversation", b =>

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Business.Auth;
+using ID_Indetails.api.Business.Company;
 using ID_Indetails.api.Business.Employees;
 using ID_Indetails.api.Business.Payroll;
 using ID_Indetails.api.Business.TimeOff;
@@ -17,6 +18,7 @@ using ID_Indetails.api.Repositories.Common.Abstraction;
 using ID_Indetails.api.Repositories.Payroll.Abstraction;
 using ID_Indetails.api.Services.Auth.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
+using ID_Indetails.api.Services.Company.Abstraction;
 using ID_Indetails.api.Services.Notifications.Abstraction;
 using ID_Indetails.api.Services.Payroll.Abstraction;
 using ID_Indetails.api.Services.TimeOff.Abstraction;
@@ -35,6 +37,7 @@ public sealed class HourExcuseService(
     IActivityEventRepository activity,
     INotificationSender notifications,
     ITimeOffWatch timeOff,
+    IHolidayCalendar holidays,
     IUnitOfWork unitOfWork,
     IClock clock) : IHourExcuseService
 {
@@ -53,6 +56,7 @@ public sealed class HourExcuseService(
         var month = DateOnly.ParseExact(request.Month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
         var days = request.Kind == ExcuseKind.Days ? request.Days.Distinct().Order().ToList() : [];
         ExcuseRules.Check(month, clock.CompanyToday, request.Kind, days).ThrowIfDenied();
+        HolidayRules.CheckExcuse(days, (await holidays.DaysAsync(cancellationToken)).Keys.ToHashSet()).ThrowIfDenied();
 
         var excuse = new HourExcuse
         {

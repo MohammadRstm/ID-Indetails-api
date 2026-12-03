@@ -98,6 +98,8 @@ Who holds the permissions: `time_off:request` is limited to Design and held by e
 
 **Meetings.** From approval on, nobody can be added to a meeting on a day of the person's time off, nor have a meeting they attend moved onto one (`422 meeting_attendee_off`). Meetings they were already in stay. The check covers added attendees on an edit, every attendee when the meeting moves, and the attendees of a new meeting. See [design.md](design.md).
 
+**Company holidays** (2 Dec 2026, [company.md](company.md#company-holidays)). A holiday isn't a working day here: time off doesn't use it up (`workingDays`, `daysTaken` and `takenThisYear` leave it out), a request made of holidays only is `400 time_off_no_working_day`, and in pay the holiday wins over the time off on its day, so unpaid time off never deducts it. Hours on a holiday the person works wait for approval through the same blocked change as hours on a day of time off (`work_entry_time_off`, `time_off_hours`, the payload carrying the holiday's name as `holiday`).
+
 **Hand excuses.** A day inside granted time off can't be excused by hand, nor can a month that holds any be excused whole (`422 excuse_on_time_off`): excuse the other days instead. See [company.md](company.md).
 
 **Leaving, moving and role change.** When a Design employee is deactivated, moves out of Design, or becomes an admin or super admin (`EmployeeService`, through `ITimeOffWatch.EndAsync`):

@@ -131,3 +131,13 @@ public sealed record OneOffExpenseListResponse(
 /// <param name="Archived">It can't be picked any more but stays on what already carries it.</param>
 /// <param name="InUse">Payments or expenses are filed under it, so it can be archived but not deleted.</param>
 public sealed record AccountLabelResponse(long Id, string Name, int Position, bool Archived, bool InUse);
+
+/// <summary>A company holiday: every day of it is a paid day off with nothing to log.</summary>
+/// <param name="Days">Its days, first to last.</param>
+public sealed record HolidayResponse(long Id, string Name, IReadOnlyList<DateOnly> Days);
+
+/// <summary>
+/// Hours already logged on some days, for the holiday form: adding a holiday on them turns those hours into overtime.
+/// </summary>
+/// <param name="People">How many Design employees logged hours on those days, on days they work.</param>
+public sealed record HolidayHoursResponse(int People);

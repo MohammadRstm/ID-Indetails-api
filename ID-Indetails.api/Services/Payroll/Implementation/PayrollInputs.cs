@@ -1,3 +1,4 @@
+using ID_Indetails.api.Business.Company;
 using ID_Indetails.api.Business.Pay;
 using ID_Indetails.api.Business.Payroll;
 using ID_Indetails.api.Business.TimeOff;
@@ -18,6 +19,7 @@ public sealed class PayrollInputs(
     IPayrollRepository payroll,
     IScheduleRepository schedules,
     IWorkingTimeService workingTime,
+    IHolidayCalendar holidays,
     ITimeOffRepository timeOff,
     IClock clock) : IPayrollInputs
 {
@@ -44,9 +46,10 @@ public sealed class PayrollInputs(
     {
         var personal = (await schedules.SchedulesAsync(userIds, cancellationToken)).ToLookup(s => s.UserId);
         var policies = await PoliciesAsync(cancellationToken);
+        var holidayDays = await holidays.DaysAsync(cancellationToken);
 
         return userIds.Distinct().ToDictionary(id => id, id => new PersonCalendar(policies, personal[id].Select(s => new PersonCalendar.Schedule(
-            s.EffectiveFrom, s.FollowsDefault, s.Days.ToDictionary(d => (int)d.Weekday, d => ((int)d.StartMinute, (int)d.EndMinute))))));
+            s.EffectiveFrom, s.FollowsDefault, s.Days.ToDictionary(d => (int)d.Weekday, d => ((int)d.StartMinute, (int)d.EndMinute)))), holidayDays));
     }
 
     public async Task<IReadOnlyDictionary<long, RoleHistory>> RoleHistoriesAsync(
@@ -100,19 +103,18 @@ public sealed class PayrollInputs(
                 var monthExcuses = excuses[(person.Id, month)].ToList();
                 var monthTimeOff = timeOffs[person.Id].Where(p => p.Takes(month, month.AddMonths(1).AddDays(-1))).ToList();
                 var fixedSalary = roles[person.Id].FixedSalaryMonth(month);
+                var ledgerApplies = person.DomainCode == DomainCodes.Design && !fixedSalary;
                 result.Add(new PersonMonth(person, new SalaryCalculator.Input(
                     month,
                     today,
                     employment.JoinedOn,
-                    person.DomainCode == DomainCodes.Design && !fixedSalary,
+                    ledgerApplies,
                     terms,
                     calendar,
                     work[(person.Id, month)]
                         .Select(e => new Overtime.Work(e.Id, DateOnly.FromDateTime(e.Local), (int)e.Local.TimeOfDay.TotalMinutes, e.Minutes, e.TimeOffOvertime))
                         .ToList(),
-                    monthExcuses.Select(x => new SalaryCalculator.Excuse(x.Kind, x.Minutes, x.Days.Select(d => d.Day).ToList(), x.IsPaid))
-                        .Concat(TimeOffRules.ExcusesIn(month, monthTimeOff))
-                        .ToList(),
+                    ExcusesOf(month, monthExcuses, monthTimeOff, ledgerApplies ? calendar.Holidays : null),
                     employment.LeftOn,
                     employment.Gaps,
                     fixedSalary),
@@ -122,6 +124,28 @@ public sealed class PayrollInputs(
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// A month's excuses as pay reads them: the hand excuses and time off, and, where the hours ledger applies, the
+    /// company holidays as one paid day excuse that stands in for the other excuses' days on them (so a day counts once,
+    /// and unpaid time off never deducts a holiday). A month excused whole needs no holiday.
+    /// </summary>
+    private static List<SalaryCalculator.Excuse> ExcusesOf(
+        DateOnly month,
+        IReadOnlyList<HourExcuse> handExcuses,
+        IReadOnlyList<TimeOffRules.Period> timeOff,
+        IReadOnlySet<DateOnly>? holidays)
+    {
+        var excuses = handExcuses.Select(x => new SalaryCalculator.Excuse(x.Kind, x.Minutes, x.Days.Select(d => d.Day).ToList(), x.IsPaid))
+            .Concat(TimeOffRules.ExcusesIn(month, timeOff))
+            .ToList();
+        if (holidays is null || excuses.Any(e => e.Kind == ExcuseKind.WholeMonth) || HolidayRules.ExcuseIn(month, holidays) is not { } holiday)
+        {
+            return excuses;
+        }
+
+        return [.. excuses.Select(e => HolidayRules.WithoutHolidays(e, holidays)), holiday];
     }
 
     public async Task<IReadOnlyDictionary<long, EntrySplit>> EntrySplitsAsync(

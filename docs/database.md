@@ -41,7 +41,7 @@ The database is the second line of defence. The API must still filter every quer
 | Design work | `work_entries`, `work_entry_comments`, `boa_entries` (a Design project's BOA rows for the client) |
 | Execution site costs and pricing | `project_staff`, `site_logs`, `pocket_entries`, `pocket_requests`, `site_expenses`, `supervision_withdrawals`, `labour_weeks`, `labour_week_days`, `project_labour_defaults`, `boqs`, `boq_lines`, `boq_deliveries`, `boq_sequences` |
 | Billing (cash ledger) | `invoices`, `invoice_lines`, `invoice_deliveries`, `invoice_sequences`, `payments`, `billing_settings`, `exchange_rates` |
-| Working time, hours ledger and time off | `working_time_policies`, `user_schedules`, `user_schedule_days`, `hour_excuses`, `hour_excuse_days`, `time_off_requests` |
+| Working time, hours ledger and time off | `working_time_policies`, `user_schedules`, `user_schedule_days`, `hour_excuses`, `hour_excuse_days`, `time_off_requests`, `company_holidays`, `company_holiday_days` |
 | Salary advances | `salary_advances`, `salary_advance_repayments` |
 | Company layer | `overhead_groups`, `overhead_items`, `overhead_amounts`, `one_off_expenses`, `account_labels`, `company_settings`, `domain_settings` |
 
@@ -234,6 +234,8 @@ The `Boa` migration (30 Nov 2026) adds `boa_entries`: a Design project's BOA, on
 The `BreakStaysInDecember` migration (1 Dec 2026) deletes the company week with no break from 1 December 2026 that `OvertimeThreshold` put in, a decision the owner took back on 19 November: the paid break stays 60 minutes. Production had the row deleted then, so it changes nothing there; development and new databases lose it. Only the seeded row (no `created_by_id`) goes. `Down` does nothing.
 
 The `ManualProgress` migration (1 Dec 2026) adds `projects.progress_set_at` (datetime(3)) and `progress_set_by_id` (bigint, FK to `users`), both null: a project's progress set by hand, when and by whom ([projects.md](projects.md#progress)). Every existing project follows its requirements, as before. `Down` drops them.
+
+The `CompanyHolidays` migration (2 Dec 2026) adds `company_holidays` (`name` (100), `created_at`, `created_by_id`, a foreign key to `users`, RESTRICT) and `company_holiday_days` (`holiday_id`, a foreign key to its holiday that cascades, and `day`, a date with a unique index, so a day belongs to one holiday at most) ([company.md](company.md#company-holidays)). It creates the tables only: no existing table or data changes, and holidays given before as hand excuses stay as they were. `Down` drops both. The model now has 114 tables.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

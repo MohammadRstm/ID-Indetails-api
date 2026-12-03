@@ -114,12 +114,17 @@ public sealed class DepartmentBlockedException(
 /// kept, and the super admins are asked to approve them as overtime or as normal hours, or turn them down.
 /// </summary>
 public sealed class TimeOffHoursHeldException(
-    long projectId, string projectTitle, string domain, string payload, long requestedById, string personName, DateOnly day)
+    long projectId, string projectTitle, string domain, string payload, long requestedById, string personName, DateOnly day, string? holiday = null)
     : BlockedChangeException(ErrorCodes.TimeOffHoursHeld,
-        $"{day:d MMM yyyy} is a day of your time off. Your hours wait for approval.",
+        holiday is null
+            ? $"{day:d MMM yyyy} is a day of your time off. Your hours wait for approval."
+            : $"{day:d MMM yyyy} is a holiday ({holiday}). Your hours wait for approval.",
         projectId, projectTitle, domain, BlockedChangeKind.WorkEntryTimeOff, payload, requestedById)
 {
     public string PersonName { get; } = personName;
 
     public DateOnly Day { get; } = day;
+
+    /// <summary>The company holiday's name when the day is one rather than a day of the person's time off.</summary>
+    public string? Holiday { get; } = holiday;
 }

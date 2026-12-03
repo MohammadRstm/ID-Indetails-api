@@ -68,6 +68,9 @@ Project news (new projects, status changes, added requirements) follows the doma
 | `permissions_changed` | The person | the person | `granted`, `revoked`, `reset` (permission codes) |
 | `hours_excused` | The person | the excuse | `month`, `kind`, `minutes`, `days`, `isPaid` |
 | `schedule_changed` | The person | the person | `effectiveFrom`, `followsDefault` |
+| `holiday_added` | Every active staff member (each domain's people and every super admin) but whoever added it; never clients ([company.md](company.md), "Company holidays"). Push: "Company holiday", "{name} is a company holiday on {day}." (or "from {first} to {last}") | the holiday (`holiday`) | `name`, `days`, `firstDay`, `lastDay` |
+| `holiday_changed` | The same, when its name or days change. Push: "Holiday changed", "{name} is now on {day}." | the holiday | the same, as it now stands |
+| `holiday_removed` | The same, when it is removed. Push: "Holiday removed", "{name} on {day} is no longer a company holiday." | the holiday (now gone) | the same, as it stood |
 | `time_off_requested` | Holders of `time_off:decide` (every super admin) | the request | `name`, `firstDay`, `lastDay` (never the reason) |
 | `time_off_withdrawn` | The same, when the employee takes back a pending request | the request | `name`, `firstDay`, `lastDay` |
 | `time_off_approved` | The employee | the request | `firstDay`, `lastDay`, `isPaid` (with `time_off_changed`, the only places the paid flag is sent) |
@@ -77,7 +80,7 @@ Project news (new projects, status changes, added requirements) follows the doma
 | `time_off_back` | The person's department (active employees and admins) and every super admin, never the person, when time off already under way is rejected, or changed so the person is no longer off today | the person | `name`, `userId` |
 | `time_off_ended` | Holders of `time_off:decide`, when someone leaves, moves out of Design or becomes an admin and had open time off | the person | `name`, `userId`, `why` |
 | `time_off_online` | Holders of `time_off:decide`, when someone on time off uses the app. Once a day per request (`time-off-online-{requestId}-{yyyyMMdd}`) | the person | `name`, `userId`, `lastDay` |
-| `time_off_hours` | Every super admin (listed for holders of `time_off:decide`), when someone logs hours on a day of their own time off: they wait for approval ([time-off.md](time-off.md), "Hours and time off"). Until 26 Nov 2026 it alerted, once an hour, that someone off tried to log hours (subject the person) | the blocked change (`blocked_change`) | `name`, `userId`, `day` |
+| `time_off_hours` | Every super admin (listed for holders of `time_off:decide`), when someone logs hours on a day of their own time off, or on a company holiday they work: they wait for approval ([time-off.md](time-off.md), "Hours and time off"). Until 26 Nov 2026 it alerted, once an hour, that someone off tried to log hours (subject the person) | the blocked change (`blocked_change`) | `name`, `userId`, `day`, `holiday` (the company holiday's name when the day is one, otherwise null) |
 | `time_off_hours_decided` | The person, when their hours on a day off are approved (as overtime or not) or turned down | the project | `projectTitle`, `day`, `approved`, `asOvertime`, `waiting` (approved but kept again by the profit floor or their department) |
 | `salary_advance_requested` | Holders of `salary_advance:manage` who see the person's domain (every super admin for a super admin), never the person asking, when someone asks for a salary advance | the advance (`salary_advance`) | `name` (never the amount nor the reason) |
 | `salary_advance_withdrawn` | The same, when the person takes back a pending request | the advance | `name` |
@@ -167,7 +170,7 @@ A rolling digest (`work_digest`, `requirements_added`) pushes in full at most on
 
 | Category | Kinds |
 |---|---|
-| `work` | `work_logged`, `work_digest`, `entry_comment`, `log_department_blocked`, `work_entry_released`, `weekly_summary`, `hours_excused`, `schedule_changed`, `hours_missed`, `hours_missed_list`, `hours_reminder` |
+| `work` | `work_logged`, `work_digest`, `entry_comment`, `log_department_blocked`, `work_entry_released`, `weekly_summary`, `hours_excused`, `schedule_changed`, `hours_missed`, `hours_missed_list`, `hours_reminder`, `holiday_added`, `holiday_changed`, `holiday_removed` |
 | `requirements` | `requirement_assigned`, `requirements_added`, `requirement_done`, `requirement_due_soon`, `requirement_overdue` |
 | `projects` | `project_created`, `project_status_changed`, `project_owner_set`, `project_nearly_done`, `project_idle` |
 | `meetings` | `meeting_scheduled`, `meeting_invited`, `meeting_moved`, `meeting_cancelled`, `meeting_soon` |

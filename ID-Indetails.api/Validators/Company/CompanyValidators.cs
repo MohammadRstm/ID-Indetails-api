@@ -173,3 +173,17 @@ public sealed class AccountLabelOrderRequestValidator : AbstractValidator<Accoun
         RuleFor(x => x.Ids).NotNull().WithMessage("List the labels in their new order.");
     }
 }
+
+public sealed class SaveHolidayRequestValidator : AbstractValidator<SaveHolidayRequest>
+{
+    public SaveHolidayRequestValidator()
+    {
+        RuleFor(x => x.Name)
+            .Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Give the holiday a name.")
+            .MaximumLength(HolidayRules.MaxNameLength).WithMessage($"The name can be at most {HolidayRules.MaxNameLength} characters.");
+        RuleFor(x => x.Days)
+            .NotEmpty().WithMessage("Pick at least one day.")
+            .Must(d => d.Count <= HolidayRules.MaxDays).WithMessage($"A holiday covers at most {HolidayRules.MaxDays} days.")
+            .Must(d => d.Distinct().Count() == d.Count).WithMessage("Each day can be picked once.");
+    }
+}

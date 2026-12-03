@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using ID_Indetails.api.Controllers;
+using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.Services.Company.Abstraction;
 using ID_Indetails.api.Services.Settings.Abstraction;
 
@@ -50,5 +51,38 @@ public sealed class GetDomainSettingsTool(IDomainSettingsService settings) : Pro
         }
 
         return ProtonToolOutput.Of(await settings.GetAsync(domain, cancellationToken));
+    }
+}
+
+public sealed record ListHolidaysInput
+{
+    [Description("The year whose holidays to list, e.g. 2027. Leave out for this year.")]
+    public int? Year { get; init; }
+}
+
+/// <summary>
+/// The company holidays with a day in a year, as GET /api/holidays returns them: every signed-in staff member reads them
+/// (rule-based), and they carry no pay.
+/// </summary>
+public sealed class ListHolidaysTool(IHolidayService holidays) : ProtonTool<ListHolidaysInput>
+{
+    public override string Name => "list_holidays";
+
+    public override string Description =>
+        "The company holidays of a year (this year by default): each holiday's name and its days. A holiday is a paid day " +
+        "off for every Design employee who works that day: nothing to log, and hours logged on it wait for a super admin's " +
+        "approval. Use it for \"is Friday a holiday?\", \"when is the next holiday?\", \"how many holidays this year?\".";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfRuleBased<HolidaysController>(nameof(HolidaysController.List));
+
+    protected override async Task<ProtonToolOutput> RunAsync(ListHolidaysInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        if (input.Year is < 2000 or > 2100)
+        {
+            throw new ProtonToolInputException("Give a year between 2000 and 2100.");
+        }
+
+        IReadOnlyList<HolidayResponse> list = await holidays.ListAsync(input.Year, cancellationToken);
+        return ProtonToolOutput.Of(new { holidays = list });
     }
 }

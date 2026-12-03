@@ -9,7 +9,7 @@ This file records the business decisions taken at the same time, so they're appl
 | # | Rule | Where it is enforced |
 |---|---|---|
 | 1 | **Working time is dated.** The company working week, the break, the overtime multiplier and personal schedules only apply from their effective date. A change never rewrites past months' overtime, hours or pay. | Schema (dated tables) |
-| 2 | **Excused time is paid** by default. Each excuse has an `is_paid` flag for unpaid leave. Leave types and a public-holiday calendar are deferred. | Schema; API / payroll calculation |
+| 2 | **Excused time is paid** by default. Each excuse has an `is_paid` flag for unpaid leave. Leave types are deferred; company holidays came on 2 Dec 2026 (decision 30). | Schema; API / payroll calculation |
 | 3 | **A finalised Execution project is locked.** Nobody, admins included, can add, edit or delete its site expenses or labour until it is reopened. *(The prototype still lets admins edit after finalise; the backend won't.)* | API |
 | 4 | ~~**A stated material's price is frozen.**~~ *Superseded (Oct 2026): client statements were removed and a site's price comes from BOQs ([execution.md](execution.md#boqs-and-variation-orders)). A site expense is a plain cost.* | gone |
 | 5 | **Execution has no internal projects.** Every site is for a client. | Schema (CHECK) |
@@ -37,6 +37,7 @@ This file records the business decisions taken at the same time, so they're appl
 | 27 | **Everyone is paid a monthly salary** (15 Nov 2026, the owner). Hourly pay is gone, with the `basis` column: the migration turned each hourly row into a monthly one with its amount unchanged and the overtime rate a salary gets (amount ÷ 184), and left every monthly row exactly as it was. The only hourly row in production was a test account's. Decisions 20 and T5's hourly part no longer apply. | Pay history; payroll calculation |
 | 28 | **Pay changes are dated and correct what follows; pay is per day** (15 Nov 2026, the owner). A change asks from when: today by default, any earlier day, closed months included, never a future one. A change dated D replaces every active entry from D on (kept, superseded), so a mistake is fixed by a change on its day. A currency change starts on the 1st. Each working day earns the salary in force that day × its paid minutes ÷ the month's, so Salaries and project labour follow the same date; the shortfall and excused minutes use the month's blended rate. The form previews every month's salary, advance repayments and the projects' labour and profit before saving. This replaces the append-only rule and the whole month on its last day's pay. | Pay history; payroll calculation; preview |
 | 29 | **A pay change past the profit floor is held for the super admins** (15 Nov 2026, the owner). When re-pricing from its day would take a running client project's profit to zero or below, the change is held (blocked change `pay_change`). Only super admins are told, with no amounts, and only they force or dismiss it; nobody decides their own. A forced change stays the requester's, and the employee hears of it only when it lands. A hold made before the person's pay changed again can only be dismissed. | Pay change; blocked changes |
+| 30 | **Company holidays** (2 Dec 2026, the owner; open question 1). Super admins add holidays on the company overview: a name and its days, from 1 November 2026, any day after that, closed months included (pay follows). Each day is a paid day off for Design employees who work it, a company cost (paid leave): the hourly rate doesn't change, and it counts toward the overtime threshold. It wins over time off and hand excuses. Hours logged on it wait for a super admin's approval, as on a day of time off, and hours already there when it is added become overtime. All staff see holidays; clients don't. See [company.md](company.md#company-holidays). | Holidays; payroll calculation; work entries |
 
 ## Decided for Design work (28 Sep 2026)
 
@@ -179,5 +180,4 @@ The client asked for time off requests. The full rules are in [time-off.md](time
 
 These have no decision yet. The schema doesn't depend on them.
 
-1. **Public holidays:** a company holiday calendar, or keep excusing per person?
-2. **Break edge cases:** is the whole break paid after any in-hours minute? Should the 6-hour threshold be configurable? *(Only for days with a break: none from 1 December 2026, decision 25.)*
+1. **Break edge cases:** is the whole break paid after any in-hours minute? Should the 6-hour threshold be configurable? *(Only for days with a break: none from 1 December 2026, decision 25.)*

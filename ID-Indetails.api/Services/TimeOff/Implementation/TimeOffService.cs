@@ -343,8 +343,9 @@ public sealed class TimeOffService(
         return row;
     }
 
+    /// <summary>The person's working days from one day to another; a company holiday isn't one, so time off never uses it up.</summary>
     internal static int WorkingDays(PersonCalendar calendar, DateOnly from, DateOnly to)
-        => from > to ? 0 : TimeOffRules.DaysBetween(from, to).Count(d => calendar.HoursOn(d) is not null);
+        => from > to ? 0 : TimeOffRules.DaysBetween(from, to).Count(d => calendar.WorkingHoursOn(d) is not null);
 
     private static NotificationDraft Draft(string kind, long? actorId, TimeOffRequest request, string name)
         => new(kind, actorId, DomainCodes.Design, null, "time_off", request.Id, new { name, firstDay = request.FirstDay, lastDay = request.LastDay });

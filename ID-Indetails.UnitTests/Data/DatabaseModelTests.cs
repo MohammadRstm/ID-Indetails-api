@@ -16,11 +16,11 @@ public class DatabaseModelTests
         => Entity<T>().GetCheckConstraints().Select(c => c.ModelName).ToList();
 
     [Fact]
-    public void Model_has_all_112_tables_with_snake_case_names()
+    public void Model_has_all_114_tables_with_snake_case_names()
     {
         var tables = Model.GetEntityTypes().Select(e => e.GetTableName()!).ToList();
 
-        tables.Count.ShouldBe(112);
+        tables.Count.ShouldBe(114);
         tables.ShouldAllBe(t => t == t.ToLowerInvariant() && !t.Contains(' '));
     }
 
@@ -49,6 +49,8 @@ public class DatabaseModelTests
             "salary_advance_repayments",
             // a custom chat group's members are part of it
             "conversation_members",
+            // a company holiday's days are part of it
+            "company_holiday_days",
         };
 
         var cascading = Model.GetEntityTypes()

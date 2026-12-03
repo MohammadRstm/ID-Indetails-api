@@ -143,7 +143,7 @@ public sealed class BlockedChangeRecorder(
             // time off is the super admins' to decide; the notification never says which project or how long
             await notifications.SendAsync(
                 new NotificationDraft(NotificationKinds.TimeOffHours, refused.RequestedById, refused.Domain, refused.ProjectId, "blocked_change", change.Id,
-                    new { name = dayOff.PersonName, userId = refused.RequestedById, day = dayOff.Day }),
+                    new { name = dayOff.PersonName, userId = refused.RequestedById, day = dayOff.Day, holiday = dayOff.Holiday }),
                 await notifications.SuperAdminsAsync(cancellationToken),
                 cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -87,6 +87,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ListTeamsTool>();
         services.AddScoped<IProtonTool, GetCompanySettingsTool>();
         services.AddScoped<IProtonTool, GetDomainSettingsTool>();
+        services.AddScoped<IProtonTool, ListHolidaysTool>();
         services.AddScoped<IProtonTool, GetTimeSummaryTool>();
         services.AddScoped<IProtonTool, GetWorkOverviewTool>();
         // each Design employee's logged against expected hours in a month: hours only, never pay

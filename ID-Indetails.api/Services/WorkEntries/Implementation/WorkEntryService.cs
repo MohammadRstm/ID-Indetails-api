@@ -2,6 +2,7 @@ using System.Text.Json;
 using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Business.Auth;
 using ID_Indetails.api.Business.Common;
+using ID_Indetails.api.Business.Company;
 using ID_Indetails.api.Business.Projects;
 using ID_Indetails.api.Business.TimeOff;
 using ID_Indetails.api.Business.WorkEntries;
@@ -18,6 +19,7 @@ using ID_Indetails.api.Repositories.Projects.Abstraction;
 using ID_Indetails.api.Repositories.WorkEntries.Abstraction;
 using ID_Indetails.api.Services.Auth.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
+using ID_Indetails.api.Services.Company.Abstraction;
 using ID_Indetails.api.Services.Files.Abstraction;
 using ID_Indetails.api.Services.Payroll.Abstraction;
 using ID_Indetails.api.Services.Projects.Abstraction;
@@ -32,8 +34,9 @@ namespace ID_Indetails.api.Services.WorkEntries.Implementation;
 /// People log only their own work, and only on Design projects (see <see cref="WorkEntryRules"/>).
 /// Someone else's entry reads as not found. Each change locks the person's user row, so overlap
 /// checks of two simultaneous changes run one after the other. Work in a closed month never changes unless a super admin
-/// reopened it for logging (<see cref="IOpenMonths"/>). Hours put on a day of the person's own time off wait for a super
-/// admin's approval (<see cref="TimeOffHoursHeldException"/>); the other days take hours as always, time off or not. New
+/// reopened it for logging (<see cref="IOpenMonths"/>). Hours put on a day of the person's own time off, or on a company
+/// holiday they work, wait for a super admin's approval (<see cref="TimeOffHoursHeldException"/>); the other days take
+/// hours as always, time off or not. New
 /// work gives way to an excuse that stood in for it (<see cref="IExcuseTrimmer"/>).
 /// </summary>
 public sealed class WorkEntryService(
@@ -54,6 +57,8 @@ public sealed class WorkEntryService(
     IBlockedChangeRepository blockedChanges,
     IOpenMonths openMonths,
     IExcuseTrimmer excuseTrim,
+    IHolidayCalendar holidays,
+    IPayrollInputs payrollInputs,
     IClock clock) : IWorkEntryService
 {
     public bool LetOutsideDepartment { get; set; }
@@ -88,7 +93,7 @@ public sealed class WorkEntryService(
         var moved = moves.Select(m => m.Entry).ToList();
         await CheckOverlapAsync(actor.UserId, [new WorkEntryRules.Span(0, entry.StartedAt, entry.EndedAt, project.Title), .. moved.Select(SpanOf)], settings, cancellationToken);
 
-        var dayOff = await CheckDaysOffAsync(actor.UserId, [(entry, Array.Empty<DateOnly>()), .. moves], cancellationToken);
+        var dayOff = await CheckDaysOffAsync(actor, [(entry, Array.Empty<DateOnly>()), .. moves], cancellationToken);
         entry.TeamId = await DepartmentOnAsync(actor, project, request, holding: dayOff is not null, cancellationToken);
         if (dayOff is { } day)
         {
@@ -154,7 +159,7 @@ public sealed class WorkEntryService(
         var moves = await ApplyMovesAsync(actor, request.Moves.Where(m => m.Id != entry.Id).ToList(), settings, cancellationToken);
         var moved = moves.Select(m => m.Entry).ToList();
         await CheckOverlapAsync(actor.UserId, [new WorkEntryRules.Span(entry.Id, entry.StartedAt, entry.EndedAt, project.Title), .. moved.Select(SpanOf)], settings, cancellationToken);
-        if (await CheckDaysOffAsync(actor.UserId, [(entry, daysBefore), .. moves], cancellationToken) is { } day)
+        if (await CheckDaysOffAsync(actor, [(entry, daysBefore), .. moves], cancellationToken) is { } day)
         {
             throw Held(project, new BlockedRequest<SaveWorkEntryRequest>(project.Id, request, ItemId: entry.Id), day);
         }
@@ -293,20 +298,25 @@ public sealed class WorkEntryService(
         return last > first ? [first, last] : [first];
     }
 
+    /// <summary>A day off the change newly puts hours on: of the person's time off, or a company holiday (its name).</summary>
+    private sealed record DayOff(DateOnly Day, string? Holiday);
+
     /// <summary>
-    /// The first day of the person's time off that the change puts hours on, when they had none there: those hours wait
-    /// for approval. Logged for them (released or forced hours), they are refused, unless that approval is what is being
-    /// replayed. Each changed entry is marked as overtime on a day off as approved, keeps its mark while it stays on one,
-    /// and loses it once it leaves.
+    /// The first day off (of the person's time off, or a company holiday they work) that the change puts hours on, when
+    /// they had none there: those hours wait for approval. Logged for them (released or forced hours), they are refused,
+    /// unless that approval is what is being replayed. Each changed entry is marked as overtime on a day off as approved,
+    /// keeps its mark while it stays on one, and loses it once it leaves.
     /// </summary>
     /// <param name="changed">The new, edited and moved entries at their new times, with the days they were on before.</param>
-    private async Task<DateOnly?> CheckDaysOffAsync(
-        long userId, IReadOnlyList<(WorkEntry Entry, IReadOnlyList<DateOnly> Before)> changed, CancellationToken cancellationToken)
+    private async Task<DayOff?> CheckDaysOffAsync(
+        UserAccess actor, IReadOnlyList<(WorkEntry Entry, IReadOnlyList<DateOnly> Before)> changed, CancellationToken cancellationToken)
     {
         var pieces = changed
             .Select(c => (c.Entry, Days: new TimeOffRules.EntryDays(c.Before, DaysOf(c.Entry.StartedAt, c.Entry.EndedAt))))
             .ToList();
-        var periods = await timeOff.PeriodsOnAsync(userId, pieces.SelectMany(p => p.Days.Before.Concat(p.Days.After)).ToList(), cancellationToken);
+        var touched = pieces.SelectMany(p => p.Days.Before.Concat(p.Days.After)).ToList();
+        var holidayPeriods = await HolidayPeriodsAsync(actor, touched, cancellationToken);
+        var periods = (await timeOff.PeriodsOnAsync(actor.UserId, touched, cancellationToken)).Concat(holidayPeriods).ToList();
         foreach (var (entry, days) in pieces)
         {
             var newlyOff = TimeOffRules.NewDayOff([days], periods) is not null;
@@ -319,17 +329,42 @@ public sealed class WorkEntryService(
             return null;
         }
 
+        var holiday = holidayPeriods.Any(p => p.IsOff(first.Value)) && !TimeOffRules.AnyOff([first.Value], periods.Except(holidayPeriods).ToList())
+            ? (await holidays.DaysAsync(cancellationToken)).GetValueOrDefault(first.Value)
+            : null;
         if (currentUser.IsActing)
         {
-            Throw(TimeOffRules.CheckEntryDays([first.Value], periods));
+            Throw(holiday is null ? TimeOffRules.CheckEntryDays([first.Value], periods) : HolidayRules.HoursLoggedForSomeone(first.Value));
         }
 
-        return first;
+        return new DayOff(first.Value, holiday);
     }
 
-    /// <summary>The change, kept for the super admins: hours on a day of the person's own time off.</summary>
-    private TimeOffHoursHeldException Held(Project project, BlockedRequest<SaveWorkEntryRequest> request, DateOnly day)
-        => new(project.Id, project.Title, project.DomainCode, JsonSerializer.Serialize(request, ProfitFloor.Json), currentUser.Id, currentUser.FullName, day);
+    /// <summary>
+    /// The company holidays among the days that the person works, as days off: only where the hours ledger applies
+    /// (Design employees). Admins and super admins log nothing a holiday could change.
+    /// </summary>
+    private async Task<IReadOnlyList<TimeOffRules.Period>> HolidayPeriodsAsync(UserAccess actor, IReadOnlyList<DateOnly> days, CancellationToken cancellationToken)
+    {
+        if (actor.Role != RoleCodes.Employee || actor.Domain != DomainCodes.Design)
+        {
+            return [];
+        }
+
+        var holidayDays = (await holidays.DaysAsync(cancellationToken)).Keys.ToHashSet();
+        if (!days.Any(holidayDays.Contains))
+        {
+            return [];
+        }
+
+        var calendar = (await payrollInputs.CalendarsAsync([actor.UserId], cancellationToken))[actor.UserId];
+        return HolidayRules.PeriodsOn(days, holidayDays, d => calendar.HoursOn(d) is not null);
+    }
+
+    /// <summary>The change, kept for the super admins: hours on a day of the person's own time off, or on a company holiday.</summary>
+    private TimeOffHoursHeldException Held(Project project, BlockedRequest<SaveWorkEntryRequest> request, DayOff dayOff)
+        => new(project.Id, project.Title, project.DomainCode, JsonSerializer.Serialize(request, ProfitFloor.Json), currentUser.Id, currentUser.FullName,
+            dayOff.Day, dayOff.Holiday);
 
     /// <summary>Other people's entries read as not found, whatever the caller may view.</summary>
     private static WorkEntry Own(UserAccess actor, WorkEntry? entry)

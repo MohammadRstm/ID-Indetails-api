@@ -119,12 +119,21 @@ public sealed class SalaryService(
         var person = computed.SingleOrDefault() ?? throw new NotFoundException("No salary for this person in that month.");
         var (result, input) = (person.Result, person.Input);
         int MadeUp(Overtime.Split w) => result.Ledger?.MadeUpByWork.GetValueOrDefault(w.Id) ?? 0;
-        var workingDays = HoursLedger.Days(month, month.AddMonths(1))
+        var employedDays = HoursLedger.Days(month, month.AddMonths(1))
             .Where(d => d >= input.JoinedOn && !(d > input.LeftOn) && !Employment.InGap(input.Gaps, d))
-            .Select(d => (Day: d, Hours: input.Calendar.HoursOn(d)))
+            .ToList();
+        // a company holiday is paid already, so it isn't offered to excuse
+        var workingDays = employedDays
+            .Select(d => (Day: d, Hours: input.Calendar.WorkingHoursOn(d)))
             .Where(d => d.Hours is not null)
             .Select(d => new SalaryDayResponse(d.Day, d.Hours!.Required))
             .ToList();
+        IReadOnlyList<HolidayDayResponse> holidays = input.LedgerApplies
+            ? employedDays
+                .Where(d => input.Calendar.HolidayOn(d) is not null && input.Calendar.HoursOn(d) is not null)
+                .Select(d => new HolidayDayResponse(d, input.Calendar.HolidayOn(d)!))
+                .ToList()
+            : [];
 
         var repaid = await AdvanceRepaymentsAsync(month, computed, cancellationToken);
 
@@ -141,7 +150,8 @@ public sealed class SalaryService(
             await ProjectsAsync(userId, month, result, input, cancellationToken),
             MonthTimeOffResponse.Of(person.Month),
             await advanceService.ForSalaryAsync(person.User, month, cancellationToken),
-            (result.Parts ?? []).Select(p => new SalaryPartResponse(p.From, p.To, p.Salary, p.OvertimeRate, p.Days, p.Pay)).ToList());
+            (result.Parts ?? []).Select(p => new SalaryPartResponse(p.From, p.To, p.Salary, p.OvertimeRate, p.Days, p.Pay)).ToList(),
+            holidays);
     }
 
     /// <summary>The month's work grouped by project, each entry paid as Project pay pays it.</summary>

@@ -454,6 +454,28 @@ public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonA
 
     private static string Status(JsonNode result) => result["status"]!.GetValue<string>();
 
+    /// <summary>Company holidays: every staff member reads them; only those who see the company overview open its Holidays card.</summary>
+    [Fact]
+    public async Task Holidays_are_read_by_everyone_and_their_card_opens_for_super_admins()
+    {
+        var (superAdmin, _) = await PeopleAsync();
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var added = await Client.PostJsonAsync("/api/holidays", new { name = "Proton's holiday", days = new[] { "2095-06-07", "2095-06-08" } }, superAdmin.AccessToken);
+        added.IsSuccessStatusCode.ShouldBeTrue(await added.Content.ReadAsStringAsync());
+
+        var (_, listed) = await CallAsync(employee, "list_holidays", new { year = 2095 });
+        Status(listed).ShouldBe("ok");
+        var holiday = listed["data"]!["holidays"]!.AsArray().Single(h => h!["name"]!.GetValue<string>() == "Proton's holiday")!;
+        holiday["days"]!.AsArray().Select(d => d!.GetValue<string>()).ShouldBe(["2095-06-07", "2095-06-08"]);
+
+        var (opened, _) = await CallAsync(superAdmin, "open_surface", new { surface = "holidays" });
+        opened.ShouldBe(new ProtonUiCommand(ProtonUiCommandType.OpenSurface, "the Holidays card on the company overview", null, null, Surface: ProtonSurface.Holidays));
+
+        var (refused, result) = await CallAsync(employee, "open_surface", new { surface = "holidays" });
+        refused.ShouldBeNull();
+        Status(result).ShouldBe("forbidden");
+    }
+
     /// <summary>
     /// The Website area for those who see it: its pages, its project form and a website project found by name. A Design
     /// admin without the website's permissions opens none of it, and isn't told its projects' names.

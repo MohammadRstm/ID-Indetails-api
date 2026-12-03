@@ -208,6 +208,9 @@ public static class ActivityEventKinds
     // Account labels
     public const string AccountLabelChanged = "account_label_changed";
 
+    // Company holidays (company level, subject: the holiday; the change, its name and days in the payload)
+    public const string HolidayChanged = "holiday_changed";
+
     // Hours ledger (subject: the person; no amounts)
     public const string HoursExcused = "hours_excused";
     public const string HoursExcuseRemoved = "hours_excuse_removed";
