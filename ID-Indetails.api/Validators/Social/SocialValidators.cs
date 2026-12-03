@@ -1,4 +1,5 @@
 using FluentValidation;
+using ID_Indetails.api.Business.Portal;
 using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.DTO.Request.Social;
 
@@ -11,5 +12,68 @@ public sealed class UpdateSocialSettingsRequestValidator : AbstractValidator<Upd
         RuleFor(x => x.RetentionDays)
             .InclusiveBetween(SocialRules.MinRetentionDays, SocialRules.MaxRetentionDays)
             .WithMessage($"Media can be kept from {SocialRules.MinRetentionDays} to {SocialRules.MaxRetentionDays} days.");
+    }
+}
+
+public sealed class SocialAssetsQueryValidator : AbstractValidator<SocialAssetsQuery>
+{
+    public SocialAssetsQueryValidator()
+    {
+        RuleFor(x => x.Page).GreaterThanOrEqualTo(1).WithMessage("Pages start at 1.");
+        RuleFor(x => x.PageSize).InclusiveBetween(1, 100).WithMessage("A page holds 1 to 100 items.");
+        RuleFor(x => x.Search).MaximumLength(100).WithMessage("Search for at most 100 characters.");
+        RuleFor(x => x.Source).IsInEnum().WithMessage("Choose where the items came from.").When(x => x.Source is not null);
+        RuleFor(x => x.Status).IsInEnum().WithMessage("Choose a status.").When(x => x.Status is not null);
+    }
+}
+
+public sealed class StartSocialUploadRequestValidator : AbstractValidator<StartSocialUploadRequest>
+{
+    public StartSocialUploadRequestValidator()
+    {
+        RuleFor(x => x.ClientToken)
+            .NotEmpty().WithMessage("The upload token is missing.")
+            .MaximumLength(64).WithMessage("The upload token is invalid.");
+
+        RuleFor(x => x.FileName)
+            .NotEmpty().WithMessage("The file has no name.")
+            .MaximumLength(1000).WithMessage("The file name is too long.");
+
+        RuleFor(x => x.Size).GreaterThan(0).WithMessage("The file is empty.");
+    }
+}
+
+public sealed class SocialPartLinksRequestValidator : AbstractValidator<SocialPartLinksRequest>
+{
+    public SocialPartLinksRequestValidator()
+    {
+        RuleFor(x => x.PartNumbers)
+            .NotEmpty().WithMessage("Ask for at least one part.")
+            .Must(p => p.Count <= 100).WithMessage("Ask for at most 100 parts at a time.");
+
+        RuleForEach(x => x.PartNumbers)
+            .InclusiveBetween(1, PortalContentRules.MaxParts).WithMessage("That part number doesn't exist.");
+    }
+}
+
+public sealed class UpdateSocialAssetRequestValidator : AbstractValidator<UpdateSocialAssetRequest>
+{
+    public UpdateSocialAssetRequestValidator()
+    {
+        RuleFor(x => x.Name)
+            .Must(name => !string.IsNullOrWhiteSpace(name)).WithMessage("Give the item a name.")
+            .MaximumLength(SocialMediaRules.MaxNameLength).WithMessage($"A name can be at most {SocialMediaRules.MaxNameLength} characters.");
+        RuleFor(x => x.Note).MaximumLength(SocialMediaRules.MaxNoteLength).WithMessage($"A note can be at most {SocialMediaRules.MaxNoteLength} characters.");
+        RuleFor(x => x.Credit).MaximumLength(SocialMediaRules.MaxCreditLength).WithMessage($"A credit can be at most {SocialMediaRules.MaxCreditLength} characters.");
+    }
+}
+
+public sealed class ImportWebsitePicturesRequestValidator : AbstractValidator<ImportWebsitePicturesRequest>
+{
+    public ImportWebsitePicturesRequestValidator()
+    {
+        RuleFor(x => x.FileIds)
+            .NotEmpty().WithMessage("Choose at least one picture.")
+            .Must(ids => ids.Count <= SocialMediaRules.MaxImport).WithMessage($"Bring in at most {SocialMediaRules.MaxImport} pictures at a time.");
     }
 }

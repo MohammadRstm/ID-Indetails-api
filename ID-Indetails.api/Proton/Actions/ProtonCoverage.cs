@@ -408,6 +408,13 @@ public static class ProtonCoverage
         // Social media: Proton's tools and cards come with its own phase (docs/proton.md); until then the person does these on the page
         Open("Social.UpdateSettings", "the Social media area's settings are changed on its Settings page"),
         Open("Social.CheckConnection", "the connection to Meta is checked from the Social media area's Settings page"),
+        Open("SocialAssets.StartUpload", "it needs a file from the person's own device, which Proton doesn't have: it opens the library to add it"),
+        Open("SocialAssets.PartLinks", "part of sending a file from the person's own device"),
+        Open("SocialAssets.CompleteUpload", "part of sending a file from the person's own device"),
+        Open("SocialAssets.CancelUpload", "part of sending a file from the person's own device"),
+        Open("SocialAssets.Update", "a library item's name, note and credit are changed in the library"),
+        Open("SocialAssets.Delete", "a library item is removed in the library"),
+        Open("SocialAssets.ImportWebsitePictures", "website pictures are brought in from the library"),
         Action("ProjectPortalContent.AddHero", "propose_portal_heroes", T2, ProtonFamily.Access),
         Action("ProjectPortalContent.RemoveHero", "propose_portal_heroes", T2, ProtonFamily.Access),
         Action("ProjectPortalContent.OrderHeroes", "propose_portal_heroes", T2, ProtonFamily.Access),

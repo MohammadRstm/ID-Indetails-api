@@ -5,11 +5,12 @@ Facebook and Instagram come first, straight through Meta's API. It is being buil
 ([What is built, and what comes next](#what-is-built-and-what-comes-next)); this page covers what the API does today.
 
 Code:
-- `Controllers/SocialController.cs`;
-- `Services/Social/` (the settings, the connection, and `MetaGraphClient`, the only code that talks to Meta);
-- `Business/Social/SocialRules.cs`;
+- `Controllers/SocialController.cs` and `Controllers/SocialAssetsController.cs`;
+- `Services/Social/` (the settings, the connection, the library, and `MetaGraphClient`, the only code that talks to Meta);
+- `Business/Social/SocialRules.cs` and `SocialMediaRules.cs`;
 - `Repositories/Social/`;
-- the tables `social_settings` and `social_accounts`.
+- `Jobs/SocialMediaWorker.cs` and `Jobs/SocialMediaCleanupJob.cs`;
+- the tables `social_settings`, `social_accounts`, `social_uploads` and `social_assets`.
 
 The website's footer links (`website_social_links`, "social links") are a different thing: they belong to the Website
 area ([website.md](website.md)).
@@ -49,7 +50,8 @@ One row at most (`social_settings`); until it is saved, the defaults apply.
 | `keepOriginals` | `true` | Whether a picture or video is also kept exactly as it was uploaded, beside its working copy |
 | `retentionDays` | `90` | How many days media stays in storage after its post was published, or after its upload if it was never used. From 30 to 730 (`SocialRules`, and a check on the table) |
 
-Both take effect with the media library and its clean-up (the next phase). Until then they are only kept.
+`keepOriginals` is read when a library item is prepared, so a change applies to what is added from then on.
+`retentionDays` is read by every clean-up, so a change applies to everything in the library at once.
 
 ## The connection
 
@@ -97,6 +99,98 @@ memory from one check to the next and are empty after the API restarts, until th
 | `PUT /api/social/settings` | `social:publish` | `{ keepOriginals, retentionDays }`, both each time |
 | `GET /api/social/connection` | any of the three | `{ configured, accounts, problems, tokenExpiresAt, instagramQuota, checkedAt }`. `configured` is false, and the rest empty, until Meta's settings are on the server. An account is `{ id, platform, externalId, name, username, status, statusNote, lastCheckedAt }` |
 | `POST /api/social/connection/check` | `social:publish` | Asks Meta and answers the same shape. `503 social_not_configured` until the server's settings are in |
+
+## The library
+
+The pictures posts are made from. (Videos come with their own phase.) The files live in the content store
+([content-storage.md](content-storage.md)), under keys that start with `social/`, never on the API's disk.
+
+**What it takes:** JPEG, PNG and WebP pictures of at most 64 MB (`SocialMediaRules`). What a file is comes from its
+name's extension, checked against its first bytes once it has arrived, as for project files. An iPhone HEIC photo is
+refused with a note to save it as JPEG.
+
+**How a picture arrives** (`SocialUploadService`, the same way a project file travels):
+1. `POST /api/social/assets/uploads` writes a `social_uploads` row and starts the upload in the store. The same
+   `clientToken` from the same person is the same upload.
+2. The browser asks for links (`…/parts`) and sends the file's parts straight to the content store.
+3. `…/complete` joins the parts and checks what arrived: its size against the one announced
+   (`409 social_upload_incomplete` while parts are missing) and its first bytes against its name
+   (`400 social_file_content_mismatch`; the object is deleted). The item is then in the library as `processing`.
+
+Only the person who started an upload can carry it on, complete or cancel it; anyone else reads `404`.
+
+**Preparing** (`SocialMediaProcessor`, run by `SocialMediaWorker`, one item at a time since the API has 2 GB of
+memory). The worker is woken when an item arrives and looks again every minute, which picks up what a restart left
+waiting. Each item gets:
+
+| Kept | What |
+|---|---|
+| The **original** | The file exactly as it arrived. Kept only while `keepOriginals` is on |
+| A **working copy** | At most **4096 px** on its longest side: enough for every platform's shape, and a size every phone's browser can edit. JPEG at quality 90, or PNG when the picture has a see-through pixel (a logo) |
+| A **thumbnail** | WebP, at most 480 px |
+
+- Both copies are upright, in sRGB, and carry none of the camera's data (the place a photo was taken, the device):
+  a working copy is what ends up posted.
+- **Large originals:** an original may declare up to 110 megapixels (a 100 MP camera). A JPEG that large is read at
+  a fraction of its size, so no more than 50 MP is ever held in memory; a PNG or WebP over 50 MP is refused.
+- **A picture that can't be read** becomes `failed` with a note, and nothing of it stays in storage. It is listed for
+  a day, so whoever added it sees why.
+- **A content store that can't be reached** leaves the item waiting for the next try.
+
+**Links.** The API never serves the bytes. A list gives each ready item a signed link to its thumbnail, and
+`GET …/{id}` one to its working copy, both for `Social:Media:PreviewLinkMinutes` (60). `GET …/{id}/link` gives a
+download link for 5 minutes: the working copy, or the original with `original=true` while it is kept
+(`422 social_asset_not_ready` otherwise).
+
+**Website pictures.** `GET /api/social/assets/website-pictures` lists the pictures of the **published** website
+projects (card, page, gallery and concept pictures, each once), saying which the library already has, and
+`POST …/website-pictures/import` copies the chosen ones in. A draft project's pictures aren't public yet, so they
+aren't offered and are refused. A picture already brought in is left alone. The item is named after its project
+("Villa Rizk (gallery picture)") and takes the picture's description as its note.
+
+### Clean-up
+
+`SocialMediaCleanupJob` runs `SocialMediaMaintenance.CleanUpAsync` every hour (the first run an hour after
+start-up):
+- **Media kept past its days.** An item added more than `retentionDays` ago is removed, with its original, working
+  copy and thumbnail. Until posts exist every item counts as unused; once they do, a used item counts from its last
+  post instead. `deletesOn` tells the library when each item goes.
+- **Failed items** are removed a day after they were added.
+- **Uploads.** One with nothing sent for `Social:Media:UploadInactivityHours` (24) is abandoned: its parts are freed
+  and its row removed. The row of an upload that ended (completed, cancelled, refused) goes a day later.
+
+An item's row is changed and saved before its objects are deleted, so a failure half way leaves an object nothing
+points at, never an item whose file is gone.
+
+### Library endpoints
+
+All under `/api/social/assets`. Reading needs any of the three permissions; everything else needs `social:manage`.
+
+| Endpoint | What |
+|---|---|
+| `GET ?search=&source=&status=&page=&pageSize=` | A page, newest first (60 by default, at most 100), narrowed by words in the name, note or credit. With `usage` (items and bytes in storage), `storageReady`, `canManage`, `retentionDays`, `acceptedExtensions`, `maxBytes` and `linksExpireAt` |
+| `GET /{id}` | The item, with `workingUrl` and `workingContentType` |
+| `GET /{id}/link?original=` | `{ url, expiresAt }` to download it |
+| `PUT /{id}` | `{ name, note, credit }`, all three each time; an empty note or credit clears it |
+| `DELETE /{id}` | Removes the item and deletes its files |
+| `POST /uploads`, `POST /uploads/{id}/parts`, `POST /uploads/{id}/complete`, `DELETE /uploads/{id}` | The upload, as above. Starting answers `201` with `{ uploadId, partSize, partCount }` |
+| `GET /website-pictures`, `POST /website-pictures/import` | `{ fileIds }`, at most 50 at a time; answers the items added |
+
+An item is `{ id, kind, status, failureNote, source, name, width, height, originalBytes, storedBytes, hasOriginal,
+note, credit, uploadedBy, createdAt, deletesOn, thumbnailUrl }`.
+
+### Configuration (`Social:Media`)
+
+| Setting | Default | Notes |
+|---|---|---|
+| `WorkerEnabled`, `CleanupEnabled` | `true` | The integration tests switch both off and run them by hand |
+| `PartLinkMinutes` | `60` | How long a link to send one part works |
+| `PreviewLinkMinutes` | `60` | How long a thumbnail's or working copy's link works |
+| `DownloadLinkMinutes` | `5` | How long a download link works |
+| `UploadInactivityHours` | `24` | When an unfinished upload is abandoned |
+
+The library needs the content store: with `ContentStore:Provider` `None`, lists still answer (`storageReady: false`)
+and anything that would send or open a file answers `503 content_storage_unavailable`.
 
 ## Talking to Meta
 
@@ -178,8 +272,8 @@ marked "to settle" will be settings, not constants, and the first real posts set
 | Phase | What | State |
 |---|---|---|
 | 1. Foundations | The domain, its permissions, the settings and the connection to Meta | **Built** |
-| 2. Library | Pictures and videos in the content store (originals, working copies, thumbnails), and the daily clean-up | Next |
-| 3. Posts and publishing pictures | Posts, a target per platform, the checks, Publish now | |
+| 2. Library | Pictures in the content store (originals, working copies, thumbnails), website pictures brought in, and the hourly clean-up | **Built** |
+| 3. Posts and publishing pictures | Posts, a target per platform, the checks, Publish now | Next |
 | 4. Scheduling, approval and the Calendar | The publishing job, the approval steps, notifications | |
 | 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | |
 | 6. Proton | Its read tools, describing media, planning a project's posts, its cards | |

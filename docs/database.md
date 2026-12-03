@@ -64,7 +64,7 @@ An Execution project has a **work price** (`projects.project_fee`, 0 until a BOQ
 - **Time off** (`time_off_requests`, 9 Nov 2026) holds a Design employee's request for whole days off ([time-off.md](time-off.md)): the first and last day, the reason (500 characters), a `status` (`pending`, `approved`, `declined`, `withdrawn`, `expired`, `cancelled`, `rejected`, `ended`), `is_paid` (null until approved), who decided and when, and, once rejected or cut short, the first day no longer off (`ended_on`) with who and why. Its taken days are not stored: they are worked out from the row and read as day excuses by pay.
 | Activity, messaging, files | `activity_events`, `notifications` (kept a week), `notification_sent_keys` (who was sent each once-only notification), `conversations` (a `dm`, a team's `group`, the one `announcements` row, which the `Announcements` migration inserts, or a `custom_group` with a name and an optional photo), `conversation_members` (who is in each custom group), `messages`, `message_mentions`, `message_attachments`, `conversation_reads` (each person's read and received markers), `message_reads` (when each person read each announcement), `files`, `user_board_layouts` |
 | Phone app | `user_devices`, `user_notification_settings`, `user_notification_mutes` |
-| Social media | `social_settings` (one row at most), `social_accounts` (the Facebook Page and Instagram account found by the connection check; never a token) |
+| Social media | `social_settings` (one row at most), `social_accounts` (the Facebook Page and Instagram account found by the connection check; never a token), `social_uploads` (files on their way to the library), `social_assets` (the library's pictures; their bytes live in the content store) |
 
 ## Accounts and sign-in
 
@@ -244,6 +244,11 @@ The `SocialDomain` migration (3 Dec 2026) is additive ([social-media.md](social-
 - `social_settings`: `id` (checked to be 1, so one row at most), `keep_originals`, `retention_days` (checked from 30 to 730), `updated_at` and `updated_by_id` (a foreign key to `users`, RESTRICT). Not seeded: the defaults apply until it is saved.
 - `social_accounts`: `platform` (`facebook` or `instagram`) and `status` (`ok`, `needs_attention`, `disconnected`), both checked, `external_id` (the platform's own id, unique per platform), `name`, `username`, `status_note`, `last_checked_at` and `created_at`.
 - `Down` drops both tables, deletes people's grants and revokes of the three permissions, then the permissions and the domain (which fails on purpose while someone still belongs to it). The model now has 116 tables.
+
+The `SocialLibrary` migration (3 Dec 2026) creates two tables for the social media library ([social-media.md](social-media.md#the-library)); no existing table or row changes.
+- `social_uploads`, shaped like `portal_uploads`: `client_token` (unique per person), `storage_key` (unique), `store_upload_id`, `file_name`, `size_bytes` (above zero), `status` (the same five as a portal upload), `asset_id` (the library item it became; a foreign key to `social_assets`, RESTRICT), `created_by_id` (a foreign key to `users`, RESTRICT), `created_at` and `last_activity_at`.
+- `social_assets`: `kind` (`photo`, `video`), `status` (`processing`, `ready`, `failed`) and `source` (`upload`, `website`), all checked; `source_ref` (a website picture's file id), `name`, `content_type`, `original_bytes` (above zero), `stored_bytes`, `width`, `height`, the keys `original_key`, `working_key` and `thumb_key` with `working_content_type`, `failure_note`, `note`, `credit`, `uploaded_by_id` (a foreign key to `users`, RESTRICT), `created_at`, `files_deleted_at` and `deleted_at`.
+- `Down` drops both. The model now has 118 tables.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

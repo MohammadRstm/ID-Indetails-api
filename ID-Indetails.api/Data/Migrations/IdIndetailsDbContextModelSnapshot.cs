@@ -7063,6 +7063,148 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialAsset", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Credit")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)")
+                        .HasColumnName("credit");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("FailureNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("failure_note");
+
+                    b.Property<DateTime?>("FilesDeletedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("files_deleted_at");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("int")
+                        .HasColumnName("height");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("note");
+
+                    b.Property<long>("OriginalBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("original_bytes");
+
+                    b.Property<string>("OriginalKey")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("original_key");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("source");
+
+                    b.Property<long?>("SourceRef")
+                        .HasColumnType("bigint")
+                        .HasColumnName("source_ref");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<long>("StoredBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("stored_bytes");
+
+                    b.Property<string>("ThumbKey")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("thumb_key");
+
+                    b.Property<long>("UploadedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("uploaded_by_id");
+
+                    b.Property<int?>("Width")
+                        .HasColumnType("int")
+                        .HasColumnName("width");
+
+                    b.Property<string>("WorkingContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("working_content_type");
+
+                    b.Property<string>("WorkingKey")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("working_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_assets");
+
+                    b.HasIndex("UploadedById")
+                        .HasDatabaseName("ix_social_assets_uploaded_by_id");
+
+                    b.HasIndex("DeletedAt", "CreatedAt")
+                        .HasDatabaseName("ix_social_assets_deleted_at_created_at");
+
+                    b.HasIndex("Source", "SourceRef")
+                        .HasDatabaseName("ix_social_assets_source_source_ref");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_social_assets_status_created_at");
+
+                    b.ToTable("social_assets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_social_assets_kind", "`kind` IN ('photo', 'video')");
+
+                            t.HasCheckConstraint("ck_social_assets_original_bytes_positive", "`original_bytes` > 0");
+
+                            t.HasCheckConstraint("ck_social_assets_source", "`source` IN ('upload', 'website')");
+
+                            t.HasCheckConstraint("ck_social_assets_status", "`status` IN ('processing', 'ready', 'failed')");
+
+                            t.HasCheckConstraint("ck_social_assets_stored_bytes_non_negative", "`stored_bytes` >= 0");
+                        });
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.SocialSettings", b =>
                 {
                     b.Property<byte>("Id")
@@ -7097,6 +7239,92 @@ namespace ID_Indetails.api.Data.Migrations
                             t.HasCheckConstraint("ck_social_settings_retention_days", "`retention_days` BETWEEN 30 AND 730");
 
                             t.HasCheckConstraint("ck_social_settings_single_row", "`id` = 1");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialUpload", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("AssetId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("asset_id");
+
+                    b.Property<string>("ClientToken")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("client_token");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<DateTime>("LastActivityAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("last_activity_at");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<string>("StoreUploadId")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("varchar(1024)")
+                        .HasColumnName("store_upload_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_uploads");
+
+                    b.HasIndex("AssetId")
+                        .HasDatabaseName("ix_social_uploads_asset_id");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_social_uploads_storage_key");
+
+                    b.HasIndex("CreatedById", "ClientToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_social_uploads_created_by_id_client_token");
+
+                    b.HasIndex("Status", "LastActivityAt")
+                        .HasDatabaseName("ix_social_uploads_status_last_activity_at");
+
+                    b.ToTable("social_uploads", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_social_uploads_size_positive", "`size_bytes` > 0");
+
+                            t.HasCheckConstraint("ck_social_uploads_status", "`status` IN ('uploading', 'completed', 'cancelled', 'rejected', 'expired')");
                         });
                 });
 
@@ -10284,6 +10512,16 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialAsset", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_social_assets_users_uploaded_by_id");
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.SocialSettings", b =>
                 {
                     b.HasOne("ID_Indetails.api.Models.User", null)
@@ -10291,6 +10529,22 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasForeignKey("UpdatedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_social_settings_users_updated_by_id");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialUpload", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.SocialAsset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_social_uploads_social_assets_asset_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_social_uploads_users_created_by_id");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.StoredFile", b =>

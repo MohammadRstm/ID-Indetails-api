@@ -46,6 +46,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     // Social media
     public DbSet<SocialSettings> SocialSettings => Set<SocialSettings>();
     public DbSet<SocialAccount> SocialAccounts => Set<SocialAccount>();
+    public DbSet<SocialUpload> SocialUploads => Set<SocialUpload>();
+    public DbSet<SocialAsset> SocialAssets => Set<SocialAsset>();
 
     // Clients and projects
     public DbSet<Client> Clients => Set<Client>();
@@ -231,6 +233,9 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<SalaryAdvanceSettlement>(configurationBuilder);
         StoreAsSnakeCase<SocialPlatform>(configurationBuilder);
         StoreAsSnakeCase<SocialAccountStatus>(configurationBuilder);
+        StoreAsSnakeCase<SocialAssetKind>(configurationBuilder);
+        StoreAsSnakeCase<SocialAssetStatus>(configurationBuilder);
+        StoreAsSnakeCase<SocialAssetSource>(configurationBuilder);
     }
 
     private static void StoreAsSnakeCase<TEnum>(ModelConfigurationBuilder configurationBuilder)
