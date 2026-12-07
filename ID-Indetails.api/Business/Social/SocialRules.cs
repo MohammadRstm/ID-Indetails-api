@@ -16,6 +16,23 @@ public sealed record MetaInstagramAccount(string Id, string? Username);
 /// <summary>How many posts Instagram has taken from the API in the last 24 hours, and how many it allows.</summary>
 public sealed record MetaQuota(int Used, int Total);
 
+/// <summary>A picture for the Page, downloaded by Meta from <paramref name="Url"/>.</summary>
+/// <param name="Published">True makes it a post of its own. False holds it for a day, to attach to a post or a story.</param>
+public sealed record MetaPagePhotoRequest(string Url, string? Caption, string? AltText, bool Published);
+
+/// <param name="PostId">The post it made, when it was published on its own.</param>
+public sealed record MetaPagePhoto(string Id, string? PostId);
+
+/// <summary>
+/// What Instagram is asked to prepare: one picture (a post, a story, or an item of a carousel), a carousel of
+/// <paramref name="Children"/> prepared before, or one video (a reel, or a story).
+/// </summary>
+/// <param name="VideoUrl">Where Instagram downloads the video from, for a reel or a video story.</param>
+/// <param name="ThumbOffsetMs">The moment of a reel used as its cover, in milliseconds.</param>
+public sealed record MetaContainerRequest(
+    string? ImageUrl, string? Caption = null, string? AltText = null, bool CarouselItem = false, bool Story = false, IReadOnlyList<string>? Children = null,
+    string? VideoUrl = null, bool Reel = false, int? ThumbOffsetMs = null);
+
 /// <summary>How one platform account stands after a check.</summary>
 public sealed record AccountFinding(
     SocialPlatform Platform, string ExternalId, string Name, string? Username, SocialAccountStatus Status, string? Note);
@@ -32,6 +49,8 @@ public static class SocialRules
     public const int MinRetentionDays = 30;
 
     public const int MaxRetentionDays = 730;
+
+    public const int MaxSignOffLength = 500;
 
     /// <summary>A token that ends within this many days is reported, so it is replaced in time.</summary>
     public const int ExpiryWarningDays = 14;

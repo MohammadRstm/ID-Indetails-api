@@ -501,4 +501,40 @@ public static class ErrorCodes
 
     /// <summary>503. Meta didn't answer, is failing or is limiting requests; the reason is in the server log.</summary>
     public const string SocialUnavailable = "social_unavailable";
+
+    /// <summary>400. The social media library doesn't take this kind of file.</summary>
+    public const string SocialFileTypeNotAllowed = "social_file_type_not_allowed";
+
+    /// <summary>400. The file is larger than the social media library takes.</summary>
+    public const string SocialFileTooLarge = "social_file_too_large";
+
+    /// <summary>400. What arrived isn't the kind of file its name says, or not the size announced; it was removed.</summary>
+    public const string SocialFileContentMismatch = "social_file_content_mismatch";
+
+    /// <summary>409. Some parts of a library upload haven't fully arrived: send them again, then complete it.</summary>
+    public const string SocialUploadIncomplete = "social_upload_incomplete";
+
+    /// <summary>409. A library upload was cancelled, refused or has expired: upload the file again.</summary>
+    public const string SocialUploadEnded = "social_upload_ended";
+
+    /// <summary>422. A library item is still being prepared, or failed, so it has nothing to open yet.</summary>
+    public const string SocialAssetNotReady = "social_asset_not_ready";
+
+    /// <summary>422. A library item is in a post that hasn't gone out, so it can't be removed.</summary>
+    public const string SocialAssetInUse = "social_asset_in_use";
+
+    /// <summary>422. A post can't be changed, removed or sent in the state it is in.</summary>
+    public const string SocialPostLocked = "social_post_locked";
+
+    /// <summary>422. A post doesn't pass the checks to go out; the message says what to fix.</summary>
+    public const string SocialPostNotReady = "social_post_not_ready";
+
+    /// <summary>422. The social media figures were read from the platforms a few minutes ago; they aren't read again yet.</summary>
+    public const string SocialFiguresJustRead = "social_figures_just_read";
+
+    /// <summary>503. Videos can't be cut on this server: ffmpeg isn't set up.</summary>
+    public const string SocialVideoUnavailable = "social_video_unavailable";
+
+    /// <summary>422. The person has scheduled as many posts with a notice today as one person may.</summary>
+    public const string SocialNoticeLimit = "social_notice_limit";
 }

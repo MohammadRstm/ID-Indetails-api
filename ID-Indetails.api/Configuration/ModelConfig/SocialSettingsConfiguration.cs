@@ -20,6 +20,12 @@ public class SocialSettingsConfiguration : IEntityTypeConfiguration<SocialSettin
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.CaptionSignOff).HasMaxLength(SocialRules.MaxSignOffLength);
+
+        builder.HasOne<SocialAsset>()
+            .WithMany()
+            .HasForeignKey(x => x.LogoAssetId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<User>()
             .WithMany()

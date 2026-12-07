@@ -124,7 +124,7 @@ The phones that receive the caller's pushes ([notifications.md](notifications.md
 | `PUT /api/me/notification-settings` | Signed in | `{ quietFromMinute, quietToMinute, mutedCategories }` replaces them and answers as `GET` |
 
 - **Quiet hours** are minutes after midnight in the company's time zone (0 to 1439), both set or both null (no quiet hours), and different from each other (`400` otherwise). A range may cross midnight (1320 to 420 is 22:00 to 07:00). Pushes during them arrive silently.
-- **Muted categories** (`work`, `requirements`, `projects`, `meetings`, `sites`, `money`, `people`, `messages`) send no pushes at all; each once (`400`). The in-app list is unchanged.
+- **Muted categories** (`work`, `requirements`, `projects`, `meetings`, `sites`, `money`, `people`, `messages`, `social`) send no pushes at all; each once (`400`). The in-app list is unchanged.
 - **Defaults.** Until the person saves their own, `GET` answers 22:00 to 07:00 with nothing muted and `isDefault: true`.
 - Stored in `user_notification_settings` and `user_notification_mutes`. Nobody reads or changes anyone else's.
 

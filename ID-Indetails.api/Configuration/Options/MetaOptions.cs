@@ -34,6 +34,10 @@ public sealed class MetaOptions
     [Range(1, 60)]
     public int TimeoutSeconds { get; init; } = 15;
 
+    /// <summary>How long Facebook may take to fetch a video it is handed, which is one call that takes as long as the download.</summary>
+    [Range(15, 900)]
+    public int UploadTimeoutSeconds { get; init; } = 180;
+
     /// <summary>What is missing or malformed while <see cref="Enabled"/> is on; null when it can be used.</summary>
     public string? Problem()
         => !Enabled ? null

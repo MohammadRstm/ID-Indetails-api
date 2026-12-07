@@ -1,0 +1,493 @@
+using System.ComponentModel;
+using System.Text.Json;
+using ID_Indetails.api.Business.Social;
+using ID_Indetails.api.Constants;
+using ID_Indetails.api.Controllers;
+using ID_Indetails.api.DTO.Request.Social;
+using ID_Indetails.api.DTO.Response.Social;
+using ID_Indetails.api.Enums;
+using ID_Indetails.api.Services.Common.Abstraction;
+using ID_Indetails.api.Services.Company.Abstraction;
+using ID_Indetails.api.Services.Files.Implementation;
+using ID_Indetails.api.Services.Social.Abstraction;
+using ID_Indetails.api.Services.Website.Abstraction;
+
+namespace ID_Indetails.api.Proton.Tools;
+
+/// <summary>How the Social media tools word what the API holds.</summary>
+internal static class SocialWords
+{
+    public static string Of<T>(T value) where T : struct, Enum => JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
+
+    public static string Start(string text, int length = 160) => text.Length <= length ? text : text[..length].TrimEnd() + "…";
+}
+
+public sealed record SocialPostsInput
+{
+    [Description("Only posts in this status: draft, awaiting_approval, scheduled, publishing, published, partly_published or failed. Leave out for all.")]
+    public SocialPostStatus? Status { get; init; }
+
+    [Description("Only one campaign's posts.")]
+    public long? CampaignId { get; init; }
+
+    [Description("Words to look for in the posts' text, such as a project's name. Leave out for all.")]
+    public string? Search { get; init; }
+
+    [Description("Only posts that go to this platform: facebook or instagram.")]
+    public SocialPlatform? Platform { get; init; }
+
+    [Description("With `to`: the posts that go or went out between two days (yyyy-MM-dd, company time, at most 62 days), as the calendar shows them.")]
+    public DateOnly? From { get; init; }
+
+    [Description("The last day, with `from`.")]
+    public DateOnly? To { get; init; }
+}
+
+/// <param name="Places">Where it goes: "Instagram post (published)".</param>
+/// <param name="When">When it goes or went out, or the time asked for, in company time; null when it has none.</param>
+public sealed record SocialPostRow(long Id, string Status, string Text, IReadOnlyList<string> Places, string? When, int Pictures, bool ByProton);
+
+public sealed record SocialHolidayRow(DateOnly Day, string Name);
+
+/// <param name="Holidays">The company holidays in the span, when days were asked for.</param>
+public sealed record SocialPostsList(int Count, IReadOnlyList<SocialPostRow> Posts, IReadOnlyList<SocialHolidayRow>? Holidays);
+
+/// <summary>The company's social media posts: a list by status or campaign, or a span of days as the calendar shows it.</summary>
+public sealed class GetSocialPostsTool(ISocialPostService posts, ISocialCalendarService calendar, IClock clock) : ProtonTool<SocialPostsInput>
+{
+    private const int Max = 50;
+
+    public override string Name => "get_social_posts";
+
+    public override string Description =>
+        "The company's social media posts (the Social media area): each post's id, status, the start of its text, where it goes " +
+        "and how each place stands, when it goes or went out, and how many pictures it has. Narrow by status or campaign, or give " +
+        "`from` and `to` for what the calendar shows in those days, with the company holidays. Use get_social_post for one post in full.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialPostsController>(nameof(SocialPostsController.List));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialPostsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        if (input.From is { } from)
+        {
+            var query = new SocialCalendarQuery { From = from, To = input.To ?? from.AddDays(SocialPostFlow.MaxCalendarDays - 1) };
+            await context.ValidateAsync(query, cancellationToken);
+            var days = await calendar.GetAsync(query, cancellationToken);
+            var planned = days.Items
+                .Where(p => input.Status is null || p.Status == input.Status)
+                .Select(p => new SocialPostRow(p.Id, SocialWords.Of(p.Status), p.Caption, PlacesOf(p.Targets), $"{p.Day:yyyy-MM-dd} {p.Time}", p.Pictures, p.ByProton))
+                .ToList();
+            return new ProtonToolOutput(
+                new SocialPostsList(planned.Count, planned.Take(Max).ToList(), days.Holidays.Select(h => new SocialHolidayRow(h.Day, h.Name)).ToList()), []);
+        }
+
+        var list = await posts.ListAsync(new SocialPostsQuery { Status = input.Status, CampaignId = input.CampaignId, Search = input.Search, Platform = input.Platform, PageSize = Max }, cancellationToken);
+        var rows = list.Items
+            .Select(p => new SocialPostRow(
+                p.Id, SocialWords.Of(p.Status), p.Caption, PlacesOf(p.Targets),
+                (p.PublishedAt ?? p.ScheduledAt) is { } at ? clock.Local(at) : null, p.Pictures, p.ByProton))
+            .ToList();
+        return new ProtonToolOutput(new SocialPostsList(list.TotalCount, rows, null), []);
+    }
+
+    private static List<string> PlacesOf(IReadOnlyList<SocialPostTargetSummaryResponse> targets)
+        => targets.Select(t => $"{SocialPostRules.Where(t.Platform, t.Placement)} ({SocialWords.Of(t.Status)})").ToList();
+}
+
+public sealed record SocialPostInput
+{
+    [Description("The post's id, from get_social_posts.")]
+    public required long PostId { get; init; }
+}
+
+/// <param name="OwnText">The text this place carries when it isn't the post's.</param>
+/// <param name="Problem">Why it failed or needs a look, in the app's words.</param>
+public sealed record SocialPlaceRow(string Where, string Account, string Status, string? OwnText, string? Link, string? Problem);
+
+/// <param name="LibraryId">The picture's or video's id in the library.</param>
+/// <param name="Description">What it shows, for people who can't see it; null when it has none yet.</param>
+/// <param name="Kind">photo or video.</param>
+/// <param name="Video">For a video: how long it plays as it goes out, and how its file stands (as_is, to_fit, processing, ready or failed).</param>
+public sealed record SocialPostPictureRow(long LibraryId, string Name, string? Description, bool EditedByHand, string Kind, string? Video);
+
+/// <param name="Problems">What stands in the way of it going out, in the app's words.</param>
+/// <param name="Warnings">What is worth a look but stops nothing.</param>
+/// <param name="TimeSet">When it goes out, or the time asked for while it is a draft or awaiting approval; company time.</param>
+public sealed record SocialPostDetail(
+    long Id, string Status, string Text, string? Kind, IReadOnlyList<SocialPlaceRow> Places, IReadOnlyList<SocialPostPictureRow> Pictures,
+    IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings, string? TimeSet, string? WentOut,
+    string? WrittenBy, string? SentForApprovalBy, string? ApprovedBy, string? Campaign, bool ByProton);
+
+/// <summary>One social media post in full.</summary>
+public sealed class GetSocialPostTool(ISocialPostService posts, IClock clock) : ProtonTool<SocialPostInput>
+{
+    public override string Name => "get_social_post";
+
+    public override string Description =>
+        "One social media post in full: its whole text, each place it goes with its status, link and what went wrong, its pictures " +
+        "(or its one video, with its length) with their library ids and descriptions, the problems that stop it going out, its time, " +
+        "and who wrote, sent and approved it.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialPostsController>(nameof(SocialPostsController.Get));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialPostInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var post = await posts.GetAsync(input.PostId, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialPostDetail(
+                post.Id,
+                SocialWords.Of(post.Status),
+                post.Caption,
+                post.Pillar,
+                post.Targets.Select(t => new SocialPlaceRow(
+                    SocialPostRules.Where(t.Platform, t.Placement), t.AccountName, SocialWords.Of(t.Status), t.Caption, t.Permalink, t.ErrorMessage)).ToList(),
+                post.Media.Select(m => new SocialPostPictureRow(
+                    m.AssetId, m.Name, m.AltText, m.FeedRender?.Edited == true || m.VerticalRender?.Edited == true || m.Video?.Cut is not null,
+                    SocialWords.Of(m.Kind),
+                    m.Video is { } video ? $"{SocialVideoRules.Clock(video.Seconds)}, {SocialWords.Of(video.State)}" : null)).ToList(),
+                post.Problems,
+                post.Warnings,
+                post.ScheduledAt is { } set ? clock.Local(set) : null,
+                post.PublishedAt is { } wentOut ? clock.Local(wentOut) : null,
+                post.CreatedBy?.Name,
+                post.SubmittedBy?.Name,
+                post.ApprovedBy?.Name,
+                post.Campaign?.Name,
+                post.ByProton),
+            []);
+    }
+}
+
+public sealed record SocialLibraryInput
+{
+    [Description("Words to look for in a picture's name, note or credit. Leave out for the newest.")]
+    public string? Search { get; init; }
+}
+
+/// <param name="InUse">In a post that hasn't gone out, or the company's logo: it can't be removed.</param>
+/// <param name="GoesOn">The day its files are deleted unless a post uses it; null while it is in use.</param>
+/// <param name="Kind">photo or video.</param>
+/// <param name="Length">A video's length, as minutes and seconds.</param>
+public sealed record SocialLibraryRow(
+    long Id, string Name, string Source, string Status, int? Width, int? Height, bool InUse, DateOnly? GoesOn, string? Note, string? Credit,
+    string Kind, string? Length);
+
+public sealed record SocialLibraryList(int Count, int KeptDays, IReadOnlyList<SocialLibraryRow> Pictures);
+
+/// <summary>The library of pictures and videos the company's posts are made from: never the files themselves.</summary>
+public sealed class GetSocialLibraryTool(ISocialAssetService library) : ProtonTool<SocialLibraryInput>
+{
+    private const int Max = 50;
+
+    public override string Name => "get_social_library";
+
+    public override string Description =>
+        "The Social media area's library, the pictures and videos posts are made from: each one's id, name, kind (photo or video), " +
+        "where it came from (upload, website or project), its size in pixels, a video's length, whether a post uses it and the day it " +
+        "is deleted otherwise, its note and credit. Use look_at_social_pictures to see what pictures show; a video can't be looked at.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAssetsController>(nameof(SocialAssetsController.List));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialLibraryInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAssetsQuery { Search = string.IsNullOrWhiteSpace(input.Search) ? null : input.Search.Trim(), PageSize = Max };
+        await context.ValidateAsync(query, cancellationToken);
+        var list = await library.ListAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialLibraryList(
+                list.TotalCount,
+                list.RetentionDays,
+                list.Items.Select(a => new SocialLibraryRow(
+                    a.Id, a.Name, SocialWords.Of(a.Source), SocialWords.Of(a.Status), a.Width, a.Height, a.InUse, a.DeletesOn, a.Note, a.Credit,
+                    SocialWords.Of(a.Kind), a.DurationSeconds is { } seconds ? SocialVideoRules.Clock(seconds) : null)).ToList()),
+            []);
+    }
+}
+
+public sealed record SocialOverviewInput;
+
+/// <param name="Note">What has to be fixed while the status isn't ok.</param>
+public sealed record SocialAccountRow(string Platform, string Name, string Status, string? Note);
+
+/// <param name="About">The project it is about, as the user may see it.</param>
+public sealed record SocialCampaignRow(long Id, string Name, string? About, int Posts, int Drafts, int Waiting, int Out, bool ByProton);
+
+/// <summary>A published website project nobody has planned posts for yet.</summary>
+public sealed record SocialIdeaRow(long WebsiteProjectId, string Title, string Type, int? Year, int Pictures);
+
+/// <param name="Connected">False until the connection to Facebook and Instagram is set up on the server.</param>
+/// <param name="Problems">What stands in the way of publishing beyond one account, as of the last check.</param>
+/// <param name="ClosingLine">The line the company adds at the end of a post's text, when it has one.</param>
+/// <param name="NotPlannedYet">Website projects with no campaign yet.</param>
+/// <param name="HolidaysAhead">The company holidays in the coming weeks.</param>
+public sealed record SocialOverview(
+    bool Connected, IReadOnlyList<SocialAccountRow> Accounts, IReadOnlyList<string> Problems, string? ClosingLine, bool HasLogo,
+    IReadOnlyList<SocialCampaignRow> Campaigns, IReadOnlyList<SocialIdeaRow> NotPlannedYet, IReadOnlyList<SocialHolidayRow> HolidaysAhead);
+
+/// <summary>Where the Social media area stands: its accounts, campaigns and what could be posted about next.</summary>
+public sealed class GetSocialOverviewTool(
+    ISocialConnectionService connection, ISocialSettingsService settings, ISocialCampaignService campaigns) : ProtonTool<SocialOverviewInput>
+{
+    private const int Max = 30;
+
+    public override string Name => "get_social_overview";
+
+    public override string Description =>
+        "Where the company's social media stands: the connected Facebook Page and Instagram account and whether they can be " +
+        "published to, the campaigns with how many of their posts are drafts, waiting or out, the website projects nobody has " +
+        "planned posts for yet, the company holidays coming up, and the closing line the company adds to its posts.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialController>(nameof(SocialController.Connection));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialOverviewInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var accounts = await connection.GetAsync(cancellationToken);
+        var branding = await settings.GetAsync(cancellationToken);
+        var list = await campaigns.ListAsync(cancellationToken);
+        var ideas = await campaigns.IdeasAsync(cancellationToken);
+        return new ProtonToolOutput(
+            new SocialOverview(
+                accounts.Configured,
+                accounts.Accounts.Select(a => new SocialAccountRow(SocialWords.Of(a.Platform), a.Name, SocialWords.Of(a.Status), a.StatusNote)).ToList(),
+                accounts.Problems,
+                branding.CaptionSignOff,
+                branding.Logo is not null,
+                list.Items.Take(Max).Select(Row).ToList(),
+                ideas.WebsiteProjects.Select(p => new SocialIdeaRow(p.WebsiteProjectId, p.Title, p.Type, p.Year, p.Pictures)).ToList(),
+                ideas.Holidays.Select(h => new SocialHolidayRow(h.Day, h.Name)).ToList()),
+            []);
+    }
+
+    internal static SocialCampaignRow Row(SocialCampaignSummaryResponse c)
+        => new(c.Id, c.Name, c.WebsiteProject?.Title ?? c.Project?.Title, c.Posts, c.Drafts, c.Waiting, c.Out, c.ByProton);
+}
+
+public sealed record SocialCampaignInput
+{
+    [Description("The campaign's id, from get_social_overview.")]
+    public required long CampaignId { get; init; }
+}
+
+public sealed record SocialCampaignDetail(long Id, string Name, string? Brief, string? About, bool ByProton, IReadOnlyList<SocialPostRow> Posts);
+
+/// <summary>One campaign with its brief and its posts in the order they go out.</summary>
+public sealed class GetSocialCampaignTool(ISocialCampaignService campaigns, IClock clock) : ProtonTool<SocialCampaignInput>
+{
+    public override string Name => "get_social_campaign";
+
+    public override string Description =>
+        "One social media campaign: its brief, the project it is about, and its posts in the order they go out, each with its id, " +
+        "status, the start of its text, where it goes and its time.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialCampaignsController>(nameof(SocialCampaignsController.Get));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialCampaignInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var campaign = await campaigns.GetAsync(input.CampaignId, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialCampaignDetail(
+                campaign.Id,
+                campaign.Name,
+                campaign.Brief,
+                campaign.WebsiteProject?.Title ?? campaign.Project?.Title,
+                campaign.ByProton,
+                campaign.Posts.Select(p => new SocialPostRow(
+                    p.Id, SocialWords.Of(p.Status), p.Caption,
+                    p.Targets.Select(t => $"{SocialPostRules.Where(t.Platform, t.Placement)} ({SocialWords.Of(t.Status)})").ToList(),
+                    (p.PublishedAt ?? p.ScheduledAt) is { } at ? clock.Local(at) : null, p.Pictures, p.ByProton)).ToList()),
+            []);
+    }
+}
+
+public sealed record SocialMaterialInput
+{
+    [Description("The website project's id, from get_social_overview or get_website_projects.")]
+    public required long WebsiteProjectId { get; init; }
+}
+
+/// <param name="WebsiteFileId">What to give propose_social_post or propose_social_campaign to use this picture.</param>
+/// <param name="Shows">Where the website shows it: card, page, gallery or concept.</param>
+/// <param name="LibraryId">Its id in the library, once it was brought in.</param>
+public sealed record SocialMaterialPicture(long WebsiteFileId, string Shows, string? Description, bool InLibrary);
+
+/// <summary>What a published website project says about itself, all of it public already.</summary>
+public sealed record SocialMaterial(
+    long WebsiteProjectId, string Title, string Type, int? Year, string? Place, string? Description, string? Concept,
+    IReadOnlyList<SocialMaterialPicture> Pictures);
+
+/// <summary>A published website project's own words and pictures, to plan posts from.</summary>
+public sealed class GetSocialMaterialTool(IWebsiteProjectService website, ISocialAssetService library) : ProtonTool<SocialMaterialInput>
+{
+    public override string Name => "get_social_material";
+
+    public override string Description =>
+        "What a published website project offers for social media posts: its description and concept as the website words them, " +
+        "its type, year and place, and its pictures with the id to use each in a post and whether the library already has it. " +
+        "Everything here is public on the website already.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAssetsController>(nameof(SocialAssetsController.WebsitePictures));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialMaterialInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var project = (await website.ListAsync(cancellationToken)).Projects.FirstOrDefault(p => p.Id == input.WebsiteProjectId && p.Published)
+            ?? throw new ProtonToolInputException("That isn't a published website project.");
+        var pictures = (await library.WebsitePicturesAsync(cancellationToken)).FirstOrDefault(p => p.WebsiteProjectId == project.Id)?.Pictures ?? [];
+        return new ProtonToolOutput(
+            new SocialMaterial(
+                project.Id,
+                project.Title,
+                project.Type,
+                project.ShownYear,
+                string.Join(", ", new[] { project.City, project.Country }.Where(s => !string.IsNullOrWhiteSpace(s))) is { Length: > 0 } place ? place : null,
+                project.Description,
+                project.ConceptDescription,
+                pictures.Select(p => new SocialMaterialPicture(p.FileId, p.Kind, p.Alt, p.Imported)).ToList()),
+            [new ProtonRef(ProtonRefType.WebsiteProject, project.Id, project.Title, DomainCodes.Website)]);
+    }
+}
+
+public sealed record LookAtSocialPicturesInput
+{
+    [Description("Up to 4 library picture ids, from get_social_library or a post's pictures.")]
+    public required IReadOnlyList<long> LibraryIds { get; init; }
+}
+
+public sealed record SocialPicturesSeen(IReadOnlyList<string> Pictures, IReadOnlyList<string> NotRead);
+
+/// <summary>
+/// Shows the model library pictures, so it can say what they show and suggest descriptions. Like read_project_file, it
+/// sends the pictures to the model provider, so it runs only while the company's "Proton reads files" switch is on.
+/// </summary>
+public sealed class LookAtSocialPicturesTool(ISocialAssetService library, ICompanySettingsService company) : ProtonTool<LookAtSocialPicturesInput>
+{
+    private const int MaxPictures = 4;
+
+    /// <summary>The longest side a picture is sent at: enough to read a sign or see a face, and cheap to look at.</summary>
+    private const int Edge = 1568;
+
+    public override string Name => "look_at_social_pictures";
+
+    public override string Description =>
+        "Look at up to 4 pictures of the Social media library yourself, to say what they show, judge whether they suit a post, " +
+        "notice what to check before posting (faces, number plates, a house number) and write the description read out to people " +
+        "who can't see them. Works only while the company lets Proton read files.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAssetsController>(nameof(SocialAssetsController.Get));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    public override bool Heavy => true;
+
+    public override int? TimeoutSeconds => 45;
+
+    protected override async Task<ProtonToolOutput> RunAsync(LookAtSocialPicturesInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        // off, the tool stays listed but refuses: nothing is sent to the model provider
+        if (!(await company.GetAsync(cancellationToken)).ProtonReadsFiles)
+        {
+            throw new ProtonToolInputException(
+                "Reading files is turned off for this company: someone who manages the company settings can turn it on in Company settings, under Proton.");
+        }
+
+        var ids = input.LibraryIds.Distinct().ToList();
+        if (ids.Count is 0 or > MaxPictures)
+        {
+            throw new ProtonToolInputException($"Give 1 to {MaxPictures} library picture ids.");
+        }
+
+        var seen = new List<ProtonAttachment>();
+        var names = new List<string>();
+        var notRead = new List<string>();
+        foreach (var id in ids)
+        {
+            var picture = await library.ReadWorkingCopyAsync(id, cancellationToken);
+            if (picture is null || Pictures.IsTooLarge(picture.Data))
+            {
+                notRead.Add($"Picture {id} has no file to look at (it is a video, it is still being prepared, or its files have left storage).");
+                continue;
+            }
+
+            var shrunk = Pictures.Shrink(picture.Data, Edge);
+            var label = $"Library picture {id}: {picture.Name}";
+            seen.Add(new ProtonAttachment(ProtonAttachmentKind.Image, shrunk is null ? picture.ContentType : Pictures.WebpMimeType, shrunk ?? picture.Data, label));
+            names.Add(label);
+        }
+
+        return new ProtonToolOutput(new SocialPicturesSeen(names, notRead), []) { Attachments = seen };
+    }
+}
+
+public sealed record SocialAnalyticsInput
+{
+    [Description("The first day (yyyy-MM-dd, company time). Leave both out for the last 30 days.")]
+    public DateOnly? From { get; init; }
+
+    [Description("The last day, at most 366 days after the first.")]
+    public DateOnly? To { get; init; }
+}
+
+/// <param name="FollowersChange">How its followers moved over the span; null with fewer than two readings.</param>
+public sealed record SocialAccountFigures(string Platform, string Name, long? Followers, long? FollowersChange, long? Reach);
+
+public sealed record SocialPlatformFigures(string Platform, int Posts, long Reach, long Views, long Interactions);
+
+/// <param name="Interactions">Likes, comments, shares and saves together.</param>
+public sealed record SocialPostFigures(
+    long PostId, string Where, DateOnly WentOut, string Text, long? Reach, long? Views, long? Likes, long? Comments, long? Shares, long? Saves, long Interactions);
+
+/// <param name="LastRead">When the figures were last read from the platforms, company time; null before the first reading.</param>
+/// <param name="Top">The posts people did most with, best first.</param>
+public sealed record SocialFiguresReport(
+    DateOnly From, DateOnly To, string? LastRead, IReadOnlyList<SocialAccountFigures> Accounts, IReadOnlyList<SocialPlatformFigures> Platforms,
+    int PostsOut, IReadOnlyList<SocialPostFigures> Top, IReadOnlyList<SocialPostFigures> Latest);
+
+/// <summary>How the company's social media did over a span, from the figures Hourline reads from the platforms each day.</summary>
+public sealed class GetSocialAnalyticsTool(ISocialAnalyticsService analytics, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    private const int Max = 20;
+
+    public override string Name => "get_social_analytics";
+
+    public override string Description =>
+        "How the company's social media did over a span of days (the last 30 by default): each account's followers and how they " +
+        "moved, each platform's posts with their reach, views and interactions added up, the posts people did most with, and the " +
+        "latest posts with their figures. The figures are Facebook's and Instagram's own, read once a day; say when they were last read.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Get));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await analytics.GetAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialFiguresReport(
+                report.From,
+                report.To,
+                report.LastReadAt is { } read ? clock.Local(read) : null,
+                report.Accounts.Select(a => new SocialAccountFigures(SocialWords.Of(a.Platform), a.Name, a.Followers, a.FollowersChange, a.Reach)).ToList(),
+                report.Totals.Select(t => new SocialPlatformFigures(SocialWords.Of(t.Platform), t.Posts, t.Reach, t.Views, t.Interactions)).ToList(),
+                report.Posts.Select(p => p.PostId).Distinct().Count(),
+                report.Top.Select(Row).ToList(),
+                report.Posts.Take(Max).Select(Row).ToList()),
+            []);
+    }
+
+    private static SocialPostFigures Row(SocialPostAnalyticsRowResponse p)
+        => new(p.PostId, SocialPostRules.Where(p.Platform, p.Placement), p.Day, SocialWords.Start(p.Caption, 100),
+            p.Figures?.Reach, p.Figures?.Views, p.Figures?.Likes, p.Figures?.Comments, p.Figures?.Shares, p.Figures?.Saves, p.Figures?.Interactions ?? 0);
+}

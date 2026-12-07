@@ -179,6 +179,35 @@ public sealed class R2ContentStore : IContentStore, IDisposable
             },
         });
 
+    public async Task<bool> DownloadAsync(string key, Stream destination, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await SendAsync(ct => _client.GetObjectAsync(_bucket, key, ct), cancellationToken);
+            await response.ResponseStream.CopyToAsync(destination, cancellationToken);
+            return true;
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+    }
+
+    public async Task PutAsync(string key, Stream content, string contentType, CancellationToken cancellationToken = default)
+    {
+        var request = new PutObjectRequest
+        {
+            BucketName = _bucket,
+            Key = key,
+            InputStream = content,
+            ContentType = contentType,
+            AutoCloseStream = false,
+            // sent in one signed piece: R2 doesn't take the SDK's chunked signing
+            UseChunkEncoding = false,
+        };
+        await SendAsync(ct => _client.PutObjectAsync(request, ct), cancellationToken);
+    }
+
     /// <summary>Deleting a key that isn't there succeeds on S3 and R2 alike, so a missing object needs no special case.</summary>
     public async Task DeleteAsync(string key, CancellationToken cancellationToken = default)
         => await SendAsync(ct => _client.DeleteObjectAsync(_bucket, key, ct), cancellationToken);

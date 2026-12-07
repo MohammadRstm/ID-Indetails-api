@@ -235,6 +235,13 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
             [ProtonPage.WebsiteContact] = (WebsiteRead, null, true, "the website's contact and social links"),
             [ProtonPage.WebsiteSite] = (WebsiteRead, null, true, "the website's site settings"),
             [ProtonPage.WebsiteStaff] = (ProtonEndpoint.Of<EmployeesController>(nameof(EmployeesController.List)), null, true, "the website's staff"),
+            // the Social media area: a service like the website, so it has no business domain either
+            [ProtonPage.SocialCalendar] = (ProtonEndpoint.Of<SocialCalendarController>(nameof(SocialCalendarController.Get)), null, true, "the social media calendar"),
+            [ProtonPage.SocialPosts] = (ProtonEndpoint.Of<SocialPostsController>(nameof(SocialPostsController.List)), null, true, "the social media posts"),
+            [ProtonPage.SocialLibrary] = (ProtonEndpoint.Of<SocialAssetsController>(nameof(SocialAssetsController.List)), null, true, "the social media library"),
+            [ProtonPage.SocialCampaigns] = (ProtonEndpoint.Of<SocialCampaignsController>(nameof(SocialCampaignsController.List)), null, true, "the social media campaigns"),
+            [ProtonPage.SocialAccounts] = (ProtonEndpoint.Of<SocialController>(nameof(SocialController.Connection)), null, true, "the social media accounts"),
+            [ProtonPage.SocialAnalytics] = (ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Get)), null, true, "the social media analytics"),
         };
 
     private static ProtonEndpoint WebsiteRead => ProtonEndpoint.Of<WebsiteController>(nameof(WebsiteController.Projects));
@@ -273,6 +280,13 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
         ProtonPage.WebsiteContact, ProtonPage.WebsiteSite, ProtonPage.WebsiteStaff,
     };
 
+    /// <summary>The pages of the Social media area: only for those who see it.</summary>
+    internal static readonly IReadOnlySet<ProtonPage> SocialArea = new HashSet<ProtonPage>
+    {
+        ProtonPage.SocialCalendar, ProtonPage.SocialPosts, ProtonPage.SocialLibrary, ProtonPage.SocialCampaigns, ProtonPage.SocialAccounts,
+        ProtonPage.SocialAnalytics,
+    };
+
     public override string Name => "open_page";
 
     public override string Description =>
@@ -285,7 +299,8 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
         "daily_log and my_sites (Execution site staff), calendar (the meetings they see, by month) and my_profile (they don't see " +
         "their pay); in the Website area (the company's public " +
         "website) its projects, analytics, services, locations, contact (email and social links), site (favicon, under " +
-        "construction, watermark check) and staff. Only these pages exist for Proton; it can't open any address. It never reads what salary or pay pages show.";
+        "construction, watermark check) and staff; in the Social media area (the company's posts on Facebook and Instagram) its " +
+        "social_calendar, social_posts, social_library, social_campaigns, social_accounts and social_analytics. Only these pages exist for Proton; it can't open any address. It never reads what salary or pay pages show.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.List));
 
@@ -314,6 +329,11 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
         if (WebsiteArea.Contains(input.Page) && !context.Access.VisibleDomains.Contains(DomainCodes.Website))
         {
             throw new ProtonToolInputException("This user doesn't have the Website area.");
+        }
+
+        if (SocialArea.Contains(input.Page) && !context.Access.VisibleDomains.Contains(DomainCodes.Social))
+        {
+            throw new ProtonToolInputException("This user doesn't have the Social media area.");
         }
 
         string? domain = null;

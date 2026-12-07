@@ -159,6 +159,16 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetWebsiteProjectsTool>();
         services.AddScoped<IProtonTool, GetWebsiteContentTool>();
         services.AddScoped<IProtonTool, GetWebsiteAnalyticsTool>();
+
+        // Social media: its posts, library, campaigns and accounts.
+        services.AddScoped<IProtonTool, GetSocialOverviewTool>();
+        services.AddScoped<IProtonTool, GetSocialPostsTool>();
+        services.AddScoped<IProtonTool, GetSocialPostTool>();
+        services.AddScoped<IProtonTool, GetSocialLibraryTool>();
+        services.AddScoped<IProtonTool, GetSocialCampaignTool>();
+        services.AddScoped<IProtonTool, GetSocialMaterialTool>();
+        services.AddScoped<IProtonTool, LookAtSocialPicturesTool>();
+        services.AddScoped<IProtonTool, GetSocialAnalyticsTool>();
         services.AddScoped<ProtonBriefingService>();
 
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.
@@ -284,6 +294,14 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeWebsiteOrderTool>();
         services.AddScoped<IProtonTool, ProposeWebsiteSocialLinkTool>();
         services.AddScoped<IProtonTool, ProposeRemoveWebsiteFaviconTool>();
+
+        // Social media: drafts only, typed turns only, in the Social family (off by default).
+        services.AddScoped<SocialDrafts>();
+        services.AddScoped<IProtonTool, ProposeSocialPostTool>();
+        services.AddScoped<IProtonTool, ProposeSocialCampaignTool>();
+        services.AddScoped<IProtonTool, ProposeSocialSubmitTool>();
+        services.AddScoped<IProtonTool, ScheduleSocialPostsTool>();
+        services.AddScoped<IProtonTool, ScheduleSocialCampaignTool>();
         services.AddScoped<IProtonTool, ProposeChangeProjectStatusTool>();
         services.AddScoped<IProtonTool, ProposeUpdateProjectTool>();
         services.AddScoped<IProtonTool, ProposeCreateProjectTool>();

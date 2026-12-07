@@ -91,7 +91,7 @@ public class PermissionCatalogTests
             // limited to the website: only its own admins hold them by default
             PermissionCodes.WebsiteView, PermissionCodes.WebsiteManage, PermissionCodes.WebsiteAnalyticsView,
             // limited to social media: only its own admins hold them by default, and none of them publishes
-            PermissionCodes.SocialView, PermissionCodes.SocialManage,
+            PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialAnalyticsView,
         ], ignoreOrder: true);
     }
 

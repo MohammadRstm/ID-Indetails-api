@@ -44,6 +44,11 @@ public enum ProtonFamily
     Messaging,
     /// <summary>The company's public website, which anyone on the internet sees.</summary>
     Website,
+    /// <summary>
+    /// Social media: writing a draft, planning a campaign, sending a draft for approval, and scheduling posts with a
+    /// notice to the area's admins and the super admins. Never sending a post out on the spot.
+    /// </summary>
+    Social,
 }
 
 /// <param name="Endpoint">"Controller.Action", as <see cref="Tools.ProtonEndpoint"/> names it.</param>
@@ -405,9 +410,45 @@ public static class ProtonCoverage
         Action("Website.RemoveFavicon", "propose_remove_website_favicon", T2, ProtonFamily.Website),
         Action("Website.SetUnderConstruction", "propose_website_under_construction", T2, ProtonFamily.Website),
         Elsewhere("PublicWebsite.SendContactMessage", "a website visitor's message, sent without signing in", externalSend: true),
-        // Social media: Proton's tools and cards come with its own phase (docs/proton.md); until then the person does these on the page
+        // Social media: Proton drafts posts, plans campaigns, sends drafts for approval, and schedules posts with a notice
+        // (its two tools that run at once, with no card: decided by the owner, business-rules-review S11). Giving a post its time and
+        // sending it out stay with a person who publishes, on the page: they reach the public and can't be taken back
         Open("Social.UpdateSettings", "the Social media area's settings are changed on its Settings page"),
+        Open("SocialAnalytics.Refresh", "the figures are read again from the Social media area's Analytics page"),
+        ReadOnly("Social.PermissionLetter", "the permission letter's PDF, made on the Social media area's page and saved nowhere"),
+        Open("Social.SendPermissionLetter", "it emails someone outside the company about their own project: a person writes and sends it from the page", externalSend: true),
+        Open("Social.UpdateBranding", "the logo and the closing line of captions are set on the Social media area's Settings page"),
         Open("Social.CheckConnection", "the connection to Meta is checked from the Social media area's Settings page"),
+        Open("SocialAssets.StartUpload", "it needs a file from the person's own device, which Proton doesn't have: it opens the library to add it"),
+        Open("SocialAssets.PartLinks", "part of sending a file from the person's own device"),
+        Open("SocialAssets.CompleteUpload", "part of sending a file from the person's own device"),
+        Open("SocialAssets.CancelUpload", "part of sending a file from the person's own device"),
+        Open("SocialAssets.Update", "a library item's name, note and credit are changed in the library"),
+        Open("SocialAssets.Delete", "a library item is removed in the library"),
+        Open("SocialAssets.ImportWebsitePictures", "website pictures are brought in from the library"),
+        Open("SocialAssets.ImportProjectPictures", "a project's pictures are brought in from the library"),
+        Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
+        Action("SocialCampaigns.CreateScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
+        Action("SocialCampaigns.AddScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
+        Open("SocialCampaigns.Withdraw", "a campaign's scheduled posts are moved back to drafts from its page"),
+        Open("SocialCampaigns.Update", "a campaign is changed on the Plan page"),
+        Open("SocialCampaigns.Delete", "a campaign is removed on the Plan page"),
+        Open("SocialCampaigns.SetPostCampaign", "a post is put in a campaign, or taken out, from the post"),
+        Action("SocialPosts.Create", "propose_social_post", T2, ProtonFamily.Social),
+        Action("SocialPosts.Update", "propose_social_post", T2, ProtonFamily.Social),
+        Open("SocialPosts.Delete", "a post is removed from the Posts page"),
+        Open("SocialPosts.SaveRender", "a picture is edited in the image editor, which works on the person's own screen"),
+        Open("SocialPosts.RemoveRender", "an edit is undone from the composer, which fits the picture automatically again"),
+        Open("SocialPosts.SaveVideo", "a video is cut in its own window, where the person watches what is kept"),
+        Open("SocialPosts.RemoveVideo", "a cut is undone from the composer, which sends the video whole again"),
+        Action("SocialPosts.Submit", "propose_social_submit", T2, ProtonFamily.Social),
+        Action("SocialPosts.ScheduleWithNotice", "schedule_social_posts", T2, ProtonFamily.Social),
+        Open("SocialPosts.Withdraw", "a post is moved back to drafts from the post"),
+        Open("SocialPosts.Schedule", "a post is given its time in the composer or on the calendar, by someone who publishes"),
+        Open("SocialPosts.Return", "a post is sent back to its writer from the post, by someone who publishes"),
+        Open("SocialPosts.PublishNow", "a post is sent out from the composer, by someone who publishes"),
+        Open("SocialPosts.Retry", "a post's failed places are sent again from the post"),
+        Open("SocialPosts.ResolveTarget", "what became of a post nobody could tell had gone out is said on the post"),
         Action("ProjectPortalContent.AddHero", "propose_portal_heroes", T2, ProtonFamily.Access),
         Action("ProjectPortalContent.RemoveHero", "propose_portal_heroes", T2, ProtonFamily.Access),
         Action("ProjectPortalContent.OrderHeroes", "propose_portal_heroes", T2, ProtonFamily.Access),

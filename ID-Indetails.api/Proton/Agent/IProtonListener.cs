@@ -52,5 +52,6 @@ public static class ProtonStatus
     public static string Of(string tool)
         => Phrases.TryGetValue(tool, out var phrase) ? phrase
             : tool.StartsWith("propose_", StringComparison.Ordinal) ? "Preparing the change…"
+            : tool.StartsWith("schedule_social_", StringComparison.Ordinal) ? "Scheduling the posts…"
             : Default;
 }

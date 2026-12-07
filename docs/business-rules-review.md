@@ -176,8 +176,61 @@ The client asked for time off requests. The full rules are in [time-off.md](time
 | T13 | **Proton doesn't cover time off yet.** The write endpoints are listed as opened for the user; hours are still blocked for Proton, since it logs through the same service. |
 | T14 | **Super admins correct approved time off** (decided 26 Nov 2026): its days and whether it is paid, coming up, under way or over, past days and closed months included. A reason is required (kept in the activity feed and sent to the employee). The new days can't touch the person's other time off, a day excused by hand, or add a day holding hours. |
 
+## Decided for social media (3 Dec 2026)
+
+The company asked for one place to plan and publish its posts. The full rules are in [social-media.md](social-media.md).
+
+| # | Rule |
+|---|---|
+| S1 | **Social media is a service like the Website**: a `social` domain with no projects, clients or money, whose staff are admins only. Facebook and Instagram come first, straight through Meta's API, with one company access token set on the server and never kept in the database. |
+| S2 | **Three permissions, limited to the area**: `social:view`, `social:manage` (the library, drafts, sending for approval) and `social:publish` (setting a time, publishing, the settings; held by super admins and given by hand). The figures have their own, `social_analytics:view`, which social media's staff and super admins hold. |
+| S3 | **By hand, nothing reaches a platform without `social:publish`.** Approving a post is giving it its time or sending it: there is no separate approval. A scheduled post changed by someone who doesn't publish waits for approval again. *(Through Proton, see S11.)* |
+| S4 | **Originals are kept, behind a setting.** A post's ready files and its library media leave storage 3 months after it went out (a setting), and so does library media nobody used in that time. The post itself stays, with its text, links and thumbnail. |
+| S5 | **No register of clients' consent.** There is an optional letter asking a client's permission, to download or email. Nothing waits for its answer, no post is held because of it, and nothing of it is kept. |
+| S6 | **Posting twice is the mistake guarded against.** A place is claimed before it is sent, each step the platform answers is saved at once, and a last step that got no answer is never sent again on its own: Instagram is asked what became of it, and for Facebook a person says. A scheduled post found more than an hour late isn't sent. |
+| S7 | **Proton drafts through cards.** It reads the area, plans a campaign and writes drafts, in its own family (`Social`, off until switched on). It never sends a post out on the spot. It looks at library pictures only while the company lets Proton read files. *(Scheduling: S11.)* |
+| S8 | **The figures are the platforms' own**, read once a day. A figure a platform didn't give is unknown, never zero, and Hourline adds no score or rate of its own. |
+| S9 | **A post holds pictures, or one video.** A video goes out as a reel or a story, never as a feed post. Its file is made in the background, and a post waits for it rather than going out without it. |
+| S10 | **Editing uses what is free.** Pictures are edited in the browser (Filerobot Image Editor). A video is cut by ffmpeg on the server from a small form: nothing free could be put in the page. |
+| S11 | **Proton schedules when asked to, for anyone who drafts, with no approval and no card** (decided 7 Dec 2026). The area's own admins and the super admins are told at once, and any of them moves the posts back to drafts, one post or a whole campaign. A post goes out no sooner than 30 minutes after it is scheduled this way, one person schedules at most 50 a day this way, the request has to be typed, and the post reads "scheduled through Proton by" whoever asked, with no approver. A post someone who publishes approved keeps its time. These are the only actions of Proton's that run without a confirmation. |
+| S12 | **Before adding posts to a campaign that exists, Proton reads it and the posts of the last two months**, so the new ones show something new or repeat the kind that did well, never the same text or pictures (decided 7 Dec 2026). |
+| S13 | **Social media's own staff hold Proton by default** (decided 7 Dec 2026), so "anyone who drafts" in S11 needs no grant by hand. It is the only permission outside their area they hold; the website's staff still hold none. No database change: the admin role already holds `proton:use`, and the rule that keeps a service's staff to their own area now lets this one through. |
+
 ## Open questions
 
 These have no decision yet. The schema doesn't depend on them.
 
 1. **Break edge cases:** is the whole break paid after any in-hours minute? Should the 6-hour threshold be configurable? *(Only for days with a break: none from 1 December 2026, decision 25.)*
+
+### Social media (4 Dec 2026)
+
+Collected while the nine phases were built without the owner at hand. None is decided.
+
+**Need a yes before their pull request is merged:**
+1. **The image editor's library.** The client's phase 5 adds `react-filerobot-image-editor` at `5.0.0-beta.159` (with `react-konva`, `konva` and `styled-components`). Its build for React 19 is a beta, and the editor was never opened in a real browser, only in tests. The fallback is `react-advanced-cropper` with sliders of our own.
+2. **A video's ready file has no status column.** It is a `social_renders` row whose `size_bytes` is 0 while the file is being made and -1 when it couldn't be made, so no column outside the approved plan was added. A real `status` column would be a small migration. Which?
+3. **`social_assets.duration_ms`** arrived with phase 7. The plan listed a "length" for the library with phase 2.
+4. **The client's CLAUDE.md** needs a few lines for the area. The wording has to be shown and approved first.
+
+**Only real use can settle:**
+5. **Meta was never called, and neither was R2.** Every call follows Meta's documentation and is tested against stand-ins. The first check is "Check connection" in Settings; the first real post should be one the owner approves, since Instagram's API can't delete a post.
+6. **Instagram's limits:** 10 or 20 pictures in a post (`Social:Publishing:InstagramPictures`, 10), and 50 or 100 posts in 24 hours. Meta's own pages disagree.
+7. **Reels and video stories:** Facebook's longest reel (`FacebookReelSeconds`, 90), whether the upload call needs the app-secret proof, and whether a Facebook reel's figures can be read at all.
+8. **The names of the insight metrics** the company's Graph version still answers, and which token Instagram's calls need.
+9. **The server's size.** A long video takes ffmpeg minutes on 2 vCPU, one at a time. Whether that is acceptable shows with the first real videos.
+
+**Behaviour to decide:**
+10. **Proton for social media's own staff.** They hold no Proton permission by default, so Proton in this area is for super admins and whoever is given it.
+11. **A reviewer's note** on a post sent back lives only in the notification. Should the post keep it?
+12. **The permission letter names no project of the system**, so it isn't noted on a project's activity, as the plan had it. Social media's staff can't see projects. Should it be tied to one for people who can?
+13. **"Plan posts with Proton" buttons** aren't built: the app can't open Proton with a question already written. That needs a small change to Proton's panel.
+14. **Pushes:** the phone app needs a `social` channel (they use `reminders` until then), and the web client has no page to mute a group of pushes.
+15. **The composer has no "unsaved changes" guard.** No form in the app has one.
+16. **"Check connection" doesn't prepare an unpublished post**, as the plan had it: that needs a hosted picture, so the first real post is the test.
+17. **CI installs ffmpeg on one of its two test machines.** The one integration test that needs it skips on the other. Install it on both?
+
+**Left out of version 1:**
+18. **Video:** a cover on Facebook (it picks its own), a title in Arabic or Hebrew (refused rather than drawn backwards), an HDR video's colours (it comes out paler), sound of one's own, subtitles, and bringing a video in from a project's files.
+19. **Project files other than pictures:** the pages of a PDF as pictures (it needs the `PDFtoImage` library, which wasn't added) and the pictures inside a PowerPoint or Word file.
+20. **A play mark on lists.** The posts list, the calendar, a campaign's page and the Instagram grid show a video post's thumbnail like a picture's: the API's list rows don't say that a post holds a video. Only the post's own page marks it.
+21. **Later, as planned:** straightening a building's vertical lines, other platforms, comments and messages.

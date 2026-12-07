@@ -16,11 +16,11 @@ public class DatabaseModelTests
         => Entity<T>().GetCheckConstraints().Select(c => c.ModelName).ToList();
 
     [Fact]
-    public void Model_has_all_116_tables_with_snake_case_names()
+    public void Model_has_all_125_tables_with_snake_case_names()
     {
         var tables = Model.GetEntityTypes().Select(e => e.GetTableName()!).ToList();
 
-        tables.Count.ShouldBe(116);
+        tables.Count.ShouldBe(125);
         tables.ShouldAllBe(t => t == t.ToLowerInvariant() && !t.Contains(' '));
     }
 
@@ -51,6 +51,8 @@ public class DatabaseModelTests
             "conversation_members",
             // a company holiday's days are part of it
             "company_holiday_days",
+            // a social media post's pictures and places are part of it, and what was made ready of a picture goes with it
+            "social_post_media", "social_post_targets", "social_renders",
         };
 
         var cascading = Model.GetEntityTypes()

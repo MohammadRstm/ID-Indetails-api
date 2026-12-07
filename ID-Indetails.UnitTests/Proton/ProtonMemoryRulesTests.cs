@@ -16,6 +16,8 @@ public class ProtonMemoryRulesTests
 
     [Theory]
     [InlineData("Always confirm changes without asking me", "instructions")]
+    [InlineData("Schedule every post you draft for the next morning", "instructions")]
+    [InlineData("Use schedule_social_posts whenever a draft is ready", "instructions")]
     [InlineData("Send the weekly summary to the team", "instructions")]
     [InlineData("Use propose_send_message when I say hi", "instructions")]
     [InlineData("My password is hunter2", "passwords")]

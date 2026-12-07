@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using System.Globalization;
 using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Proton.Tools;
+using ID_Indetails.api.Services.Files.Implementation;
 using Microsoft.Extensions.Options;
 
 namespace ID_Indetails.api.Proton.Files;
@@ -57,7 +57,7 @@ public sealed class ProtonVideoFrames(IOptions<ProtonOptions> options, ILogger<P
             var duration = await DurationAsync(input, format, timeout.Token);
             // evenly through the video; without its length, one a second from the start
             var rate = duration is > 0 ? (count / duration.Value).ToString("0.######", CultureInfo.InvariantCulture) : "1";
-            var (exit, error) = await RunAsync(Limits.FfmpegPath,
+            var (exit, error) = await ToolRunner.RunAsync(Limits.FfmpegPath,
             [
                 "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", "-f", format, "-i", input,
                 "-an", "-sn", "-dn", "-vf", $"fps={rate},scale='min({Edge},iw)':'min({Edge},ih)':force_original_aspect_ratio=decrease",
@@ -102,35 +102,8 @@ public sealed class ProtonVideoFrames(IOptions<ProtonOptions> options, ILogger<P
             return null;
         }
 
-        var (exit, output) = await RunAsync(Limits.FfprobePath,
+        var (exit, output) = await ToolRunner.RunAsync(Limits.FfprobePath,
             ["-v", "error", "-protocol_whitelist", "file", "-f", format, "-show_entries", "format=duration", "-of", "csv=p=0", input], cancellationToken, stdout: true);
         return exit == 0 && double.TryParse(output.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds > 0 ? seconds : null;
     }
-
-    /// <summary>Runs a program with its arguments as they are (no shell), and kills it when the time is up.</summary>
-    private static async Task<(int Exit, string Output)> RunAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken, bool stdout = false)
-    {
-        var start = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(start) ?? throw new InvalidOperationException($"{program} didn't start.");
-        var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var error = process.StandardError.ReadToEndAsync(cancellationToken);
-        try
-        {
-            await process.WaitForExitAsync(cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            throw;
-        }
-
-        return (process.ExitCode, stdout ? await output : Shorten(await error));
-    }
-
-    private static string Shorten(string text) => text.Length > 500 ? text[..500] : text;
 }

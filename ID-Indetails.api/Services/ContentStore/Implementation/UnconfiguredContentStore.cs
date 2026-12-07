@@ -37,6 +37,12 @@ public sealed class UnconfiguredContentStore : IContentStore
         string key, string fileName, string contentType, bool inline, DateTime expiresAt, CancellationToken cancellationToken = default)
         => throw Unavailable();
 
+    public Task<bool> DownloadAsync(string key, Stream destination, CancellationToken cancellationToken = default)
+        => throw Unavailable();
+
+    public Task PutAsync(string key, Stream content, string contentType, CancellationToken cancellationToken = default)
+        => throw Unavailable();
+
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
         => throw Unavailable();
 

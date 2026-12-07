@@ -64,7 +64,7 @@ An Execution project has a **work price** (`projects.project_fee`, 0 until a BOQ
 - **Time off** (`time_off_requests`, 9 Nov 2026) holds a Design employee's request for whole days off ([time-off.md](time-off.md)): the first and last day, the reason (500 characters), a `status` (`pending`, `approved`, `declined`, `withdrawn`, `expired`, `cancelled`, `rejected`, `ended`), `is_paid` (null until approved), who decided and when, and, once rejected or cut short, the first day no longer off (`ended_on`) with who and why. Its taken days are not stored: they are worked out from the row and read as day excuses by pay.
 | Activity, messaging, files | `activity_events`, `notifications` (kept a week), `notification_sent_keys` (who was sent each once-only notification), `conversations` (a `dm`, a team's `group`, the one `announcements` row, which the `Announcements` migration inserts, or a `custom_group` with a name and an optional photo), `conversation_members` (who is in each custom group), `messages`, `message_mentions`, `message_attachments`, `conversation_reads` (each person's read and received markers), `message_reads` (when each person read each announcement), `files`, `user_board_layouts` |
 | Phone app | `user_devices`, `user_notification_settings`, `user_notification_mutes` |
-| Social media | `social_settings` (one row at most), `social_accounts` (the Facebook Page and Instagram account found by the connection check; never a token) |
+| Social media | `social_settings` (one row at most), `social_accounts` (the Facebook Page and Instagram account found by the connection check; never a token), `social_uploads` (files on their way to the library), `social_assets` (the library's pictures and videos; their bytes live in the content store), `social_posts` with `social_post_media` (its pictures in order) and `social_post_targets` (each place it goes, and how that went), `social_renders` (a post's picture or video made ready for a shape), `social_campaigns` (a named run of posts about a project), `social_post_metrics` and `social_account_metrics` (the platforms' figures, one reading a day) |
 
 ## Accounts and sign-in
 
@@ -244,6 +244,37 @@ The `SocialDomain` migration (3 Dec 2026) is additive ([social-media.md](social-
 - `social_settings`: `id` (checked to be 1, so one row at most), `keep_originals`, `retention_days` (checked from 30 to 730), `updated_at` and `updated_by_id` (a foreign key to `users`, RESTRICT). Not seeded: the defaults apply until it is saved.
 - `social_accounts`: `platform` (`facebook` or `instagram`) and `status` (`ok`, `needs_attention`, `disconnected`), both checked, `external_id` (the platform's own id, unique per platform), `name`, `username`, `status_note`, `last_checked_at` and `created_at`.
 - `Down` drops both tables, deletes people's grants and revokes of the three permissions, then the permissions and the domain (which fails on purpose while someone still belongs to it). The model now has 116 tables.
+
+The `SocialLibrary` migration (3 Dec 2026) creates two tables for the social media library ([social-media.md](social-media.md#the-library)); no existing table or row changes.
+- `social_uploads`, shaped like `portal_uploads`: `client_token` (unique per person), `storage_key` (unique), `store_upload_id`, `file_name`, `size_bytes` (above zero), `status` (the same five as a portal upload), `asset_id` (the library item it became; a foreign key to `social_assets`, RESTRICT), `created_by_id` (a foreign key to `users`, RESTRICT), `created_at` and `last_activity_at`.
+- `social_assets`: `kind` (`photo`, `video`), `status` (`processing`, `ready`, `failed`) and `source` (`upload`, `website`), all checked; `source_ref` (a website picture's file id), `name`, `content_type`, `original_bytes` (above zero), `stored_bytes`, `width`, `height`, the keys `original_key`, `working_key` and `thumb_key` with `working_content_type`, `failure_note`, `note`, `credit`, `uploaded_by_id` (a foreign key to `users`, RESTRICT), `created_at`, `files_deleted_at` and `deleted_at`.
+- `Down` drops both. The model now has 118 tables.
+
+The `SocialPosts` migration (3 Dec 2026) creates four tables for social media posts ([social-media.md](social-media.md#posts)); no existing table or row changes.
+- `social_posts`: `status` (`draft`, `awaiting_approval`, `scheduled`, `publishing`, `published`, `partly_published`, `failed`; checked), `caption`, `pillar` (40), `scheduled_at` (checked to be set unless the post is a draft or awaiting approval), `published_at`, `by_proton`, `created_at` and `updated_at`, `submitted_at`, `approved_at`, `deleted_at`, and who created, last changed, submitted and approved it (foreign keys to `users`, RESTRICT). Indexed on `(status, scheduled_at)` and `(deleted_at, created_at)`.
+- `social_post_media`: `post_id` (cascades), `asset_id` (a foreign key to `social_assets`, RESTRICT), `position` and `alt_text`. A picture is in a post once (unique on `(post_id, asset_id)`).
+- `social_post_targets`: `post_id` (cascades), `account_id` (a foreign key to `social_accounts`, RESTRICT), `placement` (`feed`, `story`, `reel`) and `status` (`pending`, `publishing`, `published`, `failed`, `unknown`, `missed`), both checked, its own `caption`, `progress` (what the platform has answered so far, as JSON), `external_id`, `permalink`, `attempts` (checked not negative), `next_attempt_at`, `error_message`, `publishing_started_at` and `published_at`. A post goes to a place once (unique on `(post_id, account_id, placement)`); indexed on `status`.
+- `social_renders`: `post_media_id` (cascades), `shape` (`feed`, `vertical`; checked), `storage_key` (unique), `width`, `height`, `size_bytes`, `design_state` (kept for the image editor) and `created_at`. One per picture and shape (unique).
+- `Down` drops all four. The model now has 122 tables.
+
+The `SocialNotifications` migration (3 Dec 2026) lets a person mute the new `social` group of pushes ([social-media.md](social-media.md#notifications)): the check `ck_user_notification_mutes_category` takes `social`. No table or row changes. `Down` deletes the `social` mutes, which the narrower check would refuse, then restores it.
+
+The `SocialBranding` migration (3 Dec 2026) adds two nullable columns to `social_settings` ([social-media.md](social-media.md#the-image-editor)): `logo_asset_id` (a foreign key to `social_assets`, RESTRICT, indexed) and `caption_sign_off` (500). No existing row changes. `Down` drops both.
+
+The `SocialCampaigns` migration (3 Dec 2026) is additive ([social-media.md](social-media.md#campaigns)): no existing row changes.
+- `social_campaigns`: `name` (150), `brief` (4,000), `website_project_id` (a foreign key to `website_projects`, SET NULL: a website project can be deleted and its campaign stays), `project_id` (a foreign key to `projects`, RESTRICT), `by_proton`, `created_by_id` (a foreign key to `users`, RESTRICT), `created_at`, `updated_at` and `deleted_at`. Indexed on `(deleted_at, created_at)`.
+- `social_posts.campaign_id` (nullable; a foreign key to `social_campaigns`, RESTRICT).
+- `social_assets.project_id` (nullable; a foreign key to `projects`, RESTRICT), and `project` joins the sources its check takes.
+- `Down` drops the table and both columns; library pictures brought in from a project stay, as uploaded ones. The model now has 123 tables.
+
+The `SocialAnalytics` migration (3 Dec 2026) is additive ([social-media.md](social-media.md#analytics)): no existing row changes.
+- `social_post_metrics`: `target_id` (a foreign key to `social_post_targets`, RESTRICT), `day`, `reach`, `views`, `likes`, `comments`, `shares`, `saves` (all nullable: a figure the platform didn't give) and `fetched_at`. One row per place and day (unique).
+- `social_account_metrics`: `account_id` (a foreign key to `social_accounts`, RESTRICT), `day`, `followers`, `reach`, `views` and `fetched_at`. One row per account and day (unique).
+- The permission `social_analytics:view`, limited to `social`, for super admins and admins (so, by default, social media's own admins).
+- `Down` drops both tables and deletes the permission, with its role rows and any personal grants. The model now has 125 tables.
+
+The `SocialVideo` migration (3 Dec 2026) adds one nullable column ([social-media.md](social-media.md#video)): `social_assets.duration_ms`, a video's length. No existing row changes, and no table is added. `Down` drops it.
+- Nothing else was added for video: a video's ready file is a `social_renders` row like a picture's (shape `vertical`), with its cut in `design_state`, the key its file will have in `storage_key`, and a `size_bytes` of 0 while the file is being made and -1 when it couldn't be made.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

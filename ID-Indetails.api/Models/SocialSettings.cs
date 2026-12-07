@@ -20,6 +20,12 @@ public class SocialSettings
     /// </summary>
     public int RetentionDays { get; set; } = DefaultRetentionDays;
 
+    /// <summary>The library picture the editor offers as the company's logo. Kept in the library for as long as it is the logo.</summary>
+    public long? LogoAssetId { get; set; }
+
+    /// <summary>A closing line the composer can add to a post's text (a slogan, how to reach the company, its usual hashtags).</summary>
+    public string? CaptionSignOff { get; set; }
+
     public DateTime UpdatedAt { get; set; }
 
     public long? UpdatedById { get; set; }

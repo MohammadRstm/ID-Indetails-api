@@ -5,11 +5,18 @@ Facebook and Instagram come first, straight through Meta's API. It is being buil
 ([What is built, and what comes next](#what-is-built-and-what-comes-next)); this page covers what the API does today.
 
 Code:
-- `Controllers/SocialController.cs`;
-- `Services/Social/` (the settings, the connection, and `MetaGraphClient`, the only code that talks to Meta);
-- `Business/Social/SocialRules.cs`;
+- `Controllers/SocialController.cs`, `SocialAssetsController.cs`, `SocialPostsController.cs`,
+  `SocialCalendarController.cs`, `SocialCampaignsController.cs` and `SocialAnalyticsController.cs`;
+- `Services/Social/` (the settings, the connection, the library, posts, the publisher, and `MetaGraphClient`, the
+  only code that talks to Meta);
+- `Business/Social/SocialRules.cs`, `SocialMediaRules.cs`, `SocialPostRules.cs` and `SocialPostFlow.cs`;
 - `Repositories/Social/`;
-- the tables `social_settings` and `social_accounts`.
+- `Jobs/SocialMediaWorker.cs`, `Jobs/SocialMediaCleanupJob.cs`, `Jobs/SocialPublishJob.cs` and
+  `Jobs/SocialConnectionJob.cs`;
+- the tables `social_settings`, `social_accounts`, `social_uploads`, `social_assets`, `social_posts`,
+  `social_post_media`, `social_post_targets`, `social_renders`, `social_campaigns`, `social_post_metrics` and
+  `social_account_metrics`;
+- Proton's part: `Proton/Tools/SocialTools.cs`, `Proton/Actions/SocialActions.cs` and `Proton/Prompts/social.md`.
 
 The website's footer links (`website_social_links`, "social links") are a different thing: they belong to the Website
 area ([website.md](website.md)).
@@ -21,8 +28,9 @@ area ([website.md](website.md)).
 | `social:view` | See the Social media area, read-only |
 | `social:manage` | Add media to the library, write draft posts and send them for approval |
 | `social:publish` | Approve, schedule and publish posts, check the connection to Meta and change the settings |
+| `social_analytics:view` | See how the posts and accounts do ([Analytics](#analytics)) |
 
-All three are limited to the `social` domain. Nothing reaches a platform without `social:publish`.
+All four are limited to the `social` domain. Nothing reaches a platform without `social:publish`.
 
 ## The Social media domain
 
@@ -30,8 +38,14 @@ Social media is a domain of its own, a **service** like the website (`DomainCode
 it has no projects, clients or money.
 - **Its staff** are admins whose home domain is `social`. It has no employees: inviting one, or making one of its
   admins an employee, is refused with `403 invitation_not_allowed` or `422 not_for_this_domain`.
-  - Their defaults are `social:view` and `social:manage`: they draft, and someone else approves. They hold no project,
-    client, team or Proton permission.
+  - Their defaults are `social:view`, `social:manage` and `social_analytics:view`: they draft and see how their posts
+    do, and someone else approves.
+  - **They also hold `proton:use` by default** (decided 7 Dec 2026), so they ask Proton, which drafts and schedules
+    their posts. It is the one permission of no domain that a service's staff hold
+    (`PermissionCatalog.ServiceStaffHold`, read by `EffectivePermissions.RoleDefaults`); the website's staff hold
+    none. A super admin can still take it from one person on the Permissions page.
+  - They hold no project, client or team permission. Proton reaches only what the person could open themselves, so
+    it shows them nothing of the businesses' projects, clients or money.
   - They see only social media (`visibleDomains: ["social"]`).
   - They are paid a fixed salary like any admin, and they aren't moved (moving is between Design and Execution only).
 - **`social:publish` is the super admins' by default**, and given by hand to whoever should approve posts, the way
@@ -49,7 +63,12 @@ One row at most (`social_settings`); until it is saved, the defaults apply.
 | `keepOriginals` | `true` | Whether a picture or video is also kept exactly as it was uploaded, beside its working copy |
 | `retentionDays` | `90` | How many days media stays in storage after its post was published, or after its upload if it was never used. From 30 to 730 (`SocialRules`, and a check on the table) |
 
-Both take effect with the media library and its clean-up (the next phase). Until then they are only kept.
+| `logo` | none | The library picture the image editor offers as the company's logo ([The image editor](#the-image-editor)) |
+| `captionSignOff` | none | A closing line the composer can add to a post's text, up to 500 characters |
+
+`keepOriginals` is read when a library item is prepared, so a change applies to what is added from then on.
+`retentionDays` is read by every clean-up, so a change applies to everything in the library at once.
+The first two are saved together, and the last two together, so saving one pair never clears the other.
 
 ## The connection
 
@@ -89,14 +108,662 @@ What it finds (`SocialRules.Check`, pure):
 `tokenExpiresAt` and `instagramQuota`. Those three are the same for everyone who may see them, so they are kept in
 memory from one check to the next and are empty after the API restarts, until the next check.
 
+**The daily look.** `SocialConnectionJob` runs the same check once a day (the first ten minutes after start-up), so
+a token that ended or lost a permission is found before a scheduled post fails on it. While it finds a problem or an
+account that needs attention, holders of `social:publish` get `social_connection_problem`, once a day. A Meta that
+can't be reached teaches nothing and tells nobody.
+
 ## Endpoints
 
 | Endpoint | Permission | What |
 |---|---|---|
-| `GET /api/social/settings` | any of the three | `{ keepOriginals, retentionDays, minRetentionDays, maxRetentionDays, updatedAt }`; `updatedAt` is null while the defaults apply |
+| `GET /api/social/settings` | any of the three | `{ keepOriginals, retentionDays, minRetentionDays, maxRetentionDays, updatedAt, logo, captionSignOff, maxSignOffLength }`; `updatedAt` is null while the defaults apply. `logo` is `{ assetId, name, width, height, thumbnailUrl, url, linksExpireAt }` or null |
 | `PUT /api/social/settings` | `social:publish` | `{ keepOriginals, retentionDays }`, both each time |
+| `PUT /api/social/settings/branding` | `social:publish` | `{ logoAssetId, captionSignOff }`, both each time; null or empty clears |
 | `GET /api/social/connection` | any of the three | `{ configured, accounts, problems, tokenExpiresAt, instagramQuota, checkedAt }`. `configured` is false, and the rest empty, until Meta's settings are on the server. An account is `{ id, platform, externalId, name, username, status, statusNote, lastCheckedAt }` |
 | `POST /api/social/connection/check` | `social:publish` | Asks Meta and answers the same shape. `503 social_not_configured` until the server's settings are in |
+
+## The library
+
+The pictures and videos posts are made from ([Video](#video) says what differs for a video). The files live in the content store
+([content-storage.md](content-storage.md)), under keys that start with `social/`, never on the API's disk.
+
+**What it takes:** JPEG, PNG and WebP pictures of at most 64 MB, and MP4 and MOV videos (`SocialMediaRules`). What a
+file is comes from its name's extension, checked against its first bytes once it has arrived, as for project files. An
+iPhone HEIC photo is refused with a note to save it as JPEG.
+
+**How a picture arrives** (`SocialUploadService`, the same way a project file travels):
+1. `POST /api/social/assets/uploads` writes a `social_uploads` row and starts the upload in the store. The same
+   `clientToken` from the same person is the same upload.
+2. The browser asks for links (`…/parts`) and sends the file's parts straight to the content store.
+3. `…/complete` joins the parts and checks what arrived: its size against the one announced
+   (`409 social_upload_incomplete` while parts are missing) and its first bytes against its name
+   (`400 social_file_content_mismatch`; the object is deleted). The item is then in the library as `processing`.
+
+Only the person who started an upload can carry it on, complete or cancel it; anyone else reads `404`.
+
+**Preparing** (`SocialMediaProcessor`, run by `SocialMediaWorker`, one item at a time since the API has 2 GB of
+memory). The worker is woken when an item arrives and looks again every minute, which picks up what a restart left
+waiting. Each item gets:
+
+| Kept | What |
+|---|---|
+| The **original** | The file exactly as it arrived. Kept only while `keepOriginals` is on |
+| A **working copy** | At most **4096 px** on its longest side: enough for every platform's shape, and a size every phone's browser can edit. JPEG at quality 90, or PNG when the picture has a see-through pixel (a logo) |
+| A **thumbnail** | WebP, at most 480 px |
+
+- Both copies are upright, in sRGB, and carry none of the camera's data (the place a photo was taken, the device):
+  a working copy is what ends up posted.
+- **Large originals:** an original may declare up to 110 megapixels (a 100 MP camera). A JPEG that large is read at
+  a fraction of its size, so no more than 50 MP is ever held in memory; a PNG or WebP over 50 MP is refused.
+- **A picture that can't be read** becomes `failed` with a note, and nothing of it stays in storage. It is listed for
+  a day, so whoever added it sees why.
+- **A content store that can't be reached** leaves the item waiting for the next try.
+
+**Links.** The API never serves the bytes. A list gives each ready item a signed link to its thumbnail, and
+`GET …/{id}` one to its working copy, both for `Social:Media:PreviewLinkMinutes` (60). `GET …/{id}/link` gives a
+download link for 5 minutes: the working copy, or the original with `original=true` while it is kept
+(`422 social_asset_not_ready` otherwise).
+
+**Website pictures.** `GET /api/social/assets/website-pictures` lists the pictures of the **published** website
+projects (card, page, gallery and concept pictures, each once), saying which the library already has, and
+`POST …/website-pictures/import` copies the chosen ones in. A draft project's pictures aren't public yet, so they
+aren't offered and are refused. A picture already brought in is left alone. The item is named after its project
+("Villa Rizk (gallery picture)") and takes the picture's description as its note.
+
+### Clean-up
+
+`SocialMediaCleanupJob` runs `SocialMediaMaintenance.CleanUpAsync` every hour (the first run an hour after
+start-up):
+- **Media kept past its days.**
+  - An item no post uses is removed `retentionDays` after it was added, with its original, working copy and
+    thumbnail.
+  - An item in a post that hasn't finished going out (a draft, one waiting or on its way) is never removed
+    (`inUse`). Neither is the company's logo, for as long as it is the logo.
+  - An item whose posts have gone out is removed `retentionDays` after the last of them. Its thumbnail is kept, so
+    the post still shows what it was.
+  - `deletesOn` tells the library when each item goes; it is null while the item is in use.
+- **What was made ready for a post** (`social_renders`) is deleted `retentionDays` after the post went out or
+  failed.
+- **Failed items** are removed a day after they were added.
+- **Uploads.** One with nothing sent for `Social:Media:UploadInactivityHours` (24) is abandoned: its parts are freed
+  and its row removed. The row of an upload that ended (completed, cancelled, refused) goes a day later.
+
+An item's row is changed and saved before its objects are deleted, so a failure half way leaves an object nothing
+points at, never an item whose file is gone.
+
+### Library endpoints
+
+All under `/api/social/assets`. Reading needs any of the three permissions; everything else needs `social:manage`.
+
+| Endpoint | What |
+|---|---|
+| `GET ?search=&source=&status=&kind=&page=&pageSize=` | A page, newest first (60 by default, at most 100), narrowed by words in the name, note or credit, and to `photo` or `video`. With `usage` (items and bytes in storage), `storageReady`, `canManage`, `retentionDays`, `acceptedExtensions`, `maxBytes` (a picture), `maxVideoBytes` (0 while the server takes no videos) and `linksExpireAt` |
+| `GET /{id}` | The item, with `workingUrl` and `workingContentType` |
+| `GET /{id}/link?original=` | `{ url, expiresAt }` to download it |
+| `PUT /{id}` | `{ name, note, credit }`, all three each time; an empty note or credit clears it |
+| `DELETE /{id}` | Removes the item and deletes its files. `422 social_asset_in_use` while a post that hasn't finished going out holds it |
+| `POST /uploads`, `POST /uploads/{id}/parts`, `POST /uploads/{id}/complete`, `DELETE /uploads/{id}` | The upload, as above. Starting answers `201` with `{ uploadId, partSize, partCount }` |
+| `GET /website-pictures`, `POST /website-pictures/import` | `{ fileIds }`, at most 50 at a time; answers the items added |
+
+An item is `{ id, kind, status, failureNote, source, name, width, height, durationSeconds, originalBytes, storedBytes,
+hasOriginal, note, credit, uploadedBy, createdAt, inUse, deletesOn, thumbnailUrl }`.
+
+### Configuration (`Social:Media`)
+
+| Setting | Default | Notes |
+|---|---|---|
+| `WorkerEnabled`, `CleanupEnabled` | `true` | The integration tests switch both off and run them by hand |
+| `PartLinkMinutes` | `60` | How long a link to send one part works |
+| `PreviewLinkMinutes` | `60` | How long a thumbnail's or working copy's link works |
+| `DownloadLinkMinutes` | `5` | How long a download link works |
+| `UploadInactivityHours` | `24` | When an unfinished upload is abandoned |
+| `FfmpegPath`, `FfprobePath` | `ffmpeg`, `ffprobe` | The two programs videos are read and made with (the API's image has them). Empty turns videos off |
+| `VideoTimeoutMinutes` | `30` | How long ffmpeg may work on one video (1 to 240) |
+| `MaxVideoMegabytes` | `1024` | The largest video the library takes (16 to 4096) |
+
+The library needs the content store: with `ContentStore:Provider` `None`, lists still answer (`storageReady: false`)
+and anything that would send or open a file answers `503 content_storage_unavailable`.
+
+## Posts
+
+A post is what goes out: a text, pictures from the library in order (or one video, see [Video](#video)), and one
+**target** for each place it goes (`social_posts`, `social_post_media`, `social_post_targets`).
+- **A target** is an account and a placement: `feed` (a post), `story` or `reel`, on Facebook and on Instagram. A
+  target may carry its own text; without one it takes the post's.
+- **A picture** carries a description for people who can't see it (alt text), and stays a library item: the post
+  points at it, and holds no copy until it is made ready (below).
+- **A pillar** is the kind of content a post is ("Projects", "Team"): free text of at most 40 characters, offered back
+  from the ones already in use.
+
+**Where a post stands:**
+
+| Status | Meaning |
+|---|---|
+| `draft` | Being written. It can be changed, removed, sent for approval or sent out |
+| `awaiting_approval` | Its writer sent it to whoever publishes, with the time they would like, if any |
+| `scheduled` | It has a time and waits for the publishing job. "Publish now" gives it the present moment |
+| `publishing` | Its targets are going out |
+| `published` | Every target is out |
+| `partly_published` | Some targets are out and others failed, or one can't be told |
+| `failed` | No target went out. It can be changed (which makes it a draft again), removed or sent again |
+
+A post is **locked** once it starts going out: it can't be changed or removed (`422 social_post_locked`). One that is
+out stays for good, with its text, links and thumbnails. Instagram's API can't delete a post, so removing one that is
+out is done on the platform. Until then it follows the steps of [Approval and scheduling](#approval-and-scheduling).
+
+**The checks** (`SocialPostRules.Check`, pure) come back with every post as `problems` (it can't go out) and `warnings`
+(worth a look, stops nothing), in words to show. Sending a post with a problem is refused
+(`422 social_post_not_ready`, naming each).
+- No target; more than 20 pictures; a picture still being prepared, or whose files have left storage.
+- An account that isn't `ok` ([The connection](#the-connection)).
+- **A story** takes exactly one picture or one video.
+- **A video** has its own checks ([Video](#video)).
+- **Instagram** needs at least one picture, at most `Social:Publishing:InstagramPictures` (10) in a post, each at least
+  320 px wide once fitted; a caption of at most 2,200 characters with at most 30 hashtags and 20 mentions.
+- **A Facebook post** needs a picture or some text, of at most 63,206 characters.
+- Warning: pictures without a description.
+
+**How a picture is fitted** when nobody edited it (`SocialPostRules.Fit`, shown by the API as `feed` and `vertical` on
+each picture, so the composer previews exactly what will go out):
+- **For a feed post**, a picture whose shape is between 4:5 and 1.91:1 is kept whole. A taller or wider one loses the
+  same amount from both ends, down to the nearest of the two. It is then made at most 1440 px wide.
+- **For a story**, it is cut to 9:16 around its centre and made at most 1080 px wide.
+- Nothing is ever enlarged.
+
+**Made ready** (`SocialRenderer`, `social_renders`): the first time a target needs a picture in a shape, the fitted
+picture is written to the content store as a JPEG (quality 90, lowered in steps until it is under Instagram's 8 MB),
+under `social/renders/`. It is made once per picture and shape and reused by every target and every new try. Taking a
+picture out of a post, or removing the post, deletes what was made ready for it.
+
+**The library and posts.** A picture in a post that hasn't finished going out can't be removed from the library
+(`422 social_asset_in_use`), and the clean-up leaves it alone ([Clean-up](#clean-up)).
+
+## Video
+
+A video is a library item like a picture, and a post holds **one video and nothing else**. It goes out as a **reel** or
+a **story**, on Facebook and on Instagram; never as a feed post.
+
+**In the library** (`SocialMediaProcessor`, with ffmpeg through `SocialVideos`). The library takes MP4 and MOV files of
+at most `Social:Media:MaxVideoMegabytes` (1,024 MB) and at most 15 minutes. A video is worked on as files in a
+temporary folder, never in memory. It gets:
+
+| Kept | What |
+|---|---|
+| The **original** | As it arrived, only while `keepOriginals` is on |
+| A **working copy** | An MP4 both platforms take: H.264 with AAC sound, no larger than full HD (1920 px on its longest side), upright, starting to play before it has fully arrived, with none of the phone's data (where it was filmed, the device). A rate outside 23 to 60 pictures a second (slow motion, a screen recording) is made 30 |
+| A **thumbnail** | A picture taken a second in |
+
+- Its `width` and `height` are the video's as it plays (a phone stores an upright video on its side), and
+  `durationSeconds` its length.
+- A file that isn't a video, is shorter than 3 seconds or longer than 15 minutes becomes `failed` with a note, like a
+  picture that can't be read.
+- **HDR videos** (an iPhone's default) are made ordinary without their colours being mapped, so they can look paler.
+  Filming in SDR avoids it.
+
+**In a post.** The checks (`SocialPostRules.Check`):
+- A video shares its post with nothing; a reel takes exactly one video; a story one picture or one video; a feed post
+  takes no video.
+- **Length**, as it goes out: at least 3 seconds; a story at most 60; an Instagram reel at most 15 minutes; a Facebook
+  reel at most `Social:Publishing:FacebookReelSeconds` (90: Meta's developer pages say so, while the app takes longer
+  ones, so it is a setting).
+- A reel's text is checked like a post's. A video has no description for people who can't see it: neither platform's
+  API takes one.
+
+**The cut** (`PUT /api/social/posts/{id}/media/{mediaId}/video`, `social:manage`): how the video goes out.
+
+| Field | What |
+|---|---|
+| `start`, `end` | The part kept, in seconds. `end` left out keeps it to the end. At least 3 seconds |
+| `fill` | `true` fills the 9:16 frame and crops what doesn't fit; `false` keeps the whole picture on a black ground |
+| `coverAt` | The moment of the cut Instagram shows as the reel's cover, in seconds from the cut's start |
+| `title` | Up to 60 characters shown over the first 4 seconds. Left-to-right letters only for now: Arabic and Hebrew would come out backwards and unjoined, so they are refused, not drawn wrong |
+| `logo` | The company's logo ([The image editor](#the-image-editor)) in the upper right corner. Refused while the company has none |
+
+- `DELETE` on the same address drops the cut. Both answer the post.
+- **A video goes out as the library keeps it** when it is 9:16 and its cut changes nothing. Anything else needs a
+  **file made for it**: a cut, or, for a video that isn't 9:16 and that nobody cut, the whole of it on a black ground.
+- **Saving a cut makes nothing itself.** It writes what is asked for (`social_renders`, shape `vertical`, the cut as
+  `design_state`) and wakes the library's worker, which makes the file (`SocialVideoRenderer`): ffmpeg takes far longer
+  than a request should. The row carries the key its file will have and a size of **0 while it is being made** and
+  **-1 when it couldn't be made**; no column was added for it.
+- The worker also makes the file of a video nobody cut that isn't 9:16, once its post is waiting to go out.
+- A file made for a cut that was changed meanwhile is thrown away: the row has a new key by then.
+- **The title and the logo are drawn by the API as pictures** and laid over the video. No text of a person's is ever
+  part of what ffmpeg is told.
+
+A post's video is `{ kind: "video", durationSeconds, workingUrl, video: { state, seconds, cut, url } }`:
+
+| `state` | Meaning |
+|---|---|
+| `as_is` | The library's copy goes out |
+| `to_fit` | It isn't 9:16 and nobody cut it: it is set whole on a black ground when the post is sent |
+| `processing` | Its file is being made |
+| `ready` | Its file is made; `url` plays it |
+| `failed` | Its file couldn't be made. The post can't go out (a problem says so) until its cut is saved again |
+
+**ffmpeg is held in** as it is for Proton: local files only, read as MP4/MOV whatever they claim, a time limit
+(`Social:Media:VideoTimeoutMinutes`), no shell, and a temporary folder that is always deleted. `SocialVideoRules`
+(pure) builds every instruction it is given. With `FfmpegPath` empty the library takes pictures only and a cut answers
+`503 social_video_unavailable`.
+
+**Not built:** a cover on Facebook (it picks its own), a title in Arabic, sound of one's own, subtitles, and bringing
+a video in from a project's files.
+
+## Approval and scheduling
+
+Writing a post and sending it out are two permissions, so a post passes from whoever drafts to whoever publishes
+(`SocialPostFlow`, pure; `SocialPostService`).
+
+| Step | Who | From | What happens |
+|---|---|---|---|
+| **Send for approval** (`…/submit`) | `social:manage` | `draft`, `failed`, or already waiting or scheduled (to ask for another time) | `awaiting_approval`. It may carry the time its writer would like (`scheduledAt`). Whoever publishes is told |
+| **Set a time** (`…/schedule`) | `social:publish` | any status before going out | `scheduled` at `scheduledAt`. The same call gives a scheduled post another time |
+| **Publish now** (`…/publish`) | `social:publish` | any status before going out | `scheduled` for this moment; the publishing job takes it at once |
+| **Send back** (`…/return`) | `social:publish` | `awaiting_approval` | `draft`, with a note (up to 500 characters) that reaches its writer in their notification |
+| **Back to drafts** (`…/withdraw`) | `social:manage` | `awaiting_approval`, `scheduled` | `draft`. The time it had stays, as the time asked for |
+
+- **Approving is setting a time or publishing now.** There is no separate "approve": whoever does either stands behind
+  the post (`approvedBy`), and if it was waiting, its writer is told.
+- **Only a draft may fail the checks.** Sending for approval, setting a time and publishing are refused with the
+  problems named (`422 social_post_not_ready`). So is any change to a post that is waiting or scheduled that would stop
+  it going out: nothing of that change is kept, and the post is moved back to drafts to keep working on it.
+- **Changing a scheduled post.** Whoever publishes changes it and it stays scheduled. Anyone else who changes it takes
+  it back to `awaiting_approval`, with its time kept as the time asked for, and whoever publishes is told it changed.
+- **A time** must lie at least a minute ahead and within 366 days (`400 validation_failed`, `scheduledAt`). Times are
+  instants in UTC; the calendar says which company day and time each falls on.
+- **Removing.** A draft, a failed post or one awaiting approval can be removed. A scheduled one is moved back to drafts
+  first.
+- **One change at a time.** Every step runs in a transaction that locks the post's row first, and the publishing job
+  takes a post out of `scheduled` with one conditional update. So a post is never started while someone is changing or
+  taking it back, and two people never change it at once: whoever comes second is refused (`422 social_post_locked`).
+- **A post found too late.** If the API was down over a post's time and finds it more than
+  `Social:Publishing:LateAfterMinutes` (60) late, it isn't sent: nobody expects this morning's post tonight. Its targets
+  become `missed`, the post `failed`, and its people are told. It can be sent with "retry" or given a new time.
+
+## Scheduling with a notice
+
+Decided by the owner on 7 December 2026 (business-rules-review, S11): **Proton schedules posts when it is asked to,
+for anyone who drafts, with no approval and no card.** What stands in for both is a notice: the area's own admins and
+the super admins are told at once, and any of them can move the posts back to drafts until they go out.
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `POST /api/social/posts/schedule-with-notice` | `social:manage` | `{ posts: [{ postId, scheduledAt }] }`, 1 to 12. Answers `{ scheduled: [ids], notScheduled: [{ postId, reason }] }` |
+| `POST /api/social/campaigns/scheduled` | `social:manage` | `{ campaign, posts: [{ post, scheduledAt }] }`: a campaign made with 1 to 12 posts, each given its time. Answers `201` with `{ campaignId, name, scheduled, notScheduled }` |
+| `POST /api/social/campaigns/{id}/scheduled-posts` | `social:manage` | `{ posts: [{ post, scheduledAt }] }`: the same, added to a campaign that exists |
+| `POST /api/social/campaigns/{id}/withdraw` | `social:manage` | Moves every scheduled post of the campaign back to drafts. Answers `{ moved }` |
+
+The first three are what Proton's two scheduling tools call; no page of the client offers them.
+
+- **Each post stands on its own.** One that can't be scheduled keeps where it stood and is named with why; the rest go
+  on. A post without a time, in a campaign made this way, stays a draft.
+- **What can be scheduled this way:** a draft, a post awaiting approval, and one already scheduled this way. **A post
+  someone who publishes approved keeps the time they gave it** (`SocialPostFlow.CheckNotice`).
+- **It still has to pass the checks**, and Meta has to be connected (`503 social_not_configured`).
+- **A head start for whoever is told:** the time has to be at least `Social:Publishing:NoticeLeadMinutes` (30) from now
+  (`CheckNoticeTime`), so the notice is worth something.
+- **A cap:** one person schedules at most `Social:Publishing:NoticePostsPerDay` (50) posts a company day this way
+  (`422 social_notice_limit`).
+- **How it reads afterwards:** the post is `scheduled` with **no approver**. `submittedBy` is whoever asked, and
+  `scheduledWithNotice` is true (on the post and on its row in lists). No column was added: a scheduled post with no
+  approver is one scheduled with a notice.
+- **The notice** is `social_posts_scheduled_by_proton`, one for the lot, to holders of `social:manage` or
+  `social:publish` except whoever asked. Its subject is the campaign when the posts were made for one, otherwise the
+  first post; its payload has `count`, `campaign`, `caption`, `postIds`, `day` and `time`.
+- **Dismissing** is moving back to drafts: one post with `POST …/{id}/withdraw` (as always), or a campaign's scheduled
+  posts with `…/campaigns/{id}/withdraw`. When someone else moves a post scheduled this way back, whoever asked is told
+  (`social_post_returned`).
+- **A change afterwards** follows the usual rule: by someone who publishes, the post is theirs now (they are its
+  approver); by anyone else, it waits for approval.
+- At its time it goes out like any scheduled post.
+
+## The calendar
+
+`GET /api/social/calendar?from=&to=` (any of the three permissions) answers every post that goes or went out between
+two company days, both included, 62 days at most:
+- **Where a post sits:** when it went out (`publishedAt`) once it has, otherwise the time it is set or asked for. A
+  draft with no time asked for isn't on the calendar; it is on Posts.
+- **Each item** is `{ id, status, at, day, time, caption, pillar, pictures, thumbnailUrl, targets, byProton, canMove }`.
+  `day` and `time` (`HH:mm`) are the company's, so no client works a time zone out. `canMove` says whether the caller
+  may give it another time: someone who publishes sets it (`…/schedule`), anyone else who drafts asks for it
+  (`…/submit`).
+- **`holidays`** are the company holidays in the span (`{ day, name }`), so a post isn't planned onto one unnoticed.
+- With `canManage`, `canPublish` and `linksExpireAt`.
+
+`GET /api/social/calendar/grid` answers the Instagram profile as it will look: `upcoming` (posts with pictures still to
+go to the Instagram feed at a set time, the last to go out first) then `published` (newest first), 18 of each, each
+`{ id, status, at, caption, thumbnailUrl }`, with the account's name.
+
+## Notifications
+
+Sent by `SocialNotifier` under the `social` domain, so only people who can see the area receive them. The subject is
+the post (`social_post`). A payload may quote the first 80 characters of the post's own text, which is on its way to
+being public; a push never does.
+
+| Kind | To | Payload |
+|---|---|---|
+| `social_post_submitted` | Holders of `social:publish`, when a post is sent for approval, or a scheduled one is changed by someone who doesn't publish | `caption`, `where`, `changed`, `scheduledAt`, `day`, `time` |
+| `social_post_approved` | Whoever wrote and submitted it, when a post that waited is given its time or sent | `caption`, `scheduledAt`, `day`, `time` (all three null when it was sent now) |
+| `social_post_returned` | Whoever wrote and submitted it | `caption`, `note` |
+| `social_post_published` | Whoever wrote, submitted and approved it, when its last place is out. Whoever sent it out "now" isn't told it worked | `caption`, `where`, `platforms` |
+| `social_post_failed` | The same three, always | `caption`, `where` (the places not out), `partly`, `unsure` |
+| `social_post_missed` | The same three | `caption`, `scheduledAt`, `day`, `time` |
+| `social_connection_problem` | Holders of `social:publish`, once a day while the daily look finds something | `problems` (how many) |
+| `social_posts_scheduled_by_proton` | Holders of `social:manage` or `social:publish`, except whoever asked: once for all the posts of one request | `count`, `campaign`, `caption`, `postIds`, `day`, `time` |
+
+- **Pushes** are their own category, `social`, which a person can mute ([notifications.md](notifications.md#categories-mutes-and-quiet-hours)).
+  The phone app has no `social` Android channel yet, and a push on a channel a phone doesn't have is never shown, so
+  these go on the `reminders` channel until the app adds one.
+- **Reading again:** `social_post_submitted` and `social_connection_problem` are shown only while the reader still holds
+  `social:publish`.
+- **Live:** every change to a post sends the `social` signal ([messaging.md](messaging.md#live-updates)) to everyone
+  holding one of the three permissions, so open pages load their posts again instead of asking every few seconds.
+
+## The image editor
+
+A post's picture is edited in the browser (the client's editor works on the picture's working copy) and the result is
+sent back for one shape. The API keeps it as that picture's ready file, so what was edited is exactly what goes out.
+
+| Endpoint (under `/api/social/posts/{id}/media/{mediaId}/renders/{shape}`) | Permission | What |
+|---|---|---|
+| `PUT` | `social:manage` | Multipart: `file` (a JPEG or PNG of the shape, up to 20 MB) and, optionally, `designState` (the editor's own saved state, as JSON, up to 512,000 characters). Answers the post |
+| `GET` | any | `{ shape, width, height, edited, url, designState, linksExpireAt }`, to carry on editing. `404` while there is no ready file for the shape |
+| `DELETE` | `social:manage` | Drops the ready file, so the picture is fitted automatically again. Answers the post |
+
+`shape` is `feed` or `vertical`.
+
+- **The shape is the edit's own** (`SocialPostRules.CheckEdited`): a feed picture must be between 4:5 and 1.91:1, a story's
+  9:16 (one hundredth either way, for a crop rounded to whole pixels), and at least 320 px wide. Another shape is refused
+  (`400 validation_failed`, `file`) rather than cropped again behind the editor's back.
+- **Made ready like any other** (`SocialRenderer.Render`): decoded, made no wider than the platform shows (1440 px, or
+  1080 for a story), and written as a JPEG under 8 MB with none of the file's own data in it. What the browser sent is
+  never stored as it came.
+- **The saved state** is kept as the editor sent it (`social_renders.design_state`) and handed back only to carry on
+  editing. The API checks that it is JSON and never reads it. A ready file with a state is `edited`; one made
+  automatically has none.
+- **An edit is a change to the post**: it follows [Approval and scheduling](#approval-and-scheduling). It is refused once
+  the post starts going out, and on a scheduled post it takes the post back to await approval unless whoever edits
+  publishes.
+- **A post's pictures** carry `feedRender` and `verticalRender` (`{ width, height, sizeBytes, edited, url }`) once there
+  is a ready file: after an edit, or after the post went out.
+- **The browser reads the working copy from the content store**, so the bucket's CORS rule must let the app's origin
+  `GET` ([content-storage.md](content-storage.md)); it already does, for project files.
+
+**The logo and the closing line** (`PUT /api/social/settings/branding`, `social:publish`, `{ logoAssetId, captionSignOff }`,
+both each time):
+- **The logo** is a ready picture of the library, which the editor offers to put on a picture. While it is the logo it
+  is kept like a picture in a post that hasn't gone out: `inUse`, never cleaned up, and not removable
+  (`422 social_asset_in_use`).
+- **The closing line** (up to 500 characters) is a line the composer can add to a post's text: a slogan, how to reach
+  the company, its usual hashtags.
+
+## Campaigns
+
+A campaign is a named run of posts about one thing, usually a project (`social_campaigns`): a name, a short brief of
+what its posts are to say, and the project it is about. Its posts are ordinary posts that point at it
+(`social_posts.campaign_id`); nothing of a campaign goes out by itself.
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `GET /api/social/campaigns` | any | The newest campaigns, each with its posts counted: `posts`, `drafts` (drafts and failed), `waiting` (awaiting approval, scheduled, going out), `out` (published in whole or in part). With `canManage`. A campaign's `websiteProject` carries `pictureFileId`, the project's card picture (or else its main photo) while it is published, served without sign-in at `/api/public/website/files/{id}`; the campaign pages show it |
+| `GET /api/social/campaigns/{id}` | any | The campaign with its `posts` in the order they go out, the ones with no time last |
+| `POST /api/social/campaigns`, `PUT …/{id}` | `social:manage` | `{ name, brief, websiteProjectId, projectId }`, all of it each time. Creating answers `201` |
+| `DELETE …/{id}` | `social:manage` | Removes the campaign. Its posts stay, as posts of no campaign |
+| `PUT /api/social/posts/{id}/campaign` | `social:manage` | `{ campaignId }`: puts a post in a campaign, or takes it out with null |
+| `GET /api/social/ideas` | any | What could be posted about: up to 8 published website projects no campaign is about yet, and the company holidays of the next 45 days |
+
+- **A new post names its campaign** in its body (`campaignId`). On a saved post that field is ignored, so saving a
+  post's text never takes it out of its campaign; `PUT …/posts/{id}/campaign` moves it.
+- **`GET /api/social/posts?campaignId=`** narrows the list to one campaign, and a post carries `campaign`
+  (`{ id, name }`).
+- **What a campaign is about.** A website project (`websiteProjectId`) is public, so anyone in the area reads it. A
+  system project (`projectId`) is named only to people who can see that project's domain: to anyone else the campaign
+  reads as about nothing in particular, and when they save it the project stays as it was. Only someone who sees the
+  project sets, changes or takes it off.
+
+## Project pictures
+
+A Design project's own pictures can be brought into the library by someone who may open that project's files:
+- `GET /api/social/assets/project-pictures/{projectId}` (`social:manage`): the JPEG, PNG and WebP pictures among the
+  project's files (`{ itemId, title, fileName, sizeBytes, previewUrl, inLibrary }`), and how many `others` it has.
+- `POST /api/social/assets/project-pictures/import` (`social:manage`): `{ projectId, itemIds }`, up to 30 at a time.
+  Each becomes a library item with source `project`; one already brought in is left alone.
+
+Both read the files **through the project files service itself** (`IPortalContentService`), so the rule of who may open
+a project's files lives in one place: someone who can't open them there is refused here the same way (`403`, or `404`
+for a project they can't see). Social media's own staff don't see Design, so for them this is the super admins' and
+Design's people's tool; the website's pictures are theirs to take ([The library](#the-library)).
+
+## Proton
+
+Proton reads the area, opens its pages, makes **drafts** through cards, and, when it is asked to schedule, **schedules
+posts at once, with a notice instead of a card** ([Scheduling with a notice](#scheduling-with-a-notice)). It never
+sends a post out on the spot.
+
+**Reading** (each only for someone who sees the area and may call the endpoint behind it):
+
+| Tool | What |
+|---|---|
+| `get_social_overview` | The connected accounts and whether they can be published to, the campaigns with their posts counted, the website projects nobody planned posts for yet, the holidays coming up, the closing line |
+| `get_social_posts` | Posts by status, campaign, words in their text or platform, or a span of days as the calendar shows it, with the holidays |
+| `get_social_post` | One post in full: its text, each place with its status and what went wrong, its pictures, what stops it going out |
+| `get_social_library` | The library's pictures: names, source, size, whether a post uses them, when they go |
+| `get_social_campaign` | A campaign's brief and its posts in order |
+| `get_social_material` | A published website project's own description, concept and pictures: the material to plan its posts from |
+| `look_at_social_pictures` | Shows the model up to 4 library pictures (their working copy, at most 1568 px), to say what they show and write their descriptions. Heavy. It sends pictures to the model provider, so it runs only while the company's "Let Proton read project files" switch is on |
+
+**Pages** it opens: `social_calendar`, `social_posts`, `social_library`, `social_campaigns`, `social_accounts`.
+
+**Cards** (the `Social` family, `Proton:Actions:Social`, off until switched on; all strong, two steps to confirm, and
+only on a turn the user typed):
+
+| Card | Endpoint | What |
+|---|---|---|
+| `propose_social_post` | `SocialPosts.Create`, `SocialPosts.Update` | Saves a draft, or changes one: its text, pictures with their descriptions, places with their own text, the time asked for |
+| `propose_social_campaign` | `SocialCampaigns.Create` | A campaign and 1 to 12 draft posts, saved together |
+| `propose_social_submit` | `SocialPosts.Submit` | Sends a draft for approval |
+
+**Scheduling tools** (the same `Social` family and switch; only on a turn the user typed; they run at once):
+
+| Tool | Endpoint | What |
+|---|---|---|
+| `schedule_social_posts` | `SocialPosts.ScheduleWithNotice` | Gives 1 to 12 posts that exist their time |
+| `schedule_social_campaign` | `SocialCampaigns.CreateScheduled`, `SocialCampaigns.AddScheduled` | Opens a campaign and schedules its 1 to 12 posts, or adds scheduled posts to a campaign that exists (`campaign_id`) |
+
+- **These are the only two actions of Proton's that run with no card** (`IProtonActionTool.RunsAtOnce`, pinned by
+  `ProtonToolCatalogTests`). Everything else about an action still holds: the request has to be typed (never spoken, a
+  click or a suggested reply), the family has to be on, the endpoint's permission is checked, the hourly cap counts
+  it, and it is kept in `proton_actions` as carried out, with who asked. What a card would have confirmed, the notice
+  and the head start replace.
+- **The risk this takes on, plainly:** Proton acts on text it reads. A line hidden in a file, a page or a message
+  could steer what it schedules, and no person confirms it first. `Proton/Prompts/social.md` tells it to schedule only
+  what the user asked for in their own words; the head start, the notice and the cap are what limit the harm.
+- **More posts for a campaign that exists:** Proton first reads the campaign and the posts of the last two months
+  (`get_social_posts` with `from` and `to`, which takes 62 days), and the figures if it has them, so the new posts show
+  something new or repeat the kind that did well, never the same text or pictures.
+- **Pictures on a card** name a library item, a published website picture, or a file of a Design project. The last two
+  are brought into the library when the card is confirmed (`EnsureInLibraryAsync`), through the same services and
+  access rules as a person's own import, before anything of the plan is saved.
+- **A draft made by Proton** is marked (`byProton`), and so is its campaign.
+- **Planning a project's posts** is the chat itself: Proton reads the project (`get_social_material`, or the project
+  files tools for someone who sees Design), looks at pictures when it may, and proposes one campaign. `Proton/Prompts/social.md`
+  tells it how: a few posts spread over days or weeks, each showing something different, nothing the project's own text
+  and pictures don't support, a description for every picture, and what a person should check in a picture.
+- **Not built:** turning a PDF's pages into pictures (it needs a new dependency, `PDFtoImage`), the pictures inside a
+  PowerPoint or Word file, and tags Proton keeps on library items.
+
+## Publishing
+
+`SocialPublishJob` looks every 30 seconds, and at once when a post is sent, and runs `SocialPublisher.RunAsync`. It
+does nothing while Meta isn't set up or the content store can't be reached.
+
+**Posting twice is the mistake that can't be taken back**, so:
+1. **A target is claimed before it is sent** (one conditional update from `pending` to `publishing`), so two runs never
+   send the same one.
+2. **Each step the platform answers is saved at once** (`social_post_targets.progress`): Facebook's id of each picture
+   it took, Instagram's container of each carousel item and of the post. A new try carries on from what is saved and
+   never repeats a step that was answered.
+3. **Before the one step that makes the post visible, that fact is saved first.** If no answer comes back to that step
+   (a timeout, a restart), the target is never sent again on its own:
+   - **Instagram** is asked what became of the container: `PUBLISHED` settles it as out; `FINISHED` means it never went
+     out, so the step is sent again later.
+   - **Facebook** can't say, so the target becomes `unknown` with a note asking someone to look at the Page.
+     `POST …/targets/{id}/resolve` then says which: out (`published`), or not (`failed`, which can be sent again).
+
+**The steps:**
+
+| Target | What is sent |
+|---|---|
+| Facebook post, one picture | The picture, published with the text as its caption (one step) |
+| Facebook post, several pictures | Each picture unpublished, then one post that attaches them in order |
+| Facebook post, text only | The post |
+| Facebook story | The picture unpublished, then the story made from it |
+| Instagram post, one picture | A container with the caption, then its publication |
+| Instagram post, several pictures | A container per picture (carousel items), the carousel's container with the caption, then its publication |
+| Instagram story | A story container, then its publication |
+| Facebook reel, Facebook video story | An upload opened, the video's file fetched by Facebook from its link, then the reel (with the text) or the story published. Each step is saved |
+| Instagram reel, Instagram video story | A container with the video's link (a reel with the text, its cover's moment, and shown among the posts too), then its publication |
+
+- **The platforms download each picture** from a signed link to the content store that works for
+  `Social:Publishing:MediaLinkMinutes` (60). Nothing is made public. The local store's links start with `/`, so
+  sending from a development machine needs `Social:Publishing:PublicBaseUrl` (a tunnel's address) and fails with a note
+  saying so without it.
+- **A video is never made here.** A target whose video's file isn't ready waits a minute at a time, up to 30 times,
+  with the note "The video is being made ready", while the library's worker makes it. One whose file couldn't be made
+  fails with a note to save its cut again.
+- **Facebook fetches a video's file in one call** that lasts as long as the download, so that call alone may take
+  `Social:Meta:UploadTimeoutSeconds` (180). The file's link goes to Facebook's own upload address, written in the
+  code: the Page's token is never sent to an address read from an answer.
+- **The Page's own token**, which Facebook's publishing calls need, is asked for once per run and never kept.
+- **Instagram's allowance** is read before each Instagram target. When it is used up, the target waits an hour.
+- **Instagram prepares a container before it can be published.** While it says `IN_PROGRESS` the target waits a minute,
+  up to 10 times; `ERROR` or `EXPIRED` fails the target, and a new try starts from the pictures again.
+- **After it is out**, the post's address is read for the link shown in Hourline. Failing to read it never undoes a
+  post that is out.
+
+**When it goes wrong:**
+
+| What happened | What Hourline does |
+|---|---|
+| The platform refused it (a `4xx` with its reason) | The target is `failed` with what the platform said. Nothing is retried on its own |
+| The platform couldn't be reached, before the last step | Tried again after 1, 5 and 15 minutes, `Social:Publishing:MaxAttempts` (3) times in all, then `failed` |
+| No answer to the last step | As in 3 above: Instagram is asked, Facebook becomes `unknown` |
+| The API restarted mid-way | A target left `publishing` for `Social:Publishing:StaleAfterMinutes` (10) is picked up: carried on from what was saved, or settled as in 3 when its last step had been sent |
+| A picture's files are gone, or a fault of ours | The target is `failed` with a note; it is never left to fail the same way for ever |
+| The API was down over a scheduled post's time | Found more than `Social:Publishing:LateAfterMinutes` (60) late, it isn't sent: its targets are `missed` |
+
+Each target fails or succeeds on its own: one platform refusing never stops the other. `POST …/{id}/retry` sends the
+`failed` and `missed` targets again and leaves the ones that are out alone. When a post's last target finishes, its
+people are told how it went ([Notifications](#notifications)).
+
+### Post endpoints
+
+All under `/api/social/posts`. Reading needs any of the three permissions, writing a post `social:manage`, and sending
+one `social:publish`. The calendar's two endpoints are under [The calendar](#the-calendar).
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `GET ?status=&campaignId=&search=&platform=&from=&to=&page=&pageSize=` | any | A page, most recently changed first (30 by default, at most 100). `from` and `to` are days that bound when a post goes or went out. With `canManage`, `canPublish` and `linksExpireAt`. `search` finds words in the post's text or a place's own text (at most 100 characters); `platform` keeps the posts that go to `facebook` or `instagram` |
+| `GET /options` | any | What the composer offers: `configured`, the `accounts` with their `placements`, the platforms' `limits` and the `pillars` in use |
+| `GET /{id}` | any | The post in full |
+| `POST` | `social:manage` | `{ caption, pillar, media: [{ assetId, altText }], targets: [{ accountId, placement, caption }] }`. Answers `201` with the post |
+| `PUT /{id}` | `social:manage` | The same body, whole each time. Pictures and targets that stay keep what they had. A scheduled post changed by someone who doesn't publish goes back to await approval |
+| `DELETE /{id}` | `social:manage` | Removes a draft, a failed post or one awaiting approval |
+| `POST /{id}/submit` | `social:manage` | `{ scheduledAt }` (optional: the time asked for). Sends it for approval |
+| `POST /{id}/withdraw` | `social:manage` | Moves a waiting or scheduled post back to drafts |
+| `POST /{id}/schedule` | `social:publish` | `{ scheduledAt }`. Sets its time, or gives a scheduled post another |
+| `POST /{id}/return` | `social:publish` | `{ note }` (optional). Sends a waiting post back to its writer |
+| `POST /{id}/publish` | `social:publish` | Sends it now, once it passes the checks. `503 social_not_configured` until Meta is set up |
+| `POST /{id}/retry` | `social:publish` | Sends its failed targets again |
+| `POST /{id}/targets/{targetId}/resolve` | `social:publish` | `{ published }`: says what became of an `unknown` target |
+| `PUT /{id}/media/{mediaId}/video`, `DELETE …/video` | `social:manage` | A video's cut ([Video](#video)) |
+
+A post is `{ id, status, caption, pillar, scheduledAt, publishedAt, media, targets, problems, warnings, canEdit,
+canPublish, canRetry, canDelete, canSubmit, canSchedule, canReturn, canWithdraw, byProton, createdBy, createdAt,
+updatedAt, submittedBy, submittedAt, approvedBy, approvedAt, linksExpireAt }`. The `can…` fields say what the caller
+may do with it now, so no client works that out from the status.
+- A picture is `{ id, assetId, kind, name, width, height, altText, available, thumbnailUrl, workingUrl, feed, vertical,
+  feedRender, verticalRender, durationSeconds, video }`; `available` is false once its files have left storage. For a
+  video the four fitting fields are null and `video` says how it goes out.
+- A target is `{ id, accountId, platform, accountName, placement, caption, status, permalink, errorMessage,
+  publishedAt }`, with a status of `pending`, `publishing`, `published`, `failed`, `unknown` or `missed` (a scheduled
+  post found too late to send).
+
+### Configuration (`Social:Publishing`)
+
+| Setting | Default | Notes |
+|---|---|---|
+| `Enabled` | `true` | The publishing job. The integration tests switch it off and run the publisher by hand |
+| `PublicBaseUrl` | empty | The API's address as the internet sees it, used only when the content store's links start with `/` (the local store). Empty in production, where R2's links are whole |
+| `MediaLinkMinutes` | `60` | How long a platform has to download a picture (5 to 1440) |
+| `MaxAttempts` | `3` | Tries when the platform can't be reached (1 to 10) |
+| `StaleAfterMinutes` | `10` | When a target left `publishing` counts as cut off (2 to 240) |
+| `LateAfterMinutes` | `60` | How long after its time a scheduled post is still sent; found later, it is missed (5 to 1440) |
+| `ConnectionCheckEnabled` | `true` | The daily look at the connection. The integration tests switch it off and run it by hand |
+| `InstagramPictures` | `10` | The most pictures in an Instagram post. Meta's pages say 10 in places and 20 in others (2 to 20) |
+| `FacebookReelSeconds` | `90` | The longest reel sent to Facebook. Its developer pages say 90 seconds; the first real reels settle it (15 to 900) |
+| `NoticeLeadMinutes` | `30` | How far ahead a post scheduled with a notice has to be, so whoever is told can still move it back (1 to 1440) |
+| `NoticePostsPerDay` | `50` | How many posts one person schedules with a notice in a company day (1 to 500) |
+
+## The permission letter
+
+A letter that asks a client whether their project may be shown on the company's social media. It is a courtesy the
+company may send: **nothing in Hourline waits for its answer**, no post is held because of it, and nothing of it is
+kept.
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `POST /api/social/permission-letter/pdf` | `social:manage` | The letter as a PDF, named after the project (`permission-to-share-villa-rizk.pdf`). Rate limited as an export |
+| `POST /api/social/permission-letter/send` | `social:manage` | `{ letter, to, message }`: emails the letter to the client with the PDF attached, and answers `204`. Rate limited as an email. `503 email_delivery_failed` when it can't be sent |
+
+- **The letter** is `{ clientName, projectTitle, whatIsShared, platforms, credit, replyBy }`. Everything on it is typed
+  by whoever writes it: nothing is read from the company's clients or projects, so social media's own staff, who see
+  neither, can still write one.
+- **What it says** (`SocialPermissionLetterRules`, pure; the same words in the PDF and the email): that the company
+  would like to show the project on its Facebook page, its Instagram account or both; what would be shared; how the
+  client would be named, or that they wouldn't be; the day an answer is hoped for by, if one was given; and that the
+  client may say no, or change their mind later and have the posts taken down. The PDF ends with three answers to tick
+  and a place to sign.
+- **The PDF** carries the company's letterhead, like every document ([documents.md](documents.md)).
+- **Not built:** the letter isn't noted on a project's activity, because it names no project of the system.
+
+## Analytics
+
+How the company's posts and accounts do, as Facebook and Instagram report it. Hourline reads the figures into its own
+tables once a day, so the Analytics page and Proton answer from Hourline and never wait on a platform. Everything here
+needs **`social_analytics:view`**, which social media's own staff and super admins hold by default.
+
+**Reading** (`SocialInsightsReader`, run by `SocialInsightsJob` once a day, the first twenty minutes after start-up):
+- **Each connected account**: its followers, and its reach of the last day where the platform gives it
+  (`social_account_metrics`).
+- **Each place of a post that went out in the last `Social:Analytics:ReadDays` (90)** and that the platform gave an id
+  for (`social_post_metrics`): reach, views, likes (Facebook's reactions), comments, shares and saves.
+- **One reading a day.** The figures are the platforms' running totals, so a day's row is where a post stood by then;
+  reading again the same day replaces that day's row. A figure the platform didn't give is null, never zero.
+- **A post the platform no longer answers for** (removed there, or a story past the day its figures last) is passed
+  over. **A platform that can't be reached** stops the run; what was read until then is kept.
+- **Meta renames and retires insight metrics between versions.** `MetaGraphClient` asks for a post's own counts (which
+  are stable) and its insights separately, and treats a refused insights call as "no such figure". Which insight names
+  the company's Graph version still answers is one of the things the first real reading settles.
+
+| Endpoint (under `/api/social/analytics`) | What |
+|---|---|
+| `GET ?from=&to=` | A span of company days, both included (the last 30 when left out, 366 at most): `accounts` (followers at the end, how they moved, the span's reach, a point for each day read), `totals` by platform (posts, reach, views, interactions), `posts` (each place that went out, with its latest figures) and `top` (the 5 people did most with). With `configured` and `lastReadAt` |
+| `GET /posts/{postId}` | One post's places that went out: where each stands now and each day's reading |
+| `POST /refresh` | Reads the figures now and answers `{ read, lastReadAt }`. Refused (`422 social_figures_just_read`) when they were read in the last five minutes: the platforms' own figures don't move faster, and their limits are shared with publishing |
+
+- **Interactions** are likes, comments, shares and saves added up (`SocialAnalyticsRules`). Hourline adds nothing else
+  to what the platforms report: no score, no rate of its own.
+- A post's figures are its **latest reading**, whenever that was; a span's totals add up the posts that went out in it.
+- **Proton** reads the same report with `get_social_analytics`, and opens the page (`social_analytics`).
+
+### Configuration (`Social:Analytics`)
+
+| Setting | Default | Notes |
+|---|---|---|
+| `Enabled` | `true` | The daily reading. The integration tests switch it off and read by hand |
+| `ReadDays` | `90` | How long after it went out a post's figures are still read (7 to 366) |
 
 ## Talking to Meta
 
@@ -109,7 +776,10 @@ memory from one check to the next and are empty after the API restarts, until th
   the token in its address. The client logs Meta's status, error code, type and trace id only.
 - **Failures:** a refusal (a `4xx` with Meta's error) is a `MetaRefusedException` for the service to explain. A `5xx`,
   a `429`, Meta's own limit codes (4, 17, 32, 613), a timeout or an answer that isn't JSON is
-  `503 social_unavailable`. Nothing is retried.
+  `503 social_unavailable`. The client retries nothing; the publisher decides what a new try may safely repeat
+  ([Publishing](#publishing)).
+- **Publishing to the Page** uses the Page's own token (asked for with the configured one, never kept), with its own
+  `appsecret_proof`. Instagram's calls use the configured token.
 - The integration tests use `FakeMeta` and never call Meta. `MetaGraphClientTests` checks the requests it builds and
   how it reads Meta's answers, against a stub.
 
@@ -124,6 +794,7 @@ memory from one check to the next and are empty after the API restarts, until th
 | `PageId` | empty | The Facebook Page's ID, a number. The Instagram account is the one linked to it. `META_PAGE_ID` |
 | `GraphVersion` | `v27.0` | The Graph API version every call names. Meta keeps a version for about two years |
 | `TimeoutSeconds` | `15` | How long one call to Meta may take (1 to 60) |
+| `UploadTimeoutSeconds` | `180` | How long Facebook may take to fetch a video it is handed (15 to 900) |
 
 ### Setting it up
 
@@ -178,13 +849,13 @@ marked "to settle" will be settings, not constants, and the first real posts set
 | Phase | What | State |
 |---|---|---|
 | 1. Foundations | The domain, its permissions, the settings and the connection to Meta | **Built** |
-| 2. Library | Pictures and videos in the content store (originals, working copies, thumbnails), and the daily clean-up | Next |
-| 3. Posts and publishing pictures | Posts, a target per platform, the checks, Publish now | |
-| 4. Scheduling, approval and the Calendar | The publishing job, the approval steps, notifications | |
-| 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | |
-| 6. Proton | Its read tools, describing media, planning a project's posts, its cards | |
-| 7. Video | Reels and video stories, rendered with ffmpeg | |
-| 8. Permission-request PDF | A letter asking a client's permission to share their project; never required | |
-| 9. Analytics | Each platform's figures brought into Hourline, with a page and a Proton tool | |
+| 2. Library | Pictures in the content store (originals, working copies, thumbnails), website pictures brought in, and the hourly clean-up | **Built** |
+| 3. Posts and publishing pictures | Posts, a target per place, the checks, pictures made ready, and Publish now to Facebook and Instagram (a post of one or several pictures, a story, text alone) | **Built** |
+| 4. Scheduling, approval and the Calendar | Posts set for a later time, sent for approval, sent back or taken back; the calendar and the Instagram grid; notifications, the live signal, late posts and the daily look at the connection | **Built** |
+| 5. Image editor | Crop to each platform's shape, light and colour, text, the logo | **API built** (an edited picture kept as the ready file, with the editor's saved state; the logo and the closing line). The editor itself is the client's |
+| 6. Proton | Campaigns, a project's pictures brought into the library, Proton's read tools and pages, looking at pictures, and its cards to draft a post, plan a campaign and send a draft for approval | **API built** |
+| 7. Video | Videos in the library, a post's video cut with ffmpeg (the part kept, 9:16, a cover, a title, the logo), reels and video stories on both platforms | **API built** |
+| 8. Permission-request PDF | A letter asking a client's permission to share their project, to download or email; never required | **API built** |
+| 9. Analytics | Each account's followers and each post's reach, views and interactions read from the platforms once a day, shown by span and by post, with a Proton tool | **API built** (ahead of video and the permission letter, which don't depend on it) |
 
-**Proton** doesn't read or change anything here yet ([proton.md](proton.md), "Social media isn't covered yet").
+**Proton** reads the area and makes drafts ([Proton](#proton)); it never schedules or publishes.

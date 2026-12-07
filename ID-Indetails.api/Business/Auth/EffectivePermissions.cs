@@ -14,7 +14,8 @@ namespace ID_Indetails.api.Business.Auth;
 /// </list>
 /// Only employees log hours: admins and super admins never hold <see cref="PermissionCatalog.OwnWork"/>, whatever the
 /// overrides say. Holding a permission of another domain opens that domain's data to the user. Someone whose home is a
-/// service (the website) holds only that service's permissions by default.
+/// service (the website, social media) holds only that service's permissions by default, and the few others
+/// <see cref="PermissionCatalog.ServiceStaffHold"/> names (Proton, for social media's staff).
 /// </summary>
 public static class EffectivePermissions
 {
@@ -28,7 +29,8 @@ public static class EffectivePermissions
     {
         var applicable = roleCode == RoleCodes.SuperAdmin
             ? roleGrants
-            : roleGrants.Where(g => g.DomainCode == userDomain || (g.DomainCode is null && DomainCodes.IsBusiness(userDomain)));
+            : roleGrants.Where(g => g.DomainCode == userDomain
+                || (g.DomainCode is null && (DomainCodes.IsBusiness(userDomain) || PermissionCatalog.ServiceStaffHold(roleCode, userDomain, g.Code))));
 
         return applicable
             .Select(g => g.Code)

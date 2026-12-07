@@ -15,7 +15,7 @@ Proton itself never writes anything. The design and decisions are in [proton-sta
 
 | Permission | Default | Lets someone |
 |---|---|---|
-| `proton:use` | everyone (employees since Stage 5, Phase 8) | ask Proton, end their conversations, see their own question allowance |
+| `proton:use` | everyone in the two businesses (employees since Stage 5, Phase 8), and social media's own staff (since 7 Dec 2026). The website's staff don't hold it by default | ask Proton, end their conversations, see their own question allowance |
 | `proton_budget:manage` | super admins | see Proton's estimated cost and usage per person, and top up the monthly budget |
 
 Employees got Proton in Stage 5, Phase 8 (decision 26; a seed migration, `EmployeesUseProton`, that also rewords the
@@ -135,6 +135,9 @@ POST /api/proton/messages
 | `read_discussion` | `GET /api/projects/{id}/portal/discussion/messages` (rule-based: those taking part) | the chat and file comments in a period, or the latest 40 messages; heavy |
 | `get_website_projects` / `get_website_content` | `GET /api/website/projects`, `/content` | the Website area only |
 | `get_website_analytics` | `GET /api/website/analytics` (+ `/realtime`) | a period's report or who is on the website now; the service caches it for everyone; heavy |
+| `get_social_overview`, `get_social_posts`, `get_social_post`, `get_social_library`, `get_social_campaign`, `get_social_material` | the Social media area's own `GET`s | the area for those who see it: accounts, posts, the calendar's days, the library, campaigns, and a published website project's own words and pictures ([social-media.md](social-media.md#proton)) |
+| `look_at_social_pictures` | `GET /api/social/assets/{id}` | up to 4 library pictures shown to the model; only while the company lets Proton read files; heavy |
+| `get_social_analytics` | `GET /api/social/analytics` | a span's followers, reach, views and interactions as the platforms report them, read into Hourline once a day; for holders of `social_analytics:view` |
 
 **Never available to Proton**, for anyone: salaries and pay, hourly rates and per-person labour cost, admin salaries
 (and net profit, which would reveal them), bank details, passwords and other credentials. A unit test
@@ -677,7 +680,7 @@ Every `propose_…` tool goes through the same rules (`ProtonToolbox.ProposeAsyn
 
 - **Families, switched on one by one.** Each write endpoint's family comes from the coverage registry
   (`ProtonCoverage.FamilyOf`). `Proton:Actions` switches them: `Core` is on; `Lifecycle`, `Deletes`, `Access`,
-  `CompanyRules`, `PayRules`, `Money`, `Messaging` and `Website` are off until an admin turns them on. A tool of a family that
+  `CompanyRules`, `PayRules`, `Money`, `Messaging`, `Website` and `Social` are off until an admin turns them on. A tool of a family that
   is off is refused when proposing, and a card waiting when it was switched off is refused at Confirm
   (`422 proton_actions_off`). An action the registry doesn't know is never on. `Proton:Actions:Enabled=false` stops
   every proposal.
@@ -824,7 +827,7 @@ money, and `open_surface project_departments` opens its departments window while
 
 **Salary advances are left out on purpose** (13 Nov 2026, [company.md](company.md#salary-advances)). Proton never reads or proposes them, because pay amounts never reach Proton: an advance is part of someone's pay and its months are worked out from what Salaries says each month pays. Its eight write endpoints (`MySalaryAdvances.Ask`, `MySalaryAdvances.Withdraw`, `SalaryAdvances.Record`, `.Approve`, `.Decline`, `.ChangeMonths`, `.Cancel` and `.Settle`) are `Open` entries in `ProtonCoverage` (37 `Open` entries in all, pinned in `ProtonCoverageTests`): Proton sends the person to their profile, or a super admin to Company › Salaries, and there is no read tool, no tool description or prompt wording for them. Salaries and people's profiles still open as before.
 
-**Social media isn't covered yet** (3 Dec 2026, [social-media.md](social-media.md)). The area is being built in phases, and Proton's part is a phase of its own: its read tools, the pages it opens, describing media, planning a project's posts and its cards (a new `Social` family). Until then its two write endpoints (`Social.UpdateSettings`, `Social.CheckConnection`) are `Open` entries in `ProtonCoverage`, there is no read tool and no page or surface for the area, and the prompts say nothing about it. `social` is a known area of a page context, so a question asked from the Social media area is answered like any other.
+**Social media** (4 Dec 2026, [social-media.md](social-media.md#proton)). Proton reads the area for those who see it (`get_social_overview`, `get_social_posts`, `get_social_post`, `get_social_library`, `get_social_campaign`, `get_social_material`, and `get_social_analytics` for those given the figures), looks at library pictures while the company lets it read files (`look_at_social_pictures`), opens its pages, and in the `Social` family (off until switched on) makes drafts: `propose_social_post`, `propose_social_campaign` and `propose_social_submit`. Since 7 Dec 2026 it also **schedules posts when asked to, at once and with no card** (`schedule_social_posts`, `schedule_social_campaign`): the only two actions that run without a confirmation (`RunsAtOnce`), decided by the owner, with a notice to the area's admins and the super admins in its place ([social-media.md](social-media.md#scheduling-with-a-notice)). It never sends a post out on the spot: `SocialPosts.Schedule`, `PublishNow`, `Retry`, `Return`, `Withdraw` and `ResolveTarget` stay `Open`, for a person on the page. The library's uploads and removals, a picture edited by hand, a video's cut, the settings, the connection check and the permission letter (which emails a client) stay `Open` too. It names a video and its length but can't look at one. Its instructions are `Proton/Prompts/social.md`. `social` is a known area of a page context.
 
 ## The blob (client, Stage 5 Phase 2)
 
@@ -934,7 +937,7 @@ that isn't running, or isn't the caller's), `409 proton_voice_busy` (the caller 
 | `MaxHeavyToolCallsPerQuestion` | 4 | analyses that load every project's money; the next one is refused |
 | `MaxConversationInputTokens` | 80000 | a conversation past it rolls over |
 | `Insights` | 30%, 10 h, 1,000 USD, 1.5×, 0.5×, 4 periods, 14 days; 24 working days, 12 months, 6 months, 1.5×, 1,000 USD, 25%, 3 purchases, 0 days | `NotablePct`, `NotableHours`, `NotableUsd`, `UnusualHigh`, `UnusualLow`, `BaselinePeriods`, `TargetSoonDays`; and Financial Intelligence's thresholds, behind `detect_project_financial_risks` and `analyze_expense_trends` ([finance.md](finance.md#thresholds), "Thresholds"): `RunwayWorkingDays` (24), `SettlementMonths` (12), `ExpenseBaselineMonths` (6), `ExpenseHighRatio` (1.5), `ExpenseHighUsd` (1,000), `UnitCostJumpPct` (25), `UnitCostPurchases` (3), `DuplicateDays` (0: the same day) |
-| `Actions` | Core on, the rest off; 3 cards, 30 an hour | `Enabled`, one switch per family (`Lifecycle`, `Deletes`, `Access`, `CompanyRules`, `PayRules`, `Money`, `Messaging`, `Website`), `MaxPendingActions`, `MaxConfirmedActionsPerHour`, `MaxMessagesPerDay` (20), `MaxExternalSendsPerDay` (20: emails outside the company, counted together). In production each family is `PROTON_ACTIONS_<FAMILY>` in the server's `.env` |
+| `Actions` | Core on, the rest off; 3 cards, 30 an hour | `Enabled`, one switch per family (`Lifecycle`, `Deletes`, `Access`, `CompanyRules`, `PayRules`, `Money`, `Messaging`, `Website`, `Social`), `MaxPendingActions`, `MaxConfirmedActionsPerHour`, `MaxMessagesPerDay` (20), `MaxExternalSendsPerDay` (20: emails outside the company, counted together). In production each family is `PROTON_ACTIONS_<FAMILY>` in the server's `.env` |
 | `Prices` | Claude Haiku 5.5 list prices: 0.10 / 0.50 USD per million input / output tokens, cache reads 0.01, cache writes 0.125; above a 100,000-token prompt 0.50 / 2.50, 0.05, 0.625 | `InputPerMillion`, `OutputPerMillion`, `CacheReadPerMillion`, `CacheWritePerMillion`, `LongPromptAboveTokens` (0 for one rate card), `LongInputPerMillion`, `LongOutputPerMillion`, `LongCacheReadPerMillion`, `LongCacheWritePerMillion` |
 
 | `Files` | 25 MB, 20 pages, 16 pictures, 60,000 characters, 2 a question; ffmpeg on the PATH | `MaxBytes`, `MaxPdfPages`, `MaxVideoFrames`, `MaxTextCharacters`, `MaxReadsPerQuestion`, `FfmpegPath` / `FfprobePath` (empty turns video reading off), `VideoTimeoutSeconds` (30). `read_project_file` has 45 seconds rather than `ToolTimeoutSeconds` |

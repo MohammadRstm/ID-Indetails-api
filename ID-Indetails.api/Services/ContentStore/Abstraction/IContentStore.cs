@@ -46,6 +46,18 @@ public interface IContentStore
     Task<string> GetDownloadUrlAsync(
         string key, string fileName, string contentType, bool inline, DateTime expiresAt, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Copies the whole object into <paramref name="destination"/>, for what the server itself works on (a picture it
+    /// makes smaller copies of). False, with nothing written, when there is no such object.
+    /// </summary>
+    Task<bool> DownloadAsync(string key, Stream destination, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Writes an object whole, replacing any at that key: for what the server itself makes (a working copy, a
+    /// thumbnail), never a browser's upload. <paramref name="content"/> must be seekable and is read from where it stands.
+    /// </summary>
+    Task PutAsync(string key, Stream content, string contentType, CancellationToken cancellationToken = default);
+
     /// <summary>Deletes the object. A missing object is not an error.</summary>
     Task DeleteAsync(string key, CancellationToken cancellationToken = default);
 

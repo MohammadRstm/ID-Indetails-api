@@ -96,7 +96,9 @@ public class SocialTests : IClassFixture<SocialApiFactory>
         var me = await MeAsync(staff);
         me.Domain.ShouldBe(DomainCodes.Social);
         me.VisibleDomains.ShouldBe([DomainCodes.Social]);
-        me.Permissions.ShouldBe([PermissionCodes.SocialView, PermissionCodes.SocialManage], ignoreOrder: true);
+        // their own area's three, and Proton, which drafts and schedules their posts
+        me.Permissions.ShouldBe(
+            [PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialAnalyticsView, PermissionCodes.ProtonUse], ignoreOrder: true);
 
         (await Client.GetAsync(Settings, staff.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
         (await Client.GetAsync(Connection, staff.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
@@ -146,8 +148,9 @@ public class SocialTests : IClassFixture<SocialApiFactory>
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
 
-        var defaults = await (await Client.GetAsync(Settings, superAdmin.AccessToken)).ReadAsync<SocialSettingsResponse>();
-        defaults.ShouldBe(new SocialSettingsResponse(true, 90, 30, 730, null));
+        // the one settings row is every test class's, so only what never changes is read before saving
+        var before = await (await Client.GetAsync(Settings, superAdmin.AccessToken)).ReadAsync<SocialSettingsResponse>();
+        (before.MinRetentionDays, before.MaxRetentionDays, before.MaxSignOffLength).ShouldBe((30, 730, 500));
 
         var saved = await (await Client.PutJsonAsync(Settings, new { keepOriginals = false, retentionDays = 180 }, superAdmin.AccessToken))
             .ReadAsync<SocialSettingsResponse>();

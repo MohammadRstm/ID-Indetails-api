@@ -1,0 +1,24 @@
+using ID_Indetails.api.DTO.Request.Social;
+using ID_Indetails.api.DTO.Response.Social;
+
+namespace ID_Indetails.api.Services.Social.Abstraction;
+
+/// <summary>How the company's social media did, from the figures read into Hourline (docs/social-media.md, "Analytics").</summary>
+public interface ISocialAnalyticsService
+{
+    /// <summary>A span of company days: the accounts' followers, the posts that went out and their figures.</summary>
+    Task<SocialAnalyticsResponse> GetAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>One post's places that went out, each with where it stands now and each day's reading.</summary>
+    Task<SocialPostAnalyticsResponse> GetPostAsync(long postId, CancellationToken cancellationToken = default);
+
+    /// <summary>Reads the figures from the platforms now, unless they were read a few minutes ago.</summary>
+    Task<SocialAnalyticsRefreshResponse> RefreshAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>Reads the platforms' figures into Hourline. Run by <c>SocialInsightsJob</c> once a day, and by a refresh.</summary>
+public interface ISocialInsightsReader
+{
+    /// <summary>Reads each connected account and each recently published place of a post. Returns how many were read.</summary>
+    Task<int> ReadAsync(CancellationToken cancellationToken = default);
+}

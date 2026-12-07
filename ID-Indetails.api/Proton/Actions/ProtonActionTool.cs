@@ -16,6 +16,14 @@ public interface IProtonActionTool : IProtonTool
     ProtonActionRisk Risk { get; }
 
     /// <summary>
+    /// Runs as soon as it is asked for, with no card to confirm. Only for what the company's owner decided needs none:
+    /// scheduling social media posts, which the area's admins and the super admins are told of at once and can undo
+    /// (docs/business-rules-review.md, S11). It is still held to a typed request, its family's switch, the hourly cap,
+    /// the endpoint's policies and the service's own checks, and it is recorded like a confirmed action.
+    /// </summary>
+    bool RunsAtOnce => false;
+
+    /// <summary>
     /// For a tool standing in for several endpoints whose policies differ (issue or void an invoice): each of them.
     /// The one a proposal goes through is required on propose and again on confirm, on top of <see cref="IProtonTool.Endpoint"/>.
     /// </summary>
@@ -74,6 +82,8 @@ public abstract class ProtonActionTool<TInput, TArgs> : ProtonTool<TInput>, IPro
     where TArgs : class
 {
     public abstract ProtonActionRisk Risk { get; }
+
+    public virtual bool RunsAtOnce => false;
 
     /// <summary>Whether the result opens after confirming when the model doesn't say: only for something new (decided by the user).</summary>
     protected virtual bool OpensByDefault => false;

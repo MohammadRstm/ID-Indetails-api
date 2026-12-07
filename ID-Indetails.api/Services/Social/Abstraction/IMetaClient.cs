@@ -17,11 +17,64 @@ public interface IMetaClient
 
     /// <summary>How much of Instagram's daily publishing allowance is used.</summary>
     Task<MetaQuota> GetInstagramQuotaAsync(string instagramAccountId, CancellationToken cancellationToken = default);
+
+    /// <summary>The Page's own access token, which every call that publishes to the Page needs. Never kept beyond one publishing run.</summary>
+    Task<string> GetPageTokenAsync(CancellationToken cancellationToken = default);
+
+    Task<MetaPagePhoto> AddPagePhotoAsync(string pageToken, MetaPagePhotoRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Publishes a post on the Page: its text, with the pictures uploaded before. Returns the post's id.</summary>
+    Task<string> AddPagePostAsync(string pageToken, string message, IReadOnlyList<string> photoIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Publishes a picture uploaded before as a story of the Page. Returns the story's post id.</summary>
+    Task<string> AddPagePhotoStoryAsync(string pageToken, string photoId, CancellationToken cancellationToken = default);
+
+    /// <summary>The address of a Page post; null when Meta doesn't give one.</summary>
+    Task<string?> GetPagePostLinkAsync(string pageToken, string postId, CancellationToken cancellationToken = default);
+
+    /// <summary>Opens the upload of a video for the Page: a reel, or a story. Returns Facebook's id of the video to be.</summary>
+    Task<string> StartPageVideoAsync(string pageToken, bool story, CancellationToken cancellationToken = default);
+
+    /// <summary>Has Facebook fetch the video's file from <paramref name="fileUrl"/>. It answers once it has it.</summary>
+    Task UploadPageVideoAsync(string pageToken, string videoId, string fileUrl, CancellationToken cancellationToken = default);
+
+    /// <summary>Publishes an uploaded video as a reel (with its text) or as a story. Returns the id of what it made.</summary>
+    Task<string> FinishPageVideoAsync(string pageToken, string videoId, bool story, string? description, CancellationToken cancellationToken = default);
+
+    /// <summary>The address of a Page's video; null when Meta doesn't give one.</summary>
+    Task<string?> GetPageVideoLinkAsync(string pageToken, string videoId, CancellationToken cancellationToken = default);
+
+    /// <summary>Has Instagram prepare something to publish (a container). Returns the container's id.</summary>
+    Task<string> AddInstagramContainerAsync(string instagramAccountId, MetaContainerRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Where a container stands: <c>FINISHED</c> (ready to publish), <c>IN_PROGRESS</c>, <c>PUBLISHED</c>, <c>ERROR</c> or <c>EXPIRED</c>.</summary>
+    Task<string> GetInstagramContainerStatusAsync(string containerId, CancellationToken cancellationToken = default);
+
+    /// <summary>Publishes a prepared container. Returns the published media's id.</summary>
+    Task<string> PublishInstagramContainerAsync(string instagramAccountId, string containerId, CancellationToken cancellationToken = default);
+
+    /// <summary>The address of a published Instagram post; null when Meta doesn't give one.</summary>
+    Task<string?> GetInstagramMediaLinkAsync(string mediaId, CancellationToken cancellationToken = default);
+
+    /// <summary>How a Page post is doing: its reactions, comments and shares, and its reach and views where Meta still gives them.</summary>
+    Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, CancellationToken cancellationToken = default);
+
+    /// <summary>How an Instagram post or story is doing. A story's figures last a day.</summary>
+    Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, bool story, CancellationToken cancellationToken = default);
+
+    /// <summary>The Page's followers, and its reach of the last day where Meta gives it.</summary>
+    Task<MetaAccountFigures> GetPageFiguresAsync(string pageToken, CancellationToken cancellationToken = default);
+
+    /// <summary>The Instagram account's followers, and its reach of the last day where Meta gives it.</summary>
+    Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Meta answered a call with a refusal. The message is Meta's own, for the log only.</summary>
-public sealed class MetaRefusedException(int status, int? code, string message) : Exception(message)
+/// <summary>Meta answered a call with a refusal. The message is Meta's own.</summary>
+public sealed class MetaRefusedException(int status, int? code, string message, string? userMessage = null) : Exception(message)
 {
+    /// <summary>What Meta wrote for the person using the app, when it wrote something.</summary>
+    public string? UserMessage { get; } = userMessage;
+
     public int Status { get; } = status;
 
     /// <summary>Meta's own error code, such as 190 for a token it no longer accepts.</summary>

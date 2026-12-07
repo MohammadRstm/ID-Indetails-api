@@ -304,4 +304,41 @@ public static class NotificationKinds
 
     /// <summary>A company holiday was removed (subject: the holiday, now gone; the payload keeps its name and days). Same recipients as <see cref="HolidayAdded"/>.</summary>
     public const string HolidayRemoved = "holiday_removed";
+
+    // Social media (subject: the post). The payload may quote the start of a post's own text, which is on its way to
+    // being public anyway; nothing else.
+
+    /// <summary>
+    /// A post waits for approval (payload <c>caption</c>, <c>where</c>, <c>scheduledAt</c> with its <c>day</c> and
+    /// <c>time</c>, and <c>changed</c> when a scheduled post was changed by someone who doesn't publish). To whoever publishes.
+    /// </summary>
+    public const string SocialPostSubmitted = "social_post_submitted";
+
+    /// <summary>Your post was approved: set for a time (payload <c>scheduledAt</c>, <c>day</c>, <c>time</c>) or sent now. To whoever wrote and submitted it.</summary>
+    public const string SocialPostApproved = "social_post_approved";
+
+    /// <summary>Your post was sent back to drafts (payload <c>note</c>: what to change). To whoever submitted it.</summary>
+    public const string SocialPostReturned = "social_post_returned";
+
+    /// <summary>A post is out everywhere it was going (payload <c>where</c>). To whoever wrote, submitted and approved it.</summary>
+    public const string SocialPostPublished = "social_post_published";
+
+    /// <summary>
+    /// A post failed somewhere, or nobody can tell whether it went out (payload <c>where</c>: the places that didn't,
+    /// <c>partly</c>, <c>unsure</c>). Same recipients as <see cref="SocialPostPublished"/>.
+    /// </summary>
+    public const string SocialPostFailed = "social_post_failed";
+
+    /// <summary>A scheduled post was found too long after its time to send (payload <c>scheduledAt</c>, <c>day</c>, <c>time</c>). Same recipients.</summary>
+    public const string SocialPostMissed = "social_post_missed";
+
+    /// <summary>The daily check found the connection to Meta needs attention (payload <c>problems</c>: how many). Once per finding per day, to whoever publishes.</summary>
+    public const string SocialConnectionProblem = "social_connection_problem";
+
+    /// <summary>
+    /// Posts were given their time through Proton, without an approval (subject: their campaign, or the first post).
+    /// To the area's own admins and the super admins, who can move them back to drafts. Payload: <c>count</c>,
+    /// <c>campaign</c>, <c>caption</c>, <c>postIds</c>, <c>day</c>, <c>time</c>.
+    /// </summary>
+    public const string SocialPostsScheduledByProton = "social_posts_scheduled_by_proton";
 }

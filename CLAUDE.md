@@ -46,8 +46,10 @@ ID InDetails is a company of architectural engineers. This repository is the API
     and the supervision the company takes from a site is recorded. **Pocket money** is money super admins set aside from Execution sites by hand and pay back, on request, to sites that run short.
   - **Website** is a third domain for the company's public website. Its staff are admins only.
   - **Social media** is a fourth domain, a service like Website: the company's posts on its platforms (Facebook and
-    Instagram first). Its staff are admins only, and they only draft: nothing reaches a platform without
-    `social:publish`.
+    Instagram first). Its staff are admins only, and they hold Proton by default (the website's don't). By hand they
+    only draft: nothing reaches a platform without `social:publish`. Through Proton, anyone who drafts can have posts
+    scheduled with no approval and no card; the area's admins and the super admins are told and can move them back to
+    drafts.
 - **The company area** sits above the domains: the overview, salaries, schedules, overhead, settings and permissions.
 - **Roles** (`super_admin`, `admin`, `employee`) only supply *default* permissions. Endpoints check **permissions**,
   never roles. A domain the caller can't see reads as `404`.

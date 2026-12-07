@@ -308,10 +308,50 @@ public static class ApplicationServiceCollectionExtensions
             .ValidateOnStart();
         // nothing about its requests is logged by the client factory: one of them carries the access token in its address
         services.AddHttpClient<IMetaClient, MetaGraphClient>((provider, client) =>
-                client.Timeout = TimeSpan.FromSeconds(provider.GetRequiredService<IOptions<MetaOptions>>().Value.TimeoutSeconds))
+            {
+                // the client's own limit only has to outlast the longest call: each call is held to its own (MetaGraphClient.SendAsync)
+                var meta = provider.GetRequiredService<IOptions<MetaOptions>>().Value;
+                client.Timeout = TimeSpan.FromSeconds(Math.Max(meta.TimeoutSeconds, meta.UploadTimeoutSeconds) + 5);
+            })
             .RemoveAllLoggers();
         services.AddScoped<ISocialSettingsService, SocialSettingsService>();
         services.AddScoped<ISocialConnectionService, SocialConnectionService>();
+        services.AddScoped<ISocialPermissionLetterService, SocialPermissionLetterService>();
+        services.AddOptions<SocialMediaOptions>().BindConfiguration(SocialMediaOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<SocialMediaSignal>();
+        services.AddScoped<SocialAssetViews>();
+        services.AddScoped<ISocialAssetService, SocialAssetService>();
+        services.AddScoped<ISocialUploadService, SocialUploadService>();
+        services.AddSingleton<SocialVideos>();
+        services.AddScoped<SocialVideoRenderer>();
+        services.AddScoped<ISocialMediaProcessor, SocialMediaProcessor>();
+        services.AddScoped<ISocialMediaMaintenance, SocialMediaMaintenance>();
+        services.AddHostedService<SocialMediaWorker>();
+        services.AddHostedService<SocialMediaCleanupJob>();
+        services.AddOptions<SocialPublishingOptions>().BindConfiguration(SocialPublishingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddScoped<ISocialPostRepository, SocialPostRepository>();
+        services.AddScoped<ISocialCampaignRepository, SocialCampaignRepository>();
+        services.AddOptions<SocialAnalyticsOptions>().BindConfiguration(SocialAnalyticsOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddScoped<ISocialAnalyticsRepository, SocialAnalyticsRepository>();
+        services.AddScoped<ISocialInsightsReader, SocialInsightsReader>();
+        services.AddScoped<ISocialAnalyticsService, SocialAnalyticsService>();
+        services.AddHostedService<SocialInsightsJob>();
+        services.AddScoped<ISocialCampaignService, SocialCampaignService>();
+        services.AddScoped<ISocialProjectPicturesService, SocialProjectPicturesService>();
+        services.AddSingleton<SocialPublishSignal>();
+        services.AddScoped<SocialRenderer>();
+        services.AddScoped<SocialPostViews>();
+        services.AddScoped<SocialNotifier>();
+        services.AddScoped<SocialPostChanges>();
+        services.AddScoped<ISocialPostService, SocialPostService>();
+        services.AddScoped<ISocialPostPictureService, SocialPostPictureService>();
+        services.AddScoped<ISocialPostVideoService, SocialPostVideoService>();
+        services.AddScoped<ISocialNoticeService, SocialNoticeService>();
+        services.AddScoped<ISocialCalendarService, SocialCalendarService>();
+        services.AddScoped<ISocialPublisher, SocialPublisher>();
+        services.AddScoped<ISocialConnectionWatch, SocialConnectionWatch>();
+        services.AddHostedService<SocialPublishJob>();
+        services.AddHostedService<SocialConnectionJob>();
         services.AddScoped<WebsitePlaceResolver>();
         services.AddSingleton<IPlaceDirectory, GeoNamesDirectory>();
         services.AddOptions<GeocodingOptions>().BindConfiguration(GeocodingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
