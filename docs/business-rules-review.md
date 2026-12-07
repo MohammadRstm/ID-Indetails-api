@@ -229,4 +229,5 @@ Collected while the nine phases were built without the owner at hand. None is de
 **Left out of version 1:**
 18. **Video:** a cover on Facebook (it picks its own), a title in Arabic or Hebrew (refused rather than drawn backwards), an HDR video's colours (it comes out paler), sound of one's own, subtitles, and bringing a video in from a project's files.
 19. **Project files other than pictures:** the pages of a PDF as pictures (it needs the `PDFtoImage` library, which wasn't added) and the pictures inside a PowerPoint or Word file.
-20. **Later, as planned:** straightening a building's vertical lines, other platforms, comments and messages.
+20. **A play mark on lists.** The posts list, the calendar, a campaign's page and the Instagram grid show a video post's thumbnail like a picture's: the API's list rows don't say that a post holds a video. Only the post's own page marks it.
+21. **Later, as planned:** straightening a building's vertical lines, other platforms, comments and messages.
