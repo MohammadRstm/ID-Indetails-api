@@ -30,6 +30,12 @@ public sealed record SocialPostsInput
     [Description("Only one campaign's posts.")]
     public long? CampaignId { get; init; }
 
+    [Description("Words to look for in the posts' text, such as a project's name. Leave out for all.")]
+    public string? Search { get; init; }
+
+    [Description("Only posts that go to this platform: facebook or instagram.")]
+    public SocialPlatform? Platform { get; init; }
+
     [Description("With `to`: the posts that go or went out between two days (yyyy-MM-dd, company time, at most 62 days), as the calendar shows them.")]
     public DateOnly? From { get; init; }
 
@@ -77,7 +83,7 @@ public sealed class GetSocialPostsTool(ISocialPostService posts, ISocialCalendar
                 new SocialPostsList(planned.Count, planned.Take(Max).ToList(), days.Holidays.Select(h => new SocialHolidayRow(h.Day, h.Name)).ToList()), []);
         }
 
-        var list = await posts.ListAsync(new SocialPostsQuery { Status = input.Status, CampaignId = input.CampaignId, PageSize = Max }, cancellationToken);
+        var list = await posts.ListAsync(new SocialPostsQuery { Status = input.Status, CampaignId = input.CampaignId, Search = input.Search, Platform = input.Platform, PageSize = Max }, cancellationToken);
         var rows = list.Items
             .Select(p => new SocialPostRow(
                 p.Id, SocialWords.Of(p.Status), p.Caption, PlacesOf(p.Targets),

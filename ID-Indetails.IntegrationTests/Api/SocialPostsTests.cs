@@ -172,6 +172,15 @@ public class SocialPostsTests : IClassFixture<SocialPublishingApiFactory>
         row.ThumbnailUrl.ShouldNotBeNull();
         (listed.CanManage, listed.CanPublish).ShouldBe((true, false));
 
+        // found by its words, and by where it goes
+        async Task<IReadOnlyList<long>> FoundAsync(string query)
+            => (await (await Client.GetAsync($"{Posts}?pageSize=100&{query}", s.Staff.AccessToken)).ReadAsync<SocialPostsResponse>()).Items.Select(p => p.Id).ToList();
+        (await FoundAsync("search=only+the+stairs")).ShouldContain(draft.Id);
+        (await FoundAsync("search=nothing+says+this")).ShouldNotContain(draft.Id);
+        (await FoundAsync("platform=instagram")).ShouldContain(draft.Id);
+        (await FoundAsync("platform=facebook")).ShouldNotContain(draft.Id);
+        await (await Client.GetAsync($"{Posts}?search={new string('a', 101)}", s.Staff.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+
         ((int)(await Client.DeleteAsync($"{Posts}/{draft.Id}", s.Staff.AccessToken)).StatusCode).ShouldBe(204);
         await (await Client.GetAsync($"{Posts}/{draft.Id}", s.Staff.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
     }

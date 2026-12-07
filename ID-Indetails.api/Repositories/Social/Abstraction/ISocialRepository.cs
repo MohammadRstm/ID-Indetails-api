@@ -76,7 +76,9 @@ public interface ISocialRepository
 }
 
 /// <summary>What the posts list is narrowed to. <paramref name="From"/> and <paramref name="To"/> bound the day a post goes or went out.</summary>
-public sealed record SocialPostFilter(SocialPostStatus? Status, DateTime? From, DateTime? To, int Page, int PageSize, long? CampaignId = null);
+public sealed record SocialPostFilter(
+    SocialPostStatus? Status, DateTime? From, DateTime? To, int Page, int PageSize, long? CampaignId = null,
+    string? Search = null, SocialPlatform? Platform = null);
 
 /// <summary>How a library item is used by posts, which decides when its files may go.</summary>
 /// <param name="InOpenPost">In a post that hasn't finished going out.</param>

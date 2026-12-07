@@ -28,6 +28,17 @@ public sealed class SocialPostRepository(IdIndetailsDbContext db) : ISocialPostR
             posts = posts.Where(p => p.CampaignId == campaignId);
         }
 
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var term = filter.Search.Trim();
+            posts = posts.Where(p => p.Caption.Contains(term) || p.Targets.Any(t => t.Caption != null && t.Caption.Contains(term)));
+        }
+
+        if (filter.Platform is { } platform)
+        {
+            posts = posts.Where(p => p.Targets.Any(t => t.Account.Platform == platform));
+        }
+
         if (filter.From is { } from)
         {
             posts = posts.Where(p => p.ScheduledAt >= from);

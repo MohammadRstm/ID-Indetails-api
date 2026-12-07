@@ -44,7 +44,7 @@ public sealed class SocialPostService(
         var from = query.From is { } first ? clock.CompanyDayStartUtc(first) : (DateTime?)null;
         var to = query.To is { } last ? clock.CompanyDayStartUtc(last.AddDays(1)) : (DateTime?)null;
         var (items, total) = await posts.ListAsync(
-            new SocialPostFilter(query.Status, from, to, query.Page, query.PageSize, query.CampaignId), cancellationToken);
+            new SocialPostFilter(query.Status, from, to, query.Page, query.PageSize, query.CampaignId, query.Search, query.Platform), cancellationToken);
         return await views.ToResponseAsync(items, query.Page, query.PageSize, total, cancellationToken);
     }
 

@@ -337,7 +337,15 @@ public class SocialAssetsTests(ApiFactory api) : IClassFixture<ApiFactory>
         var (card, page, draftCard, draftPage) = (await PictureAsync(), await PictureAsync(), await PictureAsync(), await PictureAsync());
         var title = $"Villa {Guid.NewGuid():N}"[..14];
         var shown = await ProjectAsync(title, published: true, card, page);
-        await ProjectAsync($"Draft {Guid.NewGuid():N}"[..14], published: false, draftCard, draftPage);
+        var hidden = await ProjectAsync($"Draft {Guid.NewGuid():N}"[..14], published: false, draftCard, draftPage);
+
+        // a campaign about a published website project shows its card picture; a draft project's isn't public yet
+        async Task<SocialCampaignResponse> CampaignAsync(long websiteProjectId) => await (await Client.PostJsonAsync(
+            "/api/social/campaigns", new { name = $"About {websiteProjectId}", websiteProjectId }, staff.AccessToken)).ReadAsync<SocialCampaignResponse>();
+        (await CampaignAsync(shown.Id)).WebsiteProject!.PictureFileId.ShouldBe(card);
+        (await CampaignAsync(hidden.Id)).WebsiteProject!.PictureFileId.ShouldBeNull();
+        var campaigns = await (await Client.GetAsync("/api/social/campaigns", staff.AccessToken)).ReadAsync<SocialCampaignsResponse>();
+        campaigns.Items.ShouldContain(c => c.WebsiteProject != null && c.WebsiteProject.Id == shown.Id && c.WebsiteProject.PictureFileId == card);
 
         var offered = await (await Client.GetAsync($"{Assets}/website-pictures", staff.AccessToken)).ReadAsync<List<WebsitePicturesProjectResponse>>();
         var project = offered.Single(p => p.WebsiteProjectId == shown.Id);

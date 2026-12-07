@@ -195,20 +195,21 @@ public sealed class SocialCampaignService(
     /// <summary>The projects these campaigns are about, as the caller may see them.</summary>
     private async Task<CampaignProjects> ProjectsAsync(IReadOnlyCollection<SocialCampaign> found, CancellationToken cancellationToken)
     {
-        var websiteTitles = found.Any(c => c.WebsiteProjectId is not null)
-            ? (await website.ProjectsAsync(publishedOnly: false, cancellationToken)).ToDictionary(p => p.Id, p => p.Title)
+        var websiteProjects = found.Any(c => c.WebsiteProjectId is not null)
+            ? (await website.ProjectsAsync(publishedOnly: false, cancellationToken))
+                .ToDictionary(p => p.Id, p => new SocialCampaignProjectResponse(p.Id, p.Title, p.Published ? p.ThumbnailFileId ?? p.HeroFileId : null))
             : [];
         var systemIds = found.Where(c => c.ProjectId is not null).Select(c => c.ProjectId!.Value).Distinct().ToList();
         var access = await permissions.GetAccessAsync(currentUser.Id, cancellationToken);
         var system = systemIds.Count == 0 ? null : await website.SystemProjectsAsync(systemIds, cancellationToken);
-        return new CampaignProjects(websiteTitles, system, access);
+        return new CampaignProjects(websiteProjects, system, access);
     }
 
     private sealed record CampaignProjects(
-        IReadOnlyDictionary<long, string> WebsiteTitles, IReadOnlyDictionary<long, SystemProjectFacts>? SystemFacts, UserAccess Access)
+        IReadOnlyDictionary<long, SocialCampaignProjectResponse> WebsiteProjects, IReadOnlyDictionary<long, SystemProjectFacts>? SystemFacts, UserAccess Access)
     {
         public SocialCampaignProjectResponse? Website(SocialCampaign campaign)
-            => campaign.WebsiteProjectId is { } id && WebsiteTitles.TryGetValue(id, out var title) ? new SocialCampaignProjectResponse(id, title) : null;
+            => campaign.WebsiteProjectId is { } id ? WebsiteProjects.GetValueOrDefault(id) : null;
 
         public SocialCampaignProjectResponse? System(SocialCampaign campaign)
             => campaign.ProjectId is { } id && SystemFacts?.GetValueOrDefault(id) is { } facts && Access.CanSee(facts.DomainCode)

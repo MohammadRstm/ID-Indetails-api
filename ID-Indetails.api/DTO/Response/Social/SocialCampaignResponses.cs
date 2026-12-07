@@ -3,7 +3,12 @@ using ID_Indetails.api.DTO.Response.Common;
 namespace ID_Indetails.api.DTO.Response.Social;
 
 /// <summary>A project a campaign is about.</summary>
-public sealed record SocialCampaignProjectResponse(long Id, string Title);
+/// <param name="PictureFileId">
+/// A website project's picture (its card, or else its main photo), served by the public website at
+/// <c>/api/public/website/files/{id}</c> while the project is published; null for a system project, or a website project
+/// without one.
+/// </param>
+public sealed record SocialCampaignProjectResponse(long Id, string Title, long? PictureFileId = null);
 
 /// <summary>A campaign as the list shows it, with its posts counted by where they stand.</summary>
 /// <param name="Brief">The start of its brief.</param>

@@ -107,6 +107,12 @@ public sealed record SocialPostsQuery
 
     public long? CampaignId { get; init; }
 
+    /// <summary>Words in the post's text, or in the text one of its places has of its own.</summary>
+    public string? Search { get; init; }
+
+    /// <summary>Only posts that go to this platform.</summary>
+    public SocialPlatform? Platform { get; init; }
+
     public DateOnly? From { get; init; }
 
     public DateOnly? To { get; init; }

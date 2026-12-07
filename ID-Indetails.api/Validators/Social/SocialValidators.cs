@@ -162,11 +162,15 @@ public sealed class SocialVideoCutRequestValidator : AbstractValidator<SocialVid
 
 public sealed class SocialPostsQueryValidator : AbstractValidator<SocialPostsQuery>
 {
+    public const int SearchLength = 100;
+
     public SocialPostsQueryValidator()
     {
         RuleFor(x => x.Page).GreaterThanOrEqualTo(1).WithMessage("Pages start at 1.");
         RuleFor(x => x.PageSize).InclusiveBetween(1, 100).WithMessage("A page holds 1 to 100 posts.");
         RuleFor(x => x.Status).IsInEnum().WithMessage("Choose a status.").When(x => x.Status is not null);
+        RuleFor(x => x.Platform).IsInEnum().WithMessage("Choose Facebook or Instagram.").When(x => x.Platform is not null);
+        RuleFor(x => x.Search).MaximumLength(SearchLength).WithMessage($"Search for at most {SearchLength} characters.");
         RuleFor(x => x).Must(x => x.From is null || x.To is null || x.From <= x.To).WithName("to").WithMessage("The last day comes before the first.");
     }
 }

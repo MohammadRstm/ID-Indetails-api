@@ -506,7 +506,7 @@ what its posts are to say, and the project it is about. Its posts are ordinary p
 
 | Endpoint | Permission | What |
 |---|---|---|
-| `GET /api/social/campaigns` | any | The newest campaigns, each with its posts counted: `posts`, `drafts` (drafts and failed), `waiting` (awaiting approval, scheduled, going out), `out` (published in whole or in part). With `canManage` |
+| `GET /api/social/campaigns` | any | The newest campaigns, each with its posts counted: `posts`, `drafts` (drafts and failed), `waiting` (awaiting approval, scheduled, going out), `out` (published in whole or in part). With `canManage`. A campaign's `websiteProject` carries `pictureFileId`, the project's card picture (or else its main photo) while it is published, served without sign-in at `/api/public/website/files/{id}`; the campaign pages show it |
 | `GET /api/social/campaigns/{id}` | any | The campaign with its `posts` in the order they go out, the ones with no time last |
 | `POST /api/social/campaigns`, `PUT …/{id}` | `social:manage` | `{ name, brief, websiteProjectId, projectId }`, all of it each time. Creating answers `201` |
 | `DELETE …/{id}` | `social:manage` | Removes the campaign. Its posts stay, as posts of no campaign |
@@ -546,7 +546,7 @@ sends a post out on the spot.
 | Tool | What |
 |---|---|
 | `get_social_overview` | The connected accounts and whether they can be published to, the campaigns with their posts counted, the website projects nobody planned posts for yet, the holidays coming up, the closing line |
-| `get_social_posts` | Posts by status or campaign, or a span of days as the calendar shows it, with the holidays |
+| `get_social_posts` | Posts by status, campaign, words in their text or platform, or a span of days as the calendar shows it, with the holidays |
 | `get_social_post` | One post in full: its text, each place with its status and what went wrong, its pictures, what stops it going out |
 | `get_social_library` | The library's pictures: names, source, size, whether a post uses them, when they go |
 | `get_social_campaign` | A campaign's brief and its posts in order |
@@ -664,7 +664,7 @@ one `social:publish`. The calendar's two endpoints are under [The calendar](#the
 
 | Endpoint | Permission | What |
 |---|---|---|
-| `GET ?status=&from=&to=&page=&pageSize=` | any | A page, most recently changed first (30 by default, at most 100). `from` and `to` are days that bound when a post goes or went out. With `canManage`, `canPublish` and `linksExpireAt` |
+| `GET ?status=&campaignId=&search=&platform=&from=&to=&page=&pageSize=` | any | A page, most recently changed first (30 by default, at most 100). `from` and `to` are days that bound when a post goes or went out. With `canManage`, `canPublish` and `linksExpireAt`. `search` finds words in the post's text or a place's own text (at most 100 characters); `platform` keeps the posts that go to `facebook` or `instagram` |
 | `GET /options` | any | What the composer offers: `configured`, the `accounts` with their `placements`, the platforms' `limits` and the `pillars` in use |
 | `GET /{id}` | any | The post in full |
 | `POST` | `social:manage` | `{ caption, pillar, media: [{ assetId, altText }], targets: [{ accountId, placement, caption }] }`. Answers `201` with the post |
