@@ -85,7 +85,7 @@ public class SocialNoticeTests : IClassFixture<SocialNoticeApiFactory>
             .Where(n => n.Kind == kind && n.SubjectType == subjectType && n.SubjectId == subjectId).ToList();
 
     [Fact]
-    public async Task Someone_who_drafts_schedules_posts_without_an_approval_and_the_admins_are_told_once()
+    public async Task Someone_who_drafts_schedules_posts_the_admins_are_told_once_and_nothing_goes_out_before_they_approve()
     {
         var s = await ReadyAsync();
         var first = await DraftAsync(s, "The stair hall, in oak.");
@@ -126,7 +126,20 @@ public class SocialNoticeTests : IClassFixture<SocialNoticeApiFactory>
         (await dismissed.ReadAsync<SocialPostResponse>()).Status.ShouldBe(SocialPostStatus.Draft);
         (await NotifiedAsync(s.Staff, NotificationKinds.SocialPostReturned, "social_post", first.Id)).ShouldHaveSingleItem();
 
-        // the one left goes out at its time like any scheduled post
+        // the one left isn't sent at its time: nobody who publishes approved it
+        await using (var db = _api.Database.CreateContext())
+        {
+            await db.SocialPosts.Where(p => p.Id == second.Id).ExecuteUpdateAsync(set => set.SetProperty(p => p.ScheduledAt, DateTime.UtcNow.AddMinutes(-1)));
+        }
+
+        await _social.PublishDueAsync();
+        (await GetAsync(s.Staff, second.Id)).Status.ShouldBe(SocialPostStatus.Scheduled);
+        _api.Meta.Published.ShouldBeEmpty();
+
+        // approved, it goes out at its time
+        var approved = await (await Client.PostJsonAsync($"{Posts}/{second.Id}/schedule", new { scheduledAt = DateTime.UtcNow.AddMinutes(5) }, s.SuperAdmin.AccessToken))
+            .ReadAsync<SocialPostResponse>();
+        (approved.ScheduledWithNotice, approved.ApprovedBy!.Id).ShouldBe((false, s.SuperAdmin.User.Id));
         await using (var db = _api.Database.CreateContext())
         {
             await db.SocialPosts.Where(p => p.Id == second.Id).ExecuteUpdateAsync(set => set.SetProperty(p => p.ScheduledAt, DateTime.UtcNow.AddMinutes(-1)));

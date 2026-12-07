@@ -197,7 +197,8 @@ public sealed class SocialPostService(
                     SocialPostFlow.CheckNotice(post.Status, post.ApprovedById is not null).ThrowIfDenied();
                     var at = WorkEntryRules.AsUtc(item.ScheduledAt);
                     SocialPostFlow.CheckNoticeTime(at, now, settings.NoticeLeadMinutes).ThrowIfDenied();
-                    RequireReady(post, "This post can't go out yet.");
+                    // pictures still being prepared don't hold it back: it waits for approval, which checks it in full
+                    changes.RequireReadyBesidesPreparing(post, "This post can't go out yet.");
                     // it has its time, and nobody who publishes stands behind it: whoever asked is named instead
                     post.Status = SocialPostStatus.Scheduled;
                     post.ScheduledAt = at;

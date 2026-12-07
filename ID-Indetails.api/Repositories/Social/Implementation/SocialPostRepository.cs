@@ -80,14 +80,15 @@ public sealed class SocialPostRepository(IdIndetailsDbContext db) : ISocialPostR
 
     public async Task<IReadOnlyList<SocialDuePost>> DueAsync(DateTime now, CancellationToken cancellationToken = default)
         => await db.SocialPosts.AsNoTracking()
-            .Where(p => p.DeletedAt == null && p.Status == SocialPostStatus.Scheduled && p.ScheduledAt <= now)
+            // a post scheduled through Proton has no approver yet: it waits for someone who publishes (S11)
+            .Where(p => p.DeletedAt == null && p.Status == SocialPostStatus.Scheduled && p.ScheduledAt <= now && p.ApprovedById != null)
             .OrderBy(p => p.ScheduledAt)
             .Select(p => new SocialDuePost(p.Id, p.ScheduledAt!.Value))
             .ToListAsync(cancellationToken);
 
     public async Task<bool> StartAsync(long id, SocialPostStatus status, DateTime now, CancellationToken cancellationToken = default)
     {
-        var due = db.SocialPosts.Where(p => p.Id == id && p.DeletedAt == null && p.Status == SocialPostStatus.Scheduled && p.ScheduledAt <= now);
+        var due = db.SocialPosts.Where(p => p.Id == id && p.DeletedAt == null && p.Status == SocialPostStatus.Scheduled && p.ScheduledAt <= now && p.ApprovedById != null);
         var started = status == SocialPostStatus.Publishing
             ? await due.ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, status), cancellationToken)
             : await due.ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, status).SetProperty(p => p.PublishedAt, now), cancellationToken);

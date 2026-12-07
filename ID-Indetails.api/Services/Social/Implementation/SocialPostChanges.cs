@@ -41,6 +41,16 @@ public sealed class SocialPostChanges(
         }
     }
 
+    /// <summary>The same check for scheduling through Proton: pictures still being prepared don't stop it (<see cref="SocialPostRules.BesidesPreparing"/>).</summary>
+    public void RequireReadyBesidesPreparing(SocialPost post, string lead)
+    {
+        var problems = SocialPostRules.BesidesPreparing(views.Check(post).Problems);
+        if (problems.Count > 0)
+        {
+            throw new BusinessRuleException(ErrorCodes.SocialPostNotReady, $"{lead} {string.Join(' ', problems)}");
+        }
+    }
+
     /// <summary>
     /// What a change to a post's content does to where it stands. A post that failed everywhere is a draft again; a
     /// scheduled one stays scheduled when whoever changed it publishes, and otherwise waits for approval again
