@@ -39,8 +39,13 @@ it has no projects, clients or money.
 - **Its staff** are admins whose home domain is `social`. It has no employees: inviting one, or making one of its
   admins an employee, is refused with `403 invitation_not_allowed` or `422 not_for_this_domain`.
   - Their defaults are `social:view`, `social:manage` and `social_analytics:view`: they draft and see how their posts
-    do, and someone else approves. They hold no project,
-    client, team or Proton permission.
+    do, and someone else approves.
+  - **They also hold `proton:use` by default** (decided 7 Dec 2026), so they ask Proton, which drafts and schedules
+    their posts. It is the one permission of no domain that a service's staff hold
+    (`PermissionCatalog.ServiceStaffHold`, read by `EffectivePermissions.RoleDefaults`); the website's staff hold
+    none. A super admin can still take it from one person on the Permissions page.
+  - They hold no project, client or team permission. Proton reaches only what the person could open themselves, so
+    it shows them nothing of the businesses' projects, clients or money.
   - They see only social media (`visibleDomains: ["social"]`).
   - They are paid a fixed salary like any admin, and they aren't moved (moving is between Design and Execution only).
 - **`social:publish` is the super admins' by default**, and given by hand to whoever should approve posts, the way

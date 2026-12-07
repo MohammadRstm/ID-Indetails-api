@@ -15,7 +15,7 @@ Proton itself never writes anything. The design and decisions are in [proton-sta
 
 | Permission | Default | Lets someone |
 |---|---|---|
-| `proton:use` | everyone (employees since Stage 5, Phase 8) | ask Proton, end their conversations, see their own question allowance |
+| `proton:use` | everyone in the two businesses (employees since Stage 5, Phase 8), and social media's own staff (since 7 Dec 2026). The website's staff don't hold it by default | ask Proton, end their conversations, see their own question allowance |
 | `proton_budget:manage` | super admins | see Proton's estimated cost and usage per person, and top up the monthly budget |
 
 Employees got Proton in Stage 5, Phase 8 (decision 26; a seed migration, `EmployeesUseProton`, that also rewords the

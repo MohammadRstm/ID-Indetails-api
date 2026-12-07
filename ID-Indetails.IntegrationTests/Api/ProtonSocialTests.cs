@@ -282,14 +282,11 @@ public class ProtonSocialSchedulingTests : IClassFixture<ProtonSocialApiFactory>
     [Fact]
     public async Task Asked_to_plan_and_schedule_a_campaign_proton_does_it_at_once_and_the_admins_are_told()
     {
-        // someone who drafts, given Proton, asks; the super admin and the area's other admin are told
+        // someone who drafts asks (social media's staff hold Proton by default); the super admin and the area's other
+        // admin are told
         var (superAdmin, staff) = await _social.PeopleAsync();
         await OkAsync<SocialConnectionResponse>(Client.PostEmptyAsync("/api/social/connection/check", superAdmin.AccessToken));
         var (_, _, colleague) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Social);
-        (await Client.PutJsonAsync(
-            $"/api/users/{staff.User.Id}/permissions",
-            new { changes = new[] { new { code = PermissionCodes.ProtonUse, action = "grant", reason = "Plans the company's posts" } } },
-            superAdmin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
         var name = "Villa Hassan " + Guid.NewGuid().ToString("N")[..6];
 
         var (reply, result) = await AskAsync(staff, "schedule_social_campaign", new

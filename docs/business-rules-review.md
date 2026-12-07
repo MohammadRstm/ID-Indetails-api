@@ -194,6 +194,7 @@ The company asked for one place to plan and publish its posts. The full rules ar
 | S10 | **Editing uses what is free.** Pictures are edited in the browser (Filerobot Image Editor). A video is cut by ffmpeg on the server from a small form: nothing free could be put in the page. |
 | S11 | **Proton schedules when asked to, for anyone who drafts, with no approval and no card** (decided 7 Dec 2026). The area's own admins and the super admins are told at once, and any of them moves the posts back to drafts, one post or a whole campaign. A post goes out no sooner than 30 minutes after it is scheduled this way, one person schedules at most 50 a day this way, the request has to be typed, and the post reads "scheduled through Proton by" whoever asked, with no approver. A post someone who publishes approved keeps its time. These are the only actions of Proton's that run without a confirmation. |
 | S12 | **Before adding posts to a campaign that exists, Proton reads it and the posts of the last two months**, so the new ones show something new or repeat the kind that did well, never the same text or pictures (decided 7 Dec 2026). |
+| S13 | **Social media's own staff hold Proton by default** (decided 7 Dec 2026), so "anyone who drafts" in S11 needs no grant by hand. It is the only permission outside their area they hold; the website's staff still hold none. No database change: the admin role already holds `proton:use`, and the rule that keeps a service's staff to their own area now lets this one through. |
 
 ## Open questions
 

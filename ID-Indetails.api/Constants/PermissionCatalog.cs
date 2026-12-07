@@ -144,6 +144,20 @@ public static class PermissionCatalog
     private static readonly string[] SocialPublishing = [P.SocialPublish];
 
     /// <summary>
+    /// What a service's own staff (its admins) hold by default besides the service's permissions. Social media's staff
+    /// ask Proton, which drafts and schedules their posts (decided 7 Dec 2026); the website's hold nothing more.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ServiceStaffExtras =
+        new Dictionary<string, IReadOnlyList<string>> { [DomainCodes.Social] = [P.ProtonUse] };
+
+    /// <summary>
+    /// Whether <paramref name="code"/>, a permission of no one domain, is among a service's staff's defaults. Admins
+    /// only: a service has no employees.
+    /// </summary>
+    public static bool ServiceStaffHold(string roleCode, string? domain, string code)
+        => roleCode == RoleCodes.Admin && domain is not null && ServiceStaffExtras.TryGetValue(domain, out var codes) && codes.Contains(code);
+
+    /// <summary>
     /// Logging one's own hours, and asking for time off from them: employees only. Admins and super admins are paid a
     /// fixed salary and log no hours.
     /// </summary>
@@ -170,8 +184,8 @@ public static class PermissionCatalog
             // Everything, in both domains and at company level, except logging their own hours.
             [RoleCodes.SuperAdmin] = Definitions.Select(d => d.Code).Except(OwnWork).ToList(),
             // Their own domain's work, without its money, hiring or publishing (to clients, or on social media); nothing at
-            // company level, and no hours of their own. A service's admins hold only that service's permissions
-            // (EffectivePermissions.RoleDefaults).
+            // company level, and no hours of their own. A service's admins hold only that service's permissions and
+            // what ServiceStaffExtras adds (EffectivePermissions.RoleDefaults).
             [RoleCodes.Admin] = Definitions.Select(d => d.Code)
                 .Except(CompanyOnly).Except(SuperAdminOnly).Except(ClientPublishing).Except(SocialPublishing).Except(OwnWork).ToList(),
             // Their own work only; never money.

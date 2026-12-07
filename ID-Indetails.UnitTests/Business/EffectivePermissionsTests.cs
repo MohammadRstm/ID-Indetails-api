@@ -169,17 +169,32 @@ public class EffectivePermissionsTests
     }
 
     [Fact]
-    public void Social_media_staff_draft_but_do_not_publish_and_see_only_social_media()
+    public void Social_media_staff_draft_and_ask_proton_but_do_not_publish_and_see_only_social_media()
     {
         var catalog = PermissionCatalog.Definitions.Select(d => new Grant(d.Code, d.DomainCode)).ToArray();
         var adminGrants = catalog.Where(g => PermissionCatalog.Grants[RoleCodes.Admin].Contains(g.Code)).ToArray();
 
         var access = EffectivePermissions.Resolve(1, RoleCodes.Admin, DomainCodes.Social, catalog, adminGrants, []);
 
-        // they see how their own posts do, too
-        access.Permissions.ShouldBe([PermissionCodes.SocialManage, PermissionCodes.SocialView, PermissionCodes.SocialAnalyticsView], ignoreOrder: true);
+        // they see how their own posts do, too, and they ask Proton, which drafts and schedules them
+        access.Permissions.ShouldBe(
+            [PermissionCodes.SocialManage, PermissionCodes.SocialView, PermissionCodes.SocialAnalyticsView, PermissionCodes.ProtonUse], ignoreOrder: true);
+        // holding Proton opens no business to them
         access.VisibleDomains.ShouldBe([DomainCodes.Social]);
         access.VisibleBusinesses.ShouldBeEmpty();
+        access.IsJoker.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Proton_is_a_default_of_social_media_s_admins_only_not_of_the_website_s_or_of_an_employee_there()
+    {
+        var catalog = PermissionCatalog.Definitions.Select(d => new Grant(d.Code, d.DomainCode)).ToArray();
+        Grant[] GrantsOf(string role) => catalog.Where(g => PermissionCatalog.Grants[role].Contains(g.Code)).ToArray();
+
+        EffectivePermissions.RoleDefaults(RoleCodes.Admin, DomainCodes.Social, GrantsOf(RoleCodes.Admin)).ShouldContain(PermissionCodes.ProtonUse);
+        EffectivePermissions.RoleDefaults(RoleCodes.Admin, DomainCodes.Website, GrantsOf(RoleCodes.Admin)).ShouldNotContain(PermissionCodes.ProtonUse);
+        // a service has no employees: the employee role's defaults there stay empty, so nobody is moved into it
+        EffectivePermissions.RoleDefaults(RoleCodes.Employee, DomainCodes.Social, GrantsOf(RoleCodes.Employee)).ShouldBeEmpty();
     }
 
     [Fact]
