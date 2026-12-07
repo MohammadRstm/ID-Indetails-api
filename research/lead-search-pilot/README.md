@@ -24,12 +24,15 @@ keeps only URLs, our labels, and quotes of under 25 words from pages the verifie
 
 ## Keys
 
-The two keys live in .NET user secrets (id `d7b04781-cd3d-49b3-9cc7-5f34e52c06ad`), never in this folder:
+The two keys live in the API's own .NET user secrets (id `4a6fab00-4657-4867-8ccb-ab9ea741843f`), beside the API's
+secrets, never in this folder:
 
 ```powershell
-dotnet user-secrets set "Pilot:AnthropicApiKey" "<key>" --project research/lead-search-pilot/tool
-dotnet user-secrets set "Pilot:ExaApiKey" "<key>" --project research/lead-search-pilot/tool
+dotnet user-secrets set "Pilot:AnthropicApiKey" "<key>" --project ID-Indetails.api
+dotnet user-secrets set "Pilot:ExaApiKey" "<key>" --project ID-Indetails.api
 ```
+
+The API never reads the `Pilot:` keys.
 
 - Anthropic: a key from its own Console workspace with a $27 spend limit. Web search and web fetch must be enabled.
 - Exa: a key with a $23 limit, and auto top-up off.

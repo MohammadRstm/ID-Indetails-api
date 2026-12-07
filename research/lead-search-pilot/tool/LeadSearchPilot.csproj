@@ -10,7 +10,8 @@
     <IsPackable>false</IsPackable>
     <RootNamespace>LeadSearchPilot</RootNamespace>
     <AssemblyName>lead-search-pilot</AssemblyName>
-    <UserSecretsId>d7b04781-cd3d-49b3-9cc7-5f34e52c06ad</UserSecretsId>
+    <!-- The API's own user-secrets id: the pilot's two keys sit beside the API's secrets, under Pilot:. -->
+    <UserSecretsId>4a6fab00-4657-4867-8ccb-ab9ea741843f</UserSecretsId>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
