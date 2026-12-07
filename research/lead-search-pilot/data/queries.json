@@ -1,0 +1,899 @@
+{
+  "signalsSince": "2025-12-01",
+  "tendersSince": "2026-06-01",
+  "objectives": [
+    {
+      "id": "AR-01",
+      "language": "ar",
+      "dialect": true,
+      "market": "LB",
+      "category": "Request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "بدي مهندس معماري يصمّملي بيت بالجبل، حدا بيعرف حدا منيح؟"
+    },
+    {
+      "id": "AR-02",
+      "language": "ar",
+      "dialect": true,
+      "market": "LB",
+      "city": "Beirut",
+      "category": "Request: interior",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "عم دوّر على مهندس ديكور لشقة ببيروت"
+    },
+    {
+      "id": "AR-03",
+      "language": "ar",
+      "dialect": true,
+      "market": "LB",
+      "category": "Request: renovation",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "مين بيعرف متعهد منيح لترميم بيت قديم؟"
+    },
+    {
+      "id": "AR-04",
+      "language": "ar",
+      "dialect": true,
+      "market": "LB",
+      "city": "Metn",
+      "category": "Request: construction",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "بدنا شركة تنفيذ لعمار بناية بالمتن"
+    },
+    {
+      "id": "AR-05",
+      "language": "ar",
+      "dialect": false,
+      "market": "LB",
+      "category": "Tender",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "استدراج عروض لخدمات استشارية هندسية في لبنان"
+    },
+    {
+      "id": "AR-06",
+      "language": "ar",
+      "dialect": false,
+      "market": "LB",
+      "category": "Early stage",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "مشروع سكني جديد قيد التخطيط في لبنان"
+    },
+    {
+      "id": "AR-07",
+      "language": "ar",
+      "dialect": false,
+      "market": "LB",
+      "category": "Hospitality: hotel",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "افتتاح فندق جديد قريباً في لبنان"
+    },
+    {
+      "id": "AR-08",
+      "language": "ar",
+      "dialect": false,
+      "market": "LB",
+      "city": "Beirut",
+      "category": "Hospitality: restaurant",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "تجهيز وتصميم مطعم جديد في بيروت"
+    },
+    {
+      "id": "AR-09",
+      "language": "ar",
+      "dialect": false,
+      "market": "LB",
+      "category": "Tender: reconstruction",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "إعادة إعمار المنازل المتضررة في جنوب لبنان مناقصات"
+    },
+    {
+      "id": "AR-10",
+      "language": "ar",
+      "dialect": false,
+      "market": "SA",
+      "category": "Tender",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "منافسة تصميم وإشراف هندسي منصة اعتماد"
+    },
+    {
+      "id": "AR-11",
+      "language": "ar",
+      "dialect": false,
+      "market": "SA",
+      "city": "Riyadh",
+      "category": "Developer",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "مطور عقاري يعلن عن مشروع سكني جديد في الرياض"
+    },
+    {
+      "id": "AR-12",
+      "language": "ar",
+      "dialect": false,
+      "market": "SA",
+      "city": "Jeddah",
+      "category": "Request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "أبحث عن مكتب هندسي لتصميم فيلا في جدة"
+    },
+    {
+      "id": "AR-13",
+      "language": "ar",
+      "dialect": false,
+      "market": "SA",
+      "category": "Partner: subcontracting",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "مقاول رئيسي يبحث عن مقاولي باطن تشطيبات السعودية"
+    },
+    {
+      "id": "AR-14",
+      "language": "ar",
+      "dialect": false,
+      "market": "AE",
+      "city": "Dubai",
+      "category": "Early stage: hotel",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "مشروع فندقي جديد في دبي مرحلة التصميم"
+    },
+    {
+      "id": "AR-15",
+      "language": "ar",
+      "dialect": false,
+      "market": "AE",
+      "city": "Abu Dhabi",
+      "category": "Request: interior",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "مطلوب شركة تصميم داخلي لفيلا في أبوظبي"
+    },
+    {
+      "id": "AR-16",
+      "language": "ar",
+      "dialect": false,
+      "market": "AE",
+      "city": "Sharjah",
+      "category": "Development",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "إطلاق مشروع عقاري جديد في الشارقة"
+    },
+    {
+      "id": "AR-17",
+      "language": "ar",
+      "dialect": false,
+      "market": "QA",
+      "category": "Tender",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "مناقصة أعمال تصميم مباني قطر أشغال"
+    },
+    {
+      "id": "AR-18",
+      "language": "ar",
+      "dialect": false,
+      "market": "QA",
+      "city": "Doha",
+      "category": "Development: commercial",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "مشروع تجاري جديد في الدوحة قيد الإنشاء"
+    },
+    {
+      "id": "AR-19",
+      "language": "ar",
+      "dialect": false,
+      "market": "OM",
+      "category": "Tender",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "طرح مناقصة تصميم وإشراف مبنى في سلطنة عمان"
+    },
+    {
+      "id": "AR-20",
+      "language": "ar",
+      "dialect": false,
+      "market": "IQ",
+      "city": "Erbil",
+      "category": "Partner",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "مشاريع سكنية جديدة في أربيل تبحث عن مقاولين"
+    },
+    {
+      "id": "FR-01",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "category": "Request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Je cherche un architecte pour concevoir une maison au Liban"
+    },
+    {
+      "id": "FR-02",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "city": "Beirut",
+      "category": "Request: interior",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Recherche architecte d'intérieur pour appartement à Beyrouth"
+    },
+    {
+      "id": "FR-03",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "category": "Tender",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Appel d'offres maîtrise d'œuvre Liban"
+    },
+    {
+      "id": "FR-04",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "category": "Hospitality: hotel",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "Ouverture prochaine d'un nouvel hôtel au Liban"
+    },
+    {
+      "id": "FR-05",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "category": "Development",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "Nouveau projet résidentiel en construction au Liban"
+    },
+    {
+      "id": "FR-06",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "category": "Request: renovation",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Recherche entreprise pour rénover une maison libanaise traditionnelle"
+    },
+    {
+      "id": "FR-07",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "city": "Beirut",
+      "category": "Hospitality: restaurant",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "Aménagement d'un nouveau restaurant à Beyrouth"
+    },
+    {
+      "id": "FR-08",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "category": "Partner",
+      "intent": "prospect",
+      "window": "signal",
+      "text": "Entreprise de construction au Liban cherche bureau d'études partenaire"
+    },
+    {
+      "id": "FR-09",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "city": "Brazzaville",
+      "category": "Tender",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Appel d'offres études architecturales Brazzaville"
+    },
+    {
+      "id": "FR-10",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "city": "Pointe-Noire",
+      "category": "Tender: construction",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Appel d'offres construction bâtiment Pointe-Noire"
+    },
+    {
+      "id": "FR-11",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "category": "Tender: supervision",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Appel à manifestation d'intérêt bureau d'études contrôle et surveillance des travaux Congo"
+    },
+    {
+      "id": "FR-12",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "city": "Brazzaville",
+      "category": "Hospitality: hotel",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "Projet de construction d'hôtel à Brazzaville"
+    },
+    {
+      "id": "FR-13",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "city": "Brazzaville",
+      "category": "Request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Recherche entreprise de construction pour villa à Brazzaville"
+    },
+    {
+      "id": "FR-14",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "city": "Brazzaville",
+      "category": "Partner: subcontracting",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Sous-traitance travaux de second œuvre Congo Brazzaville"
+    },
+    {
+      "id": "FR-15",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "city": "Pointe-Noire",
+      "category": "Early stage",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "Construction d'un nouveau siège social à Pointe-Noire"
+    },
+    {
+      "id": "FR-16",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "city": "Brazzaville",
+      "category": "Developer",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "Promoteur immobilier nouveau programme résidentiel Brazzaville"
+    },
+    {
+      "id": "FR-17",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "city": "Pointe-Noire",
+      "category": "Development: commercial",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "Projet de centre commercial à Pointe-Noire"
+    },
+    {
+      "id": "FR-18",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "city": "Brazzaville",
+      "category": "Request: interior",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Architecte d'intérieur recherché pour bureaux à Brazzaville"
+    },
+    {
+      "id": "FR-19",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "category": "Tender: donor-funded",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "AFD Congo appel d'offres réhabilitation de bâtiments"
+    },
+    {
+      "id": "FR-20",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "category": "Tender: donor-funded",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "AFD Liban appel d'offres réhabilitation"
+    },
+    {
+      "id": "EN-01",
+      "language": "en",
+      "dialect": false,
+      "market": "GH",
+      "city": "Accra",
+      "category": "Request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Looking for an architect to design a house in Accra"
+    },
+    {
+      "id": "EN-02",
+      "language": "en",
+      "dialect": false,
+      "market": "GH",
+      "category": "Tender",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Ghana tender architectural consultancy services"
+    },
+    {
+      "id": "EN-03",
+      "language": "en",
+      "dialect": false,
+      "market": "GH",
+      "city": "Accra",
+      "category": "Early stage: hotel",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "New hotel project Accra planning approval"
+    },
+    {
+      "id": "EN-04",
+      "language": "en",
+      "dialect": false,
+      "market": "GH",
+      "city": "Accra",
+      "category": "Developer",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "Real estate developer launches new residential project in Accra"
+    },
+    {
+      "id": "EN-05",
+      "language": "en",
+      "dialect": false,
+      "market": "GH",
+      "category": "Partner",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "International contractor seeks local design partner Ghana"
+    },
+    {
+      "id": "EN-06",
+      "language": "en",
+      "dialect": false,
+      "market": "LR",
+      "city": "Monrovia",
+      "category": "Tender: construction",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Liberia invitation for bids construction of building Monrovia"
+    },
+    {
+      "id": "EN-07",
+      "language": "en",
+      "dialect": false,
+      "market": "LR",
+      "category": "Tender: consultancy",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Request for expressions of interest consultancy design supervision Liberia"
+    },
+    {
+      "id": "EN-08",
+      "language": "en",
+      "dialect": false,
+      "market": "LR",
+      "city": "Monrovia",
+      "category": "Development",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "New hotel or office building planned in Monrovia"
+    },
+    {
+      "id": "EN-09",
+      "language": "en",
+      "dialect": false,
+      "market": "SL",
+      "city": "Freetown",
+      "category": "Tender",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Sierra Leone tender design and supervision consultancy Freetown"
+    },
+    {
+      "id": "EN-10",
+      "language": "en",
+      "dialect": false,
+      "market": "SL",
+      "city": "Freetown",
+      "category": "Request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Looking for a contractor to build a house in Freetown"
+    },
+    {
+      "id": "EN-11",
+      "language": "en",
+      "dialect": false,
+      "market": "SL",
+      "city": "Freetown",
+      "category": "Development",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "New residential estate development Freetown"
+    },
+    {
+      "id": "EN-12",
+      "language": "en",
+      "dialect": false,
+      "market": "SA",
+      "city": "Riyadh",
+      "category": "Developer",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Riyadh developer seeks design and build contractor for villas"
+    },
+    {
+      "id": "EN-13",
+      "language": "en",
+      "dialect": false,
+      "market": "SA",
+      "category": "Early stage: hotel",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "Saudi Arabia new boutique hotel project design stage"
+    },
+    {
+      "id": "EN-14",
+      "language": "en",
+      "dialect": false,
+      "market": "SA",
+      "category": "Partner: fit-out",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Saudi main contractor subcontract interior fit-out"
+    },
+    {
+      "id": "EN-15",
+      "language": "en",
+      "dialect": false,
+      "market": "AE",
+      "city": "Dubai",
+      "category": "Tender: fit-out",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Dubai restaurant fit-out tender"
+    },
+    {
+      "id": "EN-16",
+      "language": "en",
+      "dialect": false,
+      "market": "AE",
+      "city": "Dubai",
+      "category": "Request: interior",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Need an interior designer for a villa in Dubai"
+    },
+    {
+      "id": "EN-17",
+      "language": "en",
+      "dialect": false,
+      "market": "AE",
+      "city": "Abu Dhabi",
+      "category": "Development",
+      "intent": "indirect",
+      "window": "signal",
+      "text": "Abu Dhabi new mixed-use development announced"
+    },
+    {
+      "id": "EN-18",
+      "language": "en",
+      "dialect": false,
+      "market": "QA",
+      "category": "Tender",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Qatar expression of interest architectural design services"
+    },
+    {
+      "id": "EN-19",
+      "language": "en",
+      "dialect": false,
+      "market": "LB",
+      "category": "Tender: donor-funded",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Lebanon reconstruction tender engineering consultancy World Bank"
+    },
+    {
+      "id": "EN-20",
+      "language": "en",
+      "dialect": false,
+      "market": "LB",
+      "category": "Request: renovation",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Looking for an architect in Lebanon to renovate an old house"
+    },
+    {
+      "id": "SP-AR-1",
+      "language": "ar",
+      "dialect": true,
+      "market": "LB",
+      "category": "Social: request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "مين بيعرف مهندس معماري منيح بلبنان؟",
+      "platforms": [
+        "facebook.com"
+      ]
+    },
+    {
+      "id": "SP-AR-2",
+      "language": "ar",
+      "dialect": true,
+      "market": "LB",
+      "city": "Beirut",
+      "category": "Social: request: interior",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "بدي مهندس ديكور يصمّملي بيتي ببيروت",
+      "platforms": [
+        "instagram.com"
+      ]
+    },
+    {
+      "id": "SP-AR-3",
+      "language": "ar",
+      "dialect": true,
+      "market": "LB",
+      "category": "Social: request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "baddi mohandes ma3mare ysammimli bet, 7ada bya3ref 7ada mni7?",
+      "platforms": [
+        "facebook.com",
+        "instagram.com"
+      ]
+    },
+    {
+      "id": "SP-AR-4",
+      "language": "ar",
+      "dialect": false,
+      "market": "SA",
+      "category": "Social: request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "أبحث عن مكتب هندسي لتصميم فيلا",
+      "platforms": [
+        "x.com",
+        "reddit.com",
+        "linkedin.com",
+        "tiktok.com"
+      ]
+    },
+    {
+      "id": "SP-FR-1",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "city": "Brazzaville",
+      "category": "Social: request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Je cherche un architecte à Brazzaville",
+      "platforms": [
+        "facebook.com"
+      ]
+    },
+    {
+      "id": "SP-FR-2",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "city": "Beirut",
+      "category": "Social: request: interior",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Recherche architecte d'intérieur Beyrouth",
+      "platforms": [
+        "instagram.com"
+      ]
+    },
+    {
+      "id": "SP-FR-3",
+      "language": "fr",
+      "dialect": false,
+      "market": "LB",
+      "category": "Social: request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Besoin d'un architecte au Liban, des recommandations ?",
+      "platforms": [
+        "x.com",
+        "reddit.com"
+      ]
+    },
+    {
+      "id": "SP-FR-4",
+      "language": "fr",
+      "dialect": false,
+      "market": "CG",
+      "category": "Social: tender",
+      "intent": "explicit",
+      "window": "tender",
+      "text": "Appel d'offres maîtrise d'œuvre Congo",
+      "platforms": [
+        "linkedin.com",
+        "tiktok.com"
+      ]
+    },
+    {
+      "id": "SP-EN-1",
+      "language": "en",
+      "dialect": false,
+      "market": "GH",
+      "city": "Accra",
+      "category": "Social: request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Looking for an architect in Accra, any recommendations?",
+      "platforms": [
+        "facebook.com"
+      ]
+    },
+    {
+      "id": "SP-EN-2",
+      "language": "en",
+      "dialect": false,
+      "market": "AE",
+      "city": "Dubai",
+      "category": "Social: request: interior",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Need an interior designer for my villa in Dubai",
+      "platforms": [
+        "instagram.com"
+      ]
+    },
+    {
+      "id": "SP-EN-3",
+      "language": "en",
+      "dialect": false,
+      "market": "LB",
+      "category": "Social: request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Can anyone recommend an architect in Lebanon?",
+      "platforms": [
+        "x.com",
+        "reddit.com"
+      ]
+    },
+    {
+      "id": "SP-EN-4",
+      "language": "en",
+      "dialect": false,
+      "market": "GH",
+      "category": "Social: request",
+      "intent": "explicit",
+      "window": "signal",
+      "text": "Seeking a design consultant for a new hotel project in Ghana",
+      "platforms": [
+        "linkedin.com",
+        "tiktok.com"
+      ]
+    }
+  ],
+  "websets": [
+    {
+      "id": "WS-1",
+      "markets": [
+        "LB"
+      ],
+      "category": "Developer",
+      "query": "Real estate developers in Lebanon with a new residential or mixed-use project",
+      "criteria": [
+        "Based or active in Lebanon",
+        "Builds residential or mixed-use buildings",
+        "Announced a new project since 1 January 2025",
+        "The project is not completed"
+      ]
+    },
+    {
+      "id": "WS-2",
+      "markets": [
+        "SA",
+        "AE",
+        "QA"
+      ],
+      "category": "Hospitality",
+      "query": "Hotel, restaurant and café groups in Saudi Arabia, the UAE or Qatar opening new venues",
+      "criteria": [
+        "Runs hotels or restaurants in Saudi Arabia, the UAE or Qatar",
+        "Announced a venue opening in 2026 or 2027",
+        "The venue is still in design or construction"
+      ]
+    },
+    {
+      "id": "WS-3",
+      "markets": [
+        "GH",
+        "LR",
+        "SL"
+      ],
+      "category": "Partner",
+      "query": "Building contractors in Ghana, Liberia or Sierra Leone that work with outside designers",
+      "criteria": [
+        "Building contractor in Ghana, Liberia or Sierra Leone",
+        "Builds residential or commercial buildings",
+        "Has worked with an outside architecture or engineering firm"
+      ]
+    },
+    {
+      "id": "WS-4",
+      "markets": [
+        "CG"
+      ],
+      "category": "Developer",
+      "query": "Developers and investors with upcoming building projects in the Republic of the Congo",
+      "criteria": [
+        "Active in Brazzaville or Pointe-Noire",
+        "Announced a building project",
+        "The project is in planning or construction"
+      ]
+    },
+    {
+      "id": "WS-5",
+      "markets": [
+        "LB",
+        "SA",
+        "AE",
+        "QA",
+        "OM"
+      ],
+      "category": "Look-alike",
+      "query": "Small or mid-size developers and owners building villas, boutique hotels or high-end residences in Lebanon or the Gulf",
+      "criteria": [
+        "Small or mid-size developer or owner",
+        "Builds villas, boutique hotels or high-end residences",
+        "Active in Lebanon or the Gulf",
+        "Project activity since 2025"
+      ]
+    },
+    {
+      "id": "WS-6",
+      "markets": [
+        "SA",
+        "AE"
+      ],
+      "category": "Partner",
+      "query": "Main contractors in Saudi Arabia or the UAE that subcontract design or finishing",
+      "criteria": [
+        "Main contractor in Saudi Arabia or the UAE",
+        "Works on residential, hospitality or commercial buildings",
+        "Subcontracts design, fit-out or finishing"
+      ]
+    }
+  ]
+}
