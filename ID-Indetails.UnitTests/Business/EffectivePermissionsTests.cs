@@ -167,4 +167,30 @@ public class EffectivePermissionsTests
         access.VisibleBusinesses.ShouldBe([DomainCodes.Design]);
         access.SeesEveryBusiness.ShouldBeFalse();
     }
+
+    [Fact]
+    public void Social_media_staff_draft_but_do_not_publish_and_see_only_social_media()
+    {
+        var catalog = PermissionCatalog.Definitions.Select(d => new Grant(d.Code, d.DomainCode)).ToArray();
+        var adminGrants = catalog.Where(g => PermissionCatalog.Grants[RoleCodes.Admin].Contains(g.Code)).ToArray();
+
+        var access = EffectivePermissions.Resolve(1, RoleCodes.Admin, DomainCodes.Social, catalog, adminGrants, []);
+
+        access.Permissions.ShouldBe([PermissionCodes.SocialManage, PermissionCodes.SocialView]);
+        access.VisibleDomains.ShouldBe([DomainCodes.Social]);
+        access.VisibleBusinesses.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_social_media_permission_opens_social_media_to_a_design_admin_and_nothing_else()
+    {
+        Grant[] catalog = [new("project:view", null), new("website:manage", DomainCodes.Website), new("social:publish", DomainCodes.Social)];
+
+        var access = EffectivePermissions.Resolve(
+            1, RoleCodes.Admin, DomainCodes.Design, catalog, [catalog[0]], [new Override("social:publish", PermissionEffect.Grant)]);
+
+        access.Permissions.ShouldBe(["project:view", "social:publish"]);
+        access.VisibleDomains.ShouldBe([DomainCodes.Design, DomainCodes.Social]);
+        access.VisibleBusinesses.ShouldBe([DomainCodes.Design]);
+    }
 }

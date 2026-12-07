@@ -98,6 +98,13 @@ services:
       GoogleAnalytics__Enabled: ${GA_ENABLED:-false}
       GoogleAnalytics__PropertyId: ${GA_PROPERTY_ID:-}
       GoogleAnalytics__ServiceAccountKeyBase64: ${GA_SERVICE_ACCOUNT_KEY_BASE64:-}
+      # Social media, published through Meta: off unless switched on with the app, its secret, the access token and the
+      # Facebook Page (docs/social-media.md, "Setting it up").
+      Social__Meta__Enabled: ${META_ENABLED:-false}
+      Social__Meta__AppId: ${META_APP_ID:-}
+      Social__Meta__AppSecret: ${META_APP_SECRET:-}
+      Social__Meta__AccessToken: ${META_ACCESS_TOKEN:-}
+      Social__Meta__PageId: ${META_PAGE_ID:-}
       # Proton, the read-only assistant: off unless switched on with an Anthropic API key (docs/proton.md).
       Proton__Enabled: ${PROTON_ENABLED:-false}
       Proton__ApiKey: ${PROTON_API_KEY:-}
