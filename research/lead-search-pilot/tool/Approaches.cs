@@ -77,7 +77,7 @@ public static class Approaches
                 ],
                 OutputConfig = new OutputConfig { Effort = Enum.Parse<Effort>(ctx.Settings.Models.Effort, ignoreCase: true) },
             };
-            var result = await claude.RunUntilRecorded(request, "record_leads", a.MaxRoundTrips, 0.35m,
+            var result = await claude.RunUntilRecorded(request, "record_leads", a.MaxRoundTrips, Estimates.ApproachATrip,
                 ctx.Settings.Caps.PerObjectiveUsdA, "A", "search", o.Id, token);
             File.WriteAllText(ctx.Paths.Raw(ctx.RunName, "A", o.Id + ".json"), "[" + string.Join(",\n", result.Raw) + "]");
 
@@ -189,18 +189,27 @@ public static class Approaches
         {
             var clock = Stopwatch.StartNew();
             using var hold = ctx.Ledger.Reserve(Provider.Exa, Estimates.Agent(effort));
-            var run = await exa.CreateAgentRun(AgentBody(ctx, o, effort), token);
-            var id = Str(run, "id");
-            var deadline = DateTimeOffset.UtcNow.AddMinutes(c.TimeoutMinutes);
-            while (Str(run, "status") is "queued" or "running")
+            var run = await Started(hold, () => exa.CreateAgentRun(AgentBody(ctx, o, effort), token), approach, "agent", o.Id, token);
+            decimal? cost;
+            try
             {
-                if (DateTimeOffset.UtcNow > deadline) break;
-                await Task.Delay(TimeSpan.FromSeconds(c.PollSeconds), token);
-                run = await exa.GetAgentRun(id, token);
-            }
+                var id = Str(run, "id");
+                var deadline = DateTimeOffset.UtcNow.AddMinutes(c.TimeoutMinutes);
+                while (Str(run, "status") is "queued" or "running")
+                {
+                    if (DateTimeOffset.UtcNow > deadline) break;
+                    await Task.Delay(TimeSpan.FromSeconds(c.PollSeconds), token);
+                    run = await exa.GetAgentRun(id, token);
+                }
 
-            var cost = ExaClient.CostOf(run);
-            hold.Commit(cost ?? Estimates.Agent(effort), approach, "agent", o.Id, estimated: cost is null, note: Str(run, "status"));
+                cost = ExaClient.CostOf(run);
+                hold.Commit(cost ?? Estimates.Agent(effort), approach, "agent", o.Id, estimated: cost is null, note: Str(run, "status"));
+            }
+            finally
+            {
+                // The run started, so it is paid for even when polling failed.
+                hold.CommitEstimateIfOpen(approach, "agent", o.Id, "polling failed");
+            }
             File.WriteAllText(ctx.Paths.Raw(ctx.RunName, approach, o.Id + ".json"), run.GetRawText());
 
             var status = Str(run, "status");
@@ -244,21 +253,37 @@ public static class Approaches
         {
             var clock = Stopwatch.StartNew();
             using var hold = ctx.Ledger.Reserve(Provider.Exa, Estimates.Webset * size / 25m + 0.50m);
-            var webset = await exa.CreateWebset(WebsetBody(ctx, w, size), token);
+            var webset = await Started(hold, () => exa.CreateWebset(WebsetBody(ctx, w, size), token), "D", "webset", w.Id, token);
             var id = Str(webset, "id");
-            var deadline = DateTimeOffset.UtcNow.AddMinutes(d.TimeoutMinutes);
-            while (!Finished(webset) && DateTimeOffset.UtcNow < deadline)
+            decimal? cost;
+            try
             {
-                await Task.Delay(TimeSpan.FromSeconds(d.PollSeconds), token);
-                webset = await exa.GetWebset(id, token);
-            }
+                var deadline = DateTimeOffset.UtcNow.AddMinutes(d.TimeoutMinutes);
+                while (!Finished(webset) && DateTimeOffset.UtcNow < deadline)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(d.PollSeconds), token);
+                    webset = await exa.GetWebset(id, token);
+                }
 
-            // Exa reports cost per search, once it has finished, and only to pay-as-you-go teams.
-            var costs = webset.TryGetProperty("searches", out var searches)
-                ? searches.EnumerateArray().Select(ExaClient.CostOf).ToList()
-                : [];
-            decimal? cost = costs.Count > 0 && costs.All(x => x is not null) ? costs.Sum(x => x!.Value) : null;
-            hold.Commit(cost ?? Estimates.Webset * size / 25m, "D", "webset", w.Id, estimated: cost is null, note: Str(webset, "status"));
+                if (!Finished(webset))
+                {
+                    // Left running, a Webset keeps searching and billing: stop it, then read what it reached.
+                    await exa.CancelWebset(id, token);
+                    webset = await exa.GetWebset(id, token);
+                }
+
+                // Exa reports cost per search, once it has finished, and only to pay-as-you-go teams.
+                var costs = webset.TryGetProperty("searches", out var searches)
+                    ? searches.EnumerateArray().Select(ExaClient.CostOf).ToList()
+                    : [];
+                cost = costs.Count > 0 && costs.All(x => x is not null) ? costs.Sum(x => x!.Value) : null;
+                hold.Commit(cost ?? Estimates.Webset * size / 25m, "D", "webset", w.Id, estimated: cost is null, note: Str(webset, "status"));
+            }
+            finally
+            {
+                // The Webset started, so it is paid for even when polling or cancelling failed.
+                hold.CommitEstimateIfOpen("D", "webset", w.Id, $"polling failed; check Webset {id} is not still running");
+            }
 
             var items = new List<JsonElement>();
             string? cursor = null;
@@ -322,6 +347,24 @@ public static class Approaches
     }
 
     // ---------- shared ----------
+
+    /// <summary>
+    /// Sends a create call once. When it gets no answer (a timeout or a dropped connection, not a refusal), the run may
+    /// have started on Exa's side, so its estimate is recorded before the error goes on.
+    /// </summary>
+    private static async Task<JsonElement> Started(
+        CostLedger.Hold hold, Func<Task<JsonElement>> create, string approach, string step, string objectiveId, CancellationToken ct)
+    {
+        try
+        {
+            return await create();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            hold.CommitEstimateIfOpen(approach, step, objectiveId, "create got no answer; it may have started");
+            throw;
+        }
+    }
 
     public static List<JsonElement> LeadsOf(JsonElement recorded) =>
         recorded.TryGetProperty("leads", out var leads) && leads.ValueKind == JsonValueKind.Array

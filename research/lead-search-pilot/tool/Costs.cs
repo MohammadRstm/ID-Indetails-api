@@ -43,6 +43,12 @@ public static class Pricing
 public static class Estimates
 {
     public const decimal ApproachAObjective = 0.22m;
+
+    /// <summary>
+    /// Room held for one round trip of A: its worst case, not its average. A trip can resend 4 fetched pages and the
+    /// searches (about 80,000 input tokens on Opus, $0.32) and write up to MaxTokens (16,000, $0.32).
+    /// </summary>
+    public const decimal ApproachATrip = 0.70m;
     public const decimal ExaSearch = 0.017m;
     public const decimal Rewrite = 0.002m;
     public const decimal AgentMedium = 0.10m;
@@ -155,6 +161,15 @@ public sealed class CostLedger
             if (_settled) return;
             _settled = true;
             ledger.Settle(provider, estimate, actual, approach, step, objective, estimated, note);
+        }
+
+        /// <summary>
+        /// For a call that may have been paid although no cost came back (a started run whose polling failed): records
+        /// the estimate, marked as one, unless the hold was already settled.
+        /// </summary>
+        public void CommitEstimateIfOpen(string approach, string step, string objective, string note)
+        {
+            Commit(estimate, approach, step, objective, estimated: true, note);
         }
 
         public void Dispose()

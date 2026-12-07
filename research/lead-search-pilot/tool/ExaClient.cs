@@ -23,19 +23,23 @@ public sealed class ExaClient : IDisposable
         _http.DefaultRequestHeaders.Add("x-api-key", apiKey);
     }
 
-    public Task<JsonElement> Search(object body, CancellationToken ct) => Send(HttpMethod.Post, "search", body, ct);
+    public Task<JsonElement> Search(object body, CancellationToken ct) => Send(HttpMethod.Post, "search", body, ct, retry: true);
 
-    public Task<JsonElement> CreateAgentRun(object body, CancellationToken ct) => Send(HttpMethod.Post, "agent/runs", body, ct);
+    // A create is never retried: one that timed out or failed on our side may still have started a paid run on Exa's.
+    public Task<JsonElement> CreateAgentRun(object body, CancellationToken ct) => Send(HttpMethod.Post, "agent/runs", body, ct, retry: false);
 
-    public Task<JsonElement> GetAgentRun(string id, CancellationToken ct) => Send(HttpMethod.Get, $"agent/runs/{Uri.EscapeDataString(id)}", null, ct);
+    public Task<JsonElement> GetAgentRun(string id, CancellationToken ct) => Send(HttpMethod.Get, $"agent/runs/{Uri.EscapeDataString(id)}", null, ct, retry: true);
 
-    public Task<JsonElement> CreateWebset(object body, CancellationToken ct) => Send(HttpMethod.Post, "websets/v0/websets", body, ct);
+    public Task<JsonElement> CreateWebset(object body, CancellationToken ct) => Send(HttpMethod.Post, "websets/v0/websets", body, ct, retry: false);
 
-    public Task<JsonElement> GetWebset(string id, CancellationToken ct) => Send(HttpMethod.Get, $"websets/v0/websets/{Uri.EscapeDataString(id)}", null, ct);
+    public Task<JsonElement> GetWebset(string id, CancellationToken ct) => Send(HttpMethod.Get, $"websets/v0/websets/{Uri.EscapeDataString(id)}", null, ct, retry: true);
+
+    /// <summary>Stops a Webset's running searches, so a Webset left behind by a timeout stops spending.</summary>
+    public Task<JsonElement> CancelWebset(string id, CancellationToken ct) => Send(HttpMethod.Post, $"websets/v0/websets/{Uri.EscapeDataString(id)}/cancel", null, ct, retry: true);
 
     public Task<JsonElement> ListWebsetItems(string id, string? cursor, CancellationToken ct) =>
         Send(HttpMethod.Get, $"websets/v0/websets/{Uri.EscapeDataString(id)}/items?limit=100"
-            + (cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(cursor)), null, ct);
+            + (cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(cursor)), null, ct, retry: true);
 
     /// <summary>The cost Exa reports on a response (<c>costDollars.total</c>), or null when it reports none.</summary>
     public static decimal? CostOf(JsonElement response) =>
@@ -44,7 +48,7 @@ public sealed class ExaClient : IDisposable
             ? total.GetDecimal()
             : null;
 
-    private async Task<JsonElement> Send(HttpMethod method, string path, object? body, CancellationToken ct)
+    private async Task<JsonElement> Send(HttpMethod method, string path, object? body, CancellationToken ct, bool retry)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -58,8 +62,8 @@ public sealed class ExaClient : IDisposable
                 return document.RootElement.Clone();
             }
 
-            var retry = response.StatusCode is HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError;
-            if (!retry || attempt == 3)
+            var transient = response.StatusCode is HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError;
+            if (!retry || !transient || attempt == 3)
             {
                 // 402 is Exa's answer when the key's spending limit is reached.
                 throw new ExaException((int)response.StatusCode, Trim(text));

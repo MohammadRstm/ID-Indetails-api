@@ -60,6 +60,43 @@ public class CostTests
     }
 
     [Fact]
+    public void A_started_call_with_no_cost_back_records_its_estimate()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"ledger-{Guid.NewGuid():N}.csv");
+        try
+        {
+            var ledger = new CostLedger(path, Caps());
+            using (var hold = ledger.Reserve(Provider.Exa, 0.1m)) hold.CommitEstimateIfOpen("C", "agent", "AR-01", "polling failed");
+            ledger.Spent(Provider.Exa).ShouldBe(0.1m);
+            File.ReadAllLines(path)[1].ShouldContain(",yes,polling failed");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Recording_the_estimate_changes_nothing_once_the_actual_cost_is_in()
+    {
+        var ledger = new CostLedger(null, Caps());
+        using (var hold = ledger.Reserve(Provider.Exa, 0.5m))
+        {
+            hold.Commit(0.1m, "D", "webset", "WS-1");
+            hold.CommitEstimateIfOpen("D", "webset", "WS-1", "polling failed");
+        }
+
+        ledger.Spent(Provider.Exa).ShouldBe(0.1m);
+    }
+
+    [Fact]
+    public void Approach_As_hold_per_trip_covers_its_worst_case()
+    {
+        // Four 12,000-token pages and the searches resent (about 80,000 tokens in) and the full 16,000 tokens out.
+        Pricing.Claude("claude-opus-5-5", input: 80_000, output: 16_000, searches: 5).ShouldBeLessThanOrEqualTo(Estimates.ApproachATrip);
+    }
+
+    [Fact]
     public void The_overall_cap_counts_both_providers()
     {
         var ledger = new CostLedger(null, Caps());
