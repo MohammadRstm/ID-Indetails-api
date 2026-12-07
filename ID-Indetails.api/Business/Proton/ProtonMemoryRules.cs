@@ -36,7 +36,7 @@ public static partial class ProtonMemoryRules
         return named is null ? null : "I don't remember things about other people.";
     }
 
-    [GeneratedRegex(@"propose_|\b(confirm|approve|send|delete|void|pay|transfer|invite|deactivate|always (do|say yes)|without asking|skip)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"propose_|schedule_|\b(confirm|approve|send|delete|void|pay|transfer|invite|deactivate|schedule|publish|always (do|say yes)|without asking|skip)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ToolWords();
 
     [GeneratedRegex(@"@|\d{4,}|\b(password|passcode|token|iban|swift|salary|wage|bank|card)\b", RegexOptions.IgnoreCase)]

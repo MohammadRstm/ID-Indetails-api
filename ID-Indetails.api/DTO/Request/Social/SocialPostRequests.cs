@@ -2,6 +2,45 @@ using ID_Indetails.api.Enums;
 
 namespace ID_Indetails.api.DTO.Request.Social;
 
+/// <summary>One post and the time it is to go out.</summary>
+public sealed record SocialNoticeScheduleItem
+{
+    public long PostId { get; init; }
+
+    public DateTime ScheduledAt { get; init; }
+}
+
+/// <summary>
+/// Gives up to 12 posts their time without an approval. The area's own admins and the super admins are told, and any
+/// of them can move the posts back to drafts.
+/// </summary>
+public sealed record ScheduleSocialPostsWithNoticeRequest
+{
+    public IReadOnlyList<SocialNoticeScheduleItem> Posts { get; init; } = [];
+}
+
+/// <summary>A post of a campaign made and scheduled in one go. Without a time it stays a draft.</summary>
+public sealed record SocialScheduledPostRequest
+{
+    public SocialPostRequest Post { get; init; } = new();
+
+    public DateTime? ScheduledAt { get; init; }
+}
+
+/// <summary>Up to 12 posts added to a campaign that exists, each given its time at once, with a notice.</summary>
+public sealed record SocialScheduledPostsRequest
+{
+    public IReadOnlyList<SocialScheduledPostRequest> Posts { get; init; } = [];
+}
+
+/// <summary>A campaign with up to 12 posts, each given its time at once, with a notice.</summary>
+public sealed record SocialScheduledCampaignRequest
+{
+    public SocialCampaignRequest Campaign { get; init; } = new();
+
+    public IReadOnlyList<SocialScheduledPostRequest> Posts { get; init; } = [];
+}
+
 /// <summary>How a post's video is cut for a reel or a story. Whole each time; times are in seconds.</summary>
 public sealed record SocialVideoCutRequest
 {

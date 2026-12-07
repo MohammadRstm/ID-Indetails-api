@@ -172,6 +172,62 @@ public sealed class SocialPostService(
             }
         }, cancellationToken);
 
+    public async Task<SocialNoticeScheduleResponse> ScheduleWithNoticeAsync(
+        ScheduleSocialPostsWithNoticeRequest request, long? campaignId, string? campaignName, CancellationToken cancellationToken = default)
+    {
+        RequireConnected();
+        var settings = publishing.Value;
+        var today = await posts.CountScheduledWithNoticeSinceAsync(currentUser.Id, clock.CompanyDayStartUtc(clock.CompanyToday), cancellationToken);
+        if (today + request.Posts.Count > settings.NoticePostsPerDay)
+        {
+            throw new BusinessRuleException(
+                ErrorCodes.SocialNoticeLimit,
+                $"One person can schedule {settings.NoticePostsPerDay} posts a day this way, and you have scheduled {today} today. Send the rest for approval.");
+        }
+
+        var scheduled = new List<SocialPost>();
+        var refused = new List<SocialNotScheduledResponse>();
+        foreach (var item in request.Posts)
+        {
+            try
+            {
+                SocialPost? changed = null;
+                await ChangeAsync(item.PostId, SocialPostAction.Schedule, (post, now) =>
+                {
+                    SocialPostFlow.CheckNotice(post.Status, post.ApprovedById is not null).ThrowIfDenied();
+                    var at = WorkEntryRules.AsUtc(item.ScheduledAt);
+                    SocialPostFlow.CheckNoticeTime(at, now, settings.NoticeLeadMinutes).ThrowIfDenied();
+                    RequireReady(post, "This post can't go out yet.");
+                    // it has its time, and nobody who publishes stands behind it: whoever asked is named instead
+                    post.Status = SocialPostStatus.Scheduled;
+                    post.ScheduledAt = at;
+                    post.PublishedAt = null;
+                    post.SubmittedById = currentUser.Id;
+                    post.SubmittedAt = now;
+                    post.ApprovedById = null;
+                    post.ApprovedAt = null;
+                    ResetTargets(post);
+                    changed = post;
+                    return Task.CompletedTask;
+                }, cancellationToken);
+                scheduled.Add(changed!);
+            }
+            catch (AppException refusal) when (refusal is not ServiceUnavailableException)
+            {
+                // each post stands on its own: this one keeps where it stood, and the rest go on
+                refused.Add(new SocialNotScheduledResponse(item.PostId, refusal.Message));
+            }
+        }
+
+        if (scheduled.Count > 0)
+        {
+            await notifier.ScheduledWithNoticeAsync(scheduled, currentUser.Id, campaignId, campaignName, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return new SocialNoticeScheduleResponse(scheduled.Select(p => p.Id).ToList(), refused);
+    }
+
     public async Task<SocialPostResponse> PublishNowAsync(long id, CancellationToken cancellationToken = default)
     {
         var response = await ChangeAsync(id, SocialPostAction.PublishNow, async (post, now) =>
@@ -197,13 +253,18 @@ public sealed class SocialPostService(
         }, cancellationToken);
 
     public Task<SocialPostResponse> WithdrawAsync(long id, CancellationToken cancellationToken = default)
-        => ChangeAsync(id, SocialPostAction.Withdraw, (post, _) =>
+        => ChangeAsync(id, SocialPostAction.Withdraw, async (post, _) =>
         {
+            // scheduled through Proton by someone else: they hear that it went back to drafts
+            if (SocialPostViews.WithNotice(post) && post.SubmittedById is { } asker && asker != currentUser.Id)
+            {
+                await notifier.ReturnedAsync(post, currentUser.Id, null, cancellationToken);
+            }
+
             // the time it had stays, as the time asked for
             post.Status = SocialPostStatus.Draft;
             post.ApprovedById = null;
             post.ApprovedAt = null;
-            return Task.CompletedTask;
         }, cancellationToken);
 
     public async Task<SocialPostResponse> RetryAsync(long id, CancellationToken cancellationToken = default)

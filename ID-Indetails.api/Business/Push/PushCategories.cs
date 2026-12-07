@@ -117,6 +117,7 @@ public static class PushCategories
         [NotificationKinds.SocialPostFailed] = NotificationCategory.Social,
         [NotificationKinds.SocialPostMissed] = NotificationCategory.Social,
         [NotificationKinds.SocialConnectionProblem] = NotificationCategory.Social,
+        [NotificationKinds.SocialPostsScheduledByProton] = NotificationCategory.Social,
     };
 
     /// <summary>Null for the log-your-hours reminder, and for a kind this API doesn't know.</summary>

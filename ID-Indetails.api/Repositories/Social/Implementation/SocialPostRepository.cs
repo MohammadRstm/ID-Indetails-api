@@ -194,6 +194,12 @@ public sealed class SocialPostRepository(IdIndetailsDbContext db) : ISocialPostR
             .Take(take)
             .ToListAsync(cancellationToken);
 
+    public Task<int> CountScheduledWithNoticeSinceAsync(long userId, DateTime since, CancellationToken cancellationToken = default)
+        => db.SocialPosts.CountAsync(
+            p => p.DeletedAt == null && p.Status == SocialPostStatus.Scheduled && p.ApprovedById == null
+                && p.SubmittedById == userId && p.SubmittedAt >= since,
+            cancellationToken);
+
     public async Task<long?> NextVideoRenderAsync(CancellationToken cancellationToken = default)
         => await (from render in db.SocialRenders
                   join media in db.SocialPostMedia on render.PostMediaId equals media.Id

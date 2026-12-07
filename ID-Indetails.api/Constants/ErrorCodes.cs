@@ -534,4 +534,7 @@ public static class ErrorCodes
 
     /// <summary>503. Videos can't be cut on this server: ffmpeg isn't set up.</summary>
     public const string SocialVideoUnavailable = "social_video_unavailable";
+
+    /// <summary>422. The person has scheduled as many posts with a notice today as one person may.</summary>
+    public const string SocialNoticeLimit = "social_notice_limit";
 }

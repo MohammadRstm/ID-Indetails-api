@@ -90,6 +90,35 @@ public sealed class SocialNotifier(INotificationSender sender, ILiveUpdates live
             People(post),
             cancellationToken);
 
+    /// <summary>
+    /// Posts were given their time without an approval, through Proton: the area's own admins and the super admins are
+    /// told, once for the lot, so any of them can move the posts back to drafts. Whoever asked isn't told.
+    /// </summary>
+    public async Task ScheduledWithNoticeAsync(
+        IReadOnlyList<SocialPost> posts, long actorId, long? campaignId, string? campaignName, CancellationToken cancellationToken)
+    {
+        var first = posts.OrderBy(p => p.ScheduledAt).First();
+        var told = new HashSet<long>();
+        foreach (var permission in new[] { PermissionCodes.SocialManage, PermissionCodes.SocialPublish })
+        {
+            told.UnionWith(await sender.HoldersAsync(DomainCodes.Social, permission, cancellationToken));
+        }
+
+        told.Remove(actorId);
+        await sender.SendAsync(
+            new NotificationDraft(
+                NotificationKinds.SocialPostsScheduledByProton, actorId, DomainCodes.Social, null,
+                campaignId is null ? "social_post" : "social_campaign", campaignId ?? first.Id,
+                new
+                {
+                    count = posts.Count, campaign = campaignName, caption = Start(first),
+                    postIds = posts.OrderBy(p => p.ScheduledAt).Select(p => p.Id).ToList(),
+                    scheduledAt = first.ScheduledAt, day = Day(first), time = Time(first),
+                }),
+            told,
+            cancellationToken);
+    }
+
     /// <summary>The connection to Meta needs attention: whoever publishes is told, once per <paramref name="key"/>.</summary>
     public async Task ConnectionAsync(int problems, string key, CancellationToken cancellationToken)
         => await sender.SendOnceAsync(

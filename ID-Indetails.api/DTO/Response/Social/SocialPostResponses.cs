@@ -16,6 +16,19 @@ public sealed record SocialRenderResponse(int Width, int Height, long SizeBytes,
 public sealed record SocialRenderDetailResponse(
     SocialShape Shape, int Width, int Height, bool Edited, string? Url, string? DesignState, DateTime LinksExpireAt);
 
+/// <summary>A post that wasn't scheduled, and why, in words to show.</summary>
+public sealed record SocialNotScheduledResponse(long PostId, string Reason);
+
+/// <summary>What became of posts scheduled with a notice: the ones that have their time, and the ones that don't.</summary>
+public sealed record SocialNoticeScheduleResponse(IReadOnlyList<long> Scheduled, IReadOnlyList<SocialNotScheduledResponse> NotScheduled);
+
+/// <summary>A campaign made with its posts scheduled at once.</summary>
+public sealed record SocialScheduledCampaignResponse(
+    long CampaignId, string Name, IReadOnlyList<long> Scheduled, IReadOnlyList<SocialNotScheduledResponse> NotScheduled);
+
+/// <param name="Moved">How many scheduled posts went back to drafts.</param>
+public sealed record SocialWithdrawnResponse(int Moved);
+
 /// <summary>How a post's video is cut for a reel or a story. Times are in seconds.</summary>
 /// <param name="Start">Where the kept part starts.</param>
 /// <param name="End">Where it ends; null keeps it to the end.</param>
@@ -89,6 +102,7 @@ public sealed record SocialPostTargetResponse(
 /// <param name="CanSchedule">Whether the caller may set (or change) the time it goes out.</param>
 /// <param name="CanReturn">Whether the caller may send it back to whoever wrote it.</param>
 /// <param name="CanWithdraw">Whether the caller may move it back to drafts.</param>
+/// <param name="ScheduledWithNotice">It has its time without anyone who publishes having approved it: it was scheduled through Proton by <c>SubmittedBy</c>.</param>
 public sealed record SocialPostResponse(
     long Id,
     SocialPostStatus Status,
@@ -109,6 +123,7 @@ public sealed record SocialPostResponse(
     bool CanReturn,
     bool CanWithdraw,
     bool ByProton,
+    bool ScheduledWithNotice,
     PersonRefResponse? CreatedBy,
     DateTime CreatedAt,
     DateTime UpdatedAt,
@@ -137,6 +152,7 @@ public sealed record SocialPostSummaryResponse(
     string? ThumbnailUrl,
     IReadOnlyList<SocialPostTargetSummaryResponse> Targets,
     bool ByProton,
+    bool ScheduledWithNotice,
     PersonRefResponse? CreatedBy,
     DateTime UpdatedAt);
 

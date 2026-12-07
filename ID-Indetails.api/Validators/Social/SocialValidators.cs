@@ -114,6 +114,41 @@ public sealed class SocialPostRequestValidator : AbstractValidator<SocialPostReq
     }
 }
 
+public sealed class ScheduleSocialPostsWithNoticeRequestValidator : AbstractValidator<ScheduleSocialPostsWithNoticeRequest>
+{
+    public ScheduleSocialPostsWithNoticeRequestValidator()
+    {
+        RuleFor(x => x.Posts)
+            .NotEmpty().WithMessage("Say which posts to schedule.")
+            .Must(posts => posts.Count <= SocialPostFlow.MaxNoticePosts).WithMessage($"At most {SocialPostFlow.MaxNoticePosts} posts are scheduled at once.")
+            .Must(posts => posts.Select(p => p.PostId).Distinct().Count() == posts.Count).WithMessage("A post is named twice.");
+        RuleForEach(x => x.Posts).ChildRules(post => post.RuleFor(p => p.PostId).GreaterThan(0).WithMessage("Say which post."));
+    }
+}
+
+public sealed class SocialScheduledPostsRequestValidator : AbstractValidator<SocialScheduledPostsRequest>
+{
+    public SocialScheduledPostsRequestValidator()
+    {
+        RuleFor(x => x.Posts)
+            .NotEmpty().WithMessage("Say which posts to add.")
+            .Must(posts => posts.Count <= SocialCampaignRules.MaxPlannedPosts).WithMessage($"A plan holds 1 to {SocialCampaignRules.MaxPlannedPosts} posts.");
+        RuleForEach(x => x.Posts).ChildRules(post => post.RuleFor(p => p.Post).NotNull().WithMessage("A post is missing.").SetValidator(new SocialPostRequestValidator()));
+    }
+}
+
+public sealed class SocialScheduledCampaignRequestValidator : AbstractValidator<SocialScheduledCampaignRequest>
+{
+    public SocialScheduledCampaignRequestValidator()
+    {
+        RuleFor(x => x.Campaign).NotNull().WithMessage("The campaign is missing.").SetValidator(new SocialCampaignRequestValidator());
+        RuleFor(x => x.Posts)
+            .NotEmpty().WithMessage("A campaign made this way has at least one post.")
+            .Must(posts => posts.Count <= SocialCampaignRules.MaxPlannedPosts).WithMessage($"A plan holds 1 to {SocialCampaignRules.MaxPlannedPosts} posts.");
+        RuleForEach(x => x.Posts).ChildRules(post => post.RuleFor(p => p.Post).NotNull().WithMessage("A post is missing.").SetValidator(new SocialPostRequestValidator()));
+    }
+}
+
 public sealed class SocialVideoCutRequestValidator : AbstractValidator<SocialVideoCutRequest>
 {
     public SocialVideoCutRequestValidator()

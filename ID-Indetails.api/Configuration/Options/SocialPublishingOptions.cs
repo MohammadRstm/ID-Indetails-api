@@ -47,4 +47,15 @@ public sealed class SocialPublishingOptions
     /// <summary>The longest reel Facebook takes, in seconds. Its developer pages say 90; the first real reels settle it.</summary>
     [Range(15, 900)]
     public int FacebookReelSeconds { get; init; } = 90;
+
+    /// <summary>
+    /// A post scheduled with a notice (through Proton, without an approval) goes out no sooner than this after it is
+    /// scheduled, so whoever is told has time to move it back to drafts.
+    /// </summary>
+    [Range(1, 1440)]
+    public int NoticeLeadMinutes { get; init; } = 30;
+
+    /// <summary>How many posts one person may schedule with a notice in a company day.</summary>
+    [Range(1, 500)]
+    public int NoticePostsPerDay { get; init; } = 50;
 }

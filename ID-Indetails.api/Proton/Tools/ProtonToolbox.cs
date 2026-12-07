@@ -282,6 +282,11 @@ public sealed class ProtonToolbox(
         actions.Add(pending);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await actions.SupersedeAsync(pending.ConversationId, pending.Tool, pending.TargetType, pending.TargetId, pending.PublicId, now, cancellationToken);
+        if (tool.RunsAtOnce)
+        {
+            return await RunAtOnceAsync(session, tool, input, pending, proposal, output, watch);
+        }
+
         session.Context.ActionPending = true;
         _log.LogInformation("Proton proposed {Tool} as action {ActionId}.", tool.Name, pending.PublicId);
 
@@ -298,6 +303,59 @@ public sealed class ProtonToolbox(
         {
             Pending = new ProtonPendingAction(pending.PublicId, tool.Name, tool.Risk, proposal.Preview, pending.ExpiresAt, proposal.Target),
         };
+    }
+
+    /// <summary>
+    /// Runs an action that needs no card, the way a confirmation would run it: counted against the same hourly cap,
+    /// claimed so it can never run twice, outside the read-only guard, and recorded with how it ended. Once claimed it
+    /// runs to the end, whatever becomes of the request that asked for it.
+    /// </summary>
+    private async Task<ProtonToolResult> RunAtOnceAsync(
+        ProtonToolSession session, IProtonActionTool tool, JsonElement input, ProtonAction pending, ProtonProposal proposal, ProtonToolOutput output,
+        Stopwatch watch)
+    {
+        var settings = options.Value.Actions;
+        if (await actions.CountConfirmedSinceAsync(pending.UserId, clock.UtcNow.AddHours(-1), CancellationToken.None) >= settings.MaxConfirmedActionsPerHour)
+        {
+            await actions.CloseAsync(pending.PublicId, ProtonActionStatus.Cancelled, clock.UtcNow, CancellationToken.None);
+            return Fail(tool.Name, input, ProtonToolStatus.Refused,
+                $"{settings.MaxConfirmedActionsPerHour} changes were made through Proton in the last hour. Nothing was done: ask again a bit later, or make it in the app.", watch);
+        }
+
+        if (!await actions.TryClaimAsync(pending.PublicId, pending.UserId, clock.UtcNow, CancellationToken.None))
+        {
+            return Fail(tool.Name, input, ProtonToolStatus.Refused, "This was already being done. Check with a tool before asking again.", watch);
+        }
+
+        ProtonActionDone done;
+        try
+        {
+            done = await ExecuteAsync(session, pending.Id, tool.Name, proposal.Arguments, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            var failure = ProtonActionService.FailureOf(exception);
+            var message = failure.Message.Length <= 500 ? failure.Message : failure.Message[..500];
+            await actions.FinishAsync(pending.PublicId, ProtonActionStatus.Failed, null, null, failure.Code, message, clock.UtcNow, CancellationToken.None);
+            _log.Log(failure.MaybeSaved ? LogLevel.Error : LogLevel.Warning, exception,
+                "Proton action {ActionId} ({Tool}), run at once, failed with {Code}.", pending.PublicId, tool.Name, failure.Code);
+            return Fail(tool.Name, input, failure.MaybeSaved ? ProtonToolStatus.Failed : ProtonToolStatus.Refused,
+                failure.MaybeSaved
+                    ? "Something went wrong while this was being done: it may or may not have been saved. Say so, and check with a tool before trying again."
+                    : $"It failed, and nothing was changed: {message}", watch);
+        }
+
+        await actions.FinishAsync(pending.PublicId, ProtonActionStatus.Succeeded, done.ResultType, done.ResultId, null, null, clock.UtcNow, CancellationToken.None);
+        _log.LogInformation("Proton action {ActionId} ({Tool}) ran at once on {ResultType} {ResultId}.", pending.PublicId, tool.Name, done.ResultType, done.ResultId);
+        var model = new
+        {
+            status = "done",
+            action_id = pending.PublicId,
+            message = done.Message,
+            note = "This was done at once: there is no card, and nothing for the user to confirm. Tell them exactly what was done, " +
+                   "what wasn't and why, and who was told.",
+        };
+        return Ok(tool.Name, input, model, output, watch);
     }
 
     /// <summary>

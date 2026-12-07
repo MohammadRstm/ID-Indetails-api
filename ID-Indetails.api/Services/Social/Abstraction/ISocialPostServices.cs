@@ -37,6 +37,14 @@ public interface ISocialPostService
     /// <summary>Sends a post that waits for approval back to drafts, with a note for whoever wrote it.</summary>
     Task<SocialPostResponse> ReturnAsync(long id, ReturnSocialPostRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Gives posts their time without an approval, for someone who drafts, and tells the area's own admins and the
+    /// super admins once for the lot. Each post stands on its own: one that can't be scheduled is named with why.
+    /// </summary>
+    /// <param name="campaignId">The campaign the posts were made for, when they were: the notice opens it.</param>
+    Task<SocialNoticeScheduleResponse> ScheduleWithNoticeAsync(
+        ScheduleSocialPostsWithNoticeRequest request, long? campaignId, string? campaignName, CancellationToken cancellationToken = default);
+
     /// <summary>Moves a post that waits for approval, or is scheduled, back to drafts.</summary>
     Task<SocialPostResponse> WithdrawAsync(long id, CancellationToken cancellationToken = default);
 
@@ -61,6 +69,23 @@ public interface ISocialPostPictureService
 
     /// <summary>Drops a picture's ready file for a shape, so it is fitted automatically again.</summary>
     Task RemoveAsync(long postId, long mediaId, SocialShape shape, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Scheduling with a notice, as Proton does when it is asked to schedule (docs/social-media.md, "Scheduling with a notice").</summary>
+public interface ISocialNoticeService
+{
+    Task<SocialNoticeScheduleResponse> ScheduleAsync(ScheduleSocialPostsWithNoticeRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Makes a campaign and its posts, and gives each post that has a time that time, in one go.</summary>
+    Task<SocialScheduledCampaignResponse> CreateCampaignAsync(
+        SocialScheduledCampaignRequest request, bool byProton = false, CancellationToken cancellationToken = default);
+
+    /// <summary>Adds posts to a campaign that exists, and gives each post that has a time that time.</summary>
+    Task<SocialScheduledCampaignResponse> AddToCampaignAsync(
+        long campaignId, SocialScheduledPostsRequest request, bool byProton = false, CancellationToken cancellationToken = default);
+
+    /// <summary>Moves every scheduled post of a campaign back to drafts.</summary>
+    Task<SocialWithdrawnResponse> WithdrawCampaignAsync(long campaignId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>How a post's video is cut for a reel or a story (docs/social-media.md, "Video").</summary>

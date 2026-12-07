@@ -17,7 +17,8 @@ namespace ID_Indetails.api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/social/posts")]
-public sealed class SocialPostsController(ISocialPostService posts, ISocialPostPictureService pictures, ISocialPostVideoService videos) : ControllerBase
+public sealed class SocialPostsController(
+    ISocialPostService posts, ISocialPostPictureService pictures, ISocialPostVideoService videos, ISocialNoticeService notices) : ControllerBase
 {
     [HttpGet]
     [HasAnyPermission(PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialPublish)]
@@ -101,6 +102,15 @@ public sealed class SocialPostsController(ISocialPostService posts, ISocialPostP
         await videos.RemoveAsync(id, mediaId, cancellationToken);
         return await posts.GetAsync(id, cancellationToken);
     }
+
+    /// <summary>
+    /// Gives up to 12 posts their time without an approval. The area's own admins and the super admins are told, and
+    /// any of them can move the posts back to drafts. It is what Proton does when it is asked to schedule.
+    /// </summary>
+    [HttpPost("schedule-with-notice")]
+    [HasPermission(PermissionCodes.SocialManage)]
+    public Task<SocialNoticeScheduleResponse> ScheduleWithNotice(ScheduleSocialPostsWithNoticeRequest request, CancellationToken cancellationToken)
+        => notices.ScheduleAsync(request, cancellationToken);
 
     /// <summary>Sends a post for approval, with the time its writer would like it to go out, if any.</summary>
     [HttpPost("{id:long}/submit")]

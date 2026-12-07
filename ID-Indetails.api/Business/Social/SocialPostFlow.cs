@@ -61,6 +61,28 @@ public static class SocialPostFlow
             : scheduledAt > now.AddDays(MaxDaysAhead) ? RuleDenial.Invalid(ErrorCodes.ValidationFailed, "scheduledAt", "Choose a time within the next year.")
             : null;
 
+    /// <summary>How many posts one request schedules with a notice.</summary>
+    public const int MaxNoticePosts = 12;
+
+    /// <summary>
+    /// Whether a post can be scheduled with a notice, by someone who drafts and without an approval: a draft, one that
+    /// waits, or one already scheduled that way. A post someone who publishes approved keeps the time they gave it.
+    /// </summary>
+    public static RuleDenial? CheckNotice(SocialPostStatus status, bool approved)
+        => status == SocialPostStatus.Scheduled && approved
+            ? RuleDenial.BusinessRule(ErrorCodes.SocialPostLocked, "This post was approved by someone who publishes, so its time is theirs to change.")
+            : Check(status, SocialPostAction.Schedule);
+
+    /// <summary>
+    /// The time of a post scheduled with a notice: far enough off for whoever is told to move it back to drafts first.
+    /// </summary>
+    public static RuleDenial? CheckNoticeTime(DateTime scheduledAt, DateTime now, int leadMinutes)
+        => scheduledAt < now.AddMinutes(leadMinutes)
+            ? RuleDenial.Invalid(
+                ErrorCodes.ValidationFailed, "scheduledAt",
+                $"Choose a time at least {leadMinutes} minutes from now, so the people who are told can still stop it.")
+            : CheckTime(scheduledAt, now);
+
     /// <summary>
     /// The status a post has once it is changed. A post that failed everywhere is a draft again, and a change by
     /// someone who doesn't publish takes a scheduled post back to whoever approves.

@@ -334,4 +334,11 @@ public static class NotificationKinds
 
     /// <summary>The daily check found the connection to Meta needs attention (payload <c>problems</c>: how many). Once per finding per day, to whoever publishes.</summary>
     public const string SocialConnectionProblem = "social_connection_problem";
+
+    /// <summary>
+    /// Posts were given their time through Proton, without an approval (subject: their campaign, or the first post).
+    /// To the area's own admins and the super admins, who can move them back to drafts. Payload: <c>count</c>,
+    /// <c>campaign</c>, <c>caption</c>, <c>postIds</c>, <c>day</c>, <c>time</c>.
+    /// </summary>
+    public const string SocialPostsScheduledByProton = "social_posts_scheduled_by_proton";
 }

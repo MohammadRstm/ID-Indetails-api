@@ -346,6 +346,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialPostService, SocialPostService>();
         services.AddScoped<ISocialPostPictureService, SocialPostPictureService>();
         services.AddScoped<ISocialPostVideoService, SocialPostVideoService>();
+        services.AddScoped<ISocialNoticeService, SocialNoticeService>();
         services.AddScoped<ISocialCalendarService, SocialCalendarService>();
         services.AddScoped<ISocialPublisher, SocialPublisher>();
         services.AddScoped<ISocialConnectionWatch, SocialConnectionWatch>();

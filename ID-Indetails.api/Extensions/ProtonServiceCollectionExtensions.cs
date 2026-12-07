@@ -300,6 +300,8 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeSocialPostTool>();
         services.AddScoped<IProtonTool, ProposeSocialCampaignTool>();
         services.AddScoped<IProtonTool, ProposeSocialSubmitTool>();
+        services.AddScoped<IProtonTool, ScheduleSocialPostsTool>();
+        services.AddScoped<IProtonTool, ScheduleSocialCampaignTool>();
         services.AddScoped<IProtonTool, ProposeChangeProjectStatusTool>();
         services.AddScoped<IProtonTool, ProposeUpdateProjectTool>();
         services.AddScoped<IProtonTool, ProposeCreateProjectTool>();

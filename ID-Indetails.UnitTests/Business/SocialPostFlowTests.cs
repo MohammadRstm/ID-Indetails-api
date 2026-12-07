@@ -63,6 +63,29 @@ public class SocialPostFlowTests
     }
 
     [Fact]
+    public void A_post_scheduled_with_a_notice_goes_out_no_sooner_than_whoever_is_told_can_stop_it()
+    {
+        SocialPostFlow.CheckNoticeTime(Now.AddMinutes(31), Now, 30).ShouldBeNull();
+        var soon = SocialPostFlow.CheckNoticeTime(Now.AddMinutes(29), Now, 30)!;
+        (soon.Field, soon.Message).ShouldBe(("scheduledAt", "Choose a time at least 30 minutes from now, so the people who are told can still stop it."));
+        // and never past the year any post is held to
+        SocialPostFlow.CheckNoticeTime(Now.AddDays(367), Now, 30)!.Message.ShouldContain("within the next year");
+    }
+
+    [Theory]
+    [InlineData(SocialPostStatus.Draft, false, true)]
+    [InlineData(SocialPostStatus.AwaitingApproval, false, true)]
+    [InlineData(SocialPostStatus.Failed, false, true)]
+    // one already scheduled this way is given another time freely
+    [InlineData(SocialPostStatus.Scheduled, false, true)]
+    // one someone who publishes approved keeps the time they gave it
+    [InlineData(SocialPostStatus.Scheduled, true, false)]
+    [InlineData(SocialPostStatus.Publishing, false, false)]
+    [InlineData(SocialPostStatus.Published, false, false)]
+    public void A_notice_schedules_what_nobody_who_publishes_has_approved(SocialPostStatus status, bool approved, bool allowed)
+        => (SocialPostFlow.CheckNotice(status, approved) is null).ShouldBe(allowed);
+
+    [Fact]
     public void A_change_by_someone_who_does_not_publish_takes_a_scheduled_post_back_for_approval()
     {
         SocialPostFlow.AfterChange(SocialPostStatus.Scheduled, callerPublishes: false).ShouldBe(SocialPostStatus.AwaitingApproval);

@@ -33,6 +33,9 @@ public sealed class SocialPostViews(
             publishing.Value.InstagramPictures,
             publishing.Value.FacebookReelSeconds);
 
+    /// <summary>Whether a post has its time without anyone who publishes having approved it.</summary>
+    public static bool WithNotice(SocialPost post) => post is { Status: SocialPostStatus.Scheduled, ApprovedById: null };
+
     /// <summary>The file a video's reel or story is made from, once one was asked for.</summary>
     public static SocialRender? VideoFile(SocialPostMedia media) => media.Renders.FirstOrDefault(r => r.Shape == SocialShape.Vertical);
 
@@ -122,6 +125,7 @@ public sealed class SocialPostViews(
             publish && SocialPostFlow.Allows(post.Status, SocialPostAction.Return),
             manage && SocialPostFlow.Allows(post.Status, SocialPostAction.Withdraw),
             post.ByProton,
+            WithNotice(post),
             Person(post.CreatedById),
             post.CreatedAt,
             post.UpdatedAt,
@@ -156,6 +160,7 @@ public sealed class SocialPostViews(
                 first is null ? null : await assets.PreviewUrlAsync(first.ThumbKey, $"{first.Name}.webp", "image/webp", expiresAt, cancellationToken),
                 post.Targets.OrderBy(t => t.Id).Select(t => new SocialPostTargetSummaryResponse(t.Account.Platform, t.Placement, t.Status)).ToList(),
                 post.ByProton,
+                WithNotice(post),
                 names.TryGetValue(post.CreatedById, out var name) ? new PersonRefResponse(post.CreatedById, name) : null,
                 post.UpdatedAt));
         }

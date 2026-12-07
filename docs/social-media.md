@@ -376,6 +376,43 @@ Writing a post and sending it out are two permissions, so a post passes from who
   `Social:Publishing:LateAfterMinutes` (60) late, it isn't sent: nobody expects this morning's post tonight. Its targets
   become `missed`, the post `failed`, and its people are told. It can be sent with "retry" or given a new time.
 
+## Scheduling with a notice
+
+Decided by the owner on 7 December 2026 (business-rules-review, S11): **Proton schedules posts when it is asked to,
+for anyone who drafts, with no approval and no card.** What stands in for both is a notice: the area's own admins and
+the super admins are told at once, and any of them can move the posts back to drafts until they go out.
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `POST /api/social/posts/schedule-with-notice` | `social:manage` | `{ posts: [{ postId, scheduledAt }] }`, 1 to 12. Answers `{ scheduled: [ids], notScheduled: [{ postId, reason }] }` |
+| `POST /api/social/campaigns/scheduled` | `social:manage` | `{ campaign, posts: [{ post, scheduledAt }] }`: a campaign made with 1 to 12 posts, each given its time. Answers `201` with `{ campaignId, name, scheduled, notScheduled }` |
+| `POST /api/social/campaigns/{id}/scheduled-posts` | `social:manage` | `{ posts: [{ post, scheduledAt }] }`: the same, added to a campaign that exists |
+| `POST /api/social/campaigns/{id}/withdraw` | `social:manage` | Moves every scheduled post of the campaign back to drafts. Answers `{ moved }` |
+
+The first three are what Proton's two scheduling tools call; no page of the client offers them.
+
+- **Each post stands on its own.** One that can't be scheduled keeps where it stood and is named with why; the rest go
+  on. A post without a time, in a campaign made this way, stays a draft.
+- **What can be scheduled this way:** a draft, a post awaiting approval, and one already scheduled this way. **A post
+  someone who publishes approved keeps the time they gave it** (`SocialPostFlow.CheckNotice`).
+- **It still has to pass the checks**, and Meta has to be connected (`503 social_not_configured`).
+- **A head start for whoever is told:** the time has to be at least `Social:Publishing:NoticeLeadMinutes` (30) from now
+  (`CheckNoticeTime`), so the notice is worth something.
+- **A cap:** one person schedules at most `Social:Publishing:NoticePostsPerDay` (50) posts a company day this way
+  (`422 social_notice_limit`).
+- **How it reads afterwards:** the post is `scheduled` with **no approver**. `submittedBy` is whoever asked, and
+  `scheduledWithNotice` is true (on the post and on its row in lists). No column was added: a scheduled post with no
+  approver is one scheduled with a notice.
+- **The notice** is `social_posts_scheduled_by_proton`, one for the lot, to holders of `social:manage` or
+  `social:publish` except whoever asked. Its subject is the campaign when the posts were made for one, otherwise the
+  first post; its payload has `count`, `campaign`, `caption`, `postIds`, `day` and `time`.
+- **Dismissing** is moving back to drafts: one post with `POST …/{id}/withdraw` (as always), or a campaign's scheduled
+  posts with `…/campaigns/{id}/withdraw`. When someone else moves a post scheduled this way back, whoever asked is told
+  (`social_post_returned`).
+- **A change afterwards** follows the usual rule: by someone who publishes, the post is theirs now (they are its
+  approver); by anyone else, it waits for approval.
+- At its time it goes out like any scheduled post.
+
 ## The calendar
 
 `GET /api/social/calendar?from=&to=` (any of the three permissions) answers every post that goes or went out between
@@ -408,6 +445,7 @@ being public; a push never does.
 | `social_post_failed` | The same three, always | `caption`, `where` (the places not out), `partly`, `unsure` |
 | `social_post_missed` | The same three | `caption`, `scheduledAt`, `day`, `time` |
 | `social_connection_problem` | Holders of `social:publish`, once a day while the daily look finds something | `problems` (how many) |
+| `social_posts_scheduled_by_proton` | Holders of `social:manage` or `social:publish`, except whoever asked: once for all the posts of one request | `count`, `campaign`, `caption`, `postIds`, `day`, `time` |
 
 - **Pushes** are their own category, `social`, which a person can mute ([notifications.md](notifications.md#categories-mutes-and-quiet-hours)).
   The phone app has no `social` Android channel yet, and a push on a channel a phone doesn't have is never shown, so
@@ -494,8 +532,9 @@ Design's people's tool; the website's pictures are theirs to take ([The library]
 
 ## Proton
 
-Proton reads the area, opens its pages and makes **drafts**. It never gives a post its time and never sends one out:
-those reach the public and can't be taken back, so a person who publishes does them on the post's page.
+Proton reads the area, opens its pages, makes **drafts** through cards, and, when it is asked to schedule, **schedules
+posts at once, with a notice instead of a card** ([Scheduling with a notice](#scheduling-with-a-notice)). It never
+sends a post out on the spot.
 
 **Reading** (each only for someone who sees the area and may call the endpoint behind it):
 
@@ -520,6 +559,24 @@ only on a turn the user typed):
 | `propose_social_campaign` | `SocialCampaigns.Create` | A campaign and 1 to 12 draft posts, saved together |
 | `propose_social_submit` | `SocialPosts.Submit` | Sends a draft for approval |
 
+**Scheduling tools** (the same `Social` family and switch; only on a turn the user typed; they run at once):
+
+| Tool | Endpoint | What |
+|---|---|---|
+| `schedule_social_posts` | `SocialPosts.ScheduleWithNotice` | Gives 1 to 12 posts that exist their time |
+| `schedule_social_campaign` | `SocialCampaigns.CreateScheduled`, `SocialCampaigns.AddScheduled` | Opens a campaign and schedules its 1 to 12 posts, or adds scheduled posts to a campaign that exists (`campaign_id`) |
+
+- **These are the only two actions of Proton's that run with no card** (`IProtonActionTool.RunsAtOnce`, pinned by
+  `ProtonToolCatalogTests`). Everything else about an action still holds: the request has to be typed (never spoken, a
+  click or a suggested reply), the family has to be on, the endpoint's permission is checked, the hourly cap counts
+  it, and it is kept in `proton_actions` as carried out, with who asked. What a card would have confirmed, the notice
+  and the head start replace.
+- **The risk this takes on, plainly:** Proton acts on text it reads. A line hidden in a file, a page or a message
+  could steer what it schedules, and no person confirms it first. `Proton/Prompts/social.md` tells it to schedule only
+  what the user asked for in their own words; the head start, the notice and the cap are what limit the harm.
+- **More posts for a campaign that exists:** Proton first reads the campaign and the posts of the last two months
+  (`get_social_posts` with `from` and `to`, which takes 62 days), and the figures if it has them, so the new posts show
+  something new or repeat the kind that did well, never the same text or pictures.
 - **Pictures on a card** name a library item, a published website picture, or a file of a Design project. The last two
   are brought into the library when the card is confirmed (`EnsureInLibraryAsync`), through the same services and
   access rules as a person's own import, before anything of the plan is saved.
@@ -641,6 +698,8 @@ may do with it now, so no client works that out from the status.
 | `ConnectionCheckEnabled` | `true` | The daily look at the connection. The integration tests switch it off and run it by hand |
 | `InstagramPictures` | `10` | The most pictures in an Instagram post. Meta's pages say 10 in places and 20 in others (2 to 20) |
 | `FacebookReelSeconds` | `90` | The longest reel sent to Facebook. Its developer pages say 90 seconds; the first real reels settle it (15 to 900) |
+| `NoticeLeadMinutes` | `30` | How far ahead a post scheduled with a notice has to be, so whoever is told can still move it back (1 to 1440) |
+| `NoticePostsPerDay` | `50` | How many posts one person schedules with a notice in a company day (1 to 500) |
 
 ## The permission letter
 

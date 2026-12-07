@@ -166,6 +166,9 @@ public interface ISocialPostRepository
     /// </summary>
     Task<IReadOnlyList<SocialRender>> RendersToClearAsync(DateTime publishedBefore, int take, CancellationToken cancellationToken = default);
 
+    /// <summary>How many posts a person scheduled with a notice since a moment, and that still stand so.</summary>
+    Task<int> CountScheduledWithNoticeSinceAsync(long userId, DateTime since, CancellationToken cancellationToken = default);
+
     /// <summary>The oldest video file still to be made: a cut someone saved, or an automatic fit that was asked for.</summary>
     Task<long?> NextVideoRenderAsync(CancellationToken cancellationToken = default);
 

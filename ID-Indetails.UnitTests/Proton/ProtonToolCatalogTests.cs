@@ -66,8 +66,15 @@ public class ProtonToolCatalogTests
         foreach (var tool in Tools)
         {
             tool.Endpoint.Writes.ShouldBe(tool is IProtonActionTool, tool.Name);
-            (tool is IProtonActionTool).ShouldBe(tool.Name.StartsWith("propose_"), tool.Name);
+            // a tool that runs at once proposes nothing, so it isn't named as if it did
+            (tool is IProtonActionTool).ShouldBe(tool.Name.StartsWith("propose_") || tool is IProtonActionTool { RunsAtOnce: true }, tool.Name);
+            (tool.Name.StartsWith("propose_") && tool is IProtonActionTool { RunsAtOnce: true }).ShouldBeFalse(tool.Name);
         }
+
+        // only what the owner decided needs no card: scheduling social media posts, with a notice (business-rules-review S11)
+        var atOnce = Tools.OfType<IProtonActionTool>().Where(t => t.RunsAtOnce).ToList();
+        atOnce.Select(t => t.Name).ShouldBe(["schedule_social_posts", "schedule_social_campaign"], ignoreOrder: true);
+        atOnce.ShouldAllBe(t => ProtonCoverage.FamilyOf(t.Name) == ProtonFamily.Social && ProtonCoverage.NeedsTypedTurn(t.Name));
 
         string[] money =
         [

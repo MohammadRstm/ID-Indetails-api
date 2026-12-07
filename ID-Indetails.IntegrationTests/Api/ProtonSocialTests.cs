@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Common;
+using ID_Indetails.api.DTO.Response.Notifications;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.Social;
 using ID_Indetails.api.Enums;
@@ -31,8 +33,9 @@ public sealed class ProtonSocialApiFactory : ProtonApiFactory
 
 /// <summary>
 /// Proton in the Social media area, with a scripted model (docs/proton.md, "Social media"): it reads the area for those
-/// who see it, opens its pages, and drafts: a post, a campaign of posts, a draft sent for approval. It never gives a
-/// post its time or sends one out.
+/// who see it, opens its pages, drafts through cards (a post, a campaign of posts, a draft sent for approval), and,
+/// when asked to schedule, gives posts their time at once, with a notice instead of a card. It never sends one out
+/// on the spot.
 /// </summary>
 public class ProtonSocialTests : IClassFixture<ProtonSocialApiFactory>
 {
@@ -226,6 +229,145 @@ public class ProtonSocialTests : IClassFixture<ProtonSocialApiFactory>
     }
 }
 
+public class ProtonSocialSchedulingTests : IClassFixture<ProtonSocialApiFactory>
+{
+    private const string Posts = "/api/social/posts";
+    private const string Campaigns = "/api/social/campaigns";
+
+    private readonly ProtonSocialApiFactory _api;
+    private readonly AuthTestSteps _steps;
+    private readonly SocialTestSteps _social;
+
+    public ProtonSocialSchedulingTests(ProtonSocialApiFactory api)
+    {
+        _api = api;
+        _steps = new AuthTestSteps(api);
+        _social = new SocialTestSteps(api, _steps);
+        ((MemoryCache)api.Services.GetRequiredService<IMemoryCache>()).Clear();
+        api.Meta.Reset();
+    }
+
+    private HttpClient Client => _steps.Client;
+
+    private async Task<T> OkAsync<T>(Task<HttpResponseMessage> call)
+    {
+        var response = await call;
+        response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
+        return await response.ReadAsync<T>();
+    }
+
+    private async Task<(ProtonReplyResponse Reply, JsonNode Result)> AskAsync(AuthResponse who, string tool, object input, string said)
+    {
+        _api.Anthropic.Reset();
+        _api.Anthropic.Reply(FakeAnthropic.ToolUse(tool, input), FakeAnthropic.Text("Done."));
+        var response = await Client.PostJsonAsync("/api/proton/messages", new { text = said }, who.AccessToken);
+        response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
+        var result = JsonNode.Parse(_api.Anthropic.ToolResults(1).Single()["content"]!.GetValue<string>())!;
+        return (await response.ReadAsync<ProtonReplyResponse>(), result);
+    }
+
+    private static object Post(string text, int daysAhead, string time = "09:30") => new
+    {
+        text,
+        kind = "Projects",
+        places = new object[] { new { platform = "facebook", placement = "feed" } },
+        day = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(daysAhead)).ToString("yyyy-MM-dd"),
+        time,
+    };
+
+    private async Task<List<NotificationResponse>> NoticesAsync(AuthResponse person, string subjectType, long subjectId)
+        => (await OkAsync<PagedResponse<NotificationResponse>>(Client.GetAsync("/api/notifications?pageSize=100", person.AccessToken))).Items
+            .Where(n => n.Kind == NotificationKinds.SocialPostsScheduledByProton && n.SubjectType == subjectType && n.SubjectId == subjectId).ToList();
+
+    [Fact]
+    public async Task Asked_to_plan_and_schedule_a_campaign_proton_does_it_at_once_and_the_admins_are_told()
+    {
+        // someone who drafts, given Proton, asks; the super admin and the area's other admin are told
+        var (superAdmin, staff) = await _social.PeopleAsync();
+        await OkAsync<SocialConnectionResponse>(Client.PostEmptyAsync("/api/social/connection/check", superAdmin.AccessToken));
+        var (_, _, colleague) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Social);
+        (await Client.PutJsonAsync(
+            $"/api/users/{staff.User.Id}/permissions",
+            new { changes = new[] { new { code = PermissionCodes.ProtonUse, action = "grant", reason = "Plans the company's posts" } } },
+            superAdmin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+        var name = "Villa Hassan " + Guid.NewGuid().ToString("N")[..6];
+
+        var (reply, result) = await AskAsync(staff, "schedule_social_campaign", new
+        {
+            name,
+            brief = "A week on the villa: the gate, the terrace, the stair.",
+            posts = new[] { Post("The gate and the drive.", 2), Post("The terrace at noon.", 3), Post("The stair, in oak.", 4) },
+        }, "Open a new campaign for the Villa Hassan project and schedule three posts for the coming week.");
+
+        // no card: it is done
+        result["status"]!.GetValue<string>().ShouldBe("done", result.ToJsonString());
+        reply.PendingAction.ShouldBeNull();
+        result["message"]!.GetValue<string>().ShouldContain("3 posts are scheduled");
+        result["message"]!.GetValue<string>().ShouldContain("were told");
+
+        var campaign = (await OkAsync<SocialCampaignsResponse>(Client.GetAsync(Campaigns, staff.AccessToken))).Items.Single(c => c.Name == name);
+        campaign.ByProton.ShouldBeTrue();
+        var full = await OkAsync<SocialCampaignResponse>(Client.GetAsync($"{Campaigns}/{campaign.Id}", staff.AccessToken));
+        full.Posts.Count.ShouldBe(3);
+        full.Posts.ShouldAllBe(p => p.Status == SocialPostStatus.Scheduled && p.ScheduledWithNotice && p.ByProton);
+        // nothing has gone out: each waits for its own time
+        _api.Meta.Published.ShouldBeEmpty();
+
+        (await NoticesAsync(superAdmin, "social_campaign", campaign.Id)).ShouldHaveSingleItem().Actor!.Id.ShouldBe(staff.User.Id);
+        (await NoticesAsync(colleague, "social_campaign", campaign.Id)).ShouldHaveSingleItem();
+        (await NoticesAsync(staff, "social_campaign", campaign.Id)).ShouldBeEmpty();
+        // it is on record as carried out, like a confirmed change
+        var mine = await OkAsync<List<ProtonActionSummaryResponse>>(Client.GetAsync("/api/proton/actions", staff.AccessToken));
+        mine.First(a => a.Tool == "schedule_social_campaign").Status.ShouldBe(ProtonActionStatus.Succeeded);
+
+        // more posts for the campaign that now exists
+        var (_, added) = await AskAsync(staff, "schedule_social_campaign", new
+        {
+            campaign_id = campaign.Id, posts = new[] { Post("The pool, a week later.", 9) },
+        }, "Add one more scheduled post to that campaign for the week after.");
+        added["status"]!.GetValue<string>().ShouldBe("done", added.ToJsonString());
+        added["message"]!.GetValue<string>().ShouldContain($"Added to the campaign {name}");
+        (await OkAsync<SocialCampaignResponse>(Client.GetAsync($"{Campaigns}/{campaign.Id}", staff.AccessToken))).Posts.Count.ShouldBe(4);
+
+        // any of those told dismisses the lot
+        (await OkAsync<SocialWithdrawnResponse>(Client.PostEmptyAsync($"{Campaigns}/{campaign.Id}/withdraw", colleague.AccessToken))).Moved.ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task Existing_posts_are_scheduled_at_once_and_one_too_soon_stays_a_draft()
+    {
+        var (superAdmin, staff) = await _social.PeopleAsync();
+        var connection = await OkAsync<SocialConnectionResponse>(Client.PostEmptyAsync("/api/social/connection/check", superAdmin.AccessToken));
+        var facebook = connection.Accounts.Single(a => a.Platform == SocialPlatform.Facebook).Id;
+        async Task<SocialPostResponse> DraftAsync(string caption) => await OkAsync<SocialPostResponse>(Client.PostJsonAsync(Posts, new
+        {
+            caption, media = Array.Empty<object>(), targets = new object[] { new { accountId = facebook, placement = "feed" } },
+        }, staff.AccessToken));
+        var ready = await DraftAsync("The office is closed on Friday.");
+        var soon = await DraftAsync("Back on Monday.");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        // the super admin asks here; the area's own admin is told
+        var (reply, result) = await AskAsync(superAdmin, "schedule_social_posts", new
+        {
+            posts = new object[]
+            {
+                new { post_id = ready.Id, day = today.AddDays(2).ToString("yyyy-MM-dd"), time = "08:00" },
+                new { post_id = soon.Id, day = today.AddDays(-1).ToString("yyyy-MM-dd"), time = "08:00" },
+            },
+        }, "Schedule those two posts.");
+
+        result["status"]!.GetValue<string>().ShouldBe("done", result.ToJsonString());
+        reply.PendingAction.ShouldBeNull();
+        var message = result["message"]!.GetValue<string>();
+        message.ShouldContain("1 post is scheduled");
+        message.ShouldContain($"post {soon.Id}:");
+        (await OkAsync<SocialPostResponse>(Client.GetAsync($"{Posts}/{ready.Id}", staff.AccessToken))).ScheduledWithNotice.ShouldBeTrue();
+        (await OkAsync<SocialPostResponse>(Client.GetAsync($"{Posts}/{soon.Id}", staff.AccessToken))).Status.ShouldBe(SocialPostStatus.Draft);
+        (await NoticesAsync(staff, "social_post", ready.Id)).ShouldHaveSingleItem();
+    }
+}
+
 /// <summary>With the Social family off, as it is until someone switches it on, Proton reads the area but proposes nothing in it.</summary>
 public class ProtonSocialOffTests(ProtonApiFactory api) : IClassFixture<ProtonApiFactory>
 {
@@ -244,6 +386,21 @@ public class ProtonSocialOffTests(ProtonApiFactory api) : IClassFixture<ProtonAp
 
         response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
         (await response.ReadAsync<ProtonReplyResponse>()).PendingAction.ShouldBeNull();
+        JsonNode.Parse(api.Anthropic.ToolResults(1).Single()["content"]!.GetValue<string>())!["status"]!.GetValue<string>().ShouldBe("refused");
+    }
+
+    [Fact]
+    public async Task While_the_family_is_off_nothing_is_scheduled_either()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        api.Anthropic.Reset();
+        api.Anthropic.Reply(
+            FakeAnthropic.ToolUse("schedule_social_posts", new { posts = new object[] { new { post_id = 1, day = "2030-01-01", time = "09:00" } } }),
+            FakeAnthropic.Text("I can't do that here."));
+
+        var response = await _steps.Client.PostJsonAsync("/api/proton/messages", new { text = "Schedule post 1." }, superAdmin.AccessToken);
+
+        response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
         JsonNode.Parse(api.Anthropic.ToolResults(1).Single()["content"]!.GetValue<string>())!["status"]!.GetValue<string>().ShouldBe("refused");
     }
 }

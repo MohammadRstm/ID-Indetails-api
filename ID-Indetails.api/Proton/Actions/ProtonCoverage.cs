@@ -44,7 +44,10 @@ public enum ProtonFamily
     Messaging,
     /// <summary>The company's public website, which anyone on the internet sees.</summary>
     Website,
-    /// <summary>Social media drafts: writing a post, planning a campaign, sending a draft for approval. Never publishing.</summary>
+    /// <summary>
+    /// Social media: writing a draft, planning a campaign, sending a draft for approval, and scheduling posts with a
+    /// notice to the area's admins and the super admins. Never sending a post out on the spot.
+    /// </summary>
     Social,
 }
 
@@ -407,7 +410,8 @@ public static class ProtonCoverage
         Action("Website.RemoveFavicon", "propose_remove_website_favicon", T2, ProtonFamily.Website),
         Action("Website.SetUnderConstruction", "propose_website_under_construction", T2, ProtonFamily.Website),
         Elsewhere("PublicWebsite.SendContactMessage", "a website visitor's message, sent without signing in", externalSend: true),
-        // Social media: Proton drafts posts, plans campaigns and sends drafts for approval. Giving a post its time and
+        // Social media: Proton drafts posts, plans campaigns, sends drafts for approval, and schedules posts with a notice
+        // (its two tools that run at once, with no card: decided by the owner, business-rules-review S11). Giving a post its time and
         // sending it out stay with a person who publishes, on the page: they reach the public and can't be taken back
         Open("Social.UpdateSettings", "the Social media area's settings are changed on its Settings page"),
         Open("SocialAnalytics.Refresh", "the figures are read again from the Social media area's Analytics page"),
@@ -424,6 +428,9 @@ public static class ProtonCoverage
         Open("SocialAssets.ImportWebsitePictures", "website pictures are brought in from the library"),
         Open("SocialAssets.ImportProjectPictures", "a project's pictures are brought in from the library"),
         Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
+        Action("SocialCampaigns.CreateScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
+        Action("SocialCampaigns.AddScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
+        Open("SocialCampaigns.Withdraw", "a campaign's scheduled posts are moved back to drafts from its page"),
         Open("SocialCampaigns.Update", "a campaign is changed on the Plan page"),
         Open("SocialCampaigns.Delete", "a campaign is removed on the Plan page"),
         Open("SocialCampaigns.SetPostCampaign", "a post is put in a campaign, or taken out, from the post"),
@@ -435,6 +442,7 @@ public static class ProtonCoverage
         Open("SocialPosts.SaveVideo", "a video is cut in its own window, where the person watches what is kept"),
         Open("SocialPosts.RemoveVideo", "a cut is undone from the composer, which sends the video whole again"),
         Action("SocialPosts.Submit", "propose_social_submit", T2, ProtonFamily.Social),
+        Action("SocialPosts.ScheduleWithNotice", "schedule_social_posts", T2, ProtonFamily.Social),
         Open("SocialPosts.Withdraw", "a post is moved back to drafts from the post"),
         Open("SocialPosts.Schedule", "a post is given its time in the composer or on the calendar, by someone who publishes"),
         Open("SocialPosts.Return", "a post is sent back to its writer from the post, by someone who publishes"),
