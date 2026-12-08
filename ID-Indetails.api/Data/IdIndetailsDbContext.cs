@@ -55,6 +55,9 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<SocialCampaign> SocialCampaigns => Set<SocialCampaign>();
     public DbSet<SocialPostMetric> SocialPostMetrics => Set<SocialPostMetric>();
     public DbSet<SocialAccountMetric> SocialAccountMetrics => Set<SocialAccountMetric>();
+    public DbSet<SocialAdCampaign> SocialAdCampaigns => Set<SocialAdCampaign>();
+    public DbSet<SocialAdMetric> SocialAdMetrics => Set<SocialAdMetric>();
+    public DbSet<SocialLead> SocialLeads => Set<SocialLead>();
 
     // Clients and projects
     public DbSet<Client> Clients => Set<Client>();
@@ -247,6 +250,11 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<SocialTargetStatus>(configurationBuilder);
         StoreAsSnakeCase<SocialPlacement>(configurationBuilder);
         StoreAsSnakeCase<SocialShape>(configurationBuilder);
+        StoreAsSnakeCase<SocialAdGoal>(configurationBuilder);
+        StoreAsSnakeCase<SocialAdStatus>(configurationBuilder);
+        StoreAsSnakeCase<SocialAdStep>(configurationBuilder);
+        StoreAsSnakeCase<SocialAdChat>(configurationBuilder);
+        StoreAsSnakeCase<SocialLeadStatus>(configurationBuilder);
     }
 
     private static void StoreAsSnakeCase<TEnum>(ModelConfigurationBuilder configurationBuilder)

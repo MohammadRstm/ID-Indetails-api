@@ -106,6 +106,8 @@ public static class PermissionCodes
     public const string SocialManage = "social:manage";
     public const string SocialPublish = "social:publish";
     public const string SocialAnalyticsView = "social_analytics:view";
+    public const string SocialAdsManage = "social_ads:manage";
+    public const string SocialLeadsView = "social_leads:view";
 
     // Proton, the company assistant
     public const string ProtonUse = "proton:use";

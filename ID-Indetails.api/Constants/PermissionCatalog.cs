@@ -103,6 +103,8 @@ public static class PermissionCatalog
         new(P.SocialManage, "Add media to the social media library, write draft posts and send them for approval", DomainCodes.Social),
         new(P.SocialPublish, "Approve, schedule and publish social media posts, and change the social media settings", DomainCodes.Social),
         new(P.SocialAnalyticsView, "See how the company's social media posts and accounts perform", DomainCodes.Social),
+        new(P.SocialAdsManage, "See the company's Facebook and Instagram ads and what they spend, boost posts, stop ads and set the spending caps", DomainCodes.Social, Sensitivity: Money),
+        new(P.SocialLeadsView, "See the people who filled in the company's ad forms (leads) and mark how each was handled", DomainCodes.Social),
 
         // Admins and super admins only: employees don't get Proton yet.
         new(P.ProtonUse, "Ask Proton, the company assistant, which proposes changes only for the person to confirm"),
@@ -129,6 +131,8 @@ public static class PermissionCatalog
         P.EmployeeInvite, P.EmployeePayManage, P.MessageAnnounce, P.MessageManageGroups, P.ProjectDelete,
         // the BOA is the CEO's own record for the client (1 Dec 2026)
         P.BoaManage,
+        // ads spend the company's money, and leads are people's details (8 Dec 2026)
+        P.SocialAdsManage, P.SocialLeadsView,
     ];
 
     /// <summary>
