@@ -53,7 +53,8 @@ public static class Metrics
             ["Approach", "Objectives run", "Errors", "Median time", "Results", "Unique pages", "Kept by triage", "Verified", "Qualified", "Precision", "Verification rate", "Fabrication rate", "Pooled recall", "Only this approach", "Estimated qualified", "Provider cost", "Cost per qualified lead"],
             approaches.Select(a =>
             {
-                var runs = log.Where(l => l.Approach == a).ToList();
+                // An objective run again (after a failure was fixed) counts once, by its last attempt.
+                var runs = log.Where(l => l.Approach == a).GroupBy(l => l.ObjectiveId).Select(g => g.Last()).ToList();
                 var mine = verified.Where(v => v.Approaches.Contains(a)).ToList();
                 var mineQualified = mine.Where(v => Labels.IsQualified(LabelOf(v))).ToList();
                 var supported = mine.Count(v => LabelOf(v) is not (Labels.Unverifiable or Labels.Fabricated));
@@ -76,6 +77,9 @@ public static class Metrics
                     mineQualified.Count > 0 ? $"${total / mineQualified.Count:0.00}" : "–",
                 };
             })));
+
+        var idsA = ctx.Settings.ApproachA.Ids.ToHashSet();
+        if (idsA.Count > 0) md.Append(OnAsObjectives(idsA, approaches, candidates, leads, verified, ledger, LabelOf));
 
         md.AppendLine("## By language");
         md.AppendLine();
@@ -157,6 +161,43 @@ public static class Metrics
 
         File.WriteAllLines(Path.Combine(ctx.Paths.Results, "labels.csv"), rows, new UTF8Encoding(true));
         Console.WriteLine($"Wrote results/metrics.md and results/labels.csv ({verified.Count} leads, {qualified.Count} qualified).");
+    }
+
+    /// <summary>
+    /// A ran on a subset of the objectives, so here it is compared with B and C on those objectives alone: a lead counts
+    /// for an approach when that approach found it for one of them, and only their spend on them is counted.
+    /// </summary>
+    private static string OnAsObjectives(HashSet<string> idsA, List<string> approaches, Dictionary<string, List<Candidate>> candidates,
+        List<Lead> leads, List<VerifiedLead> verified, List<Dictionary<string, string>> ledger, Func<VerifiedLead, string> labelOf)
+    {
+        var compared = approaches.Where(a => a is "A" or "B" or "C").ToList();
+        var keys = compared.ToDictionary(a => a, a => candidates[a].Where(c => idsA.Contains(c.ObjectiveId))
+            .Select(c => Urls.Canonical(c.Url)).ToHashSet());
+        var qualifiedHere = verified.Count(v => Labels.IsQualified(labelOf(v)) && compared.Any(a => keys[a].Contains(v.Key)));
+
+        var md = new StringBuilder();
+        md.AppendLine($"## On A's {idsA.Count} objectives");
+        md.AppendLine();
+        md.AppendLine($"A ran on {idsA.Count} objectives only, so its pooled recall above counts against all of them. Here A, B and C are compared on A's objectives; Websets (D) search for companies, not objectives. B's and C's verified leads are the part of their sample that falls on these objectives, so the counts are small.");
+        md.AppendLine();
+        md.AppendLine(Table(
+            ["Approach", "Results", "Kept by triage", "Verified", "Qualified", "Precision", "Share of qualified", "Provider cost", "Provider cost per qualified lead"],
+            compared.Select(a =>
+            {
+                var mine = verified.Where(v => keys[a].Contains(v.Key)).ToList();
+                var mineQualified = mine.Count(v => Labels.IsQualified(labelOf(v)));
+                var cost = ledger.Where(r => r["approach"] == a && idsA.Contains(r["objective"]))
+                    .Sum(r => decimal.Parse(r["usd"], CultureInfo.InvariantCulture));
+                return new[]
+                {
+                    a, candidates[a].Count(c => idsA.Contains(c.ObjectiveId)).ToString(),
+                    leads.Count(l => l.Keep == true && keys[a].Contains(l.Key)).ToString(),
+                    mine.Count.ToString(), mineQualified.ToString(), Percent(Ratio(mineQualified, mine.Count)),
+                    Percent(Ratio(mineQualified, qualifiedHere)), $"${cost:0.00}",
+                    mineQualified > 0 ? $"${cost / mineQualified:0.00}" : "–",
+                };
+            })));
+        return md.ToString();
     }
 
     private static string Breakdown(List<string> approaches, List<VerifiedLead> verified, Func<VerifiedLead, string> labelOf, Func<VerifiedLead, IEnumerable<string>> groupsOf)

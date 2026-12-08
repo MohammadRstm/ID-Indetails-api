@@ -23,9 +23,20 @@ public static class Approaches
 {
     // ---------- A: Claude web search and web fetch ----------
 
-    public static async Task RunA(RunContext ctx, IReadOnlyList<Objective> objectives, CancellationToken ct)
+    /// <summary>Platforms Anthropic's crawler may not reach: naming one in allowed_domains fails the whole request.</summary>
+    public static readonly string[] ClaudeCannotReach = ["reddit.com"];
+
+    /// <summary>The objectives A runs on: its subset when one is set (A costs too much to run on all 72).</summary>
+    public static List<Objective> ObjectivesForA(ApproachASettings a, IEnumerable<Objective> objectives) =>
+        a.Ids.Count == 0 ? objectives.ToList() : objectives.Where(o => a.Ids.Contains(o.Id)).ToList();
+
+    public static List<string>? DomainsForA(Objective o) =>
+        o.IsSocial ? o.Platforms!.Where(d => !ClaudeCannotReach.Contains(d)).ToList() : null;
+
+    public static async Task RunA(RunContext ctx, IReadOnlyList<Objective> all, CancellationToken ct)
     {
         var a = ctx.Settings.ApproachA;
+        var objectives = ObjectivesForA(a, all);
         if (ctx.DryRun)
         {
             foreach (var o in objectives)
@@ -39,7 +50,7 @@ public static class Approaches
                     user = Prompts.ObjectiveText(o, ctx.Queries, ctx.Profile) + "\n\n" + Prompts.ApproachAInstructions,
                     tools = new object[]
                     {
-                        new { type = "web_search_20260318", max_uses = a.MaxSearches, allowed_domains = o.Platforms },
+                        new { type = "web_search_20260318", max_uses = a.MaxSearches, allowed_domains = DomainsForA(o) },
                         new { type = "web_fetch_20260318", max_uses = a.MaxFetches, max_content_tokens = a.MaxFetchTokens, citations = new { enabled = true } },
                         new { name = "record_leads", strict = true, input_schema = Prompts.LeadListSchema() },
                     },
@@ -66,7 +77,7 @@ public static class Approaches
                     new ToolUnion(new WebSearchTool20260318
                     {
                         MaxUses = a.MaxSearches,
-                        AllowedDomains = o.IsSocial ? o.Platforms : null,
+                        AllowedDomains = DomainsForA(o),
                     }),
                     new ToolUnion(new WebFetchTool20260318
                     {

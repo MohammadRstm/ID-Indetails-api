@@ -53,14 +53,28 @@ From `research/lead-search-pilot` (build once with `dotnet build LeadSearchPilot
 | Check keys, files and spend | `status` | Free |
 | Profile | `profile` (set `Pilot:WebsiteBaseUrl` first to read the public website) | Free |
 | B's rewrites | `prepare` | About $0.14 |
-| Smoke run | `run --approach A,B,C,D --ids AR-01,AR-09,FR-09,EN-02,SP-EN-3 --websets WS-1`, then `triage`, then `verify --per-approach 3` | About $4 |
-| Phase 1 | `run --approach all` (skips what the smoke run did), `triage`, `verify` | About $43 more |
+| Smoke run | `run --approach A,B,C,D --ids AR-01,AR-09,FR-09,EN-02,SP-EN-3 --websets WS-1`, then `triage`, then `verify --per-approach 3` | $6.37 (done 8 December 2026) |
+| Phase 1 | `run --approach B,D --websets WS-1,WS-2`, then `run --approach C`, then `run --approach A` (each skips what the smoke run did), `triage`, `verify` | About $27 more |
 | Client check | `match` | Free |
 | Review sheet | `review-sheet`, then fill in `your_label` in `results/review.csv` | Free |
 | Metrics | `metrics` | Free |
 
 Add `--dry-run` to `run`, `prepare`, `triage` or `verify` to see what would be sent and what it would cost: requests go
 to `runs/dry-run/` and nothing is sent. Every command takes `--run NAME` (default `phase1`).
+
+### Phase 1, cut to the budget
+
+The smoke run showed A costing about four times the plan ($0.76 to $1.31 an objective) and verification $0.14 a lead,
+not $0.06, while the Exa account holds $10. The owner chose (8 December 2026) to keep every approach but cut:
+
+- **A runs on 30 of the 72 objectives** (`ApproachA:Ids`): 10 per language, 8 regular objectives and 2 social probes
+  each, markets in proportion to the full set, a spread of categories, and the 4 objectives the smoke run did. It is
+  leaner: 3 searches, 2 fetches of up to 8,000 tokens. The metrics compare A with B and C on these 30.
+- **Verification takes 15 leads per approach**, not 30.
+- **C-high is dropped**, and **D runs 2 Websets** (WS-1 and WS-2): at Exa's measured prices B and C on every objective
+  and a third Webset would pass the $9.50 cap. D runs before C so a Webset's hold fits under the cap.
+- **A searches no Reddit**: Anthropic's crawler may not reach it, and naming it fails the request. The verifier can't
+  fetch LinkedIn either, so a LinkedIn lead is always unverifiable. Exa Search found nothing on X or Reddit.
 
 ### Spending limits
 
@@ -74,7 +88,7 @@ at every start, so the caps hold across commands. Also:
 
 ### The review
 
-`results/review.csv` lists every verified lead in the final sample (up to 30 per approach) without saying which
+`results/review.csv` lists every verified lead in the final sample (up to 15 per approach) without saying which
 approach found it. Rows marked `must_review` are every qualified or fabricated lead, plus 40 others at random. Write one
 of these in `your_label`:
 

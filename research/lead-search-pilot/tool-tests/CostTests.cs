@@ -92,8 +92,8 @@ public class CostTests
     [Fact]
     public void Approach_As_hold_per_trip_covers_its_worst_case()
     {
-        // Four 12,000-token pages and the searches resent (about 80,000 tokens in) and the full 16,000 tokens out.
-        Pricing.Claude("claude-opus-5-5", input: 80_000, output: 16_000, searches: 5).ShouldBeLessThanOrEqualTo(Estimates.ApproachATrip);
+        // The lean settings' worst case: about 180,000 tokens read, the full 16,000 tokens out and 3 searches.
+        Pricing.Claude("claude-opus-5-5", input: 180_000, output: 16_000, searches: 3).ShouldBeLessThanOrEqualTo(Estimates.ApproachATrip);
     }
 
     [Fact]

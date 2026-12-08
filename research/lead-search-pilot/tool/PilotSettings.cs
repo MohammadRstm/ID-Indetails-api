@@ -61,6 +61,9 @@ public sealed class ApproachASettings
     public int MaxFetchTokens { get; set; } = 12000;
     public int MaxTokens { get; set; } = 16000;
     public int MaxRoundTrips { get; set; } = 4;
+
+    /// <summary>The objectives A runs on; empty runs it on every objective.</summary>
+    public List<string> Ids { get; set; } = [];
 }
 
 public sealed class ApproachBSettings

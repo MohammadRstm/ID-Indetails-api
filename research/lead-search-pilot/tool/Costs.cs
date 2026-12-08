@@ -42,20 +42,25 @@ public static class Pricing
 /// <summary>What each call is expected to cost, from the plan: used for dry runs and to hold room under the caps.</summary>
 public static class Estimates
 {
-    public const decimal ApproachAObjective = 0.22m;
+    /// <summary>
+    /// A on the lean settings (3 searches, 2 fetches, 8,000-token pages), not yet measured. The smoke run's 5 searches and
+    /// 4 fetches of 12,000 tokens cost $0.76 to $1.31 an objective: every search and page is read again at each step.
+    /// </summary>
+    public const decimal ApproachAObjective = 0.45m;
 
     /// <summary>
-    /// Room held for one round trip of A: its worst case, not its average. A trip can resend 4 fetched pages and the
-    /// searches (about 80,000 input tokens on Opus, $0.32) and write up to MaxTokens (16,000, $0.32).
+    /// Room held for one round trip of A: its worst case, not its average. The smoke run's dearest trip read 298,000
+    /// tokens; on the lean settings allow 180,000 ($0.72) and the full MaxTokens out (16,000, $0.32).
     /// </summary>
-    public const decimal ApproachATrip = 0.70m;
+    public const decimal ApproachATrip = 1.10m;
     public const decimal ExaSearch = 0.017m;
     public const decimal Rewrite = 0.002m;
     public const decimal AgentMedium = 0.10m;
     public const decimal AgentHigh = 0.50m;
     public const decimal Webset = 1.50m;
     public const decimal TriageBatch = 0.002m;
-    public const decimal Verification = 0.06m;
+    /// <summary>Measured in the smoke run: $0.07 to $0.43 a lead, $0.14 on average (the plan said $0.06).</summary>
+    public const decimal Verification = 0.14m;
 
     public static decimal Agent(string effort) => effort switch
     {

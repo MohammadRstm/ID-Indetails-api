@@ -176,7 +176,10 @@ void PrintEstimate(RunContext ctx, string[] approaches, List<Objective> objectiv
     {
         switch (a)
         {
-            case "A": lines.Add(($"A: {objectives.Count} objectives × ${Estimates.ApproachAObjective}", objectives.Count * Estimates.ApproachAObjective)); break;
+            case "A":
+                var forA = Approaches.ObjectivesForA(settings.ApproachA, objectives).Count;
+                lines.Add(($"A: {forA} objectives × ${Estimates.ApproachAObjective}", forA * Estimates.ApproachAObjective));
+                break;
             case "B":
                 lines.Add(($"B: {objectives.Count * 2} searches × ${Estimates.ExaSearch}", objectives.Count * 2 * Estimates.ExaSearch));
                 var missing = objectives.Count(o => string.IsNullOrWhiteSpace(o.Rewrite));

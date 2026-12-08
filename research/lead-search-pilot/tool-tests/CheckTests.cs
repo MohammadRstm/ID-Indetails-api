@@ -183,6 +183,23 @@ public class CheckTests
         Checks.Sample(full, 5, 7).Where(l => smallerKeys.Contains(l.Key)).ShouldAllBe(l => fromSmaller.Contains(l.Key));
     }
 
+    // ---------- Approach A's subset and platforms ----------
+
+    [Fact]
+    public void A_runs_only_on_its_subset_when_one_is_set()
+    {
+        var all = new[] { new Objective { Id = "AR-01" }, new Objective { Id = "AR-02" }, new Objective { Id = "FR-09" } };
+        Approaches.ObjectivesForA(new ApproachASettings { Ids = ["FR-09", "AR-01"] }, all).Select(o => o.Id).ShouldBe(new[] { "AR-01", "FR-09" });
+        Approaches.ObjectivesForA(new ApproachASettings(), all).Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public void A_never_names_a_platform_its_crawler_cannot_reach()
+    {
+        Approaches.DomainsForA(new Objective { Platforms = ["x.com", "reddit.com"] }).ShouldBe(new[] { "x.com" });
+        Approaches.DomainsForA(new Objective { Id = "EN-02" }).ShouldBeNull();
+    }
+
     [Fact]
     public void The_sample_takes_only_kept_leads_and_at_least_the_quota_for_each_approach()
     {
