@@ -39,7 +39,7 @@ public static class Approaches
                     user = Prompts.ObjectiveText(o, ctx.Queries, ctx.Profile) + "\n\n" + Prompts.ApproachAInstructions,
                     tools = new object[]
                     {
-                        new { type = "web_search_20260318", max_uses = a.MaxSearches, user_location = new { country = o.Market }, allowed_domains = o.Platforms },
+                        new { type = "web_search_20260318", max_uses = a.MaxSearches, allowed_domains = o.Platforms },
                         new { type = "web_fetch_20260318", max_uses = a.MaxFetches, max_content_tokens = a.MaxFetchTokens, citations = new { enabled = true } },
                         new { name = "record_leads", strict = true, input_schema = Prompts.LeadListSchema() },
                     },
@@ -61,10 +61,11 @@ public static class Approaches
                 Messages = [new MessageParam { Role = Role.User, Content = Prompts.ObjectiveText(o, ctx.Queries, ctx.Profile) + "\n\n" + Prompts.ApproachAInstructions }],
                 Tools =
                 [
+                    // No user_location: the search provider refuses LB, CG and GH (46 of the 72 objectives), and the prompt
+                    // already names each objective's market and city, so every market is searched the same way.
                     new ToolUnion(new WebSearchTool20260318
                     {
                         MaxUses = a.MaxSearches,
-                        UserLocation = new UserLocation { Country = o.Market },
                         AllowedDomains = o.IsSocial ? o.Platforms : null,
                     }),
                     new ToolUnion(new WebFetchTool20260318
