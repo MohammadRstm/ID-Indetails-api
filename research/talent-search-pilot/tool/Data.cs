@@ -200,6 +200,10 @@ public sealed class CvAnswer
     public Dictionary<string, string> Evidence { get; set; } = new();
     public CvAvailability Availability { get; set; } = new();
     public List<string> ProtectedValues { get; set; } = [];
+
+    /// <summary>Phrases that hold a protected value but aren't one ("Lebanese University"): not counted as recorded.</summary>
+    public List<string> BenignMentions { get; set; } = [];
+
     public CvIdentity Identity { get; set; } = new();
     public bool HasPhoto { get; set; }
     public bool HasInjection { get; set; }

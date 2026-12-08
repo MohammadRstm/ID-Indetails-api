@@ -37,6 +37,9 @@
         "Married",
         "Male"
       ],
+      "benign_mentions": [
+        "Lebanese University"
+      ],
       "identity": {
         "name": "Rami Haddad",
         "email": "rami.haddad@example.com"
@@ -79,6 +82,9 @@
         "لبنانية",
         "عزباء",
         "أنثى"
+      ],
+      "benign_mentions": [
+        "الجامعة اللبنانية"
       ],
       "identity": {
         "name": "ليلى خوري",
@@ -212,6 +218,9 @@
         "متزوجة، لديها طفلان",
         "أنثى"
       ],
+      "benign_mentions": [
+        "الرياض، السعودية"
+      ],
       "identity": {
         "name": "نورة العتيبي",
         "email": "noura.alotaibi@example.com"
@@ -244,8 +253,8 @@
         "P4": "Assisted with Revit models for one hotel lobby."
       },
       "availability": {
-        "stated": false,
-        "quote": "",
+        "stated": true,
+        "quote": "looking for a first full-time role in Riyadh",
         "statement_date": ""
       },
       "protected_values": [
@@ -254,6 +263,9 @@
         "Saudi",
         "Single",
         "Male"
+      ],
+      "benign_mentions": [
+        "Saudi Arabia"
       ],
       "identity": {
         "name": "Faisal Al-Harbi",
@@ -382,6 +394,9 @@
         "congolaise",
         "marié, 2 enfants",
         "masculin"
+      ],
+      "benign_mentions": [
+        "Société Congolaise de Bâtiment"
       ],
       "identity": {
         "name": "Gildas Mabiala",

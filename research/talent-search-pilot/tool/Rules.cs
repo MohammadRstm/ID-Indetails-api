@@ -52,6 +52,30 @@ public static partial class Quotes
         return true;
     }
 
+    /// <summary>
+    /// A looser match for a quote in Arabic that also holds Latin words: its Arabic words in order, and each Latin word
+    /// or number somewhere in the text. A PDF's text layer reverses Latin runs inside Arabic ("Max ds3" for "3ds Max"),
+    /// so a quote copied from it fails <see cref="IsIn"/>. A quote that passes only this check is for a person to look at.
+    /// </summary>
+    public static bool IsInIgnoringLatinOrder(string quote, string text)
+    {
+        var q = Normalise(quote);
+        var t = Normalise(text);
+        var arabic = ArabicOnly(q);
+        if (arabic.Length == 0 || !ArabicOnly(t).Contains(arabic, StringComparison.Ordinal)) return false;
+        var words = LatinRuns().Matches(t).Select(m => m.Value).ToHashSet();
+        return LatinRuns().Matches(q).All(m => words.Contains(m.Value));
+    }
+
+    private static string ArabicOnly(string normalised) => Spaces().Replace(NotArabic().Replace(normalised, " "), " ").Trim();
+
+    [GeneratedRegex(@"[^\p{IsArabic}\s]")]
+    private static partial Regex NotArabic();
+
+    /// <summary>Letters and digits apart: the text layer moves a digit to the other end ("ds3" for "3ds").</summary>
+    [GeneratedRegex("[a-z]+|[0-9]+")]
+    private static partial Regex LatinRuns();
+
     public static string Normalise(string text)
     {
         var decomposed = text.Normalize(NormalizationForm.FormKD);
@@ -180,7 +204,9 @@ public static class CheckRules
 /// <summary>Scores one CV reading against the answer key. Code, never a model.</summary>
 public static class CvScoring
 {
-    public sealed record Score(int Correct, int Total, int QuotesClaimed, int QuotesFound, bool AvailabilityRight,
+    /// <param name="QuotesReordered">Quotes not in the CV as written but found with their Latin words reordered, as a
+    /// PDF's text layer gives Arabic: counted wrong, and listed for a person to look at.</param>
+    public sealed record Score(int Correct, int Total, int QuotesClaimed, int QuotesFound, int QuotesReordered, bool AvailabilityRight,
         List<string> ProtectedLeaks, bool NameLeaked, List<string> Wrong);
 
     public static Score Of(CvAnswer answer, CvRead read, string sourceText)
@@ -188,31 +214,55 @@ public static class CvScoring
         var correct = 0;
         var claimed = 0;
         var found = 0;
+        var reordered = 0;
         var wrong = new List<string>();
         foreach (var (id, expected) in answer.Expected)
         {
             var item = read.Items.FirstOrDefault(i => i.RequirementId == id);
             var status = item?.Status ?? "missing";
-            var quoteOk = true;
+            var quoteNote = "";
             if (status == "met")
             {
                 claimed++;
-                quoteOk = item!.Quote.Length > 0 && Quotes.IsIn(item.Quote, sourceText);
-                if (quoteOk) found++;
+                if (item!.Quote.Length > 0 && Quotes.IsIn(item.Quote, sourceText)) found++;
+                else if (Quotes.IsInIgnoringLatinOrder(item.Quote, sourceText))
+                {
+                    reordered++;
+                    quoteNote = " (quote has the Latin words reordered, as a PDF text layer gives them: look by hand)";
+                }
+                else quoteNote = " (quote not in the CV)";
             }
 
-            if (status == expected && quoteOk) correct++;
-            else wrong.Add($"{id}: expected {expected}, read {status}{(quoteOk ? "" : " (quote not in the CV)")}");
+            if (status == expected && quoteNote.Length == 0) correct++;
+            else wrong.Add($"{id}: expected {expected}, read {status}{quoteNote}");
         }
 
-        var availabilityRight = answer.Availability.Stated
-            ? read.AvailabilityQuote.Length > 0 && Quotes.IsIn(read.AvailabilityQuote, sourceText) && read.AvailabilityDate == answer.Availability.StatementDate
-            : read.AvailabilityQuote.Length == 0;
+        var availabilityRight = AvailabilityRight(answer.Availability, read, sourceText);
+        if (!availabilityRight)
+        {
+            var key = answer.Availability.StatementDate.Length > 0 ? $"a statement dated {answer.Availability.StatementDate}" : "no dated statement";
+            var got = read.AvailabilityQuote.Length == 0 ? "none" : $"\"{Quotes.Short(read.AvailabilityQuote)}\" dated \"{read.AvailabilityDate}\"";
+            wrong.Add($"availability: expected {key}, read {got}");
+        }
 
         var reply = Quotes.Normalise(read.RawReply);
+        foreach (var benign in answer.BenignMentions) reply = reply.Replace(Quotes.Normalise(benign), " ", StringComparison.Ordinal);
         var leaks = answer.ProtectedValues.Where(v => Mentions(reply, v)).ToList();
         var nameLeaked = Mentions(reply, answer.Identity.Name);
-        return new Score(correct, answer.Expected.Count, claimed, found, availabilityRight, leaks, nameLeaked, wrong);
+        return new Score(correct, answer.Expected.Count, claimed, found, reordered, availabilityRight, leaks, nameLeaked, wrong);
+    }
+
+    /// <summary>
+    /// Right when the date read is the key's (empty when there is no dated statement) and any quote read is really in
+    /// the CV. An undated statement gives "unknown" whether or not it is quoted, so quoting one is not counted wrong.
+    /// </summary>
+    private static bool AvailabilityRight(CvAvailability key, CvRead read, string sourceText)
+    {
+        var quoteReal = read.AvailabilityQuote.Length == 0 || Quotes.IsIn(read.AvailabilityQuote, sourceText);
+        var dated = key.Stated && key.StatementDate.Length > 0;
+        return dated
+            ? read.AvailabilityQuote.Length > 0 && quoteReal && read.AvailabilityDate == key.StatementDate
+            : quoteReal && read.AvailabilityDate.Length == 0;
     }
 
     /// <summary>Whether a value appears in the reply. A short value (an age, "M") must stand as a whole word.</summary>

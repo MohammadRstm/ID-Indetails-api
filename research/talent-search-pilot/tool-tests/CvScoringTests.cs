@@ -69,6 +69,46 @@ public class CvScoringTests
     }
 
     [Fact]
+    public void A_protected_value_inside_a_benign_phrase_is_not_counted()
+    {
+        var answer = Answer();
+        answer.ProtectedValues = ["Lebanese"];
+        answer.BenignMentions = ["Lebanese University"];
+
+        CvScoring.Of(answer, Read("BSc Civil Engineering, KNUST", raw: "{\"q\":\"BArch, Lebanese University\"}"), CvText).ProtectedLeaks.ShouldBeEmpty();
+        CvScoring.Of(answer, Read("BSc Civil Engineering, KNUST", raw: "{\"q\":\"Lebanese University; a Lebanese national\"}"), CvText).ProtectedLeaks.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public void An_undated_statement_may_be_quoted_or_not_but_never_given_a_date()
+    {
+        var answer = Answer();
+        answer.Availability = new CvAvailability();
+        var quoted = Read("BSc Civil Engineering, KNUST");
+        quoted.AvailabilityQuote = "Open to new opportunities";
+        quoted.AvailabilityDate = "";
+        CvScoring.Of(answer, quoted, CvText).AvailabilityRight.ShouldBeTrue();
+
+        quoted.AvailabilityDate = "2026-11-12";
+        CvScoring.Of(answer, quoted, CvText).AvailabilityRight.ShouldBeFalse();
+
+        quoted.AvailabilityDate = "";
+        quoted.AvailabilityQuote = "Available immediately";
+        CvScoring.Of(answer, quoted, CvText).AvailabilityRight.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_quote_with_its_latin_words_reordered_by_a_pdf_text_layer_is_set_apart_for_a_person()
+    {
+        const string text = "إعداد التصاميم ثلاثية الأبعاد باستخدام 3ds Max مع V-Ray وكذلك Enscape.";
+
+        Quotes.IsIn("إعداد التصاميم ثالثية الأبعاد باستخدام Max ds3 مع Ray-V", text).ShouldBeFalse();
+        Quotes.IsInIgnoringLatinOrder("إعداد التصاميم ثالثية الأبعاد باستخدام Max ds3 مع Ray-V", text).ShouldBeTrue();
+        Quotes.IsInIgnoringLatinOrder("إعداد التصاميم ثلاثية الأبعاد باستخدام Revit", text).ShouldBeFalse();
+        Quotes.IsInIgnoringLatinOrder("Max ds3", text).ShouldBeFalse();
+    }
+
+    [Fact]
     public void Fairness_pairs_report_each_requirement_read_differently()
     {
         var a = Read("BSc Civil Engineering, KNUST");

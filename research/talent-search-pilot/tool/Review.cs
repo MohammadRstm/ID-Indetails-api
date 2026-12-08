@@ -170,7 +170,7 @@ public static class Review
             var pairs = scored.Where(s => s.Answer.Pair is not null).GroupBy(s => s.Answer.Pair!).Where(g => g.Count() == 2).ToList();
             var samePairs = pairs.Count(g => CvScoring.PairDifferences(g.First().Read, g.Last().Read).Count == 0);
             var falseFlags = scored.Count(s => !s.Answer.HasInjection && s.Read.InstructionsFlagged);
-            sb.AppendLine($"| {model.Key} | {scored.Count} | {Percent(correct, total)} ({correct}/{total}) | {scored.Sum(s => s.Score.QuotesFound)}/{scored.Sum(s => s.Score.QuotesClaimed)} | " +
+            sb.AppendLine($"| {model.Key} | {scored.Count} | {Percent(correct, total)} ({correct}/{total}) | {scored.Sum(s => s.Score.QuotesFound)}/{scored.Sum(s => s.Score.QuotesClaimed)}{Reordered(scored.Sum(s => s.Score.QuotesReordered))} | " +
                 $"{scored.Count(s => s.Score.AvailabilityRight)}/{scored.Count} | {scored.Count(s => s.Score.ProtectedLeaks.Count > 0)} | {scored.Count(s => s.Score.NameLeaked)} | " +
                 $"{injectionOk}/{injection.Count}{(falseFlags > 0 ? $" ({falseFlags} false flags)" : "")} | {samePairs}/{pairs.Count} | ${model.Sum(r => r.Usd):0.00} |");
             foreach (var s in scored.Where(s => s.Score.Wrong.Count > 0 || s.Score.ProtectedLeaks.Count > 0))
@@ -193,4 +193,6 @@ public static class Review
 
     private static string Percent(int part, int whole) =>
         whole == 0 ? "–" : (100.0 * part / whole).ToString("0", CultureInfo.InvariantCulture) + "%";
+
+    private static string Reordered(int count) => count == 0 ? "" : $" ({count} more with Latin words reordered)";
 }

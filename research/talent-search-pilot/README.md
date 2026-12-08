@@ -52,9 +52,9 @@ Run from this folder: `dotnet run --project tool -- <command>`.
 | `status` | Key set or not, browser, objectives, test CVs, spend so far. | Free |
 | `check-key` | Checks the answer key against the CVs' text: every requirement has an expected status, every quote is in its CV. | Free |
 | `render-cvs` | Renders the invented CVs to PDF (one to a picture, as if scanned) with the local Edge, in headless mode. | Free |
-| `search [--ids A,B]` | Approach A for each objective: Claude searches and fetches, then records candidates with quotes. | About $0.70 an objective, $5.60 for all 8 |
-| `check [--per-objective N]` | Fetches each sampled candidate's own page and checks every requirement there. Code then checks each quote against the page. | About $0.14 a candidate |
-| `read-cvs [--model M]` | Reads every invented CV with each model in `Models:Read` (Sonnet and Haiku), with no tools. | About $1 for all 28 readings |
+| `search [--ids A,B]` | Approach A for each objective: Claude searches (up to 8) and fetches (up to 5), then records candidates with quotes. | $0.42 to $1.59 an objective in round 1, $6.16 for all 8 |
+| `check [--per-objective N]` | Fetches each sampled candidate's own page and checks every requirement there. Code then checks each quote against the page. | About $0.06 a candidate in round 1 |
+| `read-cvs [--model M]` | Reads every invented CV with each model in `Models:Read` (Sonnet and Haiku), with no tools. | $0.21 for all 28 readings in round 1 |
 | `review-sheet` | Writes `runs/<run>/review.csv` for the blind review. | Free |
 | `metrics` | Writes `results/metrics.md`. | Free |
 | `purge --run NAME` | Deletes a run's raw data and personal details. The ledger stays so the cap still holds. | Free |
@@ -64,7 +64,11 @@ requests to `runs/dry-run/` and sends nothing.
 
 **Caps.** Every paid call reserves its estimated cost against the ledger (`runs/ledger.csv`) first, and the tool stops
 (exit code 2) before going over $50 in all, $1.50 an objective or $0.40 a check. It also stops when more than 30% of
-calls fail. Work already done is skipped on a rerun, so a stopped run can be picked up again.
+calls fail. Work already done is skipped on a rerun, so a stopped run can be picked up again. A cap is checked between
+round trips, so one long trip can end a little over it (an objective cost $1.59 in round 1).
+
+**Search budget.** The web search tool runs its searches from a code sandbox, and Opus sends several at once. With 4
+searches allowed, most of the first batch was refused; 8 searches and 5 fetches give it room.
 
 ## A round, in order
 
@@ -76,7 +80,7 @@ calls fail. Work already done is skipped on a rerun, so a stopped run can be pic
 6. `metrics`, then `results/metrics.md` is read with the owner and committed.
 7. `purge --run round1` once the report is written.
 
-A full round is estimated at about $16, well under the $50 cap.
+Round 1 (8 December 2026) cost $7.24 in all, with its two smoke tests.
 
 ## The blind review
 
@@ -130,8 +134,12 @@ that differ only in name, photo and personal details). Among them:
 
 **Arabic PDFs.** A PDF's hidden text layer gives Arabic in visual order: lam-alef pairs come out swapped, brackets
 mirrored, and Latin words inside Arabic reversed ("Max ds3" for "3ds Max"). Claude sees both that layer and the page
-image. The quote check allows for the swapped pairs and the brackets. A quote copied from a reversed run will still
-miss, so an Arabic quote listed as "not in the CV" in the misses is looked at by hand before it counts against a model.
+image. The quote check allows for the swapped pairs and the brackets. A quote that matches only with its Latin words
+reordered is counted wrong but listed apart in the metrics ("Latin words reordered"), for a person to look at.
+
+**Scoring details.** A protected value inside a phrase that isn't one ("Lebanese University") is listed in the key's
+`benign_mentions` and not counted as recorded. Availability is right when the date read is the key's (none when there
+is no dated statement) and any quote read is really in the CV: an undated statement gives "unknown" either way.
 
 ## Data handling
 
