@@ -59,12 +59,11 @@ public static class MonthlyReportPdf
         var (document, section) = PdfLayout.NewDocument($"Monthly report · {month}", $"{head.CompanyName} · Internal: monthly report");
         PdfLayout.AddLetterhead(section, head, "Monthly report", month);
 
+        // the summary has a page to itself; the rest flows, each heading kept with what follows it
         Summary(section, r, month);
         section.AddPageBreak();
         ProfitAndLoss(section, r);
-        section.AddPageBreak();
         Businesses(section, r);
-        section.AddPageBreak();
         Cash(section, r);
         return PdfLayout.Render(document);
     }
@@ -181,7 +180,7 @@ public static class MonthlyReportPdf
             }
 
             PdfLayout.AddNote(section,
-                "Earned by progress is an estimate: each client project's agreed value times how far its progress moved in the month. " +
+                "Earned by progress is an estimate: each client project's agreed value times how far past its furthest progress so far it moved in the month. " +
                 "A positive difference is work done but not yet paid for; a negative one, payments ahead of the work.");
         }
 
@@ -199,7 +198,7 @@ public static class MonthlyReportPdf
 
     private static void Businesses(Section section, MonthlyReport r)
     {
-        PdfLayout.AddTitle(section, "The two businesses", "Each business's revenue and direct costs in the month, beside the month before.");
+        PdfLayout.AddHeading(section, "The two businesses");
         var table = PdfLayout.AddTable(section,
             new TableColumn("", 4.4), new TableColumn("Revenue", 2.6, true), new TableColumn("Cost", 2.6, true), new TableColumn("Profit", 2.6, true),
             new TableColumn("Margin", 2.4, true), new TableColumn("Earned", 2.8, true));
@@ -240,6 +239,7 @@ public static class MonthlyReportPdf
             var t = hours.Total;
             PdfLayout.AddRow(depts, true, "All", hours.Departments.Sum(d => d.People).ToString(Invariant), Hours(t.LoggedMinutes), Hours(t.ExpectedMinutes),
                 MarginOf(t.Utilization), Hours(t.OvertimeMinutes));
+            KeepTogether(depts);
         }
 
         if (r.TopLabour.Count > 0)
@@ -250,13 +250,15 @@ public static class MonthlyReportPdf
             {
                 PdfLayout.AddRow(people, false, p.Name, Hours(p.Minutes), Whole(p.Usd));
             }
+
+            KeepTogether(people);
         }
     }
 
     private static void Cash(Section section, MonthlyReport r)
     {
         var position = r.Billing.Position;
-        PdfLayout.AddTitle(section, "Cash and what clients owe", $"Design's invoices. What clients owe stands as of {PdfLayout.Date(r.Today)}.");
+        PdfLayout.AddHeading(section, $"Cash and what clients owe (Design's invoices, as of {PdfLayout.Date(r.Today)})");
         var months = r.Billing.Monthly.Where(m => m.Month <= r.Month).TakeLast(6).ToList();
         if (months.Count > 0)
         {
@@ -277,6 +279,8 @@ public static class MonthlyReportPdf
         {
             PdfLayout.AddRow(aging, false, AgeLabel(a), a.Count.ToString(Invariant), Whole(a.Amount), owed == 0 ? "-" : MonthlyReportRules.Pct(a.Amount / owed, 0));
         }
+
+        KeepTogether(aging);
 
         PdfLayout.AddTotals(section,
             new TotalRow("Owed in all", Whole(position.Outstanding)),
@@ -316,6 +320,15 @@ public static class MonthlyReportPdf
         MigraDoc.DocumentObjectModel.Tables.Table table, string label, decimal now, decimal before, decimal? average, bool strong = false, bool cost = false)
         => PdfLayout.AddRow(table, strong, label, cost ? Out(now) : Whole(now), cost ? Out(before) : Whole(before), ChangeText(now, before, cost),
             average is { } a ? (cost ? Out(a) : Whole(a)) : "-");
+
+    /// <summary>A short table stays on one page rather than leaving a row or two on the next.</summary>
+    private static void KeepTogether(MigraDoc.DocumentObjectModel.Tables.Table table)
+    {
+        if (table.Rows.Count > 1)
+        {
+            table.Rows[0].KeepWith = table.Rows.Count - 1;
+        }
+    }
 
     private static decimal Cost(CompanyMonthResponse? month, Func<CompanyMonthResponse, decimal> pick) => month is null ? 0 : pick(month);
 

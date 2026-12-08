@@ -306,8 +306,9 @@ watermark. `MonthlyReportService` gathers it from what the app already counts, a
    (as of the day the report is made), the overdue invoices, and what to watch next month (`MonthlyReportRules.Watch`).
 
 **Earned by progress** is the one new figure, an estimate: each client project's agreed value as it stands now, times
-how far its progress moved in the month (its `progress_set` events). A variation order agreed later counts for the
-earlier months too, and progress that went back earns less than nothing.
+how far its progress moved past the furthest it had come before (its `progress_set` events). A drop in progress
+(requirements added) earns nothing back and isn't counted twice when progress climbs again, so it is never negative. A
+variation order agreed later counts for the earlier months too.
 
 Nothing is stored: a report made again later may differ, since rates, pay changes and holidays can change past months.
 

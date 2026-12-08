@@ -48,7 +48,10 @@ public static class MonthlyReportRules
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
-    /// <summary>A project's progress at an instant: the last percentage set before it, or 0 before any.</summary>
+    /// <summary>
+    /// The furthest a project's progress had come by an instant: the highest percentage set before it, or 0 before any.
+    /// Progress that drops (requirements added) and climbs back is counted once, so earnings never go negative.
+    /// </summary>
     public static decimal ProgressAt(IReadOnlyList<(DateTime At, decimal Percent)> points, DateTime instant)
     {
         var progress = 0m;
@@ -59,7 +62,7 @@ public static class MonthlyReportRules
                 break;
             }
 
-            progress = percent;
+            progress = Math.Max(progress, percent);
         }
 
         return Math.Clamp(progress, 0, 100);
@@ -67,8 +70,8 @@ public static class MonthlyReportRules
 
     /// <summary>
     /// What a project earned over a span: its agreed value times how far its progress moved. An estimate: it takes the
-    /// value as it stands now, so a variation order agreed later counts for the earlier months too. Progress that went
-    /// back (requirements added) earns less than nothing.
+    /// value as it stands now, so a variation order agreed later counts for the earlier months too. With
+    /// <see cref="ProgressAt"/>'s furthest progress, it is never negative.
     /// </summary>
     public static decimal Earned(decimal value, decimal progressAtStart, decimal progressAtEnd)
         => Math.Round(value * (progressAtEnd - progressAtStart) / 100m, 2);
