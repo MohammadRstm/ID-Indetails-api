@@ -40,6 +40,7 @@ Settings, working time, personal schedules and company overhead. These belong to
 | `PUT /api/account-labels/order` | `company_settings:manage` | `{ ids }`: the new order of the labels that can be picked, every one once (`422 account_label_order_stale` otherwise); answers every label, archived ones included |
 | `GET /api/company/overview?from=&to=` | `company:view` | Both domains and the company for a period (this month to date by default) |
 | `GET /api/company/overview/monthly?months=13` or `?year=2026` | `company:view` | Revenue, costs, overhead, one-off expenses (`oneOffExpenses`), fixed salaries (`fixedSalaries`), paid leave (`paidLeave`), the overtime premium (`overtimePremium`) and salary advances written off (`advanceWriteOffs`) per month: the profit before company expenses, after overhead and one-offs, and the net profit after all of them, as the overview's (whole months; the last 1–36 months, or a year's months from January, up to this month in the current year; a future year, or one before 2000, is `400`) |
+| `GET /api/company/reports/monthly?month=2026-11-01` | `company:view` and `financial:view` | The monthly company report as a PDF to print or keep ([below](#monthly-report)); this month's runs to today, a later month or a day other than the 1st is `400` |
 | `GET /api/company/calendar?year=2026` | `company:view` | The company calendar's year: each day with Design work or time off, `{ day, minutes, people, off }` (by the day each entry starts; `off` counts the people on granted time off that day, never on a holiday; a year before 2000 or after next year is `400`) ([below](#company-calendar)) |
 | `GET /api/company/calendar/days/{day}` | `company:view` | One day's Design work: its holiday if any, the projects worked on with each person, the department the hours were logged in and every entry's times, the minutes per department, and who was on time off (`timeOff: [{ id, name, department, paid }]`) |
 | `GET /api/company/salaries?month=YYYY-MM&domain=&role=&search=&page=&pageSize=` | `salary:view` | Everyone's pay for a month, totals per currency and a summary; `role` (super_admin, admin, employee) narrows it to one role |
@@ -287,6 +288,28 @@ Always calculated, from the shared finance calculator (`Business/Finance/`), in 
 ## Company calendar
 
 A page of the company area (`company:view`, decided 3 December 2026): a year of Design work across every project, each day shaded green by the hours logged on it, the company holidays in red, and the days someone was on time off in yellow (half green, half yellow when hours were logged too). Execution logs no hours, so it has none here. Opening a month shows it alone, with **Add holiday** for super admins (`working_time:manage`); opening a day shows it as the project Timeline's day does, across every project: a lane per department, each entry a card at its real time in its project's colour, with who was on time off (`CompanyCalendarService`). Time off counts on each day a granted request took (`TimeOffRules.Period.LastTaken`), weekends included; a holiday wins over it. An entry counts on the company day it starts, as in Log work, and its department is the one it was logged in (`work_entries.team_id`).
+
+## Monthly report
+
+A PDF of one month for the super admins (`company:view` and `financial:view`, decided 8 December 2026), made on the
+company area's Reports page, where it can be printed or downloaded. Black and white, for printing; internal, so it has no
+watermark. `MonthlyReportService` gathers it from what the app already counts, and `MonthlyReportPdf` lays it out:
+
+1. **At a glance:** revenue, gross profit, net profit and what clients owe, the month's findings in a few lines
+   (`MonthlyReportRules.Insights`) and a chart of revenue and net profit over up to 13 months.
+2. **Profit and loss:** the company overview's lines for the month, the month before, the change and the average month
+   of the trend; collected beside earned by progress over six months; and the year to date.
+3. **The two businesses:** each one's revenue, cost, profit and margin; every project's money in the month
+   (`ProjectPeriodsAsync`: received, cost, profit), the best and any at a loss; Design's hours by department and its
+   highest labour costs.
+4. **Cash and what clients owe:** Design's invoiced and collected over six months, what clients owe by how late it is
+   (as of the day the report is made), the overdue invoices, and what to watch next month (`MonthlyReportRules.Watch`).
+
+**Earned by progress** is the one new figure, an estimate: each client project's agreed value as it stands now, times
+how far its progress moved in the month (its `progress_set` events). A variation order agreed later counts for the
+earlier months too, and progress that went back earns less than nothing.
+
+Nothing is stored: a report made again later may differ, since rates, pay changes and holidays can change past months.
 
 ## Project pay
 
