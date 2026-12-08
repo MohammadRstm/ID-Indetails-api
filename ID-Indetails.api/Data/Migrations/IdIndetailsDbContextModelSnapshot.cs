@@ -1358,6 +1358,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             Code = "social",
                             Name = "Social media"
+                        },
+                        new
+                        {
+                            Code = "leads",
+                            Name = "Lead Search"
                         });
                 });
 
@@ -2042,6 +2047,616 @@ namespace ID_Indetails.api.Data.Migrations
                             t.HasCheckConstraint("ck_labour_week_days_pay_non_negative", "`daily_pay` >= 0");
 
                             t.HasCheckConstraint("ck_labour_week_days_workers_non_negative", "`workers` >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.Lead", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CheckedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("checked_at");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("city");
+
+                    b.Property<long?>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("client_id");
+
+                    b.Property<string>("ClientMatch")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("client_match");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DateSource")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("date_source");
+
+                    b.Property<DateOnly?>("Deadline")
+                        .HasColumnType("date")
+                        .HasColumnName("deadline");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("decided_at");
+
+                    b.Property<long?>("DecidedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("decided_by_id");
+
+                    b.Property<string>("DeeperLookNote")
+                        .HasMaxLength(255)
+                        .HasColumnType("text")
+                        .HasColumnName("deeper_look_note");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Intent")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("intent");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("label");
+
+                    b.Property<string>("LabelReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("label_reason");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)")
+                        .HasColumnName("language");
+
+                    b.Property<DateTime?>("LookedIntoAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("looked_into_at");
+
+                    b.Property<string>("Market")
+                        .HasMaxLength(2)
+                        .HasColumnType("char(2)")
+                        .HasColumnName("market")
+                        .IsFixedLength();
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Organisation")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("organisation");
+
+                    b.Property<bool>("PrivatePerson")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("private_person");
+
+                    b.Property<DateOnly?>("PublishedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("published_on");
+
+                    b.Property<decimal>("Score")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)")
+                        .HasColumnName("score");
+
+                    b.Property<string>("Service")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("service");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("stage");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("varchar(2048)")
+                        .HasColumnName("url");
+
+                    b.Property<string>("UrlHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("char(64)")
+                        .HasColumnName("url_hash")
+                        .IsFixedLength();
+
+                    b.Property<string>("UrlKey")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("varchar(2048)")
+                        .HasColumnName("url_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leads");
+
+                    b.HasIndex("ClientId")
+                        .HasDatabaseName("ix_leads_client_id");
+
+                    b.HasIndex("Deadline")
+                        .HasDatabaseName("ix_leads_deadline");
+
+                    b.HasIndex("DecidedById")
+                        .HasDatabaseName("ix_leads_decided_by_id");
+
+                    b.HasIndex("UrlHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_leads_url_hash");
+
+                    b.HasIndex("Status", "Label")
+                        .HasDatabaseName("ix_leads_status_label");
+
+                    b.ToTable("leads", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_leads_client_match", "`client_match` IN ('existing', 'possible')");
+
+                            t.HasCheckConstraint("ck_leads_date_source", "`date_source` IN ('page', 'estimated')");
+
+                            t.HasCheckConstraint("ck_leads_intent", "`intent` IN ('explicit', 'indirect', 'prospect', 'none')");
+
+                            t.HasCheckConstraint("ck_leads_label", "`label` IN ('qualified_explicit', 'qualified_indirect', 'prospect_only', 'expired', 'irrelevant', 'unverifiable', 'fabricated')");
+
+                            t.HasCheckConstraint("ck_leads_private_person_unnamed", "NOT `private_person` OR `organisation` IS NULL");
+
+                            t.HasCheckConstraint("ck_leads_score", "`score` BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_leads_service", "`service` IN ('architecture', 'interior', 'landscape', 'construction', 'supervision', 'renovation', 'consultancy', 'other')");
+
+                            t.HasCheckConstraint("ck_leads_stage", "`stage` IN ('idea', 'planning', 'permit', 'tender', 'construction', 'completed', 'unknown')");
+
+                            t.HasCheckConstraint("ck_leads_status", "`status` IN ('new', 'shortlisted', 'dismissed')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.LeadEvidence", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Confirmed")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("confirmed");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("field");
+
+                    b.Property<long>("LeadId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("lead_id");
+
+                    b.Property<string>("PageUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("varchar(2048)")
+                        .HasColumnName("page_url");
+
+                    b.Property<string>("Quote")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("quote");
+
+                    b.Property<long?>("RunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("run_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("source");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lead_evidence");
+
+                    b.HasIndex("LeadId")
+                        .HasDatabaseName("ix_lead_evidence_lead_id");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_lead_evidence_run_id");
+
+                    b.ToTable("lead_evidence", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_lead_evidence_source", "`source` IN ('check', 'deeper_look')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.LeadHit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Approach")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("approach");
+
+                    b.Property<long>("LeadId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("lead_id");
+
+                    b.Property<long>("ObjectiveId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("objective_id");
+
+                    b.Property<long>("RunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("run_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lead_hits");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_lead_hits_run_id");
+
+                    b.HasIndex("ObjectiveId", "RunId")
+                        .HasDatabaseName("ix_lead_hits_objective_id_run_id");
+
+                    b.HasIndex("LeadId", "RunId", "ObjectiveId", "Approach")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lead_hits_lead_id_run_id_objective_id_approach");
+
+                    b.ToTable("lead_hits", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_lead_hits_approach", "`approach` IN ('exa_search', 'claude_search')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.LeadObjective", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("active");
+
+                    b.Property<string>("Brief")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("brief");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
+                        .HasColumnName("category");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("Dialect")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("dialect");
+
+                    b.Property<bool>("HighValue")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("high_value");
+
+                    b.Property<string>("Intent")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("intent");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Market")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("char(2)")
+                        .HasColumnName("market")
+                        .IsFixedLength();
+
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("needs_review");
+
+                    b.Property<string>("Queries")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("json")
+                        .HasColumnName("queries");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Window")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("window");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lead_objectives");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lead_objectives_code");
+
+                    b.ToTable("lead_objectives", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_lead_objectives_intent", "`intent` IN ('explicit', 'indirect', 'prospect', 'none')");
+
+                            t.HasCheckConstraint("ck_lead_objectives_window", "`window` IN ('signal', 'tender')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.LeadSearchRun", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("ApproachA")
+                        .HasColumnType("int")
+                        .HasColumnName("approach_a");
+
+                    b.Property<bool>("CancelRequested")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("cancel_requested");
+
+                    b.Property<decimal>("CapUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("decimal(12,6)")
+                        .HasColumnName("cap_usd");
+
+                    b.Property<int>("Checked")
+                        .HasColumnType("int")
+                        .HasColumnName("checked");
+
+                    b.Property<decimal>("EstimateUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("decimal(12,6)")
+                        .HasColumnName("estimate_usd");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("finished_at");
+
+                    b.Property<int>("Kept")
+                        .HasColumnType("int")
+                        .HasColumnName("kept");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<long?>("LeadId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("lead_id");
+
+                    b.Property<int>("Objectives")
+                        .HasColumnType("int")
+                        .HasColumnName("objectives");
+
+                    b.Property<int>("Qualified")
+                        .HasColumnType("int")
+                        .HasColumnName("qualified");
+
+                    b.Property<DateTime>("QueuedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("queued_at");
+
+                    b.Property<int>("Results")
+                        .HasColumnType("int")
+                        .HasColumnName("results");
+
+                    b.Property<decimal>("SpentUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("decimal(12,6)")
+                        .HasColumnName("spent_usd");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("started_at");
+
+                    b.Property<long>("StartedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("started_by_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StopReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("stop_reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lead_search_runs");
+
+                    b.HasIndex("LeadId")
+                        .HasDatabaseName("ix_lead_search_runs_lead_id");
+
+                    b.HasIndex("QueuedAt")
+                        .HasDatabaseName("ix_lead_search_runs_queued_at");
+
+                    b.HasIndex("StartedById")
+                        .HasDatabaseName("ix_lead_search_runs_started_by_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_lead_search_runs_status");
+
+                    b.ToTable("lead_search_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_lead_search_runs_amounts_non_negative", "`estimate_usd` >= 0 AND `cap_usd` >= 0 AND `spent_usd` >= 0");
+
+                            t.HasCheckConstraint("ck_lead_search_runs_kind", "`kind` IN ('search', 'deeper_look')");
+
+                            t.HasCheckConstraint("ck_lead_search_runs_lead_with_deeper_look", "(`kind` = 'deeper_look') = (`lead_id` IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_lead_search_runs_status", "`status` IN ('queued', 'running', 'completed', 'failed', 'cancelled', 'interrupted')");
+
+                            t.HasCheckConstraint("ck_lead_search_runs_stop_reason", "`stop_reason` IN ('search_cap', 'month_cap', 'provider_unavailable', 'provider_refused')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.LeadSearchSettings", b =>
+                {
+                    b.Property<byte>("Id")
+                        .HasColumnType("tinyint unsigned")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Exclusions")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("json")
+                        .HasColumnName("exclusions");
+
+                    b.Property<string>("IdealClients")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("json")
+                        .HasColumnName("ideal_clients");
+
+                    b.Property<string>("Markets")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("json")
+                        .HasColumnName("markets");
+
+                    b.Property<int>("PagesToCheck")
+                        .HasColumnType("int")
+                        .HasColumnName("pages_to_check");
+
+                    b.Property<string>("ProjectTypes")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("json")
+                        .HasColumnName("project_types");
+
+                    b.Property<string>("Services")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("json")
+                        .HasColumnName("services");
+
+                    b.Property<string>("Signals")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("json")
+                        .HasColumnName("signals");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long?>("UpdatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lead_search_settings");
+
+                    b.HasIndex("UpdatedById")
+                        .HasDatabaseName("ix_lead_search_settings_updated_by_id");
+
+                    b.ToTable("lead_search_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_lead_search_settings_pages_to_check", "`pages_to_check` BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("ck_lead_search_settings_single_row", "`id` = 1");
                         });
                 });
 
@@ -3206,6 +3821,18 @@ namespace ID_Indetails.api.Data.Migrations
                             Code = "social_analytics:view",
                             Description = "See how the company's social media posts and accounts perform",
                             DomainCode = "social"
+                        },
+                        new
+                        {
+                            Code = "lead_search:view",
+                            Description = "See the leads Lead Search found, their quotes, the searches and what they cost",
+                            DomainCode = "leads"
+                        },
+                        new
+                        {
+                            Code = "lead_search:run",
+                            Description = "Start lead searches and deeper looks, which spend money; edit the search profile and objectives; decide on leads",
+                            DomainCode = "leads"
                         },
                         new
                         {
@@ -6019,6 +6646,155 @@ namespace ID_Indetails.api.Data.Migrations
                     b.ToTable("requirement_assignees", (string)null);
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.ResearchCost", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("CacheReadTokens")
+                        .HasColumnType("int")
+                        .HasColumnName("cache_read_tokens");
+
+                    b.Property<int>("CacheWriteTokens")
+                        .HasColumnType("int")
+                        .HasColumnName("cache_write_tokens");
+
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("decimal(12,6)")
+                        .HasColumnName("cost_usd");
+
+                    b.Property<bool>("Estimated")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("estimated");
+
+                    b.Property<int>("InputTokens")
+                        .HasColumnType("int")
+                        .HasColumnName("input_tokens");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("model");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("int")
+                        .HasColumnName("output_tokens");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("purpose");
+
+                    b.Property<long?>("SearchId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("search_id");
+
+                    b.Property<string>("Service")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("service");
+
+                    b.Property<int>("Units")
+                        .HasColumnType("int")
+                        .HasColumnName("units");
+
+                    b.Property<int>("WebFetches")
+                        .HasColumnType("int")
+                        .HasColumnName("web_fetches");
+
+                    b.Property<int>("WebSearches")
+                        .HasColumnType("int")
+                        .HasColumnName("web_searches");
+
+                    b.HasKey("Id")
+                        .HasName("pk_research_costs");
+
+                    b.HasIndex("Service", "OccurredAt")
+                        .HasDatabaseName("ix_research_costs_service_occurred_at");
+
+                    b.HasIndex("Service", "SearchId")
+                        .HasDatabaseName("ix_research_costs_service_search_id");
+
+                    b.ToTable("research_costs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_research_costs_cost_non_negative", "`cost_usd` >= 0");
+
+                            t.HasCheckConstraint("ck_research_costs_provider", "`provider` IN ('anthropic', 'exa')");
+
+                            t.HasCheckConstraint("ck_research_costs_service", "`service` IN ('lead_search')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.ResearchSource", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Domain")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("varchar(253)")
+                        .HasColumnName("domain");
+
+                    b.Property<bool>("MayQuote")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("may_quote");
+
+                    b.Property<bool>("MayRead")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("may_read");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_research_sources");
+
+                    b.HasIndex("Domain")
+                        .IsUnique()
+                        .HasDatabaseName("ix_research_sources_domain");
+
+                    b.ToTable("research_sources", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_research_sources_quote_needs_read", "`may_read` OR NOT `may_quote`");
+                        });
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.Role", b =>
                 {
                     b.Property<string>("Code")
@@ -6422,6 +7198,16 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             RoleCode = "super_admin",
                             PermissionCode = "social_analytics:view"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
+                            PermissionCode = "lead_search:view"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
+                            PermissionCode = "lead_search:run"
                         },
                         new
                         {
@@ -9825,6 +10611,94 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("LabourWeek");
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.Lead", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_leads_clients_client_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_leads_users_decided_by_id");
+
+                    b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.LeadEvidence", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.Lead", "Lead")
+                        .WithMany("Evidence")
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lead_evidence_leads_lead_id");
+
+                    b.HasOne("ID_Indetails.api.Models.LeadSearchRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lead_evidence_lead_search_runs_run_id");
+
+                    b.Navigation("Lead");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.LeadHit", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.Lead", "Lead")
+                        .WithMany("Hits")
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lead_hits_leads_lead_id");
+
+                    b.HasOne("ID_Indetails.api.Models.LeadObjective", null)
+                        .WithMany()
+                        .HasForeignKey("ObjectiveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lead_hits_lead_objectives_objective_id");
+
+                    b.HasOne("ID_Indetails.api.Models.LeadSearchRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lead_hits_lead_search_runs_run_id");
+
+                    b.Navigation("Lead");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.LeadSearchRun", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.Lead", "Lead")
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lead_search_runs_leads_lead_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("StartedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lead_search_runs_users_started_by_id");
+
+                    b.Navigation("Lead");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.LeadSearchSettings", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lead_search_settings_users_updated_by_id");
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.MeetingAttendee", b =>
                 {
                     b.HasOne("ID_Indetails.api.Models.ProjectMeeting", "Meeting")
@@ -11635,6 +12509,13 @@ namespace ID_Indetails.api.Data.Migrations
             modelBuilder.Entity("ID_Indetails.api.Models.LabourWeek", b =>
                 {
                     b.Navigation("Days");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.Lead", b =>
+                {
+                    b.Navigation("Evidence");
+
+                    b.Navigation("Hits");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.Message", b =>

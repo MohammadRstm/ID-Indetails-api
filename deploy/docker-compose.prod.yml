@@ -105,6 +105,11 @@ services:
       Social__Meta__AppSecret: ${META_APP_SECRET:-}
       Social__Meta__AccessToken: ${META_ACCESS_TOKEN:-}
       Social__Meta__PageId: ${META_PAGE_ID:-}
+      # The research services' providers (docs/research.md): Exa off unless switched on with its key, and each service's
+      # own Anthropic key, from its own Console workspace. Without a key a service's searches can't start.
+      Research__Exa__Enabled: ${RESEARCH_EXA_ENABLED:-false}
+      Research__Exa__ApiKey: ${RESEARCH_EXA_API_KEY:-}
+      Research__AnthropicKeys__LeadSearch: ${LEAD_SEARCH_ANTHROPIC_API_KEY:-}
       # Proton, the read-only assistant: off unless switched on with an Anthropic API key (docs/proton.md).
       Proton__Enabled: ${PROTON_ENABLED:-false}
       Proton__ApiKey: ${PROTON_API_KEY:-}

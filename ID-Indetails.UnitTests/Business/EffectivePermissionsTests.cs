@@ -198,6 +198,31 @@ public class EffectivePermissionsTests
     }
 
     [Fact]
+    public void Lead_search_s_admins_hold_nothing_until_a_super_admin_grants_it()
+    {
+        var catalog = PermissionCatalog.Definitions.Select(d => new Grant(d.Code, d.DomainCode)).ToArray();
+        var adminGrants = catalog.Where(g => PermissionCatalog.Grants[RoleCodes.Admin].Contains(g.Code)).ToArray();
+
+        var access = EffectivePermissions.Resolve(1, RoleCodes.Admin, DomainCodes.Leads, catalog, adminGrants, []);
+
+        access.Permissions.ShouldBeEmpty();
+        access.VisibleBusinesses.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_lead_search_permission_opens_lead_search_to_a_design_admin()
+    {
+        Grant[] catalog = [new("project:view", null), new("lead_search:view", DomainCodes.Leads)];
+
+        var access = EffectivePermissions.Resolve(
+            1, RoleCodes.Admin, DomainCodes.Design, catalog, [catalog[0]], [new Override("lead_search:view", PermissionEffect.Grant)]);
+
+        access.Permissions.ShouldBe(["lead_search:view", "project:view"], ignoreOrder: true);
+        access.VisibleDomains.ShouldBe([DomainCodes.Design, DomainCodes.Leads]);
+        access.VisibleBusinesses.ShouldBe([DomainCodes.Design]);
+    }
+
+    [Fact]
     public void A_social_media_permission_opens_social_media_to_a_design_admin_and_nothing_else()
     {
         Grant[] catalog = [new("project:view", null), new("website:manage", DomainCodes.Website), new("social:publish", DomainCodes.Social)];

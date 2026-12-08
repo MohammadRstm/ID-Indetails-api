@@ -58,6 +58,8 @@ using ID_Indetails.api.Repositories.Reports.Abstraction;
 using ID_Indetails.api.Repositories.Reports.Implementation;
 using ID_Indetails.api.Repositories.Requirements.Abstraction;
 using ID_Indetails.api.Repositories.Requirements.Implementation;
+using ID_Indetails.api.Repositories.Research.Abstraction;
+using ID_Indetails.api.Repositories.Research.Implementation;
 using ID_Indetails.api.Repositories.Settings.Abstraction;
 using ID_Indetails.api.Repositories.Settings.Implementation;
 using ID_Indetails.api.Repositories.SiteExpenses.Abstraction;
@@ -138,6 +140,8 @@ using ID_Indetails.api.Services.Reports.Abstraction;
 using ID_Indetails.api.Services.Reports.Implementation;
 using ID_Indetails.api.Services.Requirements.Abstraction;
 using ID_Indetails.api.Services.Requirements.Implementation;
+using ID_Indetails.api.Services.Research.Abstraction;
+using ID_Indetails.api.Services.Research.Implementation;
 using ID_Indetails.api.Services.Search.Abstraction;
 using ID_Indetails.api.Services.Search.Implementation;
 using ID_Indetails.api.Services.Settings.Abstraction;
@@ -352,6 +356,20 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialConnectionWatch, SocialConnectionWatch>();
         services.AddHostedService<SocialPublishJob>();
         services.AddHostedService<SocialConnectionJob>();
+
+        // Research services: the providers, the cost ledger and caps, and the source registry (docs/research.md)
+        services.AddOptions<ResearchOptions>().BindConfiguration(ResearchOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(o => o.Problem() is null, "Research needs an Exa key when Exa is enabled, an https Exa address and no negative price.")
+            .ValidateOnStart();
+        services.AddSingleton<IResearchAnthropicClients, ResearchAnthropicClients>();
+        services.AddSingleton<ResearchBudgetHolds>();
+        services.AddSingleton<IResearchSpending, ResearchSpending>();
+        services.AddScoped<IResearchRepository, ResearchRepository>();
+        services.AddScoped<IResearchSourceRegistry, ResearchSourceRegistry>();
+        services.AddScoped<IResearchClaude, ResearchClaudeClient>();
+        // nothing about its requests is logged by the client factory: each carries the key in a header
+        services.AddHttpClient<IExaClient, ExaSearchClient>(client => client.Timeout = Timeout.InfiniteTimeSpan).RemoveAllLoggers();
         services.AddScoped<WebsitePlaceResolver>();
         services.AddSingleton<IPlaceDirectory, GeoNamesDirectory>();
         services.AddOptions<GeocodingOptions>().BindConfiguration(GeocodingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();

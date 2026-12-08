@@ -104,6 +104,11 @@ public static class PermissionCatalog
         new(P.SocialPublish, "Approve, schedule and publish social media posts, and change the social media settings", DomainCodes.Social),
         new(P.SocialAnalyticsView, "See how the company's social media posts and accounts perform", DomainCodes.Social),
 
+        // Lead Search's own: super admins only by default, given to anyone else by hand
+        new(P.LeadSearchView, "See the leads Lead Search found, their quotes, the searches and what they cost", DomainCodes.Leads),
+        new(P.LeadSearchRun, "Start lead searches and deeper looks, which spend money; edit the search profile and objectives; decide on leads",
+            DomainCodes.Leads, PermissionSensitivity.Money),
+
         // Admins and super admins only: employees don't get Proton yet.
         new(P.ProtonUse, "Ask Proton, the company assistant, which proposes changes only for the person to confirm"),
         new(P.ProtonBudgetManage, "See Proton's costs and usage, and top up its monthly budget"),
@@ -142,6 +147,12 @@ public static class PermissionCatalog
     /// media's own staff write the drafts.
     /// </summary>
     private static readonly string[] SocialPublishing = [P.SocialPublish];
+
+    /// <summary>
+    /// Lead Search spends money on outside providers and reads the web, so it is the super admins' alone until they grant
+    /// it to someone (8 Dec 2026). Not even Lead Search's own admins hold it by default.
+    /// </summary>
+    private static readonly string[] LeadSearchAccess = [P.LeadSearchView, P.LeadSearchRun];
 
     /// <summary>
     /// What a service's own staff (its admins) hold by default besides the service's permissions. Social media's staff
@@ -183,11 +194,12 @@ public static class PermissionCatalog
         {
             // Everything, in both domains and at company level, except logging their own hours.
             [RoleCodes.SuperAdmin] = Definitions.Select(d => d.Code).Except(OwnWork).ToList(),
-            // Their own domain's work, without its money, hiring or publishing (to clients, or on social media); nothing at
-            // company level, and no hours of their own. A service's admins hold only that service's permissions and
-            // what ServiceStaffExtras adds (EffectivePermissions.RoleDefaults).
+            // Their own domain's work, without its money, hiring or publishing (to clients, or on social media), and without
+            // Lead Search; nothing at company level, and no hours of their own. A service's admins hold only that service's
+            // permissions and what ServiceStaffExtras adds (EffectivePermissions.RoleDefaults).
             [RoleCodes.Admin] = Definitions.Select(d => d.Code)
-                .Except(CompanyOnly).Except(SuperAdminOnly).Except(ClientPublishing).Except(SocialPublishing).Except(OwnWork).ToList(),
+                .Except(CompanyOnly).Except(SuperAdminOnly).Except(ClientPublishing).Except(SocialPublishing).Except(LeadSearchAccess)
+                .Except(OwnWork).ToList(),
             // Their own work only; never money.
             [RoleCodes.Employee] = EmployeeGrants,
         };

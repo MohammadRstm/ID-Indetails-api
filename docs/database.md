@@ -65,6 +65,8 @@ An Execution project has a **work price** (`projects.project_fee`, 0 until a BOQ
 | Activity, messaging, files | `activity_events`, `notifications` (kept a week), `notification_sent_keys` (who was sent each once-only notification), `conversations` (a `dm`, a team's `group`, the one `announcements` row, which the `Announcements` migration inserts, or a `custom_group` with a name and an optional photo), `conversation_members` (who is in each custom group), `messages`, `message_mentions`, `message_attachments`, `conversation_reads` (each person's read and received markers), `message_reads` (when each person read each announcement), `files`, `user_board_layouts` |
 | Phone app | `user_devices`, `user_notification_settings`, `user_notification_mutes` |
 | Social media | `social_settings` (one row at most), `social_accounts` (the Facebook Page and Instagram account found by the connection check; never a token), `social_uploads` (files on their way to the library), `social_assets` (the library's pictures and videos; their bytes live in the content store), `social_posts` with `social_post_media` (its pictures in order) and `social_post_targets` (each place it goes, and how that went), `social_renders` (a post's picture or video made ready for a shape), `social_campaigns` (a named run of posts about a project), `social_post_metrics` and `social_account_metrics` (the platforms' figures, one reading a day) |
+| Research services | `research_costs` (what each paid call to a provider cost), `research_sources` (sites that may not be read or quoted) ([research.md](research.md)) |
+| Lead Search | `lead_search_settings` (one row), `lead_objectives`, `lead_search_runs`, `leads` with `lead_evidence` (its quotes) and `lead_hits` (what found it) ([lead-search.md](lead-search.md#data)) |
 
 ## Accounts and sign-in
 
@@ -141,7 +143,7 @@ One value is a deliberate cache: `projects.progress_pct` (done ÷ total requirem
 ## Seed data
 
 The initial migration seeds:
-- **`domains`:** `design` and `execution` (`website` and `social`, the services, came with their own migrations).
+- **`domains`:** `design` and `execution` (`website`, `social` and `leads`, the services, came with their own migrations).
 - **`roles`:** `super_admin`, `admin` and `employee`.
 - **`permissions` and `role_permissions`:** from `Constants/PermissionCatalog.cs`.
 
@@ -275,6 +277,18 @@ The `SocialAnalytics` migration (3 Dec 2026) is additive ([social-media.md](soci
 
 The `SocialVideo` migration (3 Dec 2026) adds one nullable column ([social-media.md](social-media.md#video)): `social_assets.duration_ms`, a video's length. No existing row changes, and no table is added. `Down` drops it.
 - Nothing else was added for video: a video's ready file is a `social_renders` row like a picture's (shape `vertical`), with its cut in `design_state`, the key its file will have in `storage_key`, and a `size_bytes` of 0 while the file is being made and -1 when it couldn't be made.
+
+The `LeadSearch` migration (8 Dec 2026) is additive ([lead-search.md](lead-search.md#data), [research.md](research.md)): no existing table or row changes.
+- The `leads` row in `domains` ("Lead Search"), a service, and the permissions `lead_search:view` and `lead_search:run`, limited to `leads`, held by super admins only.
+- `research_costs`: `service` (`lead_search`) and `provider` (`anthropic`, `exa`), both checked, `purpose` (40), `model`, the token counts, `web_searches`, `web_fetches`, `units`, `cost_usd` (12,6; checked not negative), `estimated`, `search_id` (no foreign key: each service has its own searches) and `occurred_at`. Indexed on `(service, occurred_at)` and `(service, search_id)`.
+- `research_sources`: `domain` (unique), `may_read`, `may_quote` (checked: only a site that may be read may be quoted), `reason` (300), `created_at` and `updated_at`. Seeded with Facebook, Instagram, LinkedIn, Reddit, TikTok, Twitter and X, none of which may be read.
+- `lead_search_settings`: `id` (checked to be 1), the profile (`description` and the JSON lists `services`, `project_types`, `markets`, `ideal_clients`, `exclusions`, `signals`), `pages_to_check` (checked from 1 to 100), `updated_at` and `updated_by_id` (a foreign key to `users`, RESTRICT). Seeded from the Stage 0 pilot's profile.
+- `lead_objectives`: `code` (unique), `market` (`CHAR(2)`), `language`, `dialect`, `city`, `category`, `window` (`signal`, `tender`) and `intent`, both checked, `brief`, `queries` (JSON), `active`, `high_value`, `needs_review`, `created_at` and `updated_at`. Seeded with the pilot's 72 objectives (the twelve `SP-*` off; `EN-02`, `EN-19` and `FR-03` high value; the Arabic ones needing review). `window` is a reserved word in MySQL, so raw SQL quotes it.
+- `lead_search_runs`: `kind` (`search`, `deeper_look`), `status` and `stop_reason`, all checked, `lead_id` (checked: set exactly for a deeper look; a foreign key to `leads`, RESTRICT), `started_by_id` (a foreign key to `users`, RESTRICT), `estimate_usd`, `cap_usd` and `spent_usd` (checked not negative), the counts, `cancel_requested`, `queued_at`, `started_at` and `finished_at`. Indexed on `status` and `queued_at`.
+- `leads`: `url` and `url_key` (2,048), `url_hash` (`CHAR(64)`, unique), `organisation`, `private_person` (checked: a private person has no organisation stored), `description`, `service`, `market`, `city`, `language`, `stage`, `intent`, `label`, `date_source` and `status` (each checked), `label_reason`, `published_on`, `deadline` (indexed), `score` (checked from 0 to 100), `client_id` (a foreign key to `clients`, SET NULL) with `client_match` (`existing`, `possible`; checked). The API sets both together; MySQL allows no check tying them, since the key sets null, so a deleted client leaves a match that reads as none, `note`, `decided_by_id` (a foreign key to `users`, RESTRICT), `decided_at`, `looked_into_at`, `deeper_look_note`, `checked_at`, `created_at` and `updated_at`. Indexed on `(status, label)`.
+- `lead_evidence`: `lead_id` (cascades), `field`, `quote` (500), `page_url`, `confirmed`, `source` (`check`, `deeper_look`; checked), `run_id` (a foreign key to `lead_search_runs`, RESTRICT) and `created_at`.
+- `lead_hits`: `lead_id` (cascades), `run_id` and `objective_id` (foreign keys, RESTRICT) and `approach` (`exa_search`, `claude_search`; checked). Unique on `(lead_id, run_id, objective_id, approach)`; indexed on `(objective_id, run_id)`.
+- `Down` deletes people's grants and revokes of the two permissions first; someone still in the `leads` domain keeps its row, and `Down` fails, on purpose.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
