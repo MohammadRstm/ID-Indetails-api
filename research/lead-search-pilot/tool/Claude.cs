@@ -111,6 +111,12 @@ public sealed class Claude(PilotSettings settings, CostLedger ledger)
         hold.Commit(usd, approach, step, objectiveId);
 
         var text = string.Concat(response.Content.Select(b => b.TryPickText(out var t) ? t.Text : ""));
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            // The model can answer with nothing (a refusal, for one): the call is paid for and recorded, the item is skipped.
+            throw new EmptyReplyException(response.StopReason?.Raw() ?? "unknown");
+        }
+
         using var document = JsonDocument.Parse(text);
         return (document.RootElement.Clone(), usd);
     }
@@ -138,6 +144,11 @@ public sealed class Claude(PilotSettings settings, CostLedger ledger)
 
         return blocks;
     }
+}
+
+public sealed class EmptyReplyException(string stopReason) : Exception($"the model returned no text (stop reason: {stopReason})")
+{
+    public string StopReason { get; } = stopReason;
 }
 
 public sealed record ToolLoopResult(

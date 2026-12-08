@@ -76,8 +76,18 @@ public static class Checks
         foreach (var o in todo)
         {
             var user = $"Market: {ctx.Profile.MarketName(o.Market)}. Language: {Prompts.LanguageName(o)}.\nQuery: {o.Text}";
-            var (reply, _) = await claude.Structured(ctx.Settings.Models.Light, Prompts.RewriteSystem, user, Prompts.RewriteSchema(),
-                400, 0.01m, "B", "rewrite", o.Id, ct);
+            JsonElement reply;
+            try
+            {
+                (reply, _) = await claude.Structured(ctx.Settings.Models.Light, Prompts.RewriteSystem, user, Prompts.RewriteSchema(),
+                    400, 0.01m, "B", "rewrite", o.Id, ct);
+            }
+            catch (EmptyReplyException e)
+            {
+                Console.WriteLine($"{o.Id}: skipped, {e.Message}. Run `prepare` again to retry it.");
+                continue;
+            }
+
             o.Rewrite = reply.GetProperty("query").GetString();
             Console.WriteLine($"{o.Id}: {o.Rewrite}");
             ctx.Queries.Save(ctx.Paths.Queries);
@@ -145,8 +155,19 @@ public static class Checks
                 user.AppendLine("</result>");
             }
 
-            var (reply, _) = await claude.Structured(ctx.Settings.Models.Light, system, user.ToString(), Prompts.TriageSchema(),
-                2000, 0.01m, "triage", "triage", $"batch {i / batch + 1}", ct);
+            JsonElement reply;
+            try
+            {
+                (reply, _) = await claude.Structured(ctx.Settings.Models.Light, system, user.ToString(), Prompts.TriageSchema(),
+                    2000, 0.01m, "triage", "triage", $"batch {i / batch + 1}", ct);
+            }
+            catch (EmptyReplyException e)
+            {
+                // Left undecided, so the next `triage` takes the batch again.
+                Console.WriteLine($"Batch {i / batch + 1}: skipped, {e.Message}. Run `triage` again to retry it.");
+                continue;
+            }
+
             foreach (var decision in reply.GetProperty("decisions").EnumerateArray())
             {
                 var index = decision.GetProperty("index").GetInt32();
