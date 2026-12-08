@@ -341,4 +341,10 @@ public static class NotificationKinds
     /// <c>campaign</c>, <c>caption</c>, <c>postIds</c>, <c>day</c>, <c>time</c>.
     /// </summary>
     public const string SocialPostsScheduledByProton = "social_posts_scheduled_by_proton";
+
+    /// <summary>
+    /// A Lead Search search or deeper look you started ended (subject: the run, <c>lead_search_run</c>). Payload:
+    /// <c>kind</c> (search, deeper_look), <c>status</c>, <c>stopReason</c>, <c>qualified</c>, <c>leadId</c>. No amounts.
+    /// </summary>
+    public const string LeadSearchFinished = "lead_search_finished";
 }

@@ -6,6 +6,7 @@ using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Actions;
 using ID_Indetails.api.Proton.Ui;
 using ID_Indetails.api.Services.Boqs.Abstraction;
+using ID_Indetails.api.Services.LeadSearch.Abstraction;
 using ID_Indetails.api.Services.Messaging.Abstraction;
 using ID_Indetails.api.Services.Portal.Abstraction;
 using ID_Indetails.api.Services.Projects.Abstraction;
@@ -181,10 +182,13 @@ public sealed record OpenPageInput
 
     [Description("financials: overview, projects, clients, billing, costs or insights (the business's Financial Intelligence: its projects' financial risks, its spending's trends and anomalies, and in Design its labour cost). reports: utilization (each Design employee's logged against expected hours). No other page has a tab.")]
     public ProtonPageTab? Tab { get; init; }
+
+    [Description("lead_search_leads only: open this lead (id from get_leads).")]
+    public long? LeadId { get; init; }
 }
 
 /// <summary>Opens one of a fixed set of pages, if the user may open it: each page needs what its own endpoint needs.</summary>
-public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInput>
+public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : ProtonTool<OpenPageInput>
 {
     /// <summary>
     /// The endpoint behind each page, whose permission the page needs (none for pages every signed-in person has, where
@@ -242,6 +246,10 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
             [ProtonPage.SocialCampaigns] = (ProtonEndpoint.Of<SocialCampaignsController>(nameof(SocialCampaignsController.List)), null, true, "the social media campaigns"),
             [ProtonPage.SocialAccounts] = (ProtonEndpoint.Of<SocialController>(nameof(SocialController.Connection)), null, true, "the social media accounts"),
             [ProtonPage.SocialAnalytics] = (ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Get)), null, true, "the social media analytics"),
+            // the Leads area: Lead Search, a service with no business domain either
+            [ProtonPage.LeadSearchLeads] = (ProtonEndpoint.Of<LeadsController>(nameof(LeadsController.List)), null, true, "the leads"),
+            [ProtonPage.LeadSearchSearches] = (ProtonEndpoint.Of<LeadSearchesController>(nameof(LeadSearchesController.List)), null, true, "the lead searches"),
+            [ProtonPage.LeadSearchSetup] = (ProtonEndpoint.Of<LeadSearchSetupController>(nameof(LeadSearchSetupController.GetSettings)), null, true, "Lead Search's setup"),
         };
 
     private static ProtonEndpoint WebsiteRead => ProtonEndpoint.Of<WebsiteController>(nameof(WebsiteController.Projects));
@@ -287,6 +295,12 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
         ProtonPage.SocialAnalytics,
     };
 
+    /// <summary>The pages of the Leads area (Lead Search): only for those who see it.</summary>
+    internal static readonly IReadOnlySet<ProtonPage> LeadsArea = new HashSet<ProtonPage>
+    {
+        ProtonPage.LeadSearchLeads, ProtonPage.LeadSearchSearches, ProtonPage.LeadSearchSetup,
+    };
+
     public override string Name => "open_page";
 
     public override string Description =>
@@ -300,7 +314,9 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
         "their pay); in the Website area (the company's public " +
         "website) its projects, analytics, services, locations, contact (email and social links), site (favicon, under " +
         "construction, watermark check) and staff; in the Social media area (the company's posts on Facebook and Instagram) its " +
-        "social_calendar, social_posts, social_library, social_campaigns, social_accounts and social_analytics. Only these pages exist for Proton; it can't open any address. It never reads what salary or pay pages show.";
+        "social_calendar, social_posts, social_library, social_campaigns, social_accounts and social_analytics; in the Leads area " +
+        "(Lead Search) lead_search_leads (with lead_id for one lead), lead_search_searches and lead_search_setup. Only these pages " +
+        "exist for Proton; it can't open any address. It never reads what salary or pay pages show.";
 
     // anyone who uses Proton, social media staff included (they see no projects): each page or window checks its own permission
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfRuleBased<NotificationsController>(nameof(NotificationsController.List));
@@ -337,6 +353,25 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
             throw new ProtonToolInputException("This user doesn't have the Social media area.");
         }
 
+        if (LeadsArea.Contains(input.Page) && !context.Access.VisibleDomains.Contains(DomainCodes.Leads))
+        {
+            throw new ProtonToolInputException("This user doesn't have the Leads area.");
+        }
+
+        long? leadId = null;
+        if (input.LeadId is { } askedLead)
+        {
+            if (input.Page != ProtonPage.LeadSearchLeads)
+            {
+                throw new ProtonToolInputException("Only lead_search_leads opens on one lead.");
+            }
+
+            // the lead's own GET decides whether it exists for this user; its name comes from the record, never the model
+            var lead = await leads.GetAsync(askedLead, cancellationToken);
+            leadId = lead.Id;
+            label = lead.PrivatePerson ? "a private person's request" : lead.Organisation ?? "the lead";
+        }
+
         string? domain = null;
         if (!company)
         {
@@ -369,7 +404,7 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
         }
 
         var command = new ProtonUiCommand(
-            ProtonUiCommandType.OpenPage, label, Domain: domain, Page: input.Page, ClientId: client?.Id,
+            ProtonUiCommandType.OpenPage, label, leadId, Domain: domain, Page: input.Page, ClientId: client?.Id,
             Tab: tab);
         return new ProtonToolOutput(
             new UiOutcome(label, "The app opens it when your answer is shown. Say what you opened in a few words."),

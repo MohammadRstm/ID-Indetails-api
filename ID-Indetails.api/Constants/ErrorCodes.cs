@@ -543,4 +543,28 @@ public static class ErrorCodes
 
     /// <summary>503. A research provider didn't answer, is failing or is limiting requests; the reason is in the server log.</summary>
     public const string ResearchUnavailable = "research_unavailable";
+
+    /// <summary>409. A Lead Search search or deeper look is already queued or running; one runs at a time.</summary>
+    public const string LeadSearchBusy = "lead_search_busy";
+
+    /// <summary>422. The search's or deeper look's estimate is more than its cap, or than what is left of the month's.</summary>
+    public const string LeadSearchOverCap = "lead_search_over_cap";
+
+    /// <summary>422. The search has already ended, so it can't be cancelled.</summary>
+    public const string LeadSearchEnded = "lead_search_ended";
+
+    /// <summary>422. A deeper look isn't offered on a lead that matches an existing client, so no client's name is sent out.</summary>
+    public const string LeadIsClient = "lead_is_client";
+
+    /// <summary>422. A deeper look isn't offered on a private person's request.</summary>
+    public const string LeadPrivatePerson = "lead_private_person";
+
+    /// <summary>409. Another Lead Search objective has this code.</summary>
+    public const string LeadObjectiveCodeTaken = "lead_objective_code_taken";
+
+    /// <summary>422. The objective's market isn't one of the Lead Search profile's markets.</summary>
+    public const string LeadObjectiveMarketUnknown = "lead_objective_market_unknown";
+
+    /// <summary>422. The profile leaves out a market that active objectives still search.</summary>
+    public const string LeadSearchMarketInUse = "lead_search_market_in_use";
 }
