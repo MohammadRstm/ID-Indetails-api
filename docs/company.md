@@ -41,6 +41,7 @@ Settings, working time, personal schedules and company overhead. These belong to
 | `GET /api/company/overview?from=&to=` | `company:view` | Both domains and the company for a period (this month to date by default) |
 | `GET /api/company/overview/monthly?months=13` or `?year=2026` | `company:view` | Revenue, costs, overhead, one-off expenses (`oneOffExpenses`), fixed salaries (`fixedSalaries`), paid leave (`paidLeave`), the overtime premium (`overtimePremium`) and salary advances written off (`advanceWriteOffs`) per month: the profit before company expenses, after overhead and one-offs, and the net profit after all of them, as the overview's (whole months; the last 1–36 months, or a year's months from January, up to this month in the current year; a future year, or one before 2000, is `400`) |
 | `GET /api/company/reports/monthly?month=2026-11-01` | `company:view` and `financial:view` | The monthly company report as a PDF to print or keep ([below](#monthly-report)); this month's runs to today, a later month or a day other than the 1st is `400` |
+| `GET /api/company/reports/annual?year=2026` | `company:view` and `financial:view` | The annual report of a calendar year as a PDF ([below](#annual-report)); this year's runs to today ("2026 to date"), a later year is `400` |
 | `GET /api/company/calendar?year=2026` | `company:view` | The company calendar's year: each day with Design work or time off, `{ day, minutes, people, off }` (by the day each entry starts; `off` counts the people on granted time off that day, never on a holiday; a year before 2000 or after next year is `400`) ([below](#company-calendar)) |
 | `GET /api/company/calendar/days/{day}` | `company:view` | One day's Design work: its holiday if any, the projects worked on with each person, the department the hours were logged in and every entry's times, the minutes per department, and who was on time off (`timeOff: [{ id, name, department, paid }]`) |
 | `GET /api/company/salaries?month=YYYY-MM&domain=&role=&search=&page=&pageSize=` | `salary:view` | Everyone's pay for a month, totals per currency and a summary; `role` (super_admin, admin, employee) narrows it to one role |
@@ -311,6 +312,26 @@ how far its progress moved past the furthest it had come before (its `progress_s
 variation order agreed later counts for the earlier months too.
 
 Nothing is stored: a report made again later may differ, since rates, pay changes and holidays can change past months.
+
+## Annual report
+
+The year's PDF beside the monthly one, on the same Reports page (decided 8 December 2026): a **calendar year**, and the
+year in progress too, as "2026 to date", running to today. Same readers, same black and white. `AnnualReportService`
+gathers it and `AnnualReportPdf` lays it out (the chart and number formats are shared, `ReportParts`):
+
+1. **At a glance:** revenue against the same span of last year, gross and net profit, what clients owe; the year's
+   findings (`AnnualReportRules.Insights`: the year against last year, the best and weakest months, the business that
+   carried it, collected against earned, the best project, Design's hours); the year's months in a chart.
+2. **Month by month:** revenue, direct costs, gross profit, company expenses, net profit and margin for each month and
+   the year; every overview line by quarter; and the year against the same span of last year. With no figures for last
+   year (the app's first year), the report says so instead of comparing with nothing.
+3. **The businesses by quarter:** received, cost, profit, margin and earned by progress (`ProgressEarnings`, the
+   monthly estimate over each quarter).
+4. **Projects and clients of the year:** the projects that left the most and any at a loss (`ProjectPeriodsAsync`
+   over the year), and the clients by what they paid in the year.
+5. **People:** Design's hours by month and the highest labour costs of the year.
+6. **Cash:** Design's invoiced and collected by month, what clients owe by age (as of the day it is made), overdue
+   invoices and what to follow up (`AnnualReportRules.FollowUps`).
 
 ## Project pay
 

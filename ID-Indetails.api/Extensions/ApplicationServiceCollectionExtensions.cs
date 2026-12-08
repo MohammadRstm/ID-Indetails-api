@@ -429,6 +429,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IUtilizationService, UtilizationService>();
         services.AddScoped<IMonthlyReportService, MonthlyReportService>();
+        services.AddScoped<IAnnualReportService, AnnualReportService>();
+        services.AddScoped<ProgressEarnings>();
         services.AddScoped<INotLoggingService, NotLoggingService>();
         services.AddScoped<IMoneyRollupService, MoneyRollupService>();
         services.AddScoped<IFinanceInsightService, FinanceInsightService>();

@@ -12,7 +12,7 @@ namespace ID_Indetails.api.Controllers;
 [Route("api/company/reports")]
 [HasPermission(PermissionCodes.CompanyView)]
 [HasPermission(PermissionCodes.FinancialView)]
-public sealed class CompanyReportsController(IMonthlyReportService monthly) : ControllerBase
+public sealed class CompanyReportsController(IMonthlyReportService monthly, IAnnualReportService annual) : ControllerBase
 {
     /// <summary>The monthly report of the month <c>month</c> starts on (yyyy-MM-01), as a PDF; this month's runs to today.</summary>
     [HttpGet("monthly")]
@@ -20,6 +20,15 @@ public sealed class CompanyReportsController(IMonthlyReportService monthly) : Co
     public async Task<IActionResult> Monthly([FromQuery] DateOnly month, CancellationToken cancellationToken)
     {
         var pdf = await monthly.PdfAsync(month, cancellationToken);
+        return File(pdf.Content, "application/pdf", pdf.FileName);
+    }
+
+    /// <summary>The annual report of the calendar year <c>year</c>, as a PDF; this year's runs to today.</summary>
+    [HttpGet("annual")]
+    [EnableRateLimiting(RateLimitPolicies.Export)]
+    public async Task<IActionResult> Annual([FromQuery] int year, CancellationToken cancellationToken)
+    {
+        var pdf = await annual.PdfAsync(year, cancellationToken);
         return File(pdf.Content, "application/pdf", pdf.FileName);
     }
 }
