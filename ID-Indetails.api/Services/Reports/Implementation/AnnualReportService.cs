@@ -62,7 +62,7 @@ public sealed class AnnualReportService(
             .Where(q => q.From <= to)
             .Select(q => (q.Label, q.From, To: Min(q.From.AddMonths(3).AddDays(-1), to)))
             .ToList();
-        var spans = quarters.Select(q => (q.From, q.To)).Append((from, to)).ToList();
+        var spans = quarters.Select(q => (q.From, q.To)).Append((From: from, To: to)).ToList();
         var periods = spans.Select(s => new FinancePeriodQuery { From = s.From, To = s.To }).ToList();
 
         var projects = new List<ReportProject>();
