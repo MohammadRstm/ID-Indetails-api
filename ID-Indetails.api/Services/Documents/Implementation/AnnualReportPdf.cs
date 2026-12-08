@@ -25,7 +25,7 @@ public sealed record AnnualHours(DateOnly Month, UtilizationTotalsResponse Hours
 /// the businesses' money: nothing is counted here.
 /// </summary>
 /// <param name="To">The last day counted: the 31st of December, or today for the year in progress.</param>
-/// <param name="LastYear">The same span of last year; null when the app has no figures for it.</param>
+/// <param name="LastYear">The same months of last year; null when the app has no revenue for them.</param>
 /// <param name="Months">The year's whole months, up to this one while the year is in progress.</param>
 /// <param name="Billing">Design's billing: what clients owe stands as of the day the report is made.</param>
 public sealed record AnnualReport(
@@ -34,7 +34,7 @@ public sealed record AnnualReport(
     DateOnly To,
     DateOnly Today,
     CompanyOverviewResponse Now,
-    CompanyOverviewResponse? LastYear,
+    IReadOnlyList<CompanyMonthResponse>? LastYear,
     IReadOnlyList<CompanyMonthResponse> Months,
     IReadOnlyList<AnnualBusiness> Businesses,
     IReadOnlyList<ReportProject> Projects,
@@ -73,14 +73,14 @@ public static class AnnualReportPdf
 
     private static void Summary(Section section, AnnualReport r, string name)
     {
-        var now = r.Now;
+        var (revenue, gross, net) = (r.Months.Sum(m => m.Revenue), r.Months.Sum(m => m.ProfitBeforeOverhead), r.Months.Sum(m => m.NetProfit));
         PdfLayout.AddTitle(section, $"{name} at a glance",
             (r.InProgress ? $"January 1 to {PdfLayout.Date(r.To)}. " : "") + "Both businesses together, in US dollars. Revenue is cash received, net of TVA.");
         PdfLayout.AddFactGrid(section,
         [
-            new("Revenue", Whole(now.Revenue), r.LastYear is { } ly ? ChangeNote(now.Revenue, ly.Revenue).Replace("the month before", "last year") : "No last year to compare"),
-            new("Gross profit", Whole(now.GrossProfit), Margin(now.GrossProfit, now.Revenue)),
-            new("Net profit", Whole(now.NetProfit), Margin(now.NetProfit, now.Revenue)),
+            new("Revenue", Whole(revenue), r.LastYear is { } ly ? ChangeNote(revenue, ly.Sum(m => m.Revenue)).Replace("the month before", "last year") : "No last year to compare"),
+            new("Gross profit", Whole(gross), Margin(gross, revenue)),
+            new("Net profit", Whole(net), Margin(net, revenue)),
             new("Clients owe", Whole(r.Billing.Position.Outstanding), $"{Whole(r.Billing.Position.Overdue)} overdue"),
         ]);
 
@@ -113,9 +113,9 @@ public static class AnnualReportPdf
                 Signed(m.NetProfit), m.Revenue == 0 ? "-" : MonthlyReportRules.Pct(m.NetProfit / m.Revenue));
         }
 
-        var n = r.Now;
-        PdfLayout.AddRow(table, true, "Year", Whole(n.Revenue), Out(n.Cost), Whole(n.GrossProfit), Out(n.Expenses), Signed(n.NetProfit),
-            n.Revenue == 0 ? "-" : MonthlyReportRules.Pct(n.NetProfit / n.Revenue));
+        var (revenue, net) = (r.Months.Sum(m => m.Revenue), r.Months.Sum(m => m.NetProfit));
+        PdfLayout.AddRow(table, true, "Year", Whole(revenue), Out(r.Months.Sum(Direct)), Whole(r.Months.Sum(m => m.ProfitBeforeOverhead)), Out(r.Months.Sum(Company)),
+            Signed(net), revenue == 0 ? "-" : MonthlyReportRules.Pct(net / revenue));
 
         var quarters = r.Months.GroupBy(m => (m.Month.Month - 1) / 3 + 1).ToList();
         if (quarters.Count > 1)
@@ -151,7 +151,7 @@ public static class AnnualReportPdf
         PdfLayout.AddHeading(section, r.InProgress ? $"Against the same span of {r.Year - 1}" : $"Against {r.Year - 1}");
         if (r.LastYear is not { } last)
         {
-            PdfLayout.AddNote(section, $"The app has no figures for {r.Year - 1}, so there is nothing to compare with yet.", 0);
+            PdfLayout.AddNote(section, $"The app has figures for too few months of {r.Year - 1} to compare with: the comparison starts once a whole year is in it.", 0);
             return;
         }
 
@@ -159,11 +159,11 @@ public static class AnnualReportPdf
             new TableColumn((r.Year - 1).ToString(Invariant), 3.5, true), new TableColumn("Change", 3.5, true));
         void Versus(string label, decimal now, decimal before, bool cost = false, bool strong = false)
             => PdfLayout.AddRow(vs, strong, label, cost ? Out(now) : Whole(now), cost ? Out(before) : Whole(before), ChangeText(now, before, cost));
-        Versus("Revenue", r.Now.Revenue, last.Revenue, strong: true);
-        Versus("Direct costs", r.Now.Cost, last.Cost, cost: true);
-        Versus("Gross profit", r.Now.GrossProfit, last.GrossProfit, strong: true);
-        Versus("Company expenses", r.Now.Expenses, last.Expenses, cost: true);
-        Versus("Net profit", r.Now.NetProfit, last.NetProfit, strong: true);
+        Versus("Revenue", r.Months.Sum(m => m.Revenue), last.Sum(m => m.Revenue), strong: true);
+        Versus("Direct costs", r.Months.Sum(Direct), last.Sum(Direct), cost: true);
+        Versus("Gross profit", r.Months.Sum(m => m.ProfitBeforeOverhead), last.Sum(m => m.ProfitBeforeOverhead), strong: true);
+        Versus("Company expenses", r.Months.Sum(Company), last.Sum(Company), cost: true);
+        Versus("Net profit", r.Months.Sum(m => m.NetProfit), last.Sum(m => m.NetProfit), strong: true);
         KeepTogether(vs);
     }
 

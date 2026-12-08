@@ -32,12 +32,20 @@ public class AnnualReportRulesTests
     {
         var lines = AnnualReportRules.Insights(Facts());
 
-        lines[0].ShouldBe("In 2026 so far (to Dec 8) the company collected $11.62M and kept $1.35M after every cost, a 11.6% net margin. The app has no figures for 2025 to compare with.");
+        lines[0].ShouldBe("In 2026 so far (to Dec 8) the company collected $11.62M and kept $1.35M after every cost, a 11.6% net margin. The app has too few figures for 2025 to compare with.");
         lines[1].ShouldBe("The best month was October ($447k net) and the weakest February (-$208k). 1 of 3 months closed at a loss on a cash basis, when costs landed before payments.");
         lines[2].ShouldBe("Execution brought in 91% of the revenue and 57% of the gross profit.");
         lines[3].ShouldStartWith("Over the year, cash and work kept pace");
         lines[4].ShouldBe("The most profitable project was One Independence, which left $498k. 2 projects cost more than they brought in.");
         lines[5].ShouldBe("The Design team logged 90.9% of its expected hours over the year (10,000 h of 11,000 h).");
+    }
+
+    [Fact]
+    public void Last_year_is_compared_only_when_the_app_has_revenue_for_most_of_its_months()
+    {
+        AnnualReportRules.Comparable([true, true, true, false]).ShouldBeTrue();
+        AnnualReportRules.Comparable([false, false, false, false, false, false, false, false, false, false, true, true]).ShouldBeFalse();
+        AnnualReportRules.Comparable([]).ShouldBeFalse();
     }
 
     [Fact]

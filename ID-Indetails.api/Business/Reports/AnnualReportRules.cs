@@ -40,6 +40,13 @@ public static class AnnualReportRules
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
+    /// <summary>
+    /// Whether last year's same months can be compared with this year's: the app has revenue for at least three quarters
+    /// of them. A year the company only started using the app in would make every change look enormous.
+    /// </summary>
+    public static bool Comparable(IReadOnlyList<bool> monthsWithRevenue)
+        => monthsWithRevenue.Count > 0 && monthsWithRevenue.Count(m => m) * 4 >= monthsWithRevenue.Count * 3;
+
     /// <summary>How the year is named: "2026", or "2026 to date" while it is in progress.</summary>
     public static string Name(int year, bool inProgress) => inProgress ? $"{year} to date" : year.ToString(Invariant);
 
@@ -58,7 +65,7 @@ public static class AnnualReportRules
         }
         else
         {
-            line += $" The app has no figures for {f.Year - 1} to compare with.";
+            line += $" The app has too few figures for {f.Year - 1} to compare with.";
         }
 
         lines.Add(line);

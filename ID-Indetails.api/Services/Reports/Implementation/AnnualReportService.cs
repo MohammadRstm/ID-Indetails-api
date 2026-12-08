@@ -51,18 +51,23 @@ public sealed class AnnualReportService(
         var inProgress = year == today.Year;
         var from = new DateOnly(year, 1, 1);
         var to = inProgress ? today : new DateOnly(year, 12, 31);
+        // whole months, so the year's totals are the sum of its months: in the year in progress, to the end of this month
+        // (nothing is received after today; salaries and overhead count the whole month, as the month's own row does)
+        var through = inProgress ? new DateOnly(year, today.Month, 1).AddMonths(1).AddDays(-1) : to;
 
-        var now = await overview.GetAsync(from, to, cancellationToken);
-        var last = await overview.GetAsync(from.AddYears(-1), to.AddYears(-1), cancellationToken);
-        var lastYear = last.Revenue == 0 && last.Cost == 0 && last.Expenses == 0 ? null : last;
+        var now = await overview.GetAsync(from, through, cancellationToken);
         var months = await overview.YearAsync(year, cancellationToken);
+        // the same months of last year, compared only when the app has figures for most of them (not before the company used it)
+        var lastMonths = (await overview.YearAsync(year - 1, cancellationToken)).Where(m => m.Month.Month <= through.Month).ToList();
+        var lastYear = AnnualReportRules.Comparable(lastMonths.Select(m => m.Revenue != 0).ToList()) ? lastMonths : null;
+        var last = lastYear is null ? null : await overview.GetAsync(from.AddYears(-1), through.AddYears(-1), cancellationToken);
 
         var quarters = Enumerable.Range(0, 4)
             .Select(q => (Label: $"Q{q + 1}", From: new DateOnly(year, q * 3 + 1, 1)))
-            .Where(q => q.From <= to)
-            .Select(q => (q.Label, q.From, To: Min(q.From.AddMonths(3).AddDays(-1), to)))
+            .Where(q => q.From <= through)
+            .Select(q => (q.Label, q.From, To: Min(q.From.AddMonths(3).AddDays(-1), through)))
             .ToList();
-        var spans = quarters.Select(q => (q.From, q.To)).Append((From: from, To: to)).ToList();
+        var spans = quarters.Select(q => (q.From, q.To)).Append((From: from, To: through)).ToList();
         var periods = spans.Select(s => new FinancePeriodQuery { From = s.From, To = s.To }).ToList();
 
         var projects = new List<ReportProject>();
@@ -73,7 +78,7 @@ public sealed class AnnualReportService(
         var overdue = new List<MoneyAttentionResponse>();
         foreach (var (code, name) in Domains)
         {
-            var money = await finance.OverviewAsync(code, new FinanceOverviewQuery { From = from, To = to, Months = 24 }, cancellationToken);
+            var money = await finance.OverviewAsync(code, new FinanceOverviewQuery { From = from, To = through, Months = 24 }, cancellationToken);
             billing ??= code == DomainCodes.Design ? money.Billing : null;
             overdue.AddRange(money.Attention.Where(a => a.Kind == MoneyAttentionKind.OverdueInvoice));
 
@@ -114,14 +119,15 @@ public sealed class AnnualReportService(
             .Select(g => new AnnualClient(g.Key, g.Sum(c => c.Received), g.Sum(c => c.Profit), g.Count()))
             .OrderByDescending(c => c.Received).Take(TopClients).ToList();
         var hours = await HoursAsync(months.Select(m => m.Month).ToList(), cancellationToken);
-        var labour = (await finance.CostsAsync(DomainCodes.Design, new FinancePeriodQuery { From = from, To = to }, cancellationToken)).LabourByPerson.Take(TopPeople).ToList();
+        var labour = (await finance.CostsAsync(DomainCodes.Design, new FinancePeriodQuery { From = from, To = through }, cancellationToken)).LabourByPerson.Take(TopPeople).ToList();
 
-        var lastDomains = lastYear?.Domains.ToDictionary(d => d.Domain);
+        var lastDomains = last?.Domains.ToDictionary(d => d.Domain);
         var top = projects.Count == 0 ? null : projects.MaxBy(p => p.Profit);
         var facts = new AnnualFacts(
             year, inProgress, to,
             months.Select(m => new YearMonth(m.Month, m.Revenue, m.NetProfit)).ToList(),
-            now.Revenue, now.GrossProfit, now.NetProfit, lastYear?.Revenue, lastYear?.NetProfit,
+            months.Sum(m => m.Revenue), months.Sum(m => m.ProfitBeforeOverhead), months.Sum(m => m.NetProfit),
+            lastYear?.Sum(m => m.Revenue), lastYear?.Sum(m => m.NetProfit),
             Domains.Select(d => (d.Name, Year: now.Domains.FirstOrDefault(x => x.Domain == d.Code), Last: lastDomains?.GetValueOrDefault(d.Code)))
                 .Where(d => d.Year is not null)
                 .Select(d => new YearBusiness(d.Name, d.Year!.Revenue, d.Year.Profit, d.Last?.Revenue)).ToList(),

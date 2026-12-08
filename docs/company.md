@@ -323,8 +323,10 @@ gathers it and `AnnualReportPdf` lays it out (the chart and number formats are s
    findings (`AnnualReportRules.Insights`: the year against last year, the best and weakest months, the business that
    carried it, collected against earned, the best project, Design's hours); the year's months in a chart.
 2. **Month by month:** revenue, direct costs, gross profit, company expenses, net profit and margin for each month and
-   the year; every overview line by quarter; and the year against the same span of last year. With no figures for last
-   year (the app's first year), the report says so instead of comparing with nothing.
+   the year; every overview line by quarter; and the year against the same months of last year, compared only when the
+   app has revenue for at least three quarters of them (`AnnualReportRules.Comparable`); otherwise the report says there
+   is too little of last year to compare with. The year's totals are the sums of its months: in the year in progress,
+   this month counts whole, as its own row does.
 3. **The businesses by quarter:** received, cost, profit, margin and earned by progress (`ProgressEarnings`, the
    monthly estimate over each quarter).
 4. **Projects and clients of the year:** the projects that left the most and any at a loss (`ProjectPeriodsAsync`
