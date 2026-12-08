@@ -19,9 +19,10 @@ public class MonthlyReportRulesTests
         LossMonths: [new DateOnly(2026, 2, 1), new DateOnly(2026, 5, 1)], LosingProjects: 2, Overhead: overhead, HasUnconverted: false);
 
     [Fact]
-    public void Progress_at_an_instant_is_the_last_percentage_set_before_it()
+    public void Progress_at_an_instant_is_the_furthest_it_had_come_before_it()
     {
-        IReadOnlyList<(DateTime, decimal)> points = [(Sep1, 20), (Sep1.AddDays(10), 45), (Sep1.AddDays(40), 60)];
+        // 45% drops to 30% when requirements are added, then climbs to 60%
+        IReadOnlyList<(DateTime, decimal)> points = [(Sep1, 20), (Sep1.AddDays(10), 45), (Sep1.AddDays(20), 30), (Sep1.AddDays(40), 60)];
 
         MonthlyReportRules.ProgressAt(points, Sep1).ShouldBe(0);
         MonthlyReportRules.ProgressAt(points, Sep1.AddDays(1)).ShouldBe(20);
@@ -30,11 +31,14 @@ public class MonthlyReportRulesTests
     }
 
     [Fact]
-    public void A_project_earns_its_value_times_how_far_its_progress_moved()
+    public void A_project_earns_its_value_times_how_far_past_its_furthest_progress_it_moved()
     {
+        IReadOnlyList<(DateTime, decimal)> points = [(Sep1, 45), (Sep1.AddDays(10), 30), (Sep1.AddDays(40), 60)];
+
         MonthlyReportRules.Earned(200_000m, 20, 45).ShouldBe(50_000m);
-        // progress that went back (requirements added) earns less than nothing
-        MonthlyReportRules.Earned(200_000m, 45, 40).ShouldBe(-10_000m);
+        // the drop to 30% in the month earns nothing back, and the climb to 45% isn't counted twice
+        MonthlyReportRules.Earned(200_000m, MonthlyReportRules.ProgressAt(points, Sep1.AddDays(1)), MonthlyReportRules.ProgressAt(points, Sep1.AddDays(30))).ShouldBe(0);
+        MonthlyReportRules.Earned(200_000m, MonthlyReportRules.ProgressAt(points, Sep1.AddDays(30)), MonthlyReportRules.ProgressAt(points, Sep1.AddDays(60))).ShouldBe(30_000m);
     }
 
     [Fact]
