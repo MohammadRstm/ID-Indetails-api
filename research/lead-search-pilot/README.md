@@ -65,7 +65,7 @@ to `runs/dry-run/` and nothing is sent. Every command takes `--run NAME` (defaul
 ### Spending limits
 
 Every paid call goes through `runs/ledger.csv`. Before a call, room for its estimate is held against the overall cap
-($50) and its provider's cap (Anthropic $27, Exa $23); after it, the actual cost is recorded. The ledger is read back
+($50) and its provider's cap (Anthropic $27, Exa $9.50: the Exa account holds $10); after it, the actual cost is recorded. The ledger is read back
 at every start, so the caps hold across commands. Also:
 
 - an approach A objective that passes $1 is stopped;
