@@ -7,7 +7,6 @@ using ID_Indetails.api.DTO.Response.Finance;
 using ID_Indetails.api.DTO.Response.Reports;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
-using ID_Indetails.api.Repositories.Activity.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
 using ID_Indetails.api.Services.Documents.Abstraction;
@@ -26,7 +25,7 @@ public sealed class MonthlyReportService(
     ICompanyOverviewService overview,
     IDomainFinanceService finance,
     IUtilizationService utilization,
-    IActivityEventRepository activity,
+    ProgressEarnings earnings,
     IDocumentService documents,
     IClock clock) : IMonthlyReportService
 {
@@ -68,7 +67,7 @@ public sealed class MonthlyReportService(
 
         var period = new FinancePeriodQuery { From = month, To = end };
         var projects = new List<ReportProject>();
-        var values = new List<(long ProjectId, string Domain, decimal Value)>();
+        var values = new List<EarningProject>();
         FinanceOverviewResponse? design = null;
         var overdue = new List<MoneyAttentionResponse>();
         foreach (var (code, name) in Domains)
@@ -85,17 +84,19 @@ public sealed class MonthlyReportService(
 
             values.AddRange((await finance.ProjectsAsync(code, cancellationToken)).Projects
                 .Where(p => p.BillingType == BillingType.Client)
-                .Select(p => (p.ProjectId, code, p.Revenue)));
+                .Select(p => new EarningProject(p.ProjectId, code, p.Revenue)));
         }
 
-        var earned = await EarnedAsync(values, trend.TakeLast(EarnedMonths).Select(m => m.Month).ToList(), end, cancellationToken);
+        var earned = await earnings.ForAsync(values,
+            trend.TakeLast(EarnedMonths).Select(m => (m.Month, m.Month == month ? end : m.Month.AddMonths(1).AddDays(-1))).ToList(), cancellationToken);
+        var earnedNow = earned.LastOrDefault();
         var hours = await HoursAsync(month, cancellationToken);
         var costs = await finance.CostsAsync(DomainCodes.Design, period, cancellationToken);
 
         var businesses = Domains
             .Select(d => (d.Name, Now: now.Domains.FirstOrDefault(x => x.Domain == d.Code), Before: previous.Domains.FirstOrDefault(x => x.Domain == d.Code), d.Code))
             .Where(d => d.Now is not null)
-            .Select(d => new ReportBusiness(d.Name, d.Now!, d.Before, earned.ByDomain.GetValueOrDefault(d.Code)))
+            .Select(d => new ReportBusiness(d.Name, d.Now!, d.Before, earnedNow?.ByDomain.GetValueOrDefault(d.Code) ?? 0))
             .ToList();
         var shown = projects.OrderByDescending(p => p.Profit).Take(TopProjects)
             .Concat(projects.Where(p => p.Profit < 0).OrderBy(p => p.Profit).Take(TopProjects))
@@ -111,7 +112,7 @@ public sealed class MonthlyReportService(
             month, now.Revenue, previous.Revenue, now.NetProfit, previous.NetProfit,
             trend.Sum(m => m.Revenue), trend.Sum(m => m.NetProfit),
             lead?.Name, lead is null || now.Revenue == 0 ? 0 : lead.Now.Revenue / now.Revenue, lead?.Now.Margin, lead?.Before?.Margin,
-            earned.ByMonth.LastOrDefault().Earned,
+            earnedNow?.Earned ?? 0,
             businesses.FirstOrDefault(b => b.Name == "Design")?.Now.Revenue ?? 0, invoicedThisMonth,
             billing.Position.Outstanding, billing.Position.Overdue, billing.Position.OverdueCount, billing.Position.OldestOverdueDays,
             mostOverdue.Select(a => a.ProjectTitle).Distinct().ToList(), billing.Position.NotYetInvoiced,
@@ -122,36 +123,9 @@ public sealed class MonthlyReportService(
 
         return new MonthlyReport(
             month, inProgress, today, now, previous, year, trend, businesses,
-            earned.ByMonth.Select(m => new ReportEarned(m.Month, trend.First(t => t.Month == m.Month).Revenue, m.Earned)).ToList(),
+            earned.Select(m => new ReportEarned(m.From, trend.First(t => t.Month == m.From).Revenue, m.Earned)).ToList(),
             shown, billing, mostOverdue, hours, costs.LabourByPerson.Take(TopPeople).ToList(),
             MonthlyReportRules.Insights(facts), MonthlyReportRules.Watch(facts));
-    }
-
-    /// <summary>What client projects' progress earned in each month, and in the last one by business.</summary>
-    private async Task<(IReadOnlyList<(DateOnly Month, decimal Earned)> ByMonth, IReadOnlyDictionary<string, decimal> ByDomain)> EarnedAsync(
-        IReadOnlyList<(long ProjectId, string Domain, decimal Value)> values, IReadOnlyList<DateOnly> months, DateOnly end, CancellationToken cancellationToken)
-    {
-        if (values.Count == 0 || months.Count == 0)
-        {
-            return (months.Select(m => (m, 0m)).ToList(), new Dictionary<string, decimal>());
-        }
-
-        var points = (await activity.ProgressAsync(values.Select(v => v.ProjectId).ToList(), clock.CompanyDayStartUtc(end.AddDays(1)), cancellationToken))
-            .ToLookup(p => p.ProjectId, p => (p.At, p.Percent));
-        decimal EarnedIn(long projectId, decimal value, DateOnly from, DateOnly to)
-        {
-            var mine = points[projectId].ToList();
-            return MonthlyReportRules.Earned(value,
-                MonthlyReportRules.ProgressAt(mine, clock.CompanyDayStartUtc(from)),
-                MonthlyReportRules.ProgressAt(mine, clock.CompanyDayStartUtc(to.AddDays(1))));
-        }
-
-        var byMonth = months
-            .Select(m => (m, values.Sum(v => EarnedIn(v.ProjectId, v.Value, m, m == months[^1] ? end : m.AddMonths(1).AddDays(-1)))))
-            .ToList();
-        var last = months[^1];
-        var byDomain = values.GroupBy(v => v.Domain).ToDictionary(g => g.Key, g => g.Sum(v => EarnedIn(v.ProjectId, v.Value, last, end)));
-        return (byMonth, byDomain);
     }
 
     /// <summary>Design's hours for the month; none when there is nothing to count.</summary>
