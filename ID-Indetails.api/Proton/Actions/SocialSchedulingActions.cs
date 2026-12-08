@@ -12,13 +12,13 @@ namespace ID_Indetails.api.Proton.Actions;
 
 /// <summary>
 /// What Proton's two scheduling tools say. They are the only actions that run with no card (decided by the company's
-/// owner, docs/business-rules-review.md S11): the area's own admins and the super admins are told at once instead, and
-/// any of them can move the posts back to drafts until they go out.
+/// owner, docs/business-rules-review.md S11): the area's own admins and the super admins are told at once instead. A
+/// post scheduled this way goes out only once one of them approves it; any of them can also move it back to drafts.
 /// </summary>
 public static class SocialScheduling
 {
     public const string Note =
-        "They are scheduled at once. The social media admins and the super admins are told, and any of them can move the posts back to drafts.";
+        "They are scheduled at once, and go out only once a social media admin or a super admin approves them. Those people are told.";
 
     public const string Reach = "Tells the social media admins and the super admins.";
 
@@ -33,8 +33,8 @@ public static class SocialScheduling
 
         parts.Add(scheduled == 0
             ? "No post was scheduled."
-            : $"{scheduled} post{(scheduled == 1 ? " is" : "s are")} scheduled. The social media admins and the super admins were told, " +
-              "and any of them can move the posts back to drafts until they go out.");
+            : $"{scheduled} post{(scheduled == 1 ? " is" : "s are")} scheduled, waiting for approval. Nothing goes out until a social media admin " +
+              "or a super admin approves it; they were told, and if nobody approves a post by its time, it doesn't go out.");
         if (notScheduled.Count > 0)
         {
             parts.Add($"Not scheduled: {string.Join(" ", notScheduled.Select(n => $"post {n.PostId}: {n.Reason}"))}");
@@ -69,9 +69,9 @@ public sealed class ScheduleSocialPostsTool(ISocialPostService posts, ISocialNot
     public override string Name => "schedule_social_posts";
 
     public override string Description =>
-        "Schedule 1 to 12 existing social media posts (drafts, or posts awaiting approval): each goes out on its own at its day and " +
-        "time. It happens at once, with no card to confirm. The social media admins and the super admins are told, and any of them " +
-        "can move the posts back to drafts until they go out. A post that can't be scheduled (a problem in its checks, a time too " +
+        "Schedule 1 to 12 existing social media posts (drafts, or posts awaiting approval) for a day and time: they keep their time but go out only once a social media admin or a super admin approves them; until then they wait, and one nobody approves by its time doesn't go out. " +
+        "It happens at once, with no card to confirm. The social media admins and the super admins are told, and any of them " +
+        "approves the posts or moves them back to drafts. A post that can't be scheduled (a problem in its checks, a time too " +
         "soon, one a publisher already approved) stays as it is and is named with why. Only when the user asks for posts to be scheduled.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
@@ -156,8 +156,8 @@ public sealed class ScheduleSocialCampaignTool(ISocialCampaignService campaigns,
     public override string Description =>
         "Open a social media campaign about a project and schedule its posts, or add scheduled posts to a campaign that exists " +
         "(campaign_id): 1 to 12 posts, each with its text, pictures, places, and the day and time it goes out. It happens at once, " +
-        "with no card to confirm. The social media admins and the super admins are told, and any of them can move the posts back to " +
-        "drafts until they go out. A post that doesn't pass its checks stays a draft and is named with why. Read the project first " +
+        "with no card to confirm: they keep their time but go out only once a social media admin or a super admin approves them; until then they wait, and one nobody approves by its time doesn't go out. The social media admins and the super admins are told, and any of them approves the " +
+        "posts or moves them back to drafts. A post that doesn't pass its checks stays a draft and is named with why. Read the project first " +
         "(get_social_material for a website project) and look at its pictures when you can. Before adding to a campaign that exists, " +
         "read it (get_social_campaign) and the posts of the last two months (get_social_posts with from and to), so the new posts " +
         "show something new or repeat what worked. Only when the user asks for posts to be scheduled; to leave them for review, use " +

@@ -302,7 +302,8 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
         "construction, watermark check) and staff; in the Social media area (the company's posts on Facebook and Instagram) its " +
         "social_calendar, social_posts, social_library, social_campaigns, social_accounts and social_analytics. Only these pages exist for Proton; it can't open any address. It never reads what salary or pay pages show.";
 
-    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.List));
+    // anyone who uses Proton, social media staff included (they see no projects): each page or window checks its own permission
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfRuleBased<NotificationsController>(nameof(NotificationsController.List));
 
     protected override async Task<ProtonToolOutput> RunAsync(OpenPageInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
@@ -509,7 +510,8 @@ public sealed class SuggestRepliesTool : ProtonTool<SuggestRepliesInput>
         "Offer up to 3 short replies the user might send next, as buttons under your answer: natural follow-ups to what " +
         "you just said. Never one that confirms, sends, deletes or changes anything. Only when there are obvious next steps.";
 
-    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.List));
+    // anyone who uses Proton, social media staff included (they see no projects): each page or window checks its own permission
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfRuleBased<NotificationsController>(nameof(NotificationsController.List));
 
     protected override Task<ProtonToolOutput> RunAsync(SuggestRepliesInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
@@ -542,7 +544,8 @@ public sealed class RefreshPageTool : ProtonTool<RefreshInput>
 
     public override string Description => "Reload the data of the page the user is on, when they ask to refresh it.";
 
-    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.List));
+    // anyone who uses Proton, social media staff included (they see no projects): each page or window checks its own permission
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfRuleBased<NotificationsController>(nameof(NotificationsController.List));
 
     protected override Task<ProtonToolOutput> RunAsync(RefreshInput input, ProtonToolContext context, CancellationToken cancellationToken)
         => Task.FromResult(new ProtonToolOutput(new UiOutcome("this page", "The page reloads its data when your answer is shown."), [])
@@ -599,7 +602,8 @@ public sealed class OpenSurfaceTool(
         "bathroom\", \"I want to move money to the pocket money\"). It only opens it: the user fills it in and " +
         "saves it themselves. Use the record's id from find when the surface is for one. Changes you can propose go on a card instead.";
 
-    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.List));
+    // anyone who uses Proton, social media staff included (they see no projects): each page or window checks its own permission
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfRuleBased<NotificationsController>(nameof(NotificationsController.List));
 
     protected override async Task<ProtonToolOutput> RunAsync(OpenSurfaceInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
@@ -732,7 +736,8 @@ public sealed class SetPreferenceTool : ProtonTool<SetPreferenceInput>
 
     public override string Description => "Switch the app to light or dark, or turn message sounds on or off, when the user asks.";
 
-    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.List));
+    // anyone who uses Proton, social media staff included (they see no projects): each page or window checks its own permission
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfRuleBased<NotificationsController>(nameof(NotificationsController.List));
 
     protected override Task<ProtonToolOutput> RunAsync(SetPreferenceInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {

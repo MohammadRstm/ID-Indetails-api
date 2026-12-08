@@ -37,6 +37,16 @@ public static partial class SocialPostRules
     /// <summary>The most pictures a post can hold, whatever the platform.</summary>
     public const int MaxMedia = 20;
 
+    /// <summary>How a problem of a picture the library is still preparing ends.</summary>
+    public const string StillPreparing = " is still being prepared.";
+
+    /// <summary>
+    /// The problems but those of pictures still being prepared. Scheduling through Proton (S11) lets those pass: such
+    /// a post goes out only once someone who publishes approves it, and approving checks it in full.
+    /// </summary>
+    public static IReadOnlyList<string> BesidesPreparing(IReadOnlyList<string> problems)
+        => problems.Where(p => !p.EndsWith(StillPreparing, StringComparison.Ordinal)).ToList();
+
     /// <summary>Instagram's feed takes shapes from 4:5 (tall) to 1.91:1 (wide).</summary>
     public const double TallestFeed = 4d / 5;
     public const double WidestFeed = 1.91;
@@ -156,7 +166,7 @@ public static partial class SocialPostRules
         {
             if (item.Status == SocialAssetStatus.Processing)
             {
-                problems.Add($"{item.Name} is still being prepared.");
+                problems.Add($"{item.Name}{StillPreparing}");
             }
             else if (item.Status == SocialAssetStatus.Failed || !item.HasFile)
             {

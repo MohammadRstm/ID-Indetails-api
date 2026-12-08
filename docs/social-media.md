@@ -384,8 +384,10 @@ Writing a post and sending it out are two permissions, so a post passes from who
 ## Scheduling with a notice
 
 Decided by the owner on 7 December 2026 (business-rules-review, S11): **Proton schedules posts when it is asked to,
-for anyone who drafts, with no approval and no card.** What stands in for both is a notice: the area's own admins and
-the super admins are told at once, and any of them can move the posts back to drafts until they go out.
+for anyone who drafts, with no card.** The area's own admins and the super admins are told at once. **Nothing scheduled
+this way goes out until one of them approves it** (changed 8 December 2026): the post keeps its time and waits; approving
+is giving it its time, as for any post. If nobody approves it by its time, it doesn't go out and stays waiting until
+someone approves it for a new time or moves it back to drafts.
 
 | Endpoint | Permission | What |
 |---|---|---|
@@ -416,7 +418,13 @@ The first three are what Proton's two scheduling tools call; no page of the clie
   (`social_post_returned`).
 - **A change afterwards** follows the usual rule: by someone who publishes, the post is theirs now (they are its
   approver); by anyone else, it waits for approval.
-- At its time it goes out like any scheduled post.
+- **It goes out only once approved.** The publishing job passes over a scheduled post with no approver
+  (`SocialPostRepository.DueAsync`); once someone who publishes sets its time (`…/schedule`), it goes out then like any
+  scheduled post. The post's page shows those people an **Approve** button, which keeps the time it had while that is
+  still ahead.
+- **Pictures still being prepared don't stop it.** Pictures Proton brings in from a project's files are prepared in the
+  background for a few seconds, so scheduling this way lets that one problem pass
+  (`SocialPostRules.BesidesPreparing`); approving checks the post in full.
 
 ## The calendar
 

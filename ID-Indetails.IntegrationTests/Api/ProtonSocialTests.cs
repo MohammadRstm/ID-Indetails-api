@@ -96,6 +96,21 @@ public class ProtonSocialTests : IClassFixture<ProtonSocialApiFactory>
         return await response.ReadAsync<ProtonActionOutcomeResponse>();
     }
 
+    [Fact]
+    public async Task Social_media_staff_have_Protons_page_tools_though_they_see_no_projects()
+    {
+        var superAdmin = await ReadyAsync();
+        var (_, _, staff) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Social);
+
+        var (reply, result) = await AskAsync(staff, "open_page", new { page = "social_analytics" }, "Open the social media analytics.");
+        result["status"]!.GetValue<string>().ShouldBe("ok", result.ToJsonString());
+        reply.UiCommands.ShouldHaveSingleItem().Page.ShouldBe(ProtonPage.SocialAnalytics);
+
+        // each page still checks its own permission: the businesses' pages stay closed to them
+        var (_, outside) = await AskAsync(staff, "open_page", new { page = "projects" }, "Open the projects.");
+        outside["status"]!.GetValue<string>().ShouldNotBe("ok");
+    }
+
     private static object Draft(string text, params object[] pictures) => new
     {
         text,

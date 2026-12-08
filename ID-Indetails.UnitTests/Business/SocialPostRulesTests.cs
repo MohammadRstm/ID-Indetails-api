@@ -161,6 +161,17 @@ public class SocialPostRulesTests
     }
 
     [Fact]
+    public void Scheduling_through_Proton_lets_pictures_still_being_prepared_pass_but_nothing_else()
+    {
+        var preparing = new PostMediaFacts("New", SocialAssetStatus.Processing, false, null, null, true);
+        var gone = new PostMediaFacts("Old", SocialAssetStatus.Ready, false, 3000, 2000, true);
+
+        SocialPostRules.BesidesPreparing(Problems([Facebook()], [preparing])).ShouldBeEmpty();
+        SocialPostRules.BesidesPreparing(Problems([Facebook()], [preparing, gone]))
+            .ShouldBe(["Old is no longer in storage. Take it out of the post, or add it to the library again."]);
+    }
+
+    [Fact]
     public void An_account_that_needs_attention_or_is_gone_stops_the_post()
     {
         var broken = Instagram() with { AccountStatus = SocialAccountStatus.NeedsAttention };
