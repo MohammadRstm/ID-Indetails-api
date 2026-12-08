@@ -1,0 +1,10 @@
+# Everything about real people stays on this machine and is deleted after the report: raw responses, candidates,
+# checks, the review sheet with its links, labels and the cost ledger. The repository is public, so only aggregate
+# metrics (results/metrics.md) are ever committed.
+runs/
+
+# CVs from real past applicants, if any are ever added with their consent, never leave this computer.
+data/cvs-real/
+
+bin/
+obj/
