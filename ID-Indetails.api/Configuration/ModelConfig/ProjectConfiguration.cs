@@ -56,6 +56,11 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(x => x.BuildingCode).IsRequired().HasMaxLength(ProjectCodeRules.MaxBuildingCodeLength);
         builder.Property(x => x.Description).IsLongText();
         builder.Property(x => x.Location).HasMaxLength(200);
+        builder.Property(x => x.AreaM2).HasPrecision(10, 2);
+        builder.HasOne(x => x.ProjectType)
+            .WithMany()
+            .HasForeignKey(x => x.ProjectTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.Icon).HasMaxLength(40);
         builder.Property(x => x.Tint).HasMaxLength(9);
         builder.HasOne<StoredFile>()

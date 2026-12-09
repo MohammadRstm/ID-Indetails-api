@@ -198,6 +198,8 @@ public sealed class ClientService(
             Organisation = Clean(request.Organisation),
             Label = Clean(request.Label),
             Note = Clean(request.Note),
+            CountryCode = CountryCodes.Normalize(request.CountryCode),
+            Source = request.Source,
             CreatedAt = clock.UtcNow,
             CreatedById = actor.UserId,
             Contacts = contacts,
@@ -229,6 +231,8 @@ public sealed class ClientService(
         client.Organisation = Clean(request.Organisation);
         client.Label = Clean(request.Label);
         client.Note = Clean(request.Note);
+        client.CountryCode = CountryCodes.Normalize(request.CountryCode);
+        client.Source = request.Source;
         client.UpdatedAt = clock.UtcNow;
         client.Contacts.Clear();
         foreach (var contact in contacts)
@@ -313,6 +317,8 @@ public sealed class ClientService(
             DisplayName = ClientRules.DisplayName(c.Name, c.Organisation),
             Label = c.Label,
             Note = c.Note,
+            CountryCode = c.CountryCode,
+            Source = c.Source,
             IsArchived = c.ArchivedAt is not null,
             CreatedAt = c.CreatedAt,
             Contacts = c.Contacts.Select(ToContact).ToList(),
@@ -447,6 +453,8 @@ public sealed class ClientService(
         Organisation = row.Client.Organisation,
         DisplayName = ClientRules.DisplayName(row.Client.Name, row.Client.Organisation),
         Label = row.Client.Label,
+        CountryCode = row.Client.CountryCode,
+        Source = row.Client.Source,
         IsArchived = row.Client.ArchivedAt is not null,
         PrimaryContact = row.Client.Contacts.Where(x => x.IsPrimary).Select(ToContact).FirstOrDefault(),
         ProjectCount = row.ProjectCount,

@@ -21,6 +21,12 @@ public sealed record ClientSummaryResponse
 
     public string? Label { get; init; }
 
+    /// <summary>Where the client lives: an ISO 3166-1 alpha-2 code in capitals, when given.</summary>
+    public string? CountryCode { get; init; }
+
+    /// <summary>How the client found the company, when known.</summary>
+    public ClientSource? Source { get; init; }
+
     public bool IsArchived { get; init; }
 
     public ClientContactResponse? PrimaryContact { get; init; }
@@ -54,6 +60,12 @@ public sealed record ClientResponse
     public string? Label { get; init; }
 
     public string? Note { get; init; }
+
+    /// <summary>Where the client lives: an ISO 3166-1 alpha-2 code in capitals, when given.</summary>
+    public string? CountryCode { get; init; }
+
+    /// <summary>How the client found the company, when known.</summary>
+    public ClientSource? Source { get; init; }
 
     public bool IsArchived { get; init; }
 

@@ -26,6 +26,14 @@ public class Project
     /// <summary>Where the work is: a site's address, a building, a town. Free text, optional.</summary>
     public string? Location { get; set; }
 
+    /// <summary>The kind of project (villa, apartment, interior, ...), from the company's list. Optional.</summary>
+    public long? ProjectTypeId { get; set; }
+
+    public ProjectType? ProjectType { get; set; }
+
+    /// <summary>How big the work is, in m². Optional.</summary>
+    public decimal? AreaM2 { get; set; }
+
     public string? Icon { get; set; }
 
     public string? Tint { get; set; }

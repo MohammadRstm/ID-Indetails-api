@@ -140,6 +140,7 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     // Company layer
     public DbSet<OverheadGroup> OverheadGroups => Set<OverheadGroup>();
     public DbSet<AccountLabel> AccountLabels => Set<AccountLabel>();
+    public DbSet<ProjectType> ProjectTypes => Set<ProjectType>();
 
     public DbSet<OverheadItem> OverheadItems => Set<OverheadItem>();
     public DbSet<OverheadAmount> OverheadAmounts => Set<OverheadAmount>();
@@ -255,6 +256,7 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<SocialAdStep>(configurationBuilder);
         StoreAsSnakeCase<SocialAdChat>(configurationBuilder);
         StoreAsSnakeCase<SocialLeadStatus>(configurationBuilder);
+        StoreAsSnakeCase<ClientSource>(configurationBuilder);
     }
 
     private static void StoreAsSnakeCase<TEnum>(ModelConfigurationBuilder configurationBuilder)

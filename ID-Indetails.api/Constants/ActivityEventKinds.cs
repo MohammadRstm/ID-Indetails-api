@@ -208,6 +208,9 @@ public static class ActivityEventKinds
     // Account labels
     public const string AccountLabelChanged = "account_label_changed";
 
+    // Project types (company level, subject: the type; the change and its name in the payload)
+    public const string ProjectTypeChanged = "project_type_changed";
+
     // Company holidays (company level, subject: the holiday; the change, its name and days in the payload)
     public const string HolidayChanged = "holiday_changed";
 

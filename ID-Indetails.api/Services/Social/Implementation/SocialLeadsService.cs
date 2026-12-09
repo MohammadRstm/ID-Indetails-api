@@ -7,6 +7,7 @@ using ID_Indetails.api.DTO.Response.Social;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Models;
+using ID_Indetails.api.Repositories.Clients.Abstraction;
 using ID_Indetails.api.Repositories.Common.Abstraction;
 using ID_Indetails.api.Repositories.Social.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
@@ -20,6 +21,7 @@ namespace ID_Indetails.api.Services.Social.Implementation;
 /// </summary>
 public sealed class SocialLeadsService(
     ISocialAdsRepository ads,
+    IClientRepository clients,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     IClock clock) : ISocialLeadsService
@@ -56,6 +58,12 @@ public sealed class SocialLeadsService(
         lead.ClientId = request.Status == SocialLeadStatus.BecameClient ? request.ClientId : null;
         lead.HandledById = currentUser.Id;
         lead.HandledAt = clock.UtcNow;
+        // the client it became found the company through a lead ad, unless someone already said how
+        if (lead.ClientId is { } becameClient && await clients.GetForUpdateAsync(becameClient, cancellationToken) is { Source: null } client)
+        {
+            client.Source = ClientSource.LeadAd;
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return await ResponseAsync(lead, cancellationToken);
     }

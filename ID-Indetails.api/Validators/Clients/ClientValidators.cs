@@ -1,4 +1,5 @@
 using FluentValidation;
+using ID_Indetails.api.Business.Clients;
 using ID_Indetails.api.DTO.Request.Clients;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Validators.Common;
@@ -32,6 +33,8 @@ public sealed class CreateClientRequestValidator : AbstractValidator<CreateClien
         RuleFor(x => x.Label).ClientText("Label", 60, required: true);
         RuleFor(x => x.Note).ClientText("Note", 500);
         RuleFor(x => x.DomainCode).ValidBusiness().When(x => x.DomainCode is not null);
+        RuleFor(x => x.CountryCode).ValidCountry();
+        RuleFor(x => x.Source).IsInEnum().WithMessage(ClientRuleExtensions.SourceMessage);
         RuleFor(x => x.Contacts).ValidContacts();
     }
 }
@@ -44,6 +47,8 @@ public sealed class UpdateClientRequestValidator : AbstractValidator<UpdateClien
         RuleFor(x => x.Organisation).ClientText("Organisation", 200);
         RuleFor(x => x.Label).ClientText("Label", 60, required: true);
         RuleFor(x => x.Note).ClientText("Note", 500);
+        RuleFor(x => x.CountryCode).ValidCountry();
+        RuleFor(x => x.Source).IsInEnum().WithMessage(ClientRuleExtensions.SourceMessage);
         RuleFor(x => x.Contacts).ValidContacts();
     }
 }
@@ -68,6 +73,14 @@ public sealed class ClientContactRequestValidator : AbstractValidator<ClientCont
 internal static class ClientRuleExtensions
 {
     public const int MaxContacts = 20;
+
+    public const string SourceMessage = "Source must be referral, instagram, facebook, website, lead_ad, walk_in or other.";
+
+    /// <summary>Empty, or a two-letter ISO 3166-1 country code in any case.</summary>
+    public static IRuleBuilderOptions<T, string?> ValidCountry<T>(this IRuleBuilder<T, string?> rule)
+        => rule
+            .Must(v => string.IsNullOrWhiteSpace(v) || CountryCodes.IsKnown(v))
+            .WithMessage("Country must be a two-letter ISO country code, like LB or FR.");
 
     public static IRuleBuilderOptions<T, string?> ClientText<T>(this IRuleBuilder<T, string?> rule, string label, int max, bool required = false)
         => rule
