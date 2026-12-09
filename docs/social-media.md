@@ -833,6 +833,7 @@ too ([company.md](company.md)). Financials and projects never do.
 | Method and path | What it does |
 |---|---|
 | `GET /api/social/ads?from&to&goal&status&search&postId` | The period's totals (spend, reach added up by day, clicks, messages, leads, cost per message and lead), every campaign with what it spent and brought in the period, and the caps |
+| `GET /api/social/ads/suggestions` | The posts most worth boosting, with the company's mark (see "Worth boosting") |
 | `GET /api/social/ads/{id}` | One campaign: its audience, and its days since it started |
 | `POST /api/social/ads/refresh` | Reads the ad account now; refused within five minutes of the last |
 | `POST /api/social/ads/boosts` | Boosts a published post |
@@ -876,6 +877,38 @@ how many arrived and from which campaign (`social_lead_received`).
 | `GET /api/social/leads?status&campaignId&search&page&pageSize` | A page of leads, newest first, with how many are new |
 | `GET /api/social/leads/{id}` | One lead with its answers |
 | `PATCH /api/social/leads/{id}` | Its status, a note, and the client it became |
+
+## Worth boosting
+
+Which published posts are most worth boosting (`GET /api/social/ads/suggestions`, `social_ads:manage`). A suggestion
+only: it never sets a budget and never boosts. The Ads page shows it as **Worth boosting**, with a Boost button that
+opens the Boost window with the suggested countries filled in; Proton reads it with `suggest_social_boosts`.
+`Business/Social/BoostSuggestionRules.cs`:
+
+- **The mark** is the project types the company mostly gets, from the client projects (every domain, internal ones
+  left out) that started or finished in the last 3 years. A type's share is half its share of the typed projects and
+  half its share of their agreed revenue in USD (the shared calculator's, so a site's live agreed amount counts). The
+  mark is every type with at least 15%, and always the top three.
+- **Usual size:** the middle half (25th to 75th percentile) of a type's areas, once at least 3 of its projects have one.
+- **Where their clients live:** the 3 countries most of a type's clients live in, each client counted once.
+- **A post's project** is its campaign's (or its campaign's website project's linked project), else the project most
+  of its pictures came from.
+- **Score out of 100** for each published feed post or reel (stories can't be boosted) of the last 180 days:
+
+  | Part | Points | How |
+  |---|---|---|
+  | Fits the mark | 50 | Its type's share ÷ the top type's share; 0 with no project or no type |
+  | Usual size | 10 | Its project's area is in its type's usual range |
+  | Did well on its own | 35 | Its percentile among the same platform's posts of the last 90 days: half reach, half interactions ÷ reach |
+  | Fresh | 5 | Full up to 60 days, nothing from 180 |
+
+- Left out: posts boosted now or in the last 30 days, and posts less than 2 days old, whose figures haven't settled.
+- The top 5 come back with their reasons in words, the mark with each type's share, usual size and countries, and what
+  couldn't be counted (projects with no type or area, clients with no country), so the user knows how far to trust it.
+
+Inspired by Meta Business Suite (it suggests boosting posts that already do well) and Hootsuite's boost rules
+(engagement above the account's own average); the mark is what neither can know. Lookalike audiences built from the
+client list are left out: they would send clients' details to Meta.
 
 ## Talking to Meta
 
