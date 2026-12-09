@@ -313,6 +313,8 @@ public class SocialAdsTests : IClassFixture<SocialAdsApiFactory>
 
         (marked.Status, marked.ClientId, marked.Note).ShouldBe((SocialLeadStatus.BecameClient, client.Id, "Called back"));
         marked.HandledByName.ShouldNotBeNullOrWhiteSpace();
+        // the client it became found the company through a lead ad
+        (await OkAsync<ClientResponse>(Client.GetAsync($"/api/clients/{client.Id}", s.SuperAdmin.AccessToken))).Source.ShouldBe(ClientSource.LeadAd);
         (await Client.PatchJsonAsync($"{Leads}/{row.Id}", new { status = "contacted", clientId = client.Id }, s.SuperAdmin.AccessToken))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
