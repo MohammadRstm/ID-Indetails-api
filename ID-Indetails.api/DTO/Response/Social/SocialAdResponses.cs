@@ -123,7 +123,7 @@ public sealed record SocialLeadResponse(
 /// suggestion only: it never holds a budget.
 /// </summary>
 /// <param name="Since">The client projects that make the mark started or finished from this day.</param>
-/// <param name="Projects">How many client projects make the mark.</param>
+/// <param name="Projects">Every client project of the span, with a type or not.</param>
 /// <param name="ProjectsWithoutType">Projects left out of the mark because they have no type.</param>
 /// <param name="FiguresReadAt">When the posts' figures were last read.</param>
 public sealed record SocialBoostSuggestionsResponse(
