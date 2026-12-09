@@ -96,4 +96,28 @@ public sealed class SocialAdsRepository(IdIndetailsDbContext db) : ISocialAdsRep
         => await db.Users.AsNoTracking().Where(u => u.Id == userId)
             .Select(u => ((u.FirstName ?? string.Empty) + " " + (u.LastName ?? string.Empty)).Trim())
             .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Project>> MarkProjectsAsync(DateOnly since, DateTime sinceUtc, CancellationToken cancellationToken = default)
+        => await db.Projects.AsNoTracking()
+            .Include(p => p.Client)
+            .Include(p => p.ProjectType)
+            .Where(p => p.BillingType == BillingType.Client && p.ClientId != null
+                && (p.StartDate >= since || (p.CompletedAt != null && p.CompletedAt >= sinceUtc)))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<long, long>> CampaignProjectsAsync(IReadOnlyCollection<long> campaignIds, CancellationToken cancellationToken = default)
+    {
+        var rows = await db.SocialCampaigns.AsNoTracking()
+            .Where(c => campaignIds.Contains(c.Id))
+            .Select(c => new
+            {
+                c.Id,
+                Project = c.ProjectId ?? db.WebsiteProjects.Where(w => w.Id == c.WebsiteProjectId).Select(w => w.ProjectId).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+        return rows.Where(r => r.Project is not null).ToDictionary(r => r.Id, r => r.Project!.Value);
+    }
+
+    public async Task<IReadOnlyList<Project>> ProjectsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default)
+        => await db.Projects.AsNoTracking().Include(p => p.ProjectType).Where(p => ids.Contains(p.Id)).ToListAsync(cancellationToken);
 }

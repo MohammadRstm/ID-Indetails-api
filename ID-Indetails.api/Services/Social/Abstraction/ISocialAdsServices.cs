@@ -3,6 +3,15 @@ using ID_Indetails.api.DTO.Response.Social;
 
 namespace ID_Indetails.api.Services.Social.Abstraction;
 
+/// <summary>
+/// Which published posts are worth boosting, from the company's mark and how each post did (docs/social-media.md,
+/// "Worth boosting"). A suggestion only.
+/// </summary>
+public interface ISocialBoostSuggestionService
+{
+    Task<SocialBoostSuggestionsResponse> GetAsync(CancellationToken cancellationToken = default);
+}
+
 /// <summary>The company's Meta ads (docs/social-media.md, "Ads"). Everything needs <c>social_ads:manage</c>.</summary>
 public interface ISocialAdsService
 {

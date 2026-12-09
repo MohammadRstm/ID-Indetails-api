@@ -342,6 +342,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialAdsRepository, SocialAdsRepository>();
         services.AddScoped<ISocialAdsReader, SocialAdsReader>();
         services.AddScoped<ISocialAdsService, SocialAdsService>();
+        services.AddScoped<ISocialBoostSuggestionService, SocialBoostSuggestionService>();
         services.AddScoped<ISocialLeadsService, SocialLeadsService>();
         services.AddHostedService<SocialAdsJob>();
         services.AddScoped<ISocialCampaignService, SocialCampaignService>();

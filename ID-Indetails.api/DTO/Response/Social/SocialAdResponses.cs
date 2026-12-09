@@ -117,3 +117,57 @@ public sealed record SocialLeadResponse(
     DateTime? HandledAt,
     long? ClientId,
     IReadOnlyList<SocialLeadAnswer> Answers);
+
+/// <summary>
+/// The posts most worth boosting and the company's mark they were ranked by (docs/social-media.md, "Worth boosting"). A
+/// suggestion only: it never holds a budget.
+/// </summary>
+/// <param name="Since">The client projects that make the mark started or finished from this day.</param>
+/// <param name="Projects">How many client projects make the mark.</param>
+/// <param name="ProjectsWithoutType">Projects left out of the mark because they have no type.</param>
+/// <param name="FiguresReadAt">When the posts' figures were last read.</param>
+public sealed record SocialBoostSuggestionsResponse(
+    DateOnly Since,
+    int Projects,
+    int ProjectsWithoutType,
+    int ProjectsWithoutArea,
+    int ClientsWithoutCountry,
+    IReadOnlyList<SocialMarkTypeResponse> Mark,
+    IReadOnlyList<SocialBoostSuggestionResponse> Posts,
+    DateTime? FiguresReadAt,
+    DateTime PreviewsExpireAt);
+
+/// <param name="Share">Half its share of the typed projects, half its share of their agreed revenue; 0 to 1.</param>
+/// <param name="UsualAreaFrom">The middle half of its projects' areas in m², with at least three areas.</param>
+/// <param name="Countries">Where its clients live (ISO codes), most clients first.</param>
+/// <param name="InMark">At least 15% of the work, or one of the top three types.</param>
+public sealed record SocialMarkTypeResponse(
+    long TypeId,
+    string Name,
+    int Projects,
+    decimal Share,
+    decimal? UsualAreaFrom,
+    decimal? UsualAreaTo,
+    IReadOnlyList<string> Countries,
+    bool InMark);
+
+/// <param name="Score">Out of 100: fit with the mark 50, usual size 10, how it did on its own 35, freshness 5.</param>
+/// <param name="Reasons">Why, in words.</param>
+/// <param name="Countries">Where clients of its type live, to show the boost there too.</param>
+public sealed record SocialBoostSuggestionResponse(
+    long PostId,
+    long TargetId,
+    SocialPlatform Platform,
+    SocialPlacement Placement,
+    int Score,
+    DateOnly PublishedOn,
+    string Caption,
+    string? ThumbnailUrl,
+    string? Permalink,
+    long? ProjectId,
+    string? ProjectTitle,
+    string? TypeName,
+    long? Reach,
+    long Interactions,
+    IReadOnlyList<string> Reasons,
+    IReadOnlyList<string> Countries);
