@@ -58,6 +58,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<SocialAdCampaign> SocialAdCampaigns => Set<SocialAdCampaign>();
     public DbSet<SocialAdMetric> SocialAdMetrics => Set<SocialAdMetric>();
     public DbSet<SocialLead> SocialLeads => Set<SocialLead>();
+    public DbSet<SocialPlanRun> SocialPlanRuns => Set<SocialPlanRun>();
+    public DbSet<SocialPlanRunCampaign> SocialPlanRunCampaigns => Set<SocialPlanRunCampaign>();
 
     // Clients and projects
     public DbSet<Client> Clients => Set<Client>();
@@ -268,6 +270,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<SocialAdStep>(configurationBuilder);
         StoreAsSnakeCase<SocialAdChat>(configurationBuilder);
         StoreAsSnakeCase<SocialLeadStatus>(configurationBuilder);
+        StoreAsSnakeCase<SocialPlanRunStatus>(configurationBuilder);
+        StoreAsSnakeCase<SocialPlanCampaignStatus>(configurationBuilder);
         StoreAsSnakeCase<ClientSource>(configurationBuilder);
         StoreAsSnakeCase<ResearchService>(configurationBuilder);
         StoreAsSnakeCase<ResearchProvider>(configurationBuilder);

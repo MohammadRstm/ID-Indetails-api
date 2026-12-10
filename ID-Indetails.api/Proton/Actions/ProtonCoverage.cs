@@ -445,6 +445,9 @@ public static class ProtonCoverage
         Open("SocialCampaigns.Update", "a campaign is changed on the Plan page"),
         Open("SocialCampaigns.Delete", "a campaign is removed on the Plan page"),
         Open("SocialCampaigns.SetPostCampaign", "a post is put in a campaign, or taken out, from the post"),
+        // "Plan with Proton": a person starts and stops a run on the Calendar after seeing what it takes; Proton is what the run uses
+        Open("SocialPlanRuns.Start", "a run is started on the Calendar's \"Plan with Proton\", after its cost warning: Proton is what the run uses, never what starts it"),
+        Open("SocialPlanRuns.Stop", "a run is stopped from the Calendar, where its progress shows"),
         Action("SocialPosts.Create", "propose_social_post", T2, ProtonFamily.Social),
         Action("SocialPosts.Update", "propose_social_post", T2, ProtonFamily.Social),
         Open("SocialPosts.Delete", "a post is removed from the Posts page"),

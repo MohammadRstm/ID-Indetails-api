@@ -926,6 +926,34 @@ Voice adds `503 proton_voice_unavailable` (switched off or refused by the provid
 that isn't running, or isn't the caller's), `409 proton_voice_busy` (the caller already has a session open) and
 `409 proton_voice_repeated` (a spoken question delivered twice).
 
+## Planning runs
+
+"Plan with Proton" on the Social media Calendar ([social-media.md](social-media.md#planning-with-proton)) asks Proton
+one question per campaign, in the background, as the person who started the run:
+
+- **The same agent, prepared for the background:** `ProtonChatAgent.PrepareBackgroundAsync` runs the usual checks (Proton
+  on, the budget, the allowance, the budget hold) with its own limits (`ProtonQuestionLimits`: tool calls, model round
+  trips, file reads), and the answer is not saved among the person's chats. The chat's own limits and behaviour are
+  unchanged. Usage is recorded as for any question, and the run keeps each campaign's estimated cost.
+- **Who it acts as:** a principal built from the user's record with the claims a sign-in gives
+  (`Authorization/StaffPrincipal`), set on the scope's `HttpContext` so every tool checks that person's permissions as
+  ever. Before each campaign they must still be active and hold `social:publish`, `social:manage` and `proton:use`.
+- **The prompt:** the chat's, which includes `social-planning.md` (how to plan a span of posts: what is true first,
+  then the plan, then each post), and a request the server writes for each campaign (`SocialPlanRules.Request`). The
+  request is marked typed, so the Social family's scheduling tools may run.
+- **No read tool:** runs are shown on the Calendar; Proton reads the posts a run scheduled with the usual social
+  tools, and can't start or stop a run.
+
+`Proton:SocialPlanning`:
+
+| Setting | Default | |
+|---|---|---|
+| `WorkerEnabled` | `true` | off in tests |
+| `MaxToolCalls`, `MaxRoundTrips`, `MaxFileReads` | 24, 12, 4 | per campaign (1–40, 1–20, 1–10) |
+| `TimeoutSeconds` | 180 | per campaign (30–600) |
+| `FallbackUsdPerCampaign` | 0.12 | the estimate's figure until enough campaigns were planned |
+| `EstimateFromLast`, `FallbackRunsNeeded` | 20, 3 | the estimate is the median of the last 20 planned campaigns' cost, once there are 3 |
+
 ## Configuration (`Proton` section)
 
 | Setting | Default | |

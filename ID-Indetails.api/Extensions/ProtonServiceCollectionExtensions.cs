@@ -31,6 +31,9 @@ public static class ProtonServiceCollectionExtensions
             .Validate(o => o.Visuals.MaxBlocksPerAnswer is >= 1 and <= 10 && o.Visuals.DatasetMinutes is >= 1 and <= 240, "Proton:Visuals limits are out of range.")
             .Validate(o => o.Voice.MaxSessionMinutes is >= 1 and <= 60 && o.Voice.PricePerMinuteUsd >= 0 && o.Voice.CloseWaitSeconds is >= 1 and <= 120,
                 "Proton:Voice limits are out of range.")
+            .Validate(o => o.SocialPlanning is { MaxToolCalls: >= 1 and <= 40, MaxRoundTrips: >= 1 and <= 20, MaxFileReads: >= 1 and <= 10, TimeoutSeconds: >= 30 and <= 600,
+                    FallbackUsdPerCampaign: >= 0m and <= 100m, EstimateFromLast: >= 1 and <= 500, FallbackRunsNeeded: >= 1 and <= 100 },
+                "Proton:SocialPlanning limits are out of range.")
             .ValidateOnStart();
 
         // One client for the app: it holds the HTTP connection pool. The SDK's own retry covers one transient failure.

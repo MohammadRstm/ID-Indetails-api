@@ -107,6 +107,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ContentStore:Local:RootPath", ContentStoreRoot);
         builder.UseSetting("PortalContent:JobsEnabled", "false");
         builder.UseSetting("Social:Media:WorkerEnabled", "false");
+        // "Plan with Proton" runs stay queued unless a test turns the worker on (SocialPlanRunsTests)
+        builder.UseSetting("Proton:SocialPlanning:WorkerEnabled", "false");
         builder.UseSetting("Social:Media:CleanupEnabled", "false");
         builder.UseSetting("Social:Publishing:Enabled", "false");
         builder.UseSetting("Social:Publishing:ConnectionCheckEnabled", "false");

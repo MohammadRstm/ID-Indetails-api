@@ -122,6 +122,7 @@ public static class PushCategories
         [NotificationKinds.SocialAdCapReached] = NotificationCategory.Social,
         [NotificationKinds.SocialLeadReceived] = NotificationCategory.Social,
         [NotificationKinds.SocialPostsScheduledByProton] = NotificationCategory.Social,
+        [NotificationKinds.SocialPlanDone] = NotificationCategory.Social,
 
         [NotificationKinds.LeadSearchFinished] = NotificationCategory.Projects,
     };

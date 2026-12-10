@@ -20,7 +20,7 @@ public class DatabaseModelTests
     {
         var tables = Model.GetEntityTypes().Select(e => e.GetTableName()!).ToList();
 
-        tables.Count.ShouldBe(139);
+        tables.Count.ShouldBe(141);
         tables.ShouldAllBe(t => t == t.ToLowerInvariant() && !t.Contains(' '));
     }
 
@@ -53,6 +53,8 @@ public class DatabaseModelTests
             "company_holiday_days",
             // a social media post's pictures and places are part of it, and what was made ready of a picture goes with it
             "social_post_media", "social_post_targets", "social_renders",
+            // a "Plan with Proton" run's campaigns are part of it
+            "social_plan_run_campaigns",
             // a lead's quotes, and what found it, are part of it
             "lead_evidence", "lead_hits",
         };
