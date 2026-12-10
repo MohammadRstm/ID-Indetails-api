@@ -109,6 +109,10 @@ public static class PermissionCodes
     public const string SocialAdsManage = "social_ads:manage";
     public const string SocialLeadsView = "social_leads:view";
 
+    // Lead Search: business opportunities found on the web
+    public const string LeadSearchView = "lead_search:view";
+    public const string LeadSearchRun = "lead_search:run";
+
     // Proton, the company assistant
     public const string ProtonUse = "proton:use";
     public const string ProtonBudgetManage = "proton_budget:manage";

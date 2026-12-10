@@ -65,6 +65,9 @@ The API refuses to start in Production with development settings:
 - With `Social:Meta:Enabled` true, the Meta app's ID and secret, the access token and the Facebook Page's ID are
   required (`META_ENABLED`, `META_APP_ID`, `META_APP_SECRET`, `META_ACCESS_TOKEN`, `META_PAGE_ID`; off by default, see
   [social-media.md](social-media.md#setting-it-up)).
+- With `Research:Exa:Enabled` true, `Research:Exa:ApiKey` is required (`RESEARCH_EXA_ENABLED`, `RESEARCH_EXA_API_KEY`;
+  off by default). Lead Search's Anthropic key is `LEAD_SEARCH_ANTHROPIC_API_KEY`; without it its searches can't
+  start. See [research.md](research.md#keys-and-settings).
 - With `Proton:Enabled` true, `Proton:ApiKey` is required (`PROTON_ENABLED`, `PROTON_API_KEY` and
   `PROTON_MONTHLY_BUDGET_USD` in the server's `.env`; Proton is off by default, see [proton.md](proton.md)).
 - With `Proton:Voice:Enabled` true, `Proton:Voice:ApiKey` (an OpenAI project key) is required

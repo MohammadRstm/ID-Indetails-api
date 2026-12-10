@@ -690,6 +690,65 @@ public class SchemaConstraintTests(MigratedDatabaseFixture db) : IClassFixture<M
         }
     }
 
+    // ---------- research services and Lead Search (LeadSearch) ----------
+
+    [Fact]
+    public async Task Lead_search_starts_with_its_profile_its_objectives_and_the_sites_it_may_not_read()
+    {
+        (await ScalarAsync<long>("SELECT COUNT(*) FROM lead_search_settings WHERE id = 1 AND pages_to_check = 50")).ShouldBe(1);
+        (await ScalarAsync<long>("SELECT COUNT(*) FROM lead_objectives")).ShouldBe(72);
+        // the twelve social media probes stay off: Lead Search reads no social media
+        (await ScalarAsync<string>("SELECT GROUP_CONCAT(DISTINCT LEFT(code, 3)) FROM lead_objectives WHERE NOT active")).ShouldBe("SP-");
+        (await ScalarAsync<long>("SELECT COUNT(*) FROM lead_objectives WHERE NOT active")).ShouldBe(12);
+        (await ScalarAsync<string>("SELECT GROUP_CONCAT(code ORDER BY code) FROM lead_objectives WHERE high_value")).ShouldBe("EN-02,EN-19,FR-03");
+        (await ScalarAsync<long>("SELECT COUNT(*) FROM lead_objectives WHERE needs_review <> (language = 'ar')")).ShouldBe(0);
+        (await ScalarAsync<long>("SELECT COUNT(*) FROM lead_objectives WHERE JSON_LENGTH(queries) = 0")).ShouldBe(0);
+        (await ScalarAsync<string>("SELECT GROUP_CONCAT(domain ORDER BY domain) FROM research_sources WHERE NOT may_read AND NOT may_quote"))
+            .ShouldBe("facebook.com,instagram.com,linkedin.com,reddit.com,tiktok.com,twitter.com,x.com");
+    }
+
+    [Fact]
+    public async Task Lead_search_rows_keep_their_rules()
+    {
+        await ShouldViolateAsync(
+            "INSERT INTO lead_search_settings (id, description, services, project_types, markets, ideal_clients, exclusions, signals, pages_to_check, updated_at) " +
+            $"VALUES (2, 'Profile', '[]', '[]', '[]', '[]', '[]', '[]', 50, {Now})",
+            "ck_lead_search_settings_single_row");
+        await ShouldViolateAsync("UPDATE lead_search_settings SET pages_to_check = 101 WHERE id = 1", "ck_lead_search_settings_pages_to_check");
+        await ShouldViolateAsync(
+            $"INSERT INTO research_sources (domain, may_read, may_quote, reason, created_at, updated_at) VALUES ('example.test', 0, 1, 'Test', {Now}, {Now})",
+            "ck_research_sources_quote_needs_read");
+        await ShouldViolateAsync(LeadSql(organisation: "'Cedar Builders'", privatePerson: true), "ck_leads_private_person_unnamed");
+        await ShouldViolateAsync(LeadSql(score: "100.5"), "ck_leads_score");
+
+        var userId = await InsertAsync(UserSql(RoleCodes.SuperAdmin, "NULL"));
+        await ShouldViolateAsync(RunSql(userId, "deeper_look", leadId: "NULL"), "ck_lead_search_runs_lead_with_deeper_look");
+        var leadId = await InsertAsync(LeadSql());
+        await ShouldViolateAsync(RunSql(userId, "search", leadId: leadId.ToString()), "ck_lead_search_runs_lead_with_deeper_look");
+        (await InsertAsync(RunSql(userId, "deeper_look", leadId: leadId.ToString()))).ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task A_deleted_client_unlinks_its_leads_and_a_deleted_lead_takes_its_quotes_and_hits()
+    {
+        var userId = await InsertAsync(UserSql(RoleCodes.SuperAdmin, "NULL"));
+        var clientId = await ClientAsync("design");
+        var leadId = await InsertAsync(LeadSql(clientSql: $"{clientId}, 'existing'"));
+        var runId = await InsertAsync(RunSql(userId, "search", leadId: "NULL"));
+        await ExecuteAsync(
+            "INSERT INTO lead_evidence (lead_id, field, quote, page_url, confirmed, source, run_id, created_at) " +
+            $"VALUES ({leadId}, 'intent', 'Invitation for tenders', 'https://example.test/t', 1, 'check', {runId}, {Now})");
+        await ExecuteAsync(
+            $"INSERT INTO lead_hits (lead_id, run_id, objective_id, approach) SELECT {leadId}, {runId}, id, 'exa_search' FROM lead_objectives WHERE code = 'EN-02'");
+
+        await ExecuteAsync($"DELETE FROM clients WHERE id = {clientId}");
+        (await ScalarAsync<long>($"SELECT COUNT(*) FROM leads WHERE id = {leadId} AND client_id IS NULL")).ShouldBe(1);
+
+        await ExecuteAsync($"DELETE FROM leads WHERE id = {leadId}");
+        (await ScalarAsync<long>($"SELECT COUNT(*) FROM lead_evidence WHERE lead_id = {leadId}")).ShouldBe(0);
+        (await ScalarAsync<long>($"SELECT COUNT(*) FROM lead_hits WHERE lead_id = {leadId}")).ShouldBe(0);
+    }
+
     // ---------- helpers ----------
 
     private static string Email() => $"{Guid.NewGuid():N}@test.local";
@@ -782,6 +841,18 @@ public class SchemaConstraintTests(MigratedDatabaseFixture db) : IClassFixture<M
     private static string PortalMessageSql(long projectId, long userId, string deletedAt) =>
         "INSERT INTO portal_messages (project_id, author_user_id, body, client_token, created_at, deleted_at) " +
         $"VALUES ({projectId}, {userId}, NULL, '{Guid.NewGuid():N}', {Now}, {deletedAt})";
+
+    /// <summary>A checked lead at an address of its own; <paramref name="clientSql"/> is the SQL of client_id and client_match.</summary>
+    private static string LeadSql(string organisation = "NULL", bool privatePerson = false, string score = "70", string clientSql = "NULL, NULL")
+    {
+        var key = $"example.test/tender/{Guid.NewGuid():N}";
+        return "INSERT INTO leads (url, url_key, url_hash, organisation, private_person, stage, intent, label, score, status, client_id, client_match, checked_at, created_at, updated_at) " +
+               $"VALUES ('https://{key}', '{key}', SHA2('{key}', 256), {organisation}, {(privatePerson ? 1 : 0)}, 'tender', 'explicit', 'qualified_explicit', {score}, 'new', {clientSql}, {Now}, {Now}, {Now})";
+    }
+
+    private static string RunSql(long startedById, string kind, string leadId) =>
+        "INSERT INTO lead_search_runs (kind, lead_id, started_by_id, status, estimate_usd, cap_usd, spent_usd, objectives, approach_a, results, kept, `checked`, qualified, cancel_requested, queued_at) " +
+        $"VALUES ('{kind}', {leadId}, {startedById}, 'queued', 5, 10, 0, 0, 0, 0, 0, 0, 0, 0, {Now})";
 
     private async Task ExecuteAsync(string sql)
     {
