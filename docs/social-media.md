@@ -937,12 +937,17 @@ phone and email are taken out of Meta's standard questions; every other answer i
 handled it. **Make a client** opens the usual client form filled in, then links the lead to the new client
 (`PATCH /api/social/leads/{id}` with `became_client` and its `clientId`): there is no second way to make clients.
 
+The Leads page shows each lead as a card: what they answered (as chips, the form's keys turned into words), Call,
+WhatsApp and Email buttons, where they came from, and a "waiting" mark on a lead still new after a day. New leads come
+first in their own section, oldest first. The lead's window puts the contact buttons on top, the answers in a grid, and
+the status as buttons.
+
 Leads are personal data: they show only to holders of `social_leads:view`, never in a log, and a notification says only
 how many arrived and from which campaign (`social_lead_received`).
 
 | Method and path | What it does |
 |---|---|
-| `GET /api/social/leads?status&campaignId&search&page&pageSize` | A page of leads, newest first, with how many are new |
+| `GET /api/social/leads?status&campaignId&search&page&pageSize` | A page of leads, newest first, with how many are new; each row carries its form answers, so the page and Proton's `get_social_leads` show what each one wants |
 | `GET /api/social/leads/{id}` | One lead with its answers |
 | `PATCH /api/social/leads/{id}` | Its status, a note, and the client it became |
 

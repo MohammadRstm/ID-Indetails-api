@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Social;
@@ -73,7 +74,9 @@ public sealed record SocialLeadsInput
     public string? Search { get; init; }
 }
 
-public sealed record SocialLeadLine(long Id, string? Name, string? Phone, string? Email, string? Form, string? Campaign, string Sent, string Status, bool BecameClient);
+public sealed record SocialLeadLine(
+    long Id, string? Name, string? Phone, string? Email, string? Form, string? Campaign, string Sent, string Status, bool BecameClient,
+    IReadOnlyList<SocialLeadAnswer> Answers);
 
 public sealed record SocialLeadsReport(int Total, int New, IReadOnlyList<SocialLeadLine> Latest);
 
@@ -86,7 +89,7 @@ public sealed class GetSocialLeadsTool(ISocialLeadsService leads, IClock clock) 
 
     public override string Description =>
         "The people who filled in the company's Facebook and Instagram ad forms (leads), newest first: name, phone, email, the form " +
-        "and campaign they came from, when, and whether someone contacted them, they became a client or weren't interested. " +
+        "and campaign they came from, what they answered on the form (the kind of project, budget, when to start...), when, and whether someone contacted them, they became a client or weren't interested. " +
         "Personal details: give them only to the person asking, never in a message to anyone else.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialLeadsController>(nameof(SocialLeadsController.List));
@@ -103,7 +106,7 @@ public sealed class GetSocialLeadsTool(ISocialLeadsService leads, IClock clock) 
                 page.TotalCount,
                 page.NewCount,
                 page.Items.Select(l => new SocialLeadLine(
-                    l.Id, l.FullName, l.Phone, l.Email, l.FormName, l.CampaignName, clock.Local(l.SentAt), SocialWords.Of(l.Status), l.ClientId is not null)).ToList()),
+                    l.Id, l.FullName, l.Phone, l.Email, l.FormName, l.CampaignName, clock.Local(l.SentAt), SocialWords.Of(l.Status), l.ClientId is not null, l.Answers)).ToList()),
             []);
     }
 }
