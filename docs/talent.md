@@ -43,7 +43,7 @@ A job is written as a **draft**, **opened** onto the careers page, and **closed*
 | Field | Rule |
 |---|---|
 | `title` | 1 to 120 characters, with a letter or a digit |
-| `city`, `country` | Required, up to 100 characters each. The country must be one of the place list's (a name or a code such as `LB`); it is kept by its name |
+| `city`, `country` | Required, up to 100 characters each. The country must be one of the place list's (a name or a code such as `LB`); it is kept by its name. The job form picks both from the website's place lists (`GET /api/website/places/...`), which `talent:view` and `talent:manage` read too |
 | `workplace` | `on_site`, `hybrid` or `remote` |
 | `contractType` | `full_time`, `part_time`, `contract` or `internship` |
 | `description` | 20 to 8,000 characters, plain text |

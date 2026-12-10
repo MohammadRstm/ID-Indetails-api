@@ -112,6 +112,11 @@ public class TalentTests(ApiFactory api) : IClassFixture<ApiFactory>
         me.Permissions.ShouldContain(PermissionCodes.TalentManage);
         (await Client.GetAsync("/api/talent/jobs", staff.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
         await (await Client.GetAsync("/api/projects", staff.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        // a job's place is chosen from the website's place lists, which they read, but nothing else of the website
+        (await Client.GetAsync("/api/website/places/countries", staff.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+        (await Client.GetAsync("/api/website/places/cities?country=LB&search=be", staff.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+        (await Client.GetAsync("/api/website/places/cities-elsewhere?country=LB&search=accra", staff.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+        await (await Client.GetAsync("/api/website/projects", staff.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
 
         // a Design admin has no talent permissions: they read and change nothing here
         var (_, _, design) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);

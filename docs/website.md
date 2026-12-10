@@ -143,7 +143,7 @@ The integration tests use `FakeGeocoder` and a few towns (`TestPlaces`), and nev
 | `GET /api/website/content` | view or manage | `{ services, locations, socialLinks, contactEmail, faviconFileId, underConstructionSince, canManage }` |
 | `POST /api/website/services`, `PUT …/{id}`, `DELETE …/{id}`, `PUT …/order` | manage | `{ title, description }`, plain text. Each answers with the whole content |
 | `POST /api/website/locations`, `PUT …`, `DELETE …`, `PUT …/order` | manage | `{ city?, country?, latitude?, longitude?, address, phone }`: the coordinates, or the country and city from the lists ([Places](#places)) |
-| `GET /api/website/places/countries`, `GET /api/website/places/cities?country=&search=`, `GET /api/website/places/cities-elsewhere?country=&search=` | view or manage | The lists ([Places](#places)) |
+| `GET /api/website/places/countries`, `GET /api/website/places/cities?country=&search=`, `GET /api/website/places/cities-elsewhere?country=&search=` | view or manage, or `talent:view` or `talent:manage` (a job's place, [talent.md](talent.md)) | The lists ([Places](#places)) |
 | `POST /api/website/social-links`, `PUT …`, `DELETE …`, `PUT …/order` | manage | `{ label, url }`. The URL must be https |
 | `PUT /api/website/favicon`, `DELETE …` | manage | `{ fileId }`: PNG, JPEG or WebP (no SVG: it can carry scripts) |
 | `PUT /api/website/under-construction` | manage | `{ underConstruction }`. Puts the website under construction or brings it back ([below](#under-construction)) |
