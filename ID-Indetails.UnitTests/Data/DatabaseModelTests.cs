@@ -16,11 +16,11 @@ public class DatabaseModelTests
         => Entity<T>().GetCheckConstraints().Select(c => c.ModelName).ToList();
 
     [Fact]
-    public void Model_has_all_127_tables_with_snake_case_names()
+    public void Model_has_all_135_tables_with_snake_case_names()
     {
         var tables = Model.GetEntityTypes().Select(e => e.GetTableName()!).ToList();
 
-        tables.Count.ShouldBe(131);
+        tables.Count.ShouldBe(141);
         tables.ShouldAllBe(t => t == t.ToLowerInvariant() && !t.Contains(' '));
     }
 
@@ -53,6 +53,10 @@ public class DatabaseModelTests
             "company_holiday_days",
             // a social media post's pictures and places are part of it, and what was made ready of a picture goes with it
             "social_post_media", "social_post_targets", "social_renders",
+            // a "Plan with Proton" run's campaigns are part of it
+            "social_plan_run_campaigns",
+            // a lead's quotes, and what found it, are part of it
+            "lead_evidence", "lead_hits",
         };
 
         var cascading = Model.GetEntityTypes()
@@ -133,6 +137,14 @@ public class DatabaseModelTests
         CheckNames<ProjectBudgetLine>().ShouldContain("ck_project_budget_lines_amount_non_negative");
         CheckNames<SalaryAdvance>().ShouldContain("ck_salary_advances_given_on");
         CheckNames<SalaryAdvanceRepayment>().ShouldContain("ck_salary_advance_repayments_month");
+        CheckNames<ResearchSource>().ShouldContain("ck_research_sources_quote_needs_read");
+        CheckNames<LeadSearchSettings>().ShouldContain("ck_lead_search_settings_single_row");
+        CheckNames<LeadSearchRun>().ShouldContain("ck_lead_search_runs_lead_with_deeper_look");
+        CheckNames<Lead>().ShouldContain("ck_leads_private_person_unnamed");
+        // a client with matched leads can still be deleted, so its key sets null, and MySQL then allows no check on it
+        Entity<Lead>().GetForeignKeys().Single(fk => fk.Properties[0].Name == nameof(Lead.ClientId)).DeleteBehavior
+            .ShouldBe(DeleteBehavior.SetNull);
+        CheckNames<Lead>().ShouldNotContain("ck_leads_client_with_match");
     }
 
     [Fact]

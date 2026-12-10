@@ -445,6 +445,9 @@ public static class ProtonCoverage
         Open("SocialCampaigns.Update", "a campaign is changed on the Plan page"),
         Open("SocialCampaigns.Delete", "a campaign is removed on the Plan page"),
         Open("SocialCampaigns.SetPostCampaign", "a post is put in a campaign, or taken out, from the post"),
+        // "Plan with Proton": a person starts and stops a run on the Calendar after seeing what it takes; Proton is what the run uses
+        Open("SocialPlanRuns.Start", "a run is started on the Calendar's \"Plan with Proton\", after its cost warning: Proton is what the run uses, never what starts it"),
+        Open("SocialPlanRuns.Stop", "a run is stopped from the Calendar, where its progress shows"),
         Action("SocialPosts.Create", "propose_social_post", T2, ProtonFamily.Social),
         Action("SocialPosts.Update", "propose_social_post", T2, ProtonFamily.Social),
         Open("SocialPosts.Delete", "a post is removed from the Posts page"),
@@ -491,6 +494,17 @@ public static class ProtonCoverage
         Elsewhere("PortalDiscussion.Read", "a client's own read marker"),
         Elsewhere("PortalNotifications.Read", "a client's own notifications"),
         Elsewhere("LocalContentStore.PutPart", "the development store's signed link a browser sends a file's bytes to"),
+
+        // Lead Search: a search and a deeper look cost money, and the profile and objectives are sent to the providers, so
+        // they stay on their pages with their estimate in front of the person. Shortlisting and dismissing come later, in
+        // Money: lead_search:run, which they need, lets a person spend on searches
+        Planned("Leads.Update", T2, ProtonFamily.Money),
+        Open("Leads.DeeperLook", "a deeper look costs money: it is started from the lead's page, beside its estimate"),
+        Open("LeadSearches.Start", "a search costs money: it is started from Lead Search's searches page, after its estimate"),
+        Open("LeadSearches.Cancel", "a search is cancelled from Lead Search's searches page"),
+        Open("LeadSearchSetup.UpdateSettings", "the profile is changed on Lead Search's setup page: it is sent to the providers"),
+        Open("LeadSearchSetup.CreateObjective", "objectives are added on Lead Search's setup page: their queries are sent to the providers"),
+        Open("LeadSearchSetup.UpdateObjective", "objectives are changed on Lead Search's setup page: their queries are sent to the providers"),
 
         // Proton itself
         Own("Proton.Ask"),

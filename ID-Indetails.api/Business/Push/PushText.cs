@@ -129,6 +129,7 @@ public static class PushText
                 Property(payload, "count") is { ValueKind: JsonValueKind.Number } posts && posts.GetInt32() > 1
                     ? $"{actor} scheduled {posts.GetInt32()} posts through Proton. Open ID InDetails to look, or to move them back to drafts."
                     : $"{actor} scheduled a post through Proton. Open ID InDetails to look, or to move it back to drafts."),
+            NotificationKinds.SocialPlanDone => PlanDone(payload),
 
             // ads: never an amount on a lock screen; leads: never a person's details
             NotificationKinds.SocialAdRejected => new("Ad refused", $"Meta refused the ad {Named(Text(payload, "name"), "of a boost")}. Open ID InDetails to see why."),
@@ -139,6 +140,8 @@ public static class PushText
                 Property(payload, "count") is { ValueKind: JsonValueKind.Number } leads && leads.GetInt32() > 1
                     ? $"{leads.GetInt32()} new leads{FromCampaign(payload)}."
                     : $"A new lead{FromCampaign(payload)}."),
+            // lead search: how it ended and how many leads qualified, never a lead's name
+            NotificationKinds.LeadSearchFinished => LeadSearchFinished(payload),
 
             // time off: who and when, never why or whether it is paid
             NotificationKinds.TimeOffRequested => new("Time off", $"{Named(Text(payload, "name"), Someone)} asks for time off{From(payload)}."),
@@ -300,6 +303,7 @@ public static class PushText
         DomainCodes.Execution => "Execution",
         DomainCodes.Website => "Website",
         DomainCodes.Social => "Social media",
+        DomainCodes.Leads => "Lead Search",
         _ => null,
     };
 
@@ -324,6 +328,42 @@ public static class PushText
     private static string FromCampaign(JsonElement? payload) => Text(payload, "campaign") is { Length: > 0 } campaign ? $" from {campaign}" : "";
 
     private static string On(JsonElement? payload) => Text(payload, "platforms") is { Length: > 0 } platforms ? $" on {platforms}" : "";
+
+    /// <summary>"Proton scheduled 9 posts for 3 campaigns", or why it didn't finish.</summary>
+    private static PushMessageText PlanDone(JsonElement? payload)
+    {
+        var posts = Int(payload, "postsScheduled") ?? 0;
+        var campaigns = Int(payload, "campaigns") ?? 0;
+        var scheduled = $"{posts} post{(posts == 1 ? "" : "s")}";
+        return Text(payload, "status") switch
+        {
+            "stopped" => new("Plan stopped", $"The plan with Proton was stopped after {scheduled}. Open the Calendar to see them."),
+            "failed" => new("Plan not finished", $"Proton couldn't plan every campaign: it scheduled {scheduled}. Open the Calendar to see why."),
+            _ => new("Plan ready", $"Proton scheduled {scheduled} for {campaigns} campaign{(campaigns == 1 ? "" : "s")}. They wait for approval on the Calendar."),
+        };
+    }
+
+    private static PushMessageText LeadSearchFinished(JsonElement? payload)
+    {
+        var ended = Text(payload, "status");
+        if (Text(payload, "kind") == "deeper_look")
+        {
+            return ended == "completed"
+                ? new("Deeper look done", "The deeper look at a lead is done. Open ID InDetails to read it.")
+                : new("Deeper look stopped", "A deeper look at a lead didn't finish. Open ID InDetails to see why.");
+        }
+
+        if (ended == "cancelled") return new("Lead search cancelled", "A lead search was cancelled.");
+        if (ended != "completed") return new("Lead search stopped", "A lead search didn't finish. Open ID InDetails to see why.");
+        var found = Int(payload, "qualified") switch
+        {
+            null or 0 => "No qualified lead was found",
+            1 => "1 qualified lead was found",
+            var n => $"{n} qualified leads were found",
+        };
+        var capped = Text(payload, "stopReason") is { Length: > 0 } ? ", before the search reached its cost cap" : "";
+        return new("Lead search done", $"{found}{capped}. Open ID InDetails to look.");
+    }
 
     private static JsonElement? Property(JsonElement? payload, string name)
         => payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var value) ? value : null;

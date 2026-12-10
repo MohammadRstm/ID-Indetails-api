@@ -109,6 +109,10 @@ public static class PermissionExplanations
         [PermissionCodes.SocialLeadsView] = "See the name, phone, email and answers of everyone who filled in one of the company's ad forms, and mark each as contacted, a new client or not interested.",
         [PermissionCodes.SocialPublish] = "Approve drafts, schedule posts and publish them on the company's Facebook Page and Instagram account, where everyone can see them. Also check the connection to the platforms and change how long media is kept.",
 
+        // Lead Search
+        [PermissionCodes.LeadSearchView] = "See Lead Search: the leads it found on the web, each with the short quotes and page link behind it, whether it matches an existing client, the searches that ran and what each one cost. It changes nothing.",
+        [PermissionCodes.LeadSearchRun] = "Start lead searches and deeper looks at a lead, which pay outside providers within the monthly cap, and cancel them. Also edit the company profile and objectives searches use, and shortlist, dismiss or note leads. Nothing is ever sent to anyone found.",
+
         // Proton
         [PermissionCodes.ProtonUse] = "Ask Proton about the company and have it prepare changes. It sees only what this person could see in Hourline themselves, and changes nothing until they confirm.",
         [PermissionCodes.ProtonBudgetManage] = "See what Proton costs and who uses it, and top up its monthly budget.",

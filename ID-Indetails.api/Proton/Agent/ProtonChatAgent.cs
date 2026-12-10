@@ -63,8 +63,20 @@ public sealed class ProtonChatAgent(
     /// budget, the conversation (ended, someone else's, access changed, still busy), and a button that wasn't offered.
     /// The question holds its conversation until it is disposed.
     /// </summary>
-    public async Task<ProtonQuestion> PrepareAsync(
+    public Task<ProtonQuestion> PrepareAsync(
         ClaimsPrincipal caller, long userId, AskProtonRequest request, CancellationToken cancellationToken)
+        => PrepareAsync(caller, userId, request, null, cancellationToken);
+
+    /// <summary>
+    /// A question the server asks for a person in the background (a "Plan with Proton" campaign), with its own limits.
+    /// It passes the same checks as one asked in the chat, and isn't kept in the person's saved chats.
+    /// </summary>
+    public Task<ProtonQuestion> PrepareBackgroundAsync(
+        ClaimsPrincipal caller, long userId, AskProtonRequest request, ProtonQuestionLimits limits, CancellationToken cancellationToken)
+        => PrepareAsync(caller, userId, request, limits, cancellationToken);
+
+    private async Task<ProtonQuestion> PrepareAsync(
+        ClaimsPrincipal caller, long userId, AskProtonRequest request, ProtonQuestionLimits? background, CancellationToken cancellationToken)
     {
         await usage.EnsureCanAskAsync(userId, cancellationToken);
 
@@ -95,6 +107,7 @@ public sealed class ProtonChatAgent(
             tools.Context.Remember(conversation.Known.Values);
             tools.Context.Hold(conversation.Datasets, conversation.NextDataset);
             tools.Context.ActionPending = conversation.HasPendingAction(clock.UtcNow);
+            tools.Context.MaxFileReads = background?.MaxFileReads;
             // known from the request's shape, never from its text
             tools.Context.Turn = request switch
             {
@@ -124,7 +137,7 @@ public sealed class ProtonChatAgent(
             var notes = new ProtonNotes(page, company, tools.Context.Turn == ProtonTurnOrigin.Suggestion, await memories.NoteAsync(userId, cancellationToken),
                 tools.Context.Turn == ProtonTurnOrigin.Spoken,
                 tools.Context.Turn is ProtonTurnOrigin.Typed or ProtonTurnOrigin.Spoken ? ProtonVisualRequest.Detect(text) : null);
-            return new ProtonQuestion(caller, userId, access, conversation, tools, request, text, notes, rolledOver, hold) { Shown = shown };
+            return new ProtonQuestion(caller, userId, access, conversation, tools, request, text, notes, rolledOver, hold) { Shown = shown, Background = background };
         }
         catch
         {
@@ -141,7 +154,8 @@ public sealed class ProtonChatAgent(
         var (conversation, tools, request, text) = (question.Conversation, question.Tools, question.Request, question.Text);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
-        var turn = await RunTurnAsync(question.Caller, question.Access, conversation, tools, text, question.Notes, listener, timeout.Token);
+        var limits = question.Background ?? new ProtonQuestionLimits(options.Value.MaxToolCallsPerQuestion, options.Value.MaxRoundTrips, options.Value.Files.MaxReadsPerQuestion);
+        var turn = await RunTurnAsync(question.Caller, question.Access, conversation, tools, text, question.Notes, listener, limits, timeout.Token);
 
         if (turn.Outcome == ProtonOutcome.Failed)
         {
@@ -151,6 +165,7 @@ public sealed class ProtonChatAgent(
         var channel = tools.Context.Turn == ProtonTurnOrigin.Spoken ? ProtonChannel.Voice : ProtonChannel.Text;
         var record = turn.Record(question.UserId, conversation.Id, text, clock.UtcNow, usage.Prices, channel);
         await usage.RecordAsync(record, CancellationToken.None);
+        question.CostUsd = record.CostUsd;
         // what a question costs in time and money, to measure before Proton grows (no question or answer text)
         _log.LogInformation(
             "Proton question {Outcome} in {WallMs} ms (first model reply after {FirstReplyMs} ms): {RoundTrips} model calls, " +
@@ -220,7 +235,11 @@ public sealed class ProtonChatAgent(
             ok.Select(t => t.Block).OfType<ProtonBlock>().ToList(),
             pending,
             question.RolledOver);
-        await SaveAsync(question, reply);
+        if (question.Background is null)
+        {
+            await SaveAsync(question, reply);
+        }
+
         return reply;
     }
 
@@ -332,7 +351,7 @@ public sealed class ProtonChatAgent(
     private async Task<string> PageNoteAsync(ProtonPageContext page, ProtonToolContext context, CancellationToken cancellationToken)
     {
         var where = page.Page is { } known ? $"the {Words(known)} page" : "a page";
-        var note = $"{where} in {page.Area switch { "company" => "the company area", DomainCodes.Website => "the Website area", DomainCodes.Social => "the Social media area", var area => area }}";
+        var note = $"{where} in {page.Area switch { "company" => "the company area", DomainCodes.Website => "the Website area", DomainCodes.Social => "the Social media area", DomainCodes.Leads => "the Lead Search area", var area => area }}";
         if (page.EntityType is { } type && page.EntityId is { } id
             && await records.FindAsync(type, id, context, cancellationToken) is { } record)
         {
@@ -357,7 +376,7 @@ public sealed class ProtonChatAgent(
 
     private async Task<ProtonTurn> RunTurnAsync(
         ClaimsPrincipal caller, UserAccess access, ProtonConversation conversation, ProtonToolSession tools, string text, ProtonNotes notes,
-        IProtonListener? listener, CancellationToken cancellationToken)
+        IProtonListener? listener, ProtonQuestionLimits limits, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         var turn = new ProtonTurn(settings.Model);
@@ -388,9 +407,9 @@ public sealed class ProtonChatAgent(
             var answered = "";
             var askedToAnswer = false;
             var askedForVisual = false;
-            for (var trip = 1; trip <= settings.MaxRoundTrips; trip++)
+            for (var trip = 1; trip <= limits.MaxRoundTrips; trip++)
             {
-                var lastTrip = trip == settings.MaxRoundTrips || turn.ToolCalls.Count >= settings.MaxToolCallsPerQuestion;
+                var lastTrip = trip == limits.MaxRoundTrips || turn.ToolCalls.Count >= limits.MaxToolCalls;
                 var request = new MessageCreateParams
                 {
                     Model = settings.Model,
@@ -430,7 +449,7 @@ public sealed class ProtonChatAgent(
                     }
 
                     var run = early ? toolUses.Where(t => t.Name != SuggestReplies).ToList() : toolUses;
-                    var results = run.Count > 0 ? await RunToolsAsync(tools, run, turn, conversation.Focus, listener, cancellationToken) : [];
+                    var results = run.Count > 0 ? await RunToolsAsync(tools, run, turn, conversation.Focus, listener, limits.MaxToolCalls, cancellationToken) : [];
                     if (early)
                     {
                         results.AddRange(AnswerFirst(toolUses.Where(t => t.Name == SuggestReplies).ToList()));
@@ -496,14 +515,14 @@ public sealed class ProtonChatAgent(
 
     private async Task<List<ContentBlockParam>> RunToolsAsync(
         ProtonToolSession tools, IReadOnlyList<ToolUseBlock> toolUses, ProtonTurn turn, ConversationFocus focus, IProtonListener? listener,
-        CancellationToken cancellationToken)
+        int maxToolCalls, CancellationToken cancellationToken)
     {
         var results = new List<ContentBlockParam>();
         foreach (var toolUse in toolUses)
         {
             var input = JsonSerializer.SerializeToElement(toolUse.Input);
             ProtonToolResult result;
-            if (turn.ToolCalls.Count >= options.Value.MaxToolCallsPerQuestion)
+            if (turn.ToolCalls.Count >= maxToolCalls)
             {
                 result = new ProtonToolResult(toolUse.Name, input, ProtonToolStatus.Refused,
                     """{"status":"refused","message":"Tool limit reached for this question: answer with what you have."}""", [], null, 0);
@@ -860,6 +879,12 @@ public sealed class ProtonQuestion : IAsyncDisposable
 
     internal bool RolledOver { get; }
 
+    /// <summary>Set for a question the server asks in the background: its limits. Null for the chat.</summary>
+    internal ProtonQuestionLimits? Background { get; init; }
+
+    /// <summary>What answering it cost, as recorded in the usage ledger; null until it is recorded.</summary>
+    public decimal? CostUsd { get; internal set; }
+
     public ValueTask DisposeAsync()
     {
         _hold.Dispose();
@@ -867,3 +892,9 @@ public sealed class ProtonQuestion : IAsyncDisposable
         return ValueTask.CompletedTask;
     }
 }
+
+/// <summary>
+/// How far one question may go: tool calls, model calls and project files read. The chat's come from the options; a
+/// question the server asks in the background brings its own (docs/proton.md, "Planning runs").
+/// </summary>
+public sealed record ProtonQuestionLimits(int MaxToolCalls, int MaxRoundTrips, int MaxFileReads);

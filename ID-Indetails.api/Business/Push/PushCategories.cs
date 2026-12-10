@@ -122,6 +122,9 @@ public static class PushCategories
         [NotificationKinds.SocialAdCapReached] = NotificationCategory.Social,
         [NotificationKinds.SocialLeadReceived] = NotificationCategory.Social,
         [NotificationKinds.SocialPostsScheduledByProton] = NotificationCategory.Social,
+        [NotificationKinds.SocialPlanDone] = NotificationCategory.Social,
+
+        [NotificationKinds.LeadSearchFinished] = NotificationCategory.Projects,
     };
 
     /// <summary>Null for the log-your-hours reminder, and for a kind this API doesn't know.</summary>
