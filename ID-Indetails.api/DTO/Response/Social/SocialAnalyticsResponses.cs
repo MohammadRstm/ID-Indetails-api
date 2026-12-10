@@ -73,3 +73,12 @@ public sealed record SocialPostAnalyticsResponse(long PostId, IReadOnlyList<Soci
 
 /// <param name="Read">How many accounts and posts were read from the platforms.</param>
 public sealed record SocialAnalyticsRefreshResponse(int Read, DateTime? LastReadAt);
+
+/// <summary>Whether a platform gives Hourline one figure, as of the last check.</summary>
+/// <param name="Metric">The platform's own name of the figure.</param>
+/// <param name="Note">The platform's reason when it refused, or why nothing was asked.</param>
+public sealed record SocialMetricCheckResponse(SocialMetricLevel Level, SocialPlatform Platform, string Metric, SocialMetricStatus Status, string? Note);
+
+/// <summary>What the platforms give Hourline, figure by figure.</summary>
+/// <param name="CheckedAt">When the platforms were last asked; null before the first check.</param>
+public sealed record SocialMetricChecksResponse(bool Configured, DateTime? CheckedAt, IReadOnlyList<SocialMetricCheckResponse> Metrics);

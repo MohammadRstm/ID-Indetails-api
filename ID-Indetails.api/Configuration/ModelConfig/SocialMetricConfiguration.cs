@@ -1,3 +1,5 @@
+using ID_Indetails.api.Data;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -31,5 +33,24 @@ public class SocialAccountMetricConfiguration : IEntityTypeConfiguration<SocialA
         builder.HasIndex(x => new { x.AccountId, x.Day }).IsUnique();
 
         builder.HasOne<SocialAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class SocialMetricCheckConfiguration : IEntityTypeConfiguration<SocialMetricCheck>
+{
+    public void Configure(EntityTypeBuilder<SocialMetricCheck> builder)
+    {
+        builder.ToTable("social_metric_checks", t =>
+        {
+            t.HasCheckConstraint("ck_social_metric_checks_level", SnakeCaseEnum.CheckSql<SocialMetricLevel>("level"));
+            t.HasCheckConstraint("ck_social_metric_checks_status", SnakeCaseEnum.CheckSql<SocialMetricStatus>("status"));
+        });
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Metric).IsRequired().HasMaxLength(80);
+        builder.Property(x => x.Note).HasMaxLength(300);
+
+        builder.HasIndex(x => new { x.Level, x.Metric }).IsUnique();
     }
 }

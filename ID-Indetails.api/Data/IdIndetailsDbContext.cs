@@ -55,6 +55,7 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<SocialCampaign> SocialCampaigns => Set<SocialCampaign>();
     public DbSet<SocialPostMetric> SocialPostMetrics => Set<SocialPostMetric>();
     public DbSet<SocialAccountMetric> SocialAccountMetrics => Set<SocialAccountMetric>();
+    public DbSet<SocialMetricCheck> SocialMetricChecks => Set<SocialMetricCheck>();
     public DbSet<SocialAdCampaign> SocialAdCampaigns => Set<SocialAdCampaign>();
     public DbSet<SocialAdMetric> SocialAdMetrics => Set<SocialAdMetric>();
     public DbSet<SocialLead> SocialLeads => Set<SocialLead>();
@@ -272,6 +273,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<SocialLeadStatus>(configurationBuilder);
         StoreAsSnakeCase<SocialPlanRunStatus>(configurationBuilder);
         StoreAsSnakeCase<SocialPlanCampaignStatus>(configurationBuilder);
+        StoreAsSnakeCase<SocialMetricLevel>(configurationBuilder);
+        StoreAsSnakeCase<SocialMetricStatus>(configurationBuilder);
         StoreAsSnakeCase<ClientSource>(configurationBuilder);
         StoreAsSnakeCase<ResearchService>(configurationBuilder);
         StoreAsSnakeCase<ResearchProvider>(configurationBuilder);

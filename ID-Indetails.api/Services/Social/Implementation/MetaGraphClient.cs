@@ -5,6 +5,7 @@ using System.Text.Json;
 using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Services.Social.Abstraction;
 using Microsoft.Extensions.Options;
@@ -25,6 +26,15 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
 
     /// <summary>Meta's codes for "too many calls": the app's, the user's, the Page's and a custom limit.</summary>
     private static readonly int[] LimitCodes = [4, 17, 32, 613];
+
+    /// <summary>Meta's code for a parameter it doesn't accept, an insight metric it doesn't know among them.</summary>
+    private const int UnknownMetricCode = 100;
+
+    // Facebook's names since its "impressions" figures were retired in 2025: viewers are its reach
+    private const string PostViewers = "post_total_media_view_unique";
+    private const string PostViews = "post_media_view";
+    private const string PageViewers = "page_total_media_view_unique";
+    private const string PageViews = "page_media_view";
 
     private MetaOptions Settings => options.Value;
 
@@ -215,12 +225,11 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
     public async Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, CancellationToken cancellationToken = default)
     {
         var id = Uri.EscapeDataString(postId);
-        var proof = Proof(pageToken);
         using var json = await GetAsync(
-            $"{id}?fields=shares,comments.summary(true).limit(0),reactions.summary(true).limit(0)&appsecret_proof={proof}", pageToken, cancellationToken);
-        var insights = await InsightsAsync($"{id}/insights?metric=post_impressions_unique,post_media_view&appsecret_proof={proof}", pageToken, cancellationToken);
+            $"{id}?fields=shares,comments.summary(true).limit(0),reactions.summary(true).limit(0)&appsecret_proof={Proof(pageToken)}", pageToken, cancellationToken);
+        var insights = await InsightsAsync(id, [PostViewers, PostViews], "", pageToken, cancellationToken);
         return new MetaPostFigures(
-            Of(insights, "post_impressions_unique"), Of(insights, "post_media_view"),
+            Of(insights, PostViewers), Of(insights, PostViews),
             Number(json.RootElement, "reactions", "summary", "total_count"), Number(json.RootElement, "comments", "summary", "total_count"),
             Number(json.RootElement, "shares", "count"), null);
     }
@@ -229,8 +238,7 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
     {
         var id = Uri.EscapeDataString(mediaId);
         using var json = await GetAsync($"{id}?fields=like_count,comments_count&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
-        var insights = await InsightsAsync(
-            $"{id}/insights?metric={(story ? "reach,views" : "reach,views,saved,shares")}&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
+        var insights = await InsightsAsync(id, story ? ["reach", "views"] : ["reach", "views", "saved", "shares"], "", Settings.AccessToken, cancellationToken);
         return new MetaPostFigures(
             Of(insights, "reach"), Of(insights, "views"), Number(json.RootElement, "like_count"), Number(json.RootElement, "comments_count"),
             Of(insights, "shares"), Of(insights, "saved"));
@@ -238,45 +246,62 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
 
     public async Task<MetaAccountFigures> GetPageFiguresAsync(string pageToken, CancellationToken cancellationToken = default)
     {
-        var proof = Proof(pageToken);
-        using var json = await GetAsync($"{Settings.PageId}?fields=followers_count,fan_count&appsecret_proof={proof}", pageToken, cancellationToken);
-        var insights = await InsightsAsync($"{Settings.PageId}/insights?metric=page_impressions_unique&period=day&appsecret_proof={proof}", pageToken, cancellationToken);
+        using var json = await GetAsync($"{Settings.PageId}?fields=followers_count,fan_count&appsecret_proof={Proof(pageToken)}", pageToken, cancellationToken);
+        var insights = await InsightsAsync(Settings.PageId, [PageViewers, PageViews], "&period=day", pageToken, cancellationToken);
         return new MetaAccountFigures(
-            Number(json.RootElement, "followers_count") ?? Number(json.RootElement, "fan_count"), Of(insights, "page_impressions_unique"), null);
+            Number(json.RootElement, "followers_count") ?? Number(json.RootElement, "fan_count"), Of(insights, PageViewers), Of(insights, PageViews));
     }
 
     public async Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default)
     {
         var id = Uri.EscapeDataString(instagramAccountId);
         using var json = await GetAsync($"{id}?fields=followers_count&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
-        var insights = await InsightsAsync($"{id}/insights?metric=reach&period=day&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
-        return new MetaAccountFigures(Number(json.RootElement, "followers_count"), Of(insights, "reach"), null);
+        var insights = await InsightsAsync(id, ["reach", "views"], "&period=day&metric_type=total_value", Settings.AccessToken, cancellationToken);
+        return new MetaAccountFigures(Number(json.RootElement, "followers_count"), Of(insights, "reach"), Of(insights, "views"));
+    }
+
+    public async Task<SocialMetricAnswer> AskMetricAsync(string objectId, SocialMetricProbe probe, string? pageToken = null, CancellationToken cancellationToken = default)
+    {
+        var bearer = pageToken ?? Settings.AccessToken;
+        var query = probe.Query.Length == 0 ? "" : $"&{probe.Query}";
+        try
+        {
+            using var json = await GetAsync(
+                $"{Uri.EscapeDataString(objectId)}/{probe.Edge}?metric={probe.Metric}{query}&appsecret_proof={Proof(bearer)}", bearer, cancellationToken);
+            var answered = json.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array && data.GetArrayLength() > 0;
+            return new SocialMetricAnswer(answered ? SocialMetricStatus.Answers : SocialMetricStatus.Empty);
+        }
+        catch (MetaRefusedException refused)
+        {
+            return new SocialMetricAnswer(SocialMetricStatus.Refused, SocialMetricCatalog.Note(refused.Code is { } code ? $"{refused.Message} (Meta's code {code})" : refused.Message));
+        }
     }
 
     /// <summary>
-    /// The figures of an insights answer, by metric: each metric's total, or its latest value. Meta renames and retires
-    /// metrics between versions, so a refusal here means "no such figure", not a failure: what else was read still counts.
+    /// An object's figures by metric: each metric's total, or its latest value. Meta renames and retires metrics between
+    /// versions, so a refusal here means "no such figure", not a failure: what else was read still counts. When Meta
+    /// refuses several asked together because it doesn't know one of them, each is asked alone, so one retired name
+    /// never costs the others.
     /// </summary>
-    private async Task<IReadOnlyDictionary<string, long>> InsightsAsync(string pathAndQuery, string bearer, CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<string, long>> InsightsAsync(
+        string objectId, IReadOnlyList<string> metrics, string query, string bearer, CancellationToken cancellationToken)
     {
         var figures = new Dictionary<string, long>(StringComparer.Ordinal);
         try
         {
-            using var json = await GetAsync(pathAndQuery, bearer, cancellationToken);
-            if (!json.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
+            await ReadInsightsAsync(objectId, metrics, query, bearer, figures, cancellationToken);
+        }
+        catch (MetaRefusedException refused) when (refused.Code == UnknownMetricCode && metrics.Count > 1)
+        {
+            foreach (var metric in metrics)
             {
-                return figures;
-            }
-
-            foreach (var metric in data.EnumerateArray())
-            {
-                var value = Number(metric, "total_value", "value")
-                    ?? (metric.TryGetProperty("values", out var values) && values.ValueKind == JsonValueKind.Array && values.GetArrayLength() > 0
-                        ? Number(values[values.GetArrayLength() - 1], "value")
-                        : null);
-                if (Text(metric, "name") is { } name && value is { } known)
+                try
                 {
-                    figures[name] = known;
+                    await ReadInsightsAsync(objectId, [metric], query, bearer, figures, cancellationToken);
+                }
+                catch (MetaRefusedException alone)
+                {
+                    logger.LogInformation("Meta gave no {Metric} ({Status}, code {Code}).", metric, alone.Status, alone.Code);
                 }
             }
         }
@@ -286,6 +311,28 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
         }
 
         return figures;
+    }
+
+    private async Task ReadInsightsAsync(
+        string objectId, IReadOnlyList<string> metrics, string query, string bearer, Dictionary<string, long> figures, CancellationToken cancellationToken)
+    {
+        using var json = await GetAsync($"{objectId}/insights?metric={string.Join(',', metrics)}{query}&appsecret_proof={Proof(bearer)}", bearer, cancellationToken);
+        if (!json.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        foreach (var metric in data.EnumerateArray())
+        {
+            var value = Number(metric, "total_value", "value")
+                ?? (metric.TryGetProperty("values", out var values) && values.ValueKind == JsonValueKind.Array && values.GetArrayLength() > 0
+                    ? Number(values[values.GetArrayLength() - 1], "value")
+                    : null);
+            if (Text(metric, "name") is { } name && value is { } known)
+            {
+                figures[name] = known;
+            }
+        }
     }
 
     private static long? Of(IReadOnlyDictionary<string, long> figures, string metric) => figures.TryGetValue(metric, out var value) ? value : null;

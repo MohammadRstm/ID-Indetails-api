@@ -62,4 +62,9 @@ public sealed class SocialAnalyticsRepository(IdIndetailsDbContext db) : ISocial
         var posts = await db.SocialPostMetrics.AsNoTracking().MaxAsync(m => (DateTime?)m.FetchedAt, cancellationToken);
         return accounts is null ? posts : posts is null ? accounts : accounts > posts ? accounts : posts;
     }
+
+    public async Task<IReadOnlyList<SocialMetricCheck>> MetricChecksAsync(bool forUpdate = false, CancellationToken cancellationToken = default)
+        => await (forUpdate ? db.SocialMetricChecks : db.SocialMetricChecks.AsNoTracking()).ToListAsync(cancellationToken);
+
+    public void Add(SocialMetricCheck check) => db.SocialMetricChecks.Add(check);
 }

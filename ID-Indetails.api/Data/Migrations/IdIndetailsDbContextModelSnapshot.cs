@@ -8705,6 +8705,58 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialMetricCheck", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CheckedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("checked_at");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("level");
+
+                    b.Property<string>("Metric")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("metric");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_metric_checks");
+
+                    b.HasIndex("Level", "Metric")
+                        .IsUnique()
+                        .HasDatabaseName("ix_social_metric_checks_level_metric");
+
+                    b.ToTable("social_metric_checks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_social_metric_checks_level", "`level` IN ('instagram_account', 'instagram_post', 'instagram_reel', 'instagram_story', 'facebook_page', 'facebook_post', 'facebook_reel', 'facebook_story')");
+
+                            t.HasCheckConstraint("ck_social_metric_checks_status", "`status` IN ('answers', 'empty', 'refused', 'not_asked')");
+                        });
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.SocialPlanRun", b =>
                 {
                     b.Property<long>("Id")

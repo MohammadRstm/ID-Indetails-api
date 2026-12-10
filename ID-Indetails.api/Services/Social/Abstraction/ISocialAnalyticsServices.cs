@@ -22,3 +22,13 @@ public interface ISocialInsightsReader
     /// <summary>Reads each connected account and each recently published place of a post. Returns how many were read.</summary>
     Task<int> ReadAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>What the platforms give Hourline, figure by figure (docs/social-media.md, "What the platforms give").</summary>
+public interface ISocialMetricCheckService
+{
+    /// <summary>The last check's findings. Never asks a platform.</summary>
+    Task<SocialMetricChecksResponse> GetAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Asks the platforms for one of each figure and keeps what they did. Reads only.</summary>
+    Task<SocialMetricChecksResponse> RunAsync(CancellationToken cancellationToken = default);
+}

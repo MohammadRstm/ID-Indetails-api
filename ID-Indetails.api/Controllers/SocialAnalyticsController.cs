@@ -14,7 +14,7 @@ namespace ID_Indetails.api.Controllers;
 [ApiController]
 [Route("api/social/analytics")]
 [HasPermission(PermissionCodes.SocialAnalyticsView)]
-public sealed class SocialAnalyticsController(ISocialAnalyticsService analytics) : ControllerBase
+public sealed class SocialAnalyticsController(ISocialAnalyticsService analytics, ISocialMetricCheckService checks) : ControllerBase
 {
     [HttpGet]
     public Task<SocialAnalyticsResponse> Get([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
@@ -28,4 +28,13 @@ public sealed class SocialAnalyticsController(ISocialAnalyticsService analytics)
     /// <summary>Reads the figures from the platforms now. Refused when they were read a few minutes ago.</summary>
     [HttpPost("refresh")]
     public Task<SocialAnalyticsRefreshResponse> Refresh(CancellationToken cancellationToken) => analytics.RefreshAsync(cancellationToken);
+
+    /// <summary>Which figures the platforms give Hourline, as of the last check.</summary>
+    [HttpGet("metric-checks")]
+    public Task<SocialMetricChecksResponse> MetricChecks(CancellationToken cancellationToken) => checks.GetAsync(cancellationToken);
+
+    /// <summary>Asks the platforms for one of each figure. It reads only, and is refused when they were asked a few minutes ago.</summary>
+    [HttpPost("metric-checks/run")]
+    [HasPermission(PermissionCodes.SocialPublish)]
+    public Task<SocialMetricChecksResponse> RunMetricChecks(CancellationToken cancellationToken) => checks.RunAsync(cancellationToken);
 }

@@ -14,8 +14,8 @@ Code:
 - `Jobs/SocialMediaWorker.cs`, `Jobs/SocialMediaCleanupJob.cs`, `Jobs/SocialPublishJob.cs` and
   `Jobs/SocialConnectionJob.cs`;
 - the tables `social_settings`, `social_accounts`, `social_uploads`, `social_assets`, `social_posts`,
-  `social_post_media`, `social_post_targets`, `social_renders`, `social_campaigns`, `social_post_metrics` and
-  `social_account_metrics`;
+  `social_post_media`, `social_post_targets`, `social_renders`, `social_campaigns`, `social_post_metrics`,
+  `social_account_metrics` and `social_metric_checks`;
 - Proton's part: `Proton/Tools/SocialTools.cs`, `Proton/Actions/SocialActions.cs` and `Proton/Prompts/social.md`.
 
 The website's footer links (`website_social_links`, "social links") are a different thing: they belong to the Website
@@ -98,7 +98,11 @@ What it finds (`SocialRules.Check`, pure):
   - Meta refused the app ID or secret;
   - Meta couldn't open the Page;
   - no Instagram account is linked;
-  - the token ends within 14 days.
+  - the token ends within 14 days;
+  - the token can publish but can't read figures: it lacks `read_insights`, or `instagram_manage_insights` when an
+    Instagram account is linked. The accounts stay `ok`, since posts still go out;
+  - Meta has blocked the app itself (its error 200, "API access blocked"): said in those words, apart from a wrong app
+    ID or secret, with where to look in Meta.
 
   With the token refused or the Page unreadable, the accounts already known become `needs_attention`.
 - **A refusal from Meta is a finding, not a failure:** the check still answers `200`. Only a Meta that can't be reached,
@@ -811,8 +815,9 @@ tables once a day, so the Analytics page and Proton answer from Hourline and nev
 needs **`social_analytics:view`**, which social media's own staff and super admins hold by default.
 
 **Reading** (`SocialInsightsReader`, run by `SocialInsightsJob` once a day, the first twenty minutes after start-up):
-- **Each connected account**: its followers, and its reach of the last day where the platform gives it
-  (`social_account_metrics`).
+- **Each connected account**: its followers, and its reach and views of the last day where the platform gives them
+  (`social_account_metrics`). Facebook's reach is its "viewers" (`page_total_media_view_unique`) and its views
+  `page_media_view`; Instagram's are `reach` and `views`.
 - **Each place of a post that went out in the last `Social:Analytics:ReadDays` (90)** and that the platform gave an id
   for (`social_post_metrics`): reach, views, likes (Facebook's reactions), comments, shares and saves.
 - **One reading a day.** The figures are the platforms' running totals, so a day's row is where a post stood by then;
@@ -820,14 +825,44 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
 - **A post the platform no longer answers for** (removed there, or a story past the day its figures last) is passed
   over. **A platform that can't be reached** stops the run; what was read until then is kept.
 - **Meta renames and retires insight metrics between versions.** `MetaGraphClient` asks for a post's own counts (which
-  are stable) and its insights separately, and treats a refused insights call as "no such figure". Which insight names
-  the company's Graph version still answers is one of the things the first real reading settles.
+  are stable) and its insights separately, and treats a refused insights call as "no such figure". When Meta refuses
+  several figures asked together because it doesn't know one of them (its error 100), each is asked alone, so one
+  retired name never costs the others. Facebook's "impressions" names were retired in 2025: a Page post's reach is
+  asked as `post_total_media_view_unique` and its views as `post_media_view`.
+- **Reading figures needs two permissions publishing doesn't:** `read_insights` for the Page and
+  `instagram_manage_insights` for Instagram. Without them only likes and comments come back; the connection check
+  says so ([The connection](#the-connection)).
 
 | Endpoint (under `/api/social/analytics`) | What |
 |---|---|
 | `GET ?from=&to=` | A span of company days, both included (the last 30 when left out, 366 at most): `accounts` (followers at the end, how they moved, the span's reach, a point for each day read), `totals` by platform (posts, reach, views, interactions), `posts` (each place that went out, with its latest figures) and `top` (the 5 people did most with). With `configured` and `lastReadAt` |
 | `GET /posts/{postId}` | One post's places that went out: where each stands now and each day's reading |
 | `POST /refresh` | Reads the figures now and answers `{ read, lastReadAt }`. Refused (`422 social_figures_just_read`) when they were read in the last five minutes: the platforms' own figures don't move faster, and their limits are shared with publishing |
+
+### What the platforms give
+
+Meta's documentation lists what can be read; what the company's own accounts and token are actually given is learnt
+by asking. A **check** (`POST /api/social/analytics/metric-checks/run`) asks for one of each figure in
+`Business/Social/SocialMetricCatalog.cs` (Graph API v27.0, read 10 December 2026): the Instagram account's and the
+Page's own, and those of the latest post, reel and story that went out on each (a story of the last 23 hours, since
+its figures last a day). It only reads. Each figure's finding is kept in `social_metric_checks`, replaced by the next
+check:
+
+| Status | Meaning |
+|---|---|
+| `answers` | The platform gave it |
+| `empty` | It took the question and gave nothing: too few followers or viewers, or nothing to count yet |
+| `refused` | It refused, with its own reason in `note`: a missing permission, or a figure it no longer has |
+| `not_asked` | Nothing of that kind went out lately, so there was nothing to ask about |
+
+| Endpoint (under `/api/social/analytics`) | Permission | What |
+|---|---|---|
+| `GET /metric-checks` | `social_analytics:view` | `{ configured, checkedAt, metrics: [{ level, platform, metric, status, note }] }`, in the catalogue's order; empty before the first check. Never asks a platform |
+| `POST /metric-checks/run` | `social_analytics:view` and `social:publish` | Asks the platforms (some eighty questions) and answers the same shape. `503 social_not_configured` until Meta is set up; `422 social_figures_just_read` within five minutes of the last; `503 social_unavailable` when a platform can't be reached, with what was asked until then kept |
+
+- The Page's own figures are asked with the Page's own token; when that token can't be had, each of the Page's
+  figures is `refused` with Meta's reason.
+- Proton can't start a check (`ProtonCoverage`: `Open`).
 
 - **Interactions** are likes, comments, shares and saves added up (`SocialAnalyticsRules`). Hourline adds nothing else
   to what the platforms report: no score, no rate of its own.
@@ -1022,7 +1057,8 @@ client list are left out: they would send clients' details to Meta.
    - the Instagram account switched to a professional (Business) account and linked to the Page;
    - a Meta app of the portfolio, with the use cases "Manage everything on your Page" and "Manage messaging & content
      on Instagram" (the **Facebook Login** setup), and the permissions `pages_show_list`, `pages_read_engagement`,
-     `pages_manage_posts`, `instagram_basic`, `instagram_content_publish` and `business_management`;
+     `pages_manage_posts`, `instagram_basic`, `instagram_content_publish` and `business_management`, plus
+     `read_insights` and `instagram_manage_insights` so the figures can be read ([Analytics](#analytics));
    - a **system user** (Business settings, System users) with the Admin role, given the app, the Page and the Instagram
      account, and a token generated for it with those permissions.
 

@@ -1,5 +1,6 @@
 using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Services.Social.Abstraction;
 
@@ -16,7 +17,7 @@ public sealed class FakeMeta : IMetaClient
 {
     public static readonly IReadOnlyList<string> EveryPermission =
         ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish",
-         "ads_read", "ads_management", "leads_retrieval"];
+         "read_insights", "instagram_manage_insights", "ads_read", "ads_management", "leads_retrieval"];
 
     private readonly Dictionary<string, string> _photoLinks = [];
     private readonly Dictionary<string, MetaContainerRequest> _containers = [];
@@ -38,6 +39,15 @@ public sealed class FakeMeta : IMetaClient
     public MetaAccountFigures PageFigures { get; set; } = new(1500, 800, null);
 
     public MetaAccountFigures InstagramFigures { get; set; } = new(2400, 1900, null);
+
+    /// <summary>Figures Meta refuses when asked whether it gives them, by name, with its reason.</summary>
+    public Dictionary<string, string> RefusedMetrics { get; } = [];
+
+    /// <summary>Figures Meta takes the question for and gives nothing.</summary>
+    public HashSet<string> EmptyMetrics { get; } = [];
+
+    /// <summary>Every figure asked for: what it was asked of, its name, and whether with the Page's own token.</summary>
+    public List<(string ObjectId, SocialMetricProbe Probe, bool AsPage)> MetricsAsked { get; } = [];
 
     /// <summary>What Instagram says of a container it hasn't published.</summary>
     public string ContainerStatus { get; set; } = "FINISHED";
@@ -100,6 +110,9 @@ public sealed class FakeMeta : IMetaClient
         Quota = new(0, 50);
         ContainerStatus = "FINISHED";
         FiguresOf.Clear();
+        RefusedMetrics.Clear();
+        EmptyMetrics.Clear();
+        MetricsAsked.Clear();
         PostFigures = new(120, 300, 14, 3, 2, 5);
         PageFigures = new(1500, 800, null);
         InstagramFigures = new(2400, 1900, null);
@@ -224,6 +237,14 @@ public sealed class FakeMeta : IMetaClient
 
     public Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default)
         => Do(nameof(GetInstagramAccountFiguresAsync), () => InstagramFigures);
+
+    public Task<SocialMetricAnswer> AskMetricAsync(string objectId, SocialMetricProbe probe, string? pageToken = null, CancellationToken cancellationToken = default)
+        => Do(nameof(AskMetricAsync), () =>
+        {
+            MetricsAsked.Add((objectId, probe, pageToken is not null));
+            return RefusedMetrics.TryGetValue(probe.Metric, out var reason) ? new SocialMetricAnswer(SocialMetricStatus.Refused, reason)
+                : new SocialMetricAnswer(EmptyMetrics.Contains(probe.Metric) ? SocialMetricStatus.Empty : SocialMetricStatus.Answers);
+        });
 
     public Task<MetaAdAccount> GetAdAccountAsync(string accountPath, CancellationToken cancellationToken = default)
         => Do(nameof(GetAdAccountAsync), () => AdAccount);

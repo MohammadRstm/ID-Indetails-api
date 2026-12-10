@@ -170,6 +170,55 @@ public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
     }
 
     [Fact]
+    public async Task Which_figures_the_platforms_give_is_learnt_by_asking_for_one_of_each()
+    {
+        var s = await ReadyAsync();
+        await PublishedAsync(s, "Something to ask the platforms about.");
+        _api.Meta.RefusedMetrics["reels_skip_rate"] = "No such figure.";
+        _api.Meta.RefusedMetrics["page_follows_city"] = "(#100) The value must be a valid insights metric";
+        _api.Meta.EmptyMetrics.Add("follower_demographics");
+
+        // asking the platforms is for those who publish; reading what they said is for anyone with the figures
+        await (await Client.PostEmptyAsync($"{Analytics}/metric-checks/run", s.Staff.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        var found = await OkAsync<SocialMetricChecksResponse>(Client.PostEmptyAsync($"{Analytics}/metric-checks/run", s.SuperAdmin.AccessToken));
+
+        found.Configured.ShouldBeTrue();
+        found.CheckedAt.ShouldNotBeNull();
+        found.Metrics.Select(m => (m.Level, m.Metric)).ShouldBe(SocialMetricCatalog.All.Select(p => (p.Level, p.Metric)));
+        found.Metrics.Single(m => m is { Level: SocialMetricLevel.InstagramAccount, Metric: "reach" })
+            .ShouldBe(new SocialMetricCheckResponse(SocialMetricLevel.InstagramAccount, SocialPlatform.Instagram, "reach", SocialMetricStatus.Answers, null));
+        found.Metrics.Single(m => m.Metric == "follower_demographics").Status.ShouldBe(SocialMetricStatus.Empty);
+        var city = found.Metrics.Single(m => m.Metric == "page_follows_city");
+        (city.Platform, city.Status, city.Note).ShouldBe((SocialPlatform.Facebook, SocialMetricStatus.Refused, "(#100) The value must be a valid insights metric"));
+        // the post that just went out is what its level was asked about
+        found.Metrics.Where(m => m.Level is SocialMetricLevel.InstagramPost or SocialMetricLevel.FacebookPost).ShouldAllBe(m => m.Status == SocialMetricStatus.Answers);
+        // a level nothing went out for was never asked, and says so
+        found.Metrics.Where(m => m.Status == SocialMetricStatus.NotAsked).ShouldAllBe(m => m.Note == SocialMetricCatalog.NothingToAsk);
+        // the Page's own figures are asked with the Page's own token, Instagram's with the configured one
+        _api.Meta.MetricsAsked.ShouldAllBe(a => a.AsPage == (SocialMetricCatalog.PlatformOf(a.Probe.Level) == SocialPlatform.Facebook));
+        _api.Meta.MetricsAsked.Where(a => a.Probe.Level == SocialMetricLevel.FacebookPage).ShouldAllBe(a => a.ObjectId == "111");
+        _api.Meta.MetricsAsked.Where(a => a.Probe.Level == SocialMetricLevel.InstagramAccount).ShouldAllBe(a => a.ObjectId == "222");
+
+        var kept = await OkAsync<SocialMetricChecksResponse>(Client.GetAsync($"{Analytics}/metric-checks", s.Staff.AccessToken));
+        kept.Metrics.ShouldBe(found.Metrics);
+        // not every minute: the platforms' allowance is shared with publishing
+        await (await Client.PostEmptyAsync($"{Analytics}/metric-checks/run", s.SuperAdmin.AccessToken)).ShouldFailWithAsync(422, ErrorCodes.SocialFiguresJustRead);
+
+        // a later check replaces each figure's finding; a platform that can't be reached fails it and loses nothing
+        ((MemoryCache)_api.Services.GetRequiredService<IMemoryCache>()).Clear();
+        _api.Meta.RefusedMetrics.Clear();
+        var again = await OkAsync<SocialMetricChecksResponse>(Client.PostEmptyAsync($"{Analytics}/metric-checks/run", s.SuperAdmin.AccessToken));
+        again.Metrics.Single(m => m.Metric == "page_follows_city").Status.ShouldBe(SocialMetricStatus.Answers);
+        again.Metrics.Count.ShouldBe(found.Metrics.Count);
+
+        ((MemoryCache)_api.Services.GetRequiredService<IMemoryCache>()).Clear();
+        _api.Meta.Down = true;
+        await (await Client.PostEmptyAsync($"{Analytics}/metric-checks/run", s.SuperAdmin.AccessToken)).ShouldFailWithAsync(503, ErrorCodes.SocialUnavailable);
+        _api.Meta.Down = false;
+        (await OkAsync<SocialMetricChecksResponse>(Client.GetAsync($"{Analytics}/metric-checks", s.Staff.AccessToken))).Metrics.Count.ShouldBe(found.Metrics.Count);
+    }
+
+    [Fact]
     public async Task The_span_is_checked_and_the_figures_are_for_those_given_them()
     {
         var s = await ReadyAsync();
@@ -190,6 +239,7 @@ public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
         grant.IsSuccessStatusCode.ShouldBeTrue(await grant.Content.ReadAsStringAsync());
         await (await Client.GetAsync(Analytics, designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
         await (await Client.PostEmptyAsync($"{Analytics}/refresh", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.GetAsync($"{Analytics}/metric-checks", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
         await (await Client.GetAsync($"{Analytics}/posts/987654321", s.Staff.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
     }
 

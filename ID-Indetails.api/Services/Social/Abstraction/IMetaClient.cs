@@ -62,11 +62,17 @@ public interface IMetaClient
     /// <summary>How an Instagram post or story is doing. A story's figures last a day.</summary>
     Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, bool story, CancellationToken cancellationToken = default);
 
-    /// <summary>The Page's followers, and its reach of the last day where Meta gives it.</summary>
+    /// <summary>The Page's followers, and its viewers (its reach) and views of the last day where Meta gives them.</summary>
     Task<MetaAccountFigures> GetPageFiguresAsync(string pageToken, CancellationToken cancellationToken = default);
 
-    /// <summary>The Instagram account's followers, and its reach of the last day where Meta gives it.</summary>
+    /// <summary>The Instagram account's followers, and its reach and views of the last day where Meta gives them.</summary>
     Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asks for one figure of an account or a post, to learn whether Meta gives it. A refusal is an answer here, with
+    /// Meta's reason; only a Meta that can't be reached throws. <paramref name="pageToken"/> is given for the Page's own.
+    /// </summary>
+    Task<SocialMetricAnswer> AskMetricAsync(string objectId, SocialMetricProbe probe, string? pageToken = null, CancellationToken cancellationToken = default);
 
     // Ads (Meta's Marketing API), on the ad account named by its path (act_ and its number)
 

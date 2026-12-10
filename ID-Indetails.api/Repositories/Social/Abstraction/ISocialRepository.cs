@@ -244,4 +244,9 @@ public interface ISocialAnalyticsRepository
 
     /// <summary>When figures were last read; null before the first reading.</summary>
     Task<DateTime?> LastReadAtAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>What the platforms gave the last time each figure was asked for. Tracked when <paramref name="forUpdate"/>.</summary>
+    Task<IReadOnlyList<SocialMetricCheck>> MetricChecksAsync(bool forUpdate = false, CancellationToken cancellationToken = default);
+
+    void Add(SocialMetricCheck check);
 }

@@ -345,6 +345,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialAnalyticsRepository, SocialAnalyticsRepository>();
         services.AddScoped<ISocialInsightsReader, SocialInsightsReader>();
         services.AddScoped<ISocialAnalyticsService, SocialAnalyticsService>();
+        services.AddScoped<ISocialMetricCheckService, SocialMetricCheckService>();
         services.AddHostedService<SocialInsightsJob>();
         services.AddOptions<SocialAdsOptions>().BindConfiguration(SocialAdsOptions.SectionName).ValidateDataAnnotations()
             .Validate(o => o.Problem() is null, "Social:Ads needs the ad account's id when it is enabled.").ValidateOnStart();
