@@ -9,6 +9,9 @@ public interface IHolidayCalendar
     /// <summary>Every holiday day with its holiday's name; cached, and dropped whenever a holiday changes.</summary>
     Task<IReadOnlyDictionary<DateOnly, string>> DaysAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>The holiday days that start at an hour, with that minute after midnight; cached with the days.</summary>
+    Task<IReadOnlyDictionary<DateOnly, int>> StartsAsync(CancellationToken cancellationToken = default);
+
     void Forget();
 }
 
