@@ -202,6 +202,12 @@ public sealed record ProjectSummaryResponse
     /// <summary>Where the work is, when given.</summary>
     public string? Location { get; init; }
 
+    /// <summary>The kind of project, when given (an archived type stays on the projects that carry it).</summary>
+    public ProjectTypeRefResponse? Type { get; init; }
+
+    /// <summary>How big the work is, in m², when given.</summary>
+    public decimal? AreaM2 { get; init; }
+
     public string? Icon { get; init; }
 
     public string? Tint { get; init; }
@@ -278,6 +284,12 @@ public sealed record ProjectResponse
 
     /// <summary>Where the work is, when given.</summary>
     public string? Location { get; init; }
+
+    /// <summary>The kind of project, when given (an archived type stays on the projects that carry it).</summary>
+    public ProjectTypeRefResponse? Type { get; init; }
+
+    /// <summary>How big the work is, in m², when given.</summary>
+    public decimal? AreaM2 { get; init; }
 
     public string? Icon { get; init; }
 

@@ -54,6 +54,8 @@ public sealed record ClientRow(
     string Domain,
     bool Archived,
     int Projects,
+    string? Country,
+    ClientSource? Source,
     string? PrimaryContact,
     decimal? Hours,
     DateTime? LastWorkAt,
@@ -88,6 +90,7 @@ public sealed class ListClientsTool(IClientService clients) : ProtonTool<ListCli
 
         var rows = page.Items.Select(c => new ClientRow(
             c.Id, c.DisplayName, c.Organisation, c.Label, c.Domain, c.IsArchived, c.ProjectCount,
+            c.CountryCode, c.Source,
             c.PrimaryContact?.Value,
             c.Work is { } w ? ProtonText.Hours(w.TotalMinutes) : null,
             c.Work?.LastStartedAt,
@@ -151,6 +154,8 @@ public sealed record ClientCard(
     string? Organisation,
     string? Label,
     string? Note,
+    string? Country,
+    ClientSource? Source,
     string Domain,
     bool Archived,
     DateTime CreatedAt,
@@ -167,7 +172,7 @@ public sealed class GetClientTool(IClientService clients) : ProtonTool<ClientIdI
     public override string Name => "get_client";
 
     public override string Description =>
-        "A client's details, contacts, logged hours, and (for people with financial access) their agreed revenue and " +
+        "A client's details (with their country and how they found the company), contacts, logged hours, and (for people with financial access) their agreed revenue and " +
         "profit against it, what they paid, what is outstanding, and each project's money. For their projects' status use " +
         "list_projects with client_id.";
 
@@ -177,7 +182,7 @@ public sealed class GetClientTool(IClientService clients) : ProtonTool<ClientIdI
     {
         var c = await clients.GetAsync(input.ClientId, cancellationToken);
         var card = new ClientCard(
-            c.Id, c.DisplayName, c.Organisation, c.Label, ProtonText.Cut(c.Note, 500), c.Domain, c.IsArchived, c.CreatedAt, c.ProjectCount,
+            c.Id, c.DisplayName, c.Organisation, c.Label, ProtonText.Cut(c.Note, 500), c.CountryCode, c.Source, c.Domain, c.IsArchived, c.CreatedAt, c.ProjectCount,
             c.Contacts.Select(x => new ClientContactRow(x.Kind, x.Value, x.Label, x.IsPrimary, x.IsWhatsapp)).ToList(),
             c.Work is { } w
                 ? new ClientWork(ProtonText.Hours(w.TotalMinutes), w.EntryCount, w.ContributorCount,

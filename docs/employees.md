@@ -130,6 +130,30 @@ Everyone is paid a monthly salary: there is no hourly pay (removed 15 Nov 2026; 
 - **Overtime has its own rate, stored with the pay** (`overtime_rate`, 28 Oct 2026). `overtimeRate` on a pay change or an invitation's pay is what an hour of a salary's overtime is paid at, before the company's multiplier. Left empty, it is the salary ÷ the overtime threshold's hours in force when the pay starts (184; 184 too when none is set), to the cent, for everyone whatever their schedule (`PayRules.SuggestedOvertimeRate`): 4,232 a month gives 23 an hour. It must be more than zero and no more than the salary (`400`). It follows each pay change; to change only the overtime rate, add a pay change with the same salary. Execution staff, admins and super admins earn no overtime, but their records get the suggested rate too. Pay records returned by the API carry `overtimeRate`.
 - **Admins and super admins are paid a fixed salary** (`PayRules.HasFixedSalary`, by role): their pay never depends on hours. Inviting one needs their salary (`400 validation_failed` on `pay`).
 
+## Support staff
+
+People the company pays who are neither Design's nor Execution's: cleaners, drivers, guards (owner decisions,
+10 December 2026). Role `staff`.
+
+- **No account.** They never sign in, hold no permission (`EffectivePermissions` gives them nothing), have no
+  password (`ck_users_staff_has_no_password`) and are never invited or sent a reset link. Their stored email is a
+  hidden `@support-staff.invalid` placeholder that no mail can reach; the client never shows it.
+- **No business.** Like super admins, they belong to neither domain, so only those who see every business (the super
+  admins) see and manage them.
+- **Added** by a super admin: `POST /api/employees/support-staff` (`employee:invite` and `employee:pay_manage`)
+  `{ firstName, lastName, position?, phone?, startedOn, amount, currency }`. They are active at once, their
+  employment starts that day (any past day, or up to a month ahead) and so does their pay.
+- **Pay:** a fixed monthly salary, a company cost (`PayRules.HasFixedSalary`), never logged hours. Pay changes,
+  salary advances (recorded by a super admin, taken back from the salary), leaving and being taken back work as for
+  anyone; taken back, they are active again with no invitation.
+- **Time off:** recorded by a super admin, approved at once: `POST /api/time-off/support-staff`
+  ([time-off.md](time-off.md#support-staff)). Unpaid days come off the month's salary; paid ones change nothing.
+- **Never changed:** their role, email, business or sign-in (`422 support_staff_have_no_account`). Someone who
+  becomes an employee leaves and is invited.
+- **Kept out of** chats, announcements and meetings, schedules, the dev sign-in picker, hours and every Design list;
+  notifications never reach them (they see no business). They show on Employees, Salaries, Advances and the company
+  Calendar.
+
 ## Teams (departments)
 
 - Each team belongs to one domain, and names are unique within a domain (ignoring case).

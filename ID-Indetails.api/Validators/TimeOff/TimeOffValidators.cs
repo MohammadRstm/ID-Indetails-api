@@ -6,6 +6,21 @@ using ID_Indetails.api.Validators.Employees;
 
 namespace ID_Indetails.api.Validators.TimeOff;
 
+public sealed class RecordStaffTimeOffRequestValidator : AbstractValidator<RecordStaffTimeOffRequest>
+{
+    public RecordStaffTimeOffRequestValidator()
+    {
+        RuleFor(x => x.UserId).GreaterThan(0).WithMessage("Choose the person.");
+        RuleFor(x => x.FirstDay).NotEqual(default(DateOnly)).WithMessage("Choose the first day.");
+        RuleFor(x => x.LastDay).NotEqual(default(DateOnly)).WithMessage("Choose the last day.");
+        RuleFor(x => x.LastDay)
+            .GreaterThanOrEqualTo(x => x.FirstDay).WithMessage("The last day can't be before the first.")
+            .Must((r, last) => last.DayNumber - r.FirstDay.DayNumber < AskTimeOffRequestValidator.MaxDays)
+            .WithMessage($"Record at most {AskTimeOffRequestValidator.MaxDays} days at once.");
+        RuleFor(x => x.Note).MaximumLength(TimeOffRules.MaxNoteLength).WithMessage($"Keep the note to {TimeOffRules.MaxNoteLength} characters.");
+    }
+}
+
 public sealed class AskTimeOffRequestValidator : AbstractValidator<AskTimeOffRequest>
 {
     /// <summary>A guard against a typo in the year, not a policy: time off has no allowance.</summary>

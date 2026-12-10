@@ -26,6 +26,15 @@ public class SocialSettings
     /// <summary>A closing line the composer can add to a post's text (a slogan, how to reach the company, its usual hashtags).</summary>
     public string? CaptionSignOff { get; set; }
 
+    /// <summary>The most one boost may spend in all, in the ad account's currency; null for no cap.</summary>
+    public decimal? AdCapPerBoost { get; set; }
+
+    /// <summary>
+    /// The most the boosts started in one calendar month may plan to spend, in the ad account's currency; null for no cap.
+    /// The month's real spend reaching it tells the super admins.
+    /// </summary>
+    public decimal? AdCapPerMonth { get; set; }
+
     public DateTime UpdatedAt { get; set; }
 
     public long? UpdatedById { get; set; }

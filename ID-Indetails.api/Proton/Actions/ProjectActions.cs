@@ -5,6 +5,7 @@ using ID_Indetails.api.Business.Projects;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Projects;
+using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
@@ -12,6 +13,7 @@ using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Ui;
 using ID_Indetails.api.Repositories.Projects.Abstraction;
 using ID_Indetails.api.Services.Clients.Abstraction;
+using ID_Indetails.api.Services.Company.Abstraction;
 using ID_Indetails.api.Services.Employees.Abstraction;
 using ID_Indetails.api.Services.Projects.Abstraction;
 
@@ -92,6 +94,15 @@ public sealed record UpdateProjectInput : ProtonActionInput
 
     public string? Location { get; init; }
 
+    [Description("The new project type, by its name in the company's list (villa, apartment, interior, ...); an empty string removes it.")]
+    public string? ProjectType { get; init; }
+
+    [Description("The new area in m², as the user gave it.")]
+    public decimal? AreaM2 { get; init; }
+
+    [Description("Remove the area.")]
+    public bool ClearArea { get; init; }
+
     public DateOnly? TargetDate { get; init; }
 
     [Description("Remove the target date.")]
@@ -113,13 +124,13 @@ public sealed record UpdateProjectInput : ProtonActionInput
 }
 
 /// <summary>Changes a project's details or owner, through PUT /api/projects/{id} once confirmed. Money is not part of it.</summary>
-public sealed class ProposeUpdateProjectTool(IProjectService projects, IEmployeeService employees)
+public sealed class ProposeUpdateProjectTool(IProjectService projects, IEmployeeService employees, IProjectTypeService types)
     : ProtonActionTool<UpdateProjectInput, UpdateProjectArgs>
 {
     public override string Name => "propose_update_project";
 
     public override string Description =>
-        "Propose changing a project's title, codes, description, location, target date, colour or owner. Revenue, client and pricing " +
+        "Propose changing a project's title, codes, description, location, type, area, target date, colour or owner. Revenue, client and pricing " +
         "are changed in the app. Nothing changes until the user confirms the card.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
@@ -131,6 +142,7 @@ public sealed class ProposeUpdateProjectTool(IProjectService projects, IEmployee
     {
         var project = await projects.GetAsync(input.ProjectId, cancellationToken);
         var before = ProjectText.RequestOf(project);
+        var known = await types.ListAsync(false, cancellationToken);
         var after = before with
         {
             Title = input.Title?.Trim() ?? before.Title,
@@ -138,6 +150,11 @@ public sealed class ProposeUpdateProjectTool(IProjectService projects, IEmployee
             BuildingCode = input.BuildingCode is { } building ? ProjectText.BuildingCode(building) : before.BuildingCode,
             Description = input.Description ?? before.Description,
             Location = input.Location ?? before.Location,
+            ProjectTypeId = input.ProjectType is null ? before.ProjectTypeId
+                : input.ProjectType.Trim().Length == 0 ? 0
+                : string.Equals(input.ProjectType.Trim(), project.Type?.Name, StringComparison.OrdinalIgnoreCase) ? before.ProjectTypeId
+                : ProjectText.TypeId(known, input.ProjectType),
+            AreaM2 = input.ClearArea ? 0 : input.AreaM2 is { } area ? ProjectText.Area(area) : before.AreaM2,
             TargetDate = input.ClearTargetDate ? null : input.TargetDate ?? before.TargetDate,
             OwnerId = input.OwnerId ?? before.OwnerId,
             Tint = input.Color is { } color ? ProjectText.Color(color) : before.Tint,
@@ -149,6 +166,9 @@ public sealed class ProposeUpdateProjectTool(IProjectService projects, IEmployee
         Add(changes, "Building code", before.BuildingCode, after.BuildingCode);
         Add(changes, "Description", ProtonText.Cut(before.Description, 200), ProtonText.Cut(after.Description, 200));
         Add(changes, "Location", before.Location, after.Location);
+        Add(changes, "Type", project.Type?.Name,
+            after.ProjectTypeId == before.ProjectTypeId ? project.Type?.Name : ProjectText.TypeName(known, after.ProjectTypeId));
+        Add(changes, "Area", ProjectText.AreaText(before.AreaM2), ProjectText.AreaText(after.AreaM2));
         Add(changes, "Target date", ProjectText.Date(before.TargetDate), ProjectText.Date(after.TargetDate));
         Add(changes, "Colour", ProjectText.ColorName(before.Tint), ProjectText.ColorName(after.Tint));
         if (after.OwnerId != before.OwnerId)
@@ -217,6 +237,12 @@ public sealed record CreateProjectInput : ProtonActionInput
 
     public string? Location { get; init; }
 
+    [Description("The project type, by its name in the company's list (villa, apartment, interior, ...), when the user says it.")]
+    public string? ProjectType { get; init; }
+
+    [Description("The area in m², when the user gives it.")]
+    public decimal? AreaM2 { get; init; }
+
     [Description("Only when the user gives one: ID26Q4001. Left out, it gets the next code of this quarter in its business.")]
     public string? ProjectCode { get; init; }
 
@@ -229,7 +255,7 @@ public sealed record CreateProjectInput : ProtonActionInput
 /// project's revenue, and a site's BOQs, rates and crew defaults, are set up afterwards.
 /// </summary>
 public sealed class ProposeCreateProjectTool(
-    IProjectService projects, IClientService clients, IEmployeeService employees, IProjectDepartmentRepository departments)
+    IProjectService projects, IClientService clients, IEmployeeService employees, IProjectDepartmentRepository departments, IProjectTypeService types)
     : ProtonActionTool<CreateProjectInput, CreateProjectArgs>
 {
     public override string Name => "propose_create_project";
@@ -314,6 +340,8 @@ public sealed class ProposeCreateProjectTool(
             ? await ProjectText.FreeCodeAsync(projects, domain, code, null, cancellationToken)
             : (await projects.NextCodeAsync(new NextProjectCodeQuery { Domain = domain }, cancellationToken)).ProjectCode;
         var buildingCode = input.BuildingCode is { } building ? ProjectText.BuildingCode(building) : ProjectCodeRules.BuildingCodeOf(input.Title);
+        var known = await types.ListAsync(false, cancellationToken);
+        long? typeId = string.IsNullOrWhiteSpace(input.ProjectType) ? null : ProjectText.TypeId(known, input.ProjectType);
         var request = new CreateProjectRequest
         {
             Title = input.Title.Trim(),
@@ -321,6 +349,8 @@ public sealed class ProposeCreateProjectTool(
             BuildingCode = buildingCode,
             Description = input.Description,
             Location = input.Location,
+            ProjectTypeId = typeId,
+            AreaM2 = input.AreaM2 is { } area ? ProjectText.Area(area) : null,
             DomainCode = domain,
             BillingType = input.Internal ? BillingType.Internal : BillingType.Client,
             ClientId = input.ClientId,
@@ -356,6 +386,16 @@ public sealed class ProposeCreateProjectTool(
             changes.Add(new ProtonChange("Location", null, request.Location));
         }
 
+        if (request.ProjectTypeId is not null)
+        {
+            changes.Add(new ProtonChange("Type", null, ProjectText.TypeName(known, request.ProjectTypeId)!));
+        }
+
+        if (request.AreaM2 is not null)
+        {
+            changes.Add(new ProtonChange("Area", null, ProjectText.AreaText(request.AreaM2)!));
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Description))
         {
             changes.Add(new ProtonChange("Description", null, ProtonText.Cut(request.Description, 200)!));
@@ -387,6 +427,8 @@ internal static class ProjectText
         Title = p.Title,
         Description = p.Description,
         Location = p.Location,
+        ProjectTypeId = p.Type?.Id,
+        AreaM2 = p.AreaM2,
         Icon = p.Icon,
         Tint = p.Tint,
         TargetDate = p.TargetDate,
@@ -421,6 +463,25 @@ internal static class ProjectText
             ?? (ProjectColorRules.IsColor(color) ? color.Trim().ToUpperInvariant() : throw new ProtonToolInputException($"Colour: {ProjectColorRules.ColorMessage}"));
 
     public static string? ColorName(string? hex) => ProjectColorRules.NameOf(hex) is { } name ? $"{name} ({hex})" : hex;
+
+    /// <summary>The project type the user named, among those that can be picked.</summary>
+    public static long TypeId(IReadOnlyList<ProjectTypeResponse> types, string name)
+        => types.FirstOrDefault(t => string.Equals(t.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))?.Id
+            ?? throw new ProtonToolInputException(types.Count == 0
+                ? "There are no project types to pick from."
+                : $"There is no project type called {name.Trim()}. The types are: {string.Join(", ", types.Select(t => t.Name))}.");
+
+    public static string? TypeName(IReadOnlyList<ProjectTypeResponse> types, long? id)
+        => id is null or 0 ? null : types.FirstOrDefault(t => t.Id == id)?.Name ?? "a type";
+
+    /// <summary>An area the user gave, in m², as the project form takes it.</summary>
+    public static decimal Area(decimal area)
+        => area > 0 && area <= ProjectRules.MaxAreaM2
+            ? decimal.Round(area, 2)
+            : throw new ProtonToolInputException("The area must be above 0 and at most 1,000,000 m².");
+
+    public static string? AreaText(decimal? area)
+        => area is > 0 ? $"{area.Value.ToString("#,0.##", CultureInfo.InvariantCulture)} m²" : null;
 
     public static string Status(ProjectStatus status) => status == ProjectStatus.Hold ? "On hold" : status.ToString();
 

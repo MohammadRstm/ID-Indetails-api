@@ -45,6 +45,40 @@ public static class TimeOffRules
     /// <summary>Still asking, or granted with days to come: what a new request can't overlap.</summary>
     public static bool Holds(TimeOffStatus status) => status is TimeOffStatus.Pending or TimeOffStatus.Approved;
 
+    /// <summary>
+    /// Time off a super admin records for support staff, who can't ask (owner decision, 10 Dec 2026): it counts at once,
+    /// from the first of this month (a closed month's salary never changes) up to <see cref="MonthsAhead"/> months ahead.
+    /// </summary>
+    public static RuleDenial? CheckRecorded(DateOnly firstDay, DateOnly lastDay, DateOnly today, bool working, bool hasWorkingDay, bool overlaps)
+    {
+        if (!working)
+        {
+            return RuleDenial.BusinessRule(ErrorCodes.UserDeactivated, "They have left; take them back first.");
+        }
+
+        if (firstDay < new DateOnly(today.Year, today.Month, 1))
+        {
+            return RuleDenial.Invalid(ErrorCodes.ValidationFailed, "firstDay", "Time off can be recorded from the first of this month.");
+        }
+
+        if (firstDay > today.AddMonths(MonthsAhead))
+        {
+            return RuleDenial.Invalid(ErrorCodes.TimeOffTooFar, "firstDay", $"Time off can be recorded at most {MonthsAhead} months ahead.");
+        }
+
+        if (lastDay < firstDay)
+        {
+            return RuleDenial.Invalid(ErrorCodes.ValidationFailed, "lastDay", "The last day can't be before the first.");
+        }
+
+        if (!hasWorkingDay)
+        {
+            return RuleDenial.Invalid(ErrorCodes.TimeOffNoWorkingDay, "lastDay", "Those days hold none of their working days.");
+        }
+
+        return overlaps ? RuleDenial.BusinessRule(ErrorCodes.TimeOffOverlaps, "They already have time off on some of these days.") : null;
+    }
+
     public static RuleDenial? CheckRequest(DateOnly firstDay, DateOnly lastDay, DateOnly today, bool hasWorkingDay, bool overlapsOwn, bool excused)
     {
         if (firstDay <= today)

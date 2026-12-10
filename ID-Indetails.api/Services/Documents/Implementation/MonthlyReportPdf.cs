@@ -125,6 +125,7 @@ public static class MonthlyReportPdf
         Line(table, "    Overhead", r.Now.Overhead, r.Before.Overhead, Average(r, m => m.Overhead), cost: true);
         Line(table, "    One-off expenses", r.Now.OneOffExpenses, r.Before.OneOffExpenses, Average(r, m => m.OneOffExpenses), cost: true);
         Line(table, "    Advances written off", r.Now.AdvanceWriteOffs, r.Before.AdvanceWriteOffs, Average(r, m => m.AdvanceWriteOffs), cost: true);
+        Line(table, "    Advertising", r.Now.Advertising, r.Before.Advertising, Average(r, m => m.Advertising), cost: true);
         var net = Line(table, "Net profit", r.Now.NetProfit, r.Before.NetProfit, Average(r, m => m.NetProfit), strong: true);
         net.Borders.Top.Color = Colors.Black;
         net.Borders.Top.Width = 1;

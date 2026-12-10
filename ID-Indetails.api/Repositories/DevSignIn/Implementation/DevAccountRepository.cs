@@ -1,3 +1,4 @@
+using ID_Indetails.api.Constants;
 using ID_Indetails.api.Data;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Repositories.DevSignIn.Abstraction;
@@ -10,7 +11,7 @@ public sealed class DevAccountRepository(IdIndetailsDbContext db) : IDevAccountR
     public async Task<IReadOnlyList<DevStaffAccount>> SignableStaffAsync(CancellationToken cancellationToken = default)
         => await db.Users
             .AsNoTracking()
-            .Where(u => u.Status == UserStatus.Active && u.SessionsRevokedAt == null)
+            .Where(u => u.Status == UserStatus.Active && u.SessionsRevokedAt == null && u.RoleCode != RoleCodes.Staff)
             .Select(u => new DevStaffAccount(
                 u.Id, u.Email, u.FirstName, u.LastName, u.RoleCode, u.DomainCode, u.Position, u.Team == null ? null : u.Team.Name))
             .ToListAsync(cancellationToken);

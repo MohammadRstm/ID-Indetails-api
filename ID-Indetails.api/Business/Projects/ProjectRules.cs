@@ -20,6 +20,9 @@ namespace ID_Indetails.api.Business.Projects;
 /// </summary>
 public static class ProjectRules
 {
+    /// <summary>The largest area a project may give, in m²: more is a typing mistake.</summary>
+    public const decimal MaxAreaM2 = 1_000_000m;
+
     /// <summary>Why a payment changed: required with every change, for the project report.</summary>
     public const int MaxPaymentDescriptionLength = 500;
 

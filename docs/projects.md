@@ -81,6 +81,12 @@ live in `Business/Projects/ProjectColorRules.cs`.
 - **Owner:** an admin of the project's domain who isn't deactivated, or a super admin; never an employee (`422 owner_not_allowed`). The rule applies when a project is created and when its owner changes.
 - **Departments (Design):** `departmentIds`, the Design teams working on it, in equal shares. The app asks for them on client work; left out, the project has none and works as before departments. See "Departments" below.
 
+- **Type and area:** `projectTypeId` (one of the company's project types, see [company.md](company.md#project-types)) and
+  `areaM2` (more than 0) are optional, on create and on edit. An archived type can't be newly picked
+  (`422 project_type_archived`), but a project that has it keeps it. An edit that leaves them out keeps them (the phone
+  app's edit doesn't send them); `0` clears either. Responses carry `type` (`{ id, name }` or null)
+  and `areaM2`.
+
 ## Departments
 
 A Design project is worked on by one or more departments (teams; the app calls them departments). Each has a **share** of the price, a fraction to four places, and the shares add up to exactly 1. One department means the whole price is its own. Every Design department on a project names it a **Full file** (`departmentsName`).

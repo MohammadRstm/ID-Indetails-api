@@ -16,7 +16,7 @@ namespace ID_Indetails.api.Services.Social.Implementation;
 /// carries an <c>appsecret_proof</c>, so a leaked token alone is refused by Meta once the app requires the proof. Only
 /// the status and Meta's own error are logged, never a token, a secret or an address with one in it.
 /// </summary>
-public sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> options, ILogger<MetaGraphClient> logger) : IMetaClient
+public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOptions> options, ILogger<MetaGraphClient> logger) : IMetaClient
 {
     private const string Host = "https://graph.facebook.com";
 

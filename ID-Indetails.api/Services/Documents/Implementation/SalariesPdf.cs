@@ -151,6 +151,7 @@ public static class SalariesPdf
         RoleCodes.SuperAdmin => "Super admins",
         RoleCodes.Admin => "Admins",
         RoleCodes.Employee => "Employees",
+        RoleCodes.Staff => "Support staff",
         _ => role,
     };
 

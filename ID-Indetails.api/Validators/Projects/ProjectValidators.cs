@@ -55,6 +55,9 @@ public sealed class CreateProjectRequestValidator : AbstractValidator<CreateProj
         RuleFor(x => x.LabourDefaults!).SetValidator(new SetLabourDefaultsRequestValidator()).When(x => x.LabourDefaults is not null);
         RuleForEach(x => x.DepartmentIds).GreaterThan(0).WithMessage("A department is invalid.");
         RuleFor(x => x.CfaPrice).CfaPrice();
+        RuleFor(x => x.ProjectTypeId).GreaterThan(0).When(x => x.ProjectTypeId is not null).WithMessage("Project type is invalid.");
+        RuleFor(x => x.AreaM2).GreaterThan(0).When(x => x.AreaM2 is not null).WithMessage("Area must be above 0 m².");
+        RuleFor(x => x.AreaM2).AreaM2();
     }
 }
 
@@ -120,7 +123,20 @@ public sealed class UpdateProjectRequestValidator : AbstractValidator<UpdateProj
         RuleFor(x => x.BuildingCode).Must(ProjectCodeRules.IsBuildingCode).When(x => x.BuildingCode is not null)
             .WithMessage(ProjectCodeRules.BuildingCodeMessage);
         RuleFor(x => x.CfaPrice).CfaPrice();
+        // 0 clears them
+        RuleFor(x => x.ProjectTypeId).GreaterThanOrEqualTo(0).When(x => x.ProjectTypeId is not null).WithMessage("Project type is invalid.");
+        RuleFor(x => x.AreaM2).GreaterThanOrEqualTo(0).When(x => x.AreaM2 is not null).WithMessage("Area can't be below 0 m².");
+        RuleFor(x => x.AreaM2).AreaM2();
     }
+}
+
+internal static class ProjectAreaRuleExtensions
+{
+    /// <summary>At most 1,000,000 m², in hundredths at most.</summary>
+    public static IRuleBuilderOptions<T, decimal?> AreaM2<T>(this IRuleBuilder<T, decimal?> rule)
+        => rule
+            .Must(a => a is null || (a <= ProjectRules.MaxAreaM2 && decimal.Round(a.Value, 2) == a.Value))
+            .WithMessage("Area must be at most 1,000,000 m², with two decimals at most.");
 }
 
 public sealed class ProjectColorsQueryValidator : AbstractValidator<ProjectColorsQuery>

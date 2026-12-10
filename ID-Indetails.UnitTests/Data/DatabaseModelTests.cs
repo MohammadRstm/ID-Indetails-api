@@ -20,7 +20,7 @@ public class DatabaseModelTests
     {
         var tables = Model.GetEntityTypes().Select(e => e.GetTableName()!).ToList();
 
-        tables.Count.ShouldBe(135);
+        tables.Count.ShouldBe(139);
         tables.ShouldAllBe(t => t == t.ToLowerInvariant() && !t.Contains(' '));
     }
 
@@ -119,6 +119,7 @@ public class DatabaseModelTests
     {
         CheckNames<User>().ShouldContain("ck_users_super_admin_has_no_domain");
         CheckNames<User>().ShouldContain("ck_users_active_has_credentials");
+        CheckNames<User>().ShouldContain("ck_users_staff_has_no_password");
         CheckNames<Project>().ShouldContain("ck_projects_internal_has_no_client_or_revenue");
         CheckNames<WorkEntry>().ShouldContain("ck_work_entries_ends_after_start");
         CheckNames<Invoice>().ShouldContain("ck_invoices_numbered_when_issued");
@@ -175,7 +176,7 @@ public class DatabaseModelTests
             .ShouldBe(DomainCodes.All, ignoreOrder: true);
 
         Entity<Role>().GetSeedData().Select(r => r[nameof(Role.Code)])
-            .ShouldBe(RoleCodes.All, ignoreOrder: true);
+            .ShouldBe(RoleCodes.Paid, ignoreOrder: true);
 
         Entity<Permission>().GetSeedData().Count()
             .ShouldBe(PermissionCatalog.Definitions.Count);
