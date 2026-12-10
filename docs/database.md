@@ -281,6 +281,8 @@ The `CompanyCashBook` migration (10 Dec 2026) adds the cash book's two tables ([
 - `company_cash_adjustments`: `day` (indexed), `amount` (`decimal(18,2)`, never 0: `ck_company_cash_adjustments_amount_not_zero`), `reason` (300), `created_by_id` (a foreign key to `users`, RESTRICT) and `created_at`.
 - `Down` drops both. The model now has 127 tables.
 
+The `SupportStaff` migration (10 Dec 2026) adds the role `staff` ("Support staff", rank 0) for people paid with no account ([employees.md](employees.md#support-staff)). `ck_users_super_admin_has_no_domain` now lets support staff have no domain, `ck_users_active_has_credentials` lets them be active without a password, and the new `ck_users_staff_has_no_password` keeps them without one. No existing row changes and no table is added. `Down` restores the two checks, drops the new one and deletes the role.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

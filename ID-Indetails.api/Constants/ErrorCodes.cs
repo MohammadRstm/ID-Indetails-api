@@ -64,6 +64,9 @@ public static class ErrorCodes
     public const string SessionsAlreadyEnded = "sessions_already_ended";
     public const string SessionsNotEnded = "sessions_not_ended";
     public const string UserNotDeactivated = "user_not_deactivated";
+
+    /// <summary>422. Support staff have no account: no sign-in, email, role change or business move.</summary>
+    public const string SupportStaffHaveNoAccount = "support_staff_have_no_account";
     public const string LastWorkingDayInvalid = "last_working_day_invalid";
     public const string PayGapRequired = "pay_gap_required";
     public const string PayGapNotAsked = "pay_gap_not_asked";

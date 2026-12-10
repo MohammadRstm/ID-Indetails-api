@@ -76,8 +76,9 @@ public class EmployeeRulesTests
     [Fact]
     public void Reactivated_accounts_return_to_active_or_to_invited()
     {
-        EmployeeRules.ReactivatedStatus(hasPassword: true).ShouldBe(UserStatus.Active);
-        EmployeeRules.ReactivatedStatus(hasPassword: false).ShouldBe(UserStatus.Invited);
+        EmployeeRules.ReactivatedStatus(hasPassword: true, RoleCodes.Employee).ShouldBe(UserStatus.Active);
+        EmployeeRules.ReactivatedStatus(hasPassword: false, RoleCodes.Employee).ShouldBe(UserStatus.Invited);
+        EmployeeRules.ReactivatedStatus(hasPassword: false, RoleCodes.Staff).ShouldBe(UserStatus.Active);
     }
 
     [Fact]

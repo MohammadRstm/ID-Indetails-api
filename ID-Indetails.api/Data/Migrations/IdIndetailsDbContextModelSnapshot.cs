@@ -6284,6 +6284,12 @@ namespace ID_Indetails.api.Data.Migrations
                             Code = "employee",
                             Name = "Employee",
                             Rank = (byte)1
+                        },
+                        new
+                        {
+                            Code = "staff",
+                            Name = "Support staff",
+                            Rank = (byte)0
                         });
                 });
 
@@ -8823,11 +8829,13 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.ToTable("users", null, t =>
                         {
-                            t.HasCheckConstraint("ck_users_active_has_credentials", "`status` <> 'active' OR (`password_hash` IS NOT NULL AND `first_name` IS NOT NULL AND `last_name` IS NOT NULL)");
+                            t.HasCheckConstraint("ck_users_active_has_credentials", "`status` <> 'active' OR ((`password_hash` IS NOT NULL OR `role_code` = 'staff') AND `first_name` IS NOT NULL AND `last_name` IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_users_staff_has_no_password", "`role_code` <> 'staff' OR `password_hash` IS NULL");
 
                             t.HasCheckConstraint("ck_users_status", "`status` IN ('invited', 'active', 'deactivated')");
 
-                            t.HasCheckConstraint("ck_users_super_admin_has_no_domain", "(`role_code` = 'super_admin') = (`domain_code` IS NULL)");
+                            t.HasCheckConstraint("ck_users_super_admin_has_no_domain", "(`role_code` IN ('super_admin', 'staff')) = (`domain_code` IS NULL)");
                         });
                 });
 

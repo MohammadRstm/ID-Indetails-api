@@ -15,7 +15,7 @@ namespace ID_Indetails.api.Business.Auth;
 /// Only employees log hours: admins and super admins never hold <see cref="PermissionCatalog.OwnWork"/>, whatever the
 /// overrides say. Holding a permission of another domain opens that domain's data to the user. Someone whose home is a
 /// service (the website, social media) holds only that service's permissions by default, and the few others
-/// <see cref="PermissionCatalog.ServiceStaffHold"/> names (Proton, for social media's staff).
+/// <see cref="PermissionCatalog.ServiceStaffHold"/> names (Proton, for social media's staff). Support staff hold nothing.
 /// </summary>
 public static class EffectivePermissions
 {
@@ -72,6 +72,12 @@ public static class EffectivePermissions
         IEnumerable<Grant> roleGrants,
         IEnumerable<Override> overrides)
     {
+        // support staff have no account: nothing, whatever an override says
+        if (roleCode == RoleCodes.Staff)
+        {
+            return new UserAccess(userId, roleCode, userDomain, [], IsJoker: false, []);
+        }
+
         if (roleCode == RoleCodes.SuperAdmin)
         {
             return new UserAccess(
