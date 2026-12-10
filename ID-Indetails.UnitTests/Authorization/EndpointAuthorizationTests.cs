@@ -27,10 +27,11 @@ public class EndpointAuthorizationTests
         "PortalAuthController.Login", "PortalAuthController.Refresh", "PortalAuthController.Logout",
         "PortalAuthController.ForgotPassword", "PortalAuthController.ResetPassword",
         "PortalInvitationsController.Validate", "PortalInvitationsController.Accept",
-        // the company's public website: published content only, its contact form, and its pages for crawlers
+        // the company's public website: published content only, its contact form, its careers page with the job application form, and its pages for crawlers
         "PublicWebsiteController.Projects", "PublicWebsiteController.Project", "PublicWebsiteController.Services",
         "PublicWebsiteController.Locations", "PublicWebsiteController.Contact", "PublicWebsiteController.SocialLinks",
         "PublicWebsiteController.Settings", "PublicWebsiteController.Picture", "PublicWebsiteController.SendContactMessage",
+        "PublicWebsiteController.Careers", "PublicWebsiteController.CareersJob", "PublicWebsiteController.Apply",
         "PublicWebsiteController.Page", "PublicWebsiteController.Sitemap", "PublicWebsiteController.LlmsText",
         "SetupController.CreateSuperAdmin",
     ];

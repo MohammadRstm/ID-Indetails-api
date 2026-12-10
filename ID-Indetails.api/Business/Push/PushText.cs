@@ -130,6 +130,9 @@ public static class PushText
                     ? $"{actor} scheduled {posts.GetInt32()} posts through Proton. Open ID InDetails to look, or to move them back to drafts."
                     : $"{actor} scheduled a post through Proton. Open ID InDetails to look, or to move it back to drafts."),
             NotificationKinds.SocialPlanDone => PlanDone(payload),
+            NotificationKinds.TalentApplications => new(
+                "New applications",
+                (count > 1 ? $"{count} new applications" : "A new application") + (Text(payload, "job") is { } job ? $" for {job}." : " to work with us.")),
 
             // ads: never an amount on a lock screen; leads: never a person's details
             NotificationKinds.SocialAdRejected => new("Ad refused", $"Meta refused the ad {Named(Text(payload, "name"), "of a boost")}. Open ID InDetails to see why."),
@@ -304,6 +307,7 @@ public static class PushText
         DomainCodes.Website => "Website",
         DomainCodes.Social => "Social media",
         DomainCodes.Leads => "Lead Search",
+        DomainCodes.Talent => "Talent",
         _ => null,
     };
 

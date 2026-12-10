@@ -36,11 +36,14 @@ public static class RateLimitPolicies
     /// <summary>The public website's contact form, which emails the company: per IP, per hour.</summary>
     public const string WebsiteContact = "website-contact";
 
+    /// <summary>The careers page's applications, each a CV kept and an email sent: per IP, per hour. Roomier than the contact form, as many phones share one address.</summary>
+    public const string CareersApplication = "careers-application";
+
     /// <summary>The Website area's analytics, each new period of which asks Google Analytics: per signed-in user.</summary>
     public const string WebsiteAnalytics = "website-analytics";
 }
 
-/// <summary>Where the public website's API lives: no sign-in, read-only apart from the contact form.</summary>
+/// <summary>Where the public website's API lives: no sign-in, read-only apart from the contact form and job applications.</summary>
 public static class PublicWebsitePaths
 {
     public const string Prefix = "/api/public/website";

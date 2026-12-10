@@ -179,6 +179,8 @@ public static class ProtonServiceCollectionExtensions
         // Lead Search: its leads, without their quotes, and its searches and their cost.
         services.AddScoped<IProtonTool, GetLeadsTool>();
         services.AddScoped<IProtonTool, GetLeadSearchesTool>();
+        // Talent: the job openings and how many applied, never who.
+        services.AddScoped<IProtonTool, GetJobOpeningsTool>();
         services.AddScoped<ProtonBriefingService>();
 
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.

@@ -133,6 +133,13 @@ public class InvitationPolicyTests
     }
 
     [Fact]
+    public void Talent_staff_are_invited_as_admins_only()
+    {
+        InvitationPolicy.Evaluate(SuperAdmin, RoleCodes.Admin, DomainCodes.Talent).DomainCode.ShouldBe(DomainCodes.Talent);
+        InvitationPolicy.Evaluate(SuperAdmin, RoleCodes.Employee, DomainCodes.Talent).DenialReason.ShouldBe("Talent staff are admins.");
+    }
+
+    [Fact]
     public void Seeing_the_website_too_does_not_make_an_admin_choose_a_domain()
     {
         var inviter = Inviter(RoleCodes.Admin, Design, [Design, DomainCodes.Website], PermissionCodes.EmployeeInvite);

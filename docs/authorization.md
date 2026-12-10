@@ -27,6 +27,8 @@ A permission limited to a domain (for example `material:create` for Execution) i
 
 **Lead Search** is a service too (`leads`). `lead_search:view` and `lead_search:run` (Money sensitivity: it pays outside providers) are limited to it, and only super admins hold them by default (`PermissionCatalog.LeadSearchAccess`): not even Lead Search's own admins do until a super admin grants them ([lead-search.md](lead-search.md#the-lead-search-domain)).
 
+**Talent** is a service too. `talent:view` and `talent:manage` are limited to it. Its own staff (admins whose home domain is `talent`) hold both by default and nothing else, not even `proton:use`; super admins hold both ([talent.md](talent.md#the-talent-domain)).
+
 **Only employees log hours.** Admins and super admins are paid a fixed salary, so they never hold `work_entry:create`, `work_entry:view_own` or `time_off:request` (`PermissionCatalog.OwnWork`; time off is asked for by Design employees only), whatever their personal changes say: the role defaults leave them out, `EffectivePermissions` drops them, and granting them to an admin changes nothing. They come with the employee role, so they don't count when the automatic role change compares someone's permissions with the other role's defaults.
 
 **Time off** ([time-off.md](time-off.md)) has two permissions: `time_off:request` (limited to Design, held by employees only) asks for days off and takes a pending request back; `time_off:decide` (a company permission with Pay sensitivity, held by super admins like `hours:excuse`) approves, declines and rejects requests, receives the time-off alerts and sees the time-off activity.

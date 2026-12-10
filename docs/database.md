@@ -67,6 +67,7 @@ An Execution project has a **work price** (`projects.project_fee`, 0 until a BOQ
 | Social media | `social_settings` (one row at most), `social_accounts` (the Facebook Page and Instagram account found by the connection check; never a token), `social_uploads` (files on their way to the library), `social_assets` (the library's pictures and videos; their bytes live in the content store), `social_posts` with `social_post_media` (its pictures in order) and `social_post_targets` (each place it goes, and how that went), `social_renders` (a post's picture or video made ready for a shape), `social_campaigns` (a named run of posts about a project), `social_post_metrics` and `social_account_metrics` (the platforms' figures, one reading a day), `social_ad_campaigns` (the ad account's campaigns, boosted from Hourline or made in Ads Manager, with the Meta ids each boost step made), `social_ad_metrics` (each campaign's spend and results a day: a company expense), `social_leads` (who filled in the Page's forms; personal data), `social_plan_runs` with `social_plan_run_campaigns` ("Plan with Proton" runs, and how each campaign went) |
 | Research services | `research_costs` (what each paid call to a provider cost), `research_sources` (sites that may not be read or quoted) ([research.md](research.md)) |
 | Lead Search | `lead_search_settings` (one row), `lead_objectives`, `lead_search_runs`, `leads` with `lead_evidence` (its quotes) and `lead_hits` (what found it) ([lead-search.md](lead-search.md#data)) |
+| Talent | `job_positions` (a job opening: draft, open or closed, its page address, optional pay, its revision), `job_requirements` (its must-haves and nice-to-haves, in order), `applicants` (a person who applied, one per email) and `job_applications` (one per job, or one for the general pool, with the CV's key in the content store, the answers, the agreement to the privacy notice and the status). How long a person is kept is worked out from their jobs, never stored ([talent.md](talent.md#how-long-people-are-kept)) |
 
 ## Accounts and sign-in
 
@@ -143,7 +144,7 @@ One value is a deliberate cache: `projects.progress_pct` (done ÷ total requirem
 ## Seed data
 
 The initial migration seeds:
-- **`domains`:** `design` and `execution` (`website`, `social` and `leads`, the services, came with their own migrations).
+- **`domains`:** `design` and `execution` (`website`, `social`, `leads` and `talent`, the services, came with their own migrations).
 - **`roles`:** `super_admin`, `admin` and `employee`.
 - **`permissions` and `role_permissions`:** from `Constants/PermissionCatalog.cs`.
 

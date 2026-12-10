@@ -600,4 +600,25 @@ public static class ErrorCodes
 
     /// <summary>422. The profile leaves out a market that active objectives still search.</summary>
     public const string LeadSearchMarketInUse = "lead_search_market_in_use";
+
+    /// <summary>422. A job can't open yet: it needs a must-have requirement and a closing day still ahead.</summary>
+    public const string JobNotReady = "job_not_ready";
+
+    /// <summary>422. A job's title or requirement asks about age, gender, marital status, religion, nationality, appearance, health or a photo.</summary>
+    public const string JobRequirementUnfair = "job_requirement_unfair";
+
+    /// <summary>422. The job no longer takes applications: it closed, or was never opened.</summary>
+    public const string JobClosed = "job_closed";
+
+    /// <summary>422. A job someone applied to can't be deleted, only closed: its applications are kept for their time.</summary>
+    public const string JobHasApplications = "job_has_applications";
+
+    /// <summary>422. The applicant can't be emailed: they aren't "not selected", or were already told.</summary>
+    public const string ApplicantNotTold = "applicant_not_told";
+
+    /// <summary>409. The applicant already has an application for that job.</summary>
+    public const string ApplicationExists = "application_exists";
+
+    /// <summary>422. One email address has sent as many applications today as it may.</summary>
+    public const string ApplicationLimit = "application_limit";
 }
