@@ -172,6 +172,10 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetSocialAdsTool>();
         services.AddScoped<IProtonTool, SuggestSocialBoostsTool>();
         services.AddScoped<IProtonTool, GetSocialLeadsTool>();
+
+        // Lead Search: its leads, without their quotes, and its searches and their cost.
+        services.AddScoped<IProtonTool, GetLeadsTool>();
+        services.AddScoped<IProtonTool, GetLeadSearchesTool>();
         services.AddScoped<ProtonBriefingService>();
 
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.

@@ -58,6 +58,8 @@ using ID_Indetails.api.Repositories.Reports.Abstraction;
 using ID_Indetails.api.Repositories.Reports.Implementation;
 using ID_Indetails.api.Repositories.Requirements.Abstraction;
 using ID_Indetails.api.Repositories.Requirements.Implementation;
+using ID_Indetails.api.Repositories.LeadSearch.Abstraction;
+using ID_Indetails.api.Repositories.LeadSearch.Implementation;
 using ID_Indetails.api.Repositories.Research.Abstraction;
 using ID_Indetails.api.Repositories.Research.Implementation;
 using ID_Indetails.api.Repositories.Settings.Abstraction;
@@ -140,6 +142,8 @@ using ID_Indetails.api.Services.Reports.Abstraction;
 using ID_Indetails.api.Services.Reports.Implementation;
 using ID_Indetails.api.Services.Requirements.Abstraction;
 using ID_Indetails.api.Services.Requirements.Implementation;
+using ID_Indetails.api.Services.LeadSearch.Abstraction;
+using ID_Indetails.api.Services.LeadSearch.Implementation;
 using ID_Indetails.api.Services.Research.Abstraction;
 using ID_Indetails.api.Services.Research.Implementation;
 using ID_Indetails.api.Services.Search.Abstraction;
@@ -380,6 +384,22 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IResearchClaude, ResearchClaudeClient>();
         // nothing about its requests is logged by the client factory: each carries the key in a header
         services.AddHttpClient<IExaClient, ExaSearchClient>(client => client.Timeout = Timeout.InfiniteTimeSpan).RemoveAllLoggers();
+
+        // Lead Search: its settings, the search job and the deeper look (docs/lead-search.md)
+        services.AddOptions<LeadSearchOptions>().BindConfiguration(LeadSearchOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(o => o.Problem() is null, "LeadSearch needs caps within the month's, a model for each step and estimates above zero.")
+            .ValidateOnStart();
+        services.AddScoped<ILeadSearchRepository, LeadSearchRepository>();
+        services.AddSingleton<LeadSearchSignal>();
+        services.AddScoped<LeadSearchPass>();
+        services.AddScoped<LeadDeeperLook>();
+        services.AddScoped<ILeadSearchRunner, LeadSearchRunner>();
+        services.AddScoped<LeadSearchViews>();
+        services.AddScoped<ILeadService, LeadService>();
+        services.AddScoped<ILeadSearchRunService, LeadSearchRunService>();
+        services.AddScoped<ILeadSearchSetupService, LeadSearchSetupService>();
+        services.AddHostedService<LeadSearchJob>();
         services.AddScoped<WebsitePlaceResolver>();
         services.AddSingleton<IPlaceDirectory, GeoNamesDirectory>();
         services.AddOptions<GeocodingOptions>().BindConfiguration(GeocodingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();

@@ -492,6 +492,17 @@ public static class ProtonCoverage
         Elsewhere("PortalNotifications.Read", "a client's own notifications"),
         Elsewhere("LocalContentStore.PutPart", "the development store's signed link a browser sends a file's bytes to"),
 
+        // Lead Search: a search and a deeper look cost money, and the profile and objectives are sent to the providers, so
+        // they stay on their pages with their estimate in front of the person. Shortlisting and dismissing come later, in
+        // Money: lead_search:run, which they need, lets a person spend on searches
+        Planned("Leads.Update", T2, ProtonFamily.Money),
+        Open("Leads.DeeperLook", "a deeper look costs money: it is started from the lead's page, beside its estimate"),
+        Open("LeadSearches.Start", "a search costs money: it is started from Lead Search's searches page, after its estimate"),
+        Open("LeadSearches.Cancel", "a search is cancelled from Lead Search's searches page"),
+        Open("LeadSearchSetup.UpdateSettings", "the profile is changed on Lead Search's setup page: it is sent to the providers"),
+        Open("LeadSearchSetup.CreateObjective", "objectives are added on Lead Search's setup page: their queries are sent to the providers"),
+        Open("LeadSearchSetup.UpdateObjective", "objectives are changed on Lead Search's setup page: their queries are sent to the providers"),
+
         // Proton itself
         Own("Proton.Ask"),
         Own("Proton.SuggestReply"),
