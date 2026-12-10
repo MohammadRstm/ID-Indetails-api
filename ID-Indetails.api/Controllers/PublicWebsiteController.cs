@@ -16,7 +16,7 @@ namespace ID_Indetails.api.Controllers;
 [ApiController]
 [Route(PublicWebsitePaths.Prefix)]
 [AllowAnonymous]
-public sealed class PublicWebsiteController(IPublicWebsiteService website) : ControllerBase
+public sealed class PublicWebsiteController(IPublicWebsiteService website, IWebsitePageService pages) : ControllerBase
 {
     private const int ContentSeconds = 60;
 
@@ -54,6 +54,26 @@ public sealed class PublicWebsiteController(IPublicWebsiteService website) : Con
     [HttpGet("settings")]
     [ResponseCache(Duration = ContentSeconds, Location = ResponseCacheLocation.Any)]
     public Task<PublicWebsiteSettings> Settings(CancellationToken cancellationToken) => website.SettingsAsync(cancellationToken);
+
+    /// <summary>
+    /// The website's page at <paramref name="path"/> as crawlers read it: its status, head tags and text. The website's
+    /// server asks on every page request and puts the answer into the app's page (docs/website.md, "Search engines").
+    /// Always 200 itself; the page's own status is inside.
+    /// </summary>
+    [HttpGet("page")]
+    public Task<PublicWebsitePage> Page([FromQuery] string? path, CancellationToken cancellationToken) => pages.PageAsync(path, cancellationToken);
+
+    /// <summary>The sitemap the website serves at /sitemap.xml.</summary>
+    [HttpGet("sitemap.xml")]
+    [ResponseCache(Duration = ContentSeconds, Location = ResponseCacheLocation.Any)]
+    public async Task<ContentResult> Sitemap(CancellationToken cancellationToken)
+        => Content(await pages.SitemapAsync(cancellationToken), "application/xml; charset=utf-8");
+
+    /// <summary>The summary for AI assistants the website serves at /llms.txt.</summary>
+    [HttpGet("llms.txt")]
+    [ResponseCache(Duration = ContentSeconds, Location = ResponseCacheLocation.Any)]
+    public async Task<ContentResult> LlmsText(CancellationToken cancellationToken)
+        => Content(await pages.LlmsTextAsync(cancellationToken), "text/plain; charset=utf-8");
 
     /// <summary>
     /// A picture the website shows, cached for a year (<see cref="PictureCaching"/>); a picture that isn't shown is a 404

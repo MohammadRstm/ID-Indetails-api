@@ -46,3 +46,9 @@ public sealed record PublicWebsiteSocialLink(long Id, string Label, string Url);
 /// <param name="FaviconUrl">Null until a favicon is chosen.</param>
 /// <param name="UnderConstruction">The website shows only its construction page, Contact and Privacy.</param>
 public sealed record PublicWebsiteSettings(string? FaviconUrl, bool UnderConstruction);
+
+/// <summary>A page of the website as crawlers read it, which the website's server puts into the app's page.</summary>
+/// <param name="Status">200, 404 for an address that is no page, 503 while the website is under construction.</param>
+/// <param name="Head">The tags for the page's head: title, description, canonical address, link previews, schema.org data.</param>
+/// <param name="Body">The page's text and links as HTML, for crawlers and browsers without scripts.</param>
+public sealed record PublicWebsitePage(int Status, string Head, string Body);
