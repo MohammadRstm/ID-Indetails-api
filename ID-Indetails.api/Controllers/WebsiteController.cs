@@ -87,14 +87,17 @@ public sealed class WebsiteController(IWebsiteProjectService projects, IWebsiteC
     public Task<WatermarkCheckResponse> CheckWatermark(IFormFile file, CancellationToken cancellationToken)
         => content.CheckWatermarkAsync(file.OpenReadStream(), cancellationToken);
 
-    /// <summary>The countries a project's or office's place is chosen from (GeoNames).</summary>
+    /// <summary>
+    /// The countries a project's or office's place is chosen from (GeoNames). The Talent area chooses a job's place from
+    /// the same lists, so its permissions read them too.
+    /// </summary>
     [HttpGet("places/countries")]
-    [HasAnyPermission(PermissionCodes.WebsiteView, PermissionCodes.WebsiteManage)]
+    [HasAnyPermission(PermissionCodes.WebsiteView, PermissionCodes.WebsiteManage, PermissionCodes.TalentView, PermissionCodes.TalentManage)]
     public IReadOnlyList<WebsiteCountryResponse> Countries() => content.Countries();
 
     /// <summary>A country's cities, biggest first, narrowed by what was typed: at most 50.</summary>
     [HttpGet("places/cities")]
-    [HasAnyPermission(PermissionCodes.WebsiteView, PermissionCodes.WebsiteManage)]
+    [HasAnyPermission(PermissionCodes.WebsiteView, PermissionCodes.WebsiteManage, PermissionCodes.TalentView, PermissionCodes.TalentManage)]
     public IReadOnlyList<WebsiteCityResponse> Cities([FromQuery] string country, [FromQuery] string? search) => content.Cities(country, search);
 
     /// <summary>
@@ -102,7 +105,7 @@ public sealed class WebsiteController(IWebsiteProjectService projects, IWebsiteC
     /// Brazzaville"): at most five, from three letters typed.
     /// </summary>
     [HttpGet("places/cities-elsewhere")]
-    [HasAnyPermission(PermissionCodes.WebsiteView, PermissionCodes.WebsiteManage)]
+    [HasAnyPermission(PermissionCodes.WebsiteView, PermissionCodes.WebsiteManage, PermissionCodes.TalentView, PermissionCodes.TalentManage)]
     public IReadOnlyList<WebsiteCityElsewhereResponse> CitiesElsewhere([FromQuery] string country, [FromQuery] string search)
         => content.CitiesElsewhere(country, search);
 

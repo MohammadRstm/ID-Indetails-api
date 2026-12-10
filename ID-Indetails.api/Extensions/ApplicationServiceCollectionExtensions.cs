@@ -42,6 +42,10 @@ using ID_Indetails.api.Repositories.Social.Abstraction;
 using ID_Indetails.api.Repositories.Social.Implementation;
 using ID_Indetails.api.Services.Social.Abstraction;
 using ID_Indetails.api.Services.Social.Implementation;
+using ID_Indetails.api.Repositories.Talent.Abstraction;
+using ID_Indetails.api.Repositories.Talent.Implementation;
+using ID_Indetails.api.Services.Talent.Abstraction;
+using ID_Indetails.api.Services.Talent.Implementation;
 using ID_Indetails.api.Repositories.MoneySummaries.Abstraction;
 using ID_Indetails.api.Repositories.MoneySummaries.Implementation;
 using ID_Indetails.api.Repositories.Notifications.Abstraction;
@@ -188,6 +192,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddOptions<WebsiteContactOptions>().BindConfiguration(WebsiteContactOptions.SectionName)
             .Validate(o => o.FallbackAddress.Length == 0 || new EmailAddressAttribute().IsValid(o.FallbackAddress), "WebsiteContact:FallbackAddress is not an email address.")
             .ValidateOnStart();
+        services.AddOptions<WebsiteOptions>().BindConfiguration(WebsiteOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<FileStorageOptions>().BindConfiguration(FileStorageOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PortalContentOptions>().BindConfiguration(PortalContentOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<NotificationSchedulerOptions>().BindConfiguration(NotificationSchedulerOptions.SectionName)
@@ -303,6 +308,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IWebsiteProjectService, WebsiteProjectService>();
         services.AddScoped<IWebsiteContentService, WebsiteContentService>();
         services.AddScoped<IPublicWebsiteService, PublicWebsiteService>();
+        services.AddScoped<IWebsitePageService, WebsitePageService>();
         services.AddScoped<IWebsiteAnalyticsService, WebsiteAnalyticsService>();
         services.AddOptions<GoogleAnalyticsOptions>().BindConfiguration(GoogleAnalyticsOptions.SectionName)
             .ValidateDataAnnotations()
@@ -373,6 +379,15 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialPlanRunService, SocialPlanRunService>();
         services.AddScoped<ISocialPlanRunner, SocialPlanRunner>();
         services.AddHostedService<SocialPlanWorker>();
+        services.AddScoped<ITalentRepository, TalentRepository>();
+        services.AddScoped<TalentCvStore>();
+        services.AddScoped<TalentIntake>();
+        services.AddScoped<TalentNotifier>();
+        services.AddScoped<ITalentJobService, TalentJobService>();
+        services.AddScoped<ITalentApplicationService, TalentApplicationService>();
+        services.AddScoped<IPublicCareersService, PublicCareersService>();
+        services.AddScoped<ITalentMaintenance, TalentMaintenance>();
+        services.AddHostedService<TalentCleanupJob>();
         services.AddScoped<ISocialPublisher, SocialPublisher>();
         services.AddScoped<ISocialConnectionWatch, SocialConnectionWatch>();
         services.AddHostedService<SocialPublishJob>();

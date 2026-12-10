@@ -67,6 +67,12 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<SocialPlanRun> SocialPlanRuns => Set<SocialPlanRun>();
     public DbSet<SocialPlanRunCampaign> SocialPlanRunCampaigns => Set<SocialPlanRunCampaign>();
 
+    // Talent: job openings and the people who apply
+    public DbSet<JobPosition> JobPositions => Set<JobPosition>();
+    public DbSet<JobRequirement> JobRequirements => Set<JobRequirement>();
+    public DbSet<Applicant> Applicants => Set<Applicant>();
+    public DbSet<JobApplication> JobApplications => Set<JobApplication>();
+
     // Clients and projects
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<ClientContact> ClientContacts => Set<ClientContact>();
@@ -302,6 +308,12 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<LeadClientMatch>(configurationBuilder);
         StoreAsSnakeCase<LeadEvidenceSource>(configurationBuilder);
         StoreAsSnakeCase<LeadApproach>(configurationBuilder);
+        StoreAsSnakeCase<JobPositionStatus>(configurationBuilder);
+        StoreAsSnakeCase<JobWorkplace>(configurationBuilder);
+        StoreAsSnakeCase<JobContractType>(configurationBuilder);
+        StoreAsSnakeCase<JobPortfolioRule>(configurationBuilder);
+        StoreAsSnakeCase<JobApplicationStatus>(configurationBuilder);
+        StoreAsSnakeCase<RightToWork>(configurationBuilder);
     }
 
     private static void StoreAsSnakeCase<TEnum>(ModelConfigurationBuilder configurationBuilder)

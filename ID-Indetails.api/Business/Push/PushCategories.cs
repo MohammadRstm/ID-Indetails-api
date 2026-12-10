@@ -125,6 +125,7 @@ public static class PushCategories
         [NotificationKinds.SocialPlanDone] = NotificationCategory.Social,
 
         [NotificationKinds.LeadSearchFinished] = NotificationCategory.Projects,
+        [NotificationKinds.TalentApplications] = NotificationCategory.People,
     };
 
     /// <summary>Null for the log-your-hours reminder, and for a kind this API doesn't know.</summary>

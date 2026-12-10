@@ -31,6 +31,9 @@ The API adds each day's LBP exchange rate from `https://open.er-api.com` by itse
 - **Off until set:** while `WEBSITE_DOMAIN` is empty, Caddy uses `localhost` for it (signed by Caddy itself, reachable only inside the server), so deploys work before the website exists.
 - **Its own deploys:** the website's Publish workflow builds its image (`sha-<7>`), writes `WEBSITE_TAG` into the server's `.env`, then pulls and starts the `website` service alone (`up -d --no-deps website`). It logs in to GHCR with that run's token and logs out again. `deploy.sh` never pulls or restarts it, and works with `WEBSITE_TAG` empty.
 - **Turning it on:** with DNS in place, set `WEBSITE_DOMAIN` (and `WEBSITE_TAG`, if the website workflow hasn't yet), then run the Deploy workflow, which reloads Caddy with the new domain.
+- **Its address in what it tells search engines:** the API builds the website's canonical links, sitemap and link
+  previews on `Website__PublicUrl`, which the compose file sets to `https://${WEBSITE_DOMAIN}`
+  ([website.md](website.md#search-engines)).
 - **The visitor's address:** the chain (Caddy, then the website's nginx, then the API) is as deep as the app's. Both proxies are on the proxy network the API trusts, so rate limits and the contact form see the visitor's address.
 
 No access logs carry query strings: Caddy keeps none, and nginx logs paths only. The live connection carries the

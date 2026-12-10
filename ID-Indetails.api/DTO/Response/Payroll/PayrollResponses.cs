@@ -252,7 +252,7 @@ public sealed record SalaryDetailResponse(
     IReadOnlyList<HolidayDayResponse> Holidays);
 
 /// <summary>A day of a company holiday, with the holiday's name.</summary>
-public sealed record HolidayDayResponse(DateOnly Day, string Name);
+public sealed record HolidayDayResponse(DateOnly Day, string Name, int? StartMinute = null);
 
 /// <summary>A stretch of a month paid on one salary: its working days and what they earned before any deduction.</summary>
 /// <param name="From">Its first working day the person was employed on.</param>

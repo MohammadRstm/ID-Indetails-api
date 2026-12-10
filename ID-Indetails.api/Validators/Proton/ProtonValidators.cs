@@ -10,8 +10,8 @@ public sealed class AskProtonRequestValidator : AbstractValidator<AskProtonReque
 {
     public const int MaxTextLength = 2_000;
 
-    /// <summary>The areas a page context can name: the two businesses, the Website and Social media areas, and the company area.</summary>
-    public static readonly IReadOnlyList<string> Areas = [DomainCodes.Design, DomainCodes.Execution, DomainCodes.Website, DomainCodes.Social, DomainCodes.Leads, "company"];
+    /// <summary>The areas a page context can name: the two businesses, the Website, Social media, Leads and Talent areas, and the company area.</summary>
+    public static readonly IReadOnlyList<string> Areas = [DomainCodes.Design, DomainCodes.Execution, DomainCodes.Website, DomainCodes.Social, DomainCodes.Leads, DomainCodes.Talent, "company"];
 
     public AskProtonRequestValidator()
     {

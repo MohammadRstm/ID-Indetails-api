@@ -13,7 +13,7 @@ namespace ID_Indetails.IntegrationTests.Data;
 public sealed class SocialAnalyticsDataMigrationTests
 {
     private const string DatabaseName = "idi_test_social_items";
-    private const string Before = "20261210201000_SocialMetricChecks";
+    private const string Before = "20261210231000_SocialMetricChecks";
 
     [Fact]
     public async Task Every_place_that_is_out_becomes_an_item_and_its_figures_stay_with_it()
@@ -54,7 +54,7 @@ public sealed class SocialAnalyticsDataMigrationTests
                 "VALUES (1, 'Boost', 'seen', 'active', 'live', 'USD', 0, 1, 3, '2026-11-21 08:00:00', '2026-11-21 08:00:00');\n"));
             await ExecuteAsync(connection, "SET FOREIGN_KEY_CHECKS = 1;");
 
-            await migrator.MigrateAsync("20261210202000_SocialAnalyticsData");
+            await migrator.MigrateAsync("20261210232000_SocialAnalyticsData");
 
             (await RowsAsync(connection, "SELECT `id`, `target_id`, `account_id`, `external_id`, `format`, `boosted` FROM `social_published_items` ORDER BY `id`")).ShouldBe(
             [

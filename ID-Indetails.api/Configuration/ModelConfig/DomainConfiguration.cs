@@ -22,6 +22,7 @@ public class DomainConfiguration : IEntityTypeConfiguration<Domain>
             new Domain { Code = DomainCodes.Execution, Name = "Execution" },
             new Domain { Code = DomainCodes.Website, Name = "Website" },
             new Domain { Code = DomainCodes.Social, Name = "Social media" },
-            new Domain { Code = DomainCodes.Leads, Name = "Lead Search" });
+            new Domain { Code = DomainCodes.Leads, Name = "Lead Search" },
+            new Domain { Code = DomainCodes.Talent, Name = "Talent" });
     }
 }
