@@ -43,7 +43,7 @@ The database is the second line of defence. The API must still filter every quer
 | Billing (cash ledger) | `invoices`, `invoice_lines`, `invoice_deliveries`, `invoice_sequences`, `payments`, `billing_settings`, `exchange_rates` |
 | Working time, hours ledger and time off | `working_time_policies`, `user_schedules`, `user_schedule_days`, `hour_excuses`, `hour_excuse_days`, `time_off_requests`, `company_holidays`, `company_holiday_days` |
 | Salary advances | `salary_advances`, `salary_advance_repayments` |
-| Company layer | `overhead_groups`, `overhead_items`, `overhead_amounts`, `one_off_expenses`, `account_labels`, `company_settings`, `domain_settings` |
+| Company layer | `overhead_groups`, `overhead_items`, `overhead_amounts`, `one_off_expenses`, `company_cash_openings`, `company_cash_adjustments`, `account_labels`, `company_settings`, `domain_settings` |
 
 ## Execution pricing
 
@@ -289,6 +289,11 @@ The `LeadSearch` migration (8 Dec 2026) is additive ([lead-search.md](lead-searc
 - `lead_evidence`: `lead_id` (cascades), `field`, `quote` (500), `page_url`, `confirmed`, `source` (`check`, `deeper_look`; checked), `run_id` (a foreign key to `lead_search_runs`, RESTRICT) and `created_at`.
 - `lead_hits`: `lead_id` (cascades), `run_id` and `objective_id` (foreign keys, RESTRICT) and `approach` (`exa_search`, `claude_search`; checked). Unique on `(lead_id, run_id, objective_id, approach)`; indexed on `(objective_id, run_id)`.
 - `Down` deletes people's grants and revokes of the two permissions first; someone still in the `leads` domain keeps its row, and `Down` fails, on purpose.
+
+The `CompanyCashBook` migration (10 Dec 2026) adds the cash book's two tables ([company.md](company.md#cash-book)); no existing row changes.
+- `company_cash_openings`: `year` (the key), `amount` (`decimal(18,2)`, below zero when owing), `reason` (300), `set_by_id` (a foreign key to `users`, RESTRICT) and `set_at`.
+- `company_cash_adjustments`: `day` (indexed), `amount` (`decimal(18,2)`, never 0: `ck_company_cash_adjustments_amount_not_zero`), `reason` (300), `created_by_id` (a foreign key to `users`, RESTRICT) and `created_at`.
+- `Down` drops both. The model now has 135 tables.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
