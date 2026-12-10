@@ -459,6 +459,7 @@ being public; a push never does.
 | `social_post_missed` | The same three | `caption`, `scheduledAt`, `day`, `time` |
 | `social_connection_problem` | Holders of `social:publish`, once a day while the daily look finds something | `problems` (how many) |
 | `social_posts_scheduled_by_proton` | Holders of `social:manage` or `social:publish`, except whoever asked: once for all the posts of one request | `count`, `campaign`, `caption`, `postIds`, `day`, `time` |
+| `social_plan_done` | Whoever started a "Plan with Proton" run, when it ends, unless they stopped it themselves. The subject is the run (`social_plan_run`); the client links it to the Calendar. Shown only while the reader holds `social:publish`. Never its cost | `status` (`done`, `failed`, `stopped`), `postsScheduled`, `campaigns` (how many), `failed` (how many campaigns failed) |
 
 - **Pushes** are their own category, `social`, which a person can mute ([notifications.md](notifications.md#categories-mutes-and-quiet-hours)).
   The phone app has no `social` Android channel yet, and a push on a channel a phone doesn't have is never shown, so
@@ -600,6 +601,73 @@ only on a turn the user typed):
   and pictures don't support, a description for every picture, and what a person should check in a picture.
 - **Not built:** turning a PDF's pages into pictures (it needs a new dependency, `PDFtoImage`), the pictures inside a
   PowerPoint or Word file, and tags Proton keeps on library items.
+
+## Planning with Proton
+
+"Plan with Proton" on the Calendar: a person picks 1 to 10 campaigns and a period, and Proton plans and schedules each
+campaign's posts across it **in the background**, one campaign after another. The posts are scheduled exactly as when
+someone asks in the chat ([Scheduling with a notice](#scheduling-with-a-notice)): nothing is published by the run, the
+area's admins and the super admins are told, and they can move the posts back to drafts.
+
+- **Who:** holders of `social:publish` **and** `proton:use` (super admins; a social media admin once given
+  `social:publish`). The estimate's and the run's dollars show only to holders of `proton_budget:manage`; everyone else
+  gets `usd: null`. Proton's `Social` family must be on (`Proton:Actions:Social`), or starting is refused with
+  `422 proton_actions_off`.
+- **The choice:** 1 to 10 distinct campaigns that exist and aren't deleted, planned in the order given; a period from
+  tomorrow (UTC day) at the earliest, at most 31 days, both counted. Field errors come back as `400 validation_failed`
+  on `campaignIds`, `from` or `to`.
+- **One run at a time for the company:** a second start while one is queued or running is `409 social_plan_busy`.
+- **Questions and budget:** each campaign is one Proton question, asked as the person who started the run. Starting is
+  refused when Proton's monthly budget is used (`422 proton_budget_used`) or when the person has fewer questions left
+  than campaigns (`422 proton_allowance_used`). As in the chat, a question counts against the allowance only when
+  Proton used a tool, and its cost is recorded in `proton_usage` like any question. If the budget or the allowance runs
+  out during a run, that campaign and the rest end `failed` with the reason, and the run ends `failed`.
+- **How each campaign is planned:** a fresh conversation with a request the server writes (the campaign's name and id,
+  the period, and what to read first: the campaign, its material and files, the last two months' posts and figures),
+  under the chat's own prompt, which includes `Proton/Prompts/social-planning.md`. Proton schedules with
+  `schedule_social_campaign` and the campaign's id, and ends with a short summary, kept on the campaign's row (up to
+  2,000 characters). The conversation is not saved among the person's chats. Each campaign has its own limits,
+  wider than a chat question's: `Proton:SocialPlanning` ([proton.md](proton.md#planning-runs)).
+- **Before each campaign** the person who started the run must still be active and hold `social:publish` and
+  `proton:use`; if not, that campaign and the rest fail and the run ends `failed`. A campaign deleted meanwhile fails
+  on its own and the run goes on.
+- **Posts scheduled** are counted from the posts themselves: Proton's, made by the starter in the campaign while it was
+  being planned, and still scheduled.
+- **Stopping:** `POST …/{id}/stop` cancels the campaign being planned (it ends `skipped`, keeping the posts already
+  scheduled) and skips the rest; the run ends `stopped`. Stopping a run that ended changes nothing.
+- **How a run ends:** `done` when every campaign was planned, `failed` when any failed or was skipped by a failure,
+  `stopped` when stopped. Its starter is told (`social_plan_done`, [Notifications](#notifications)).
+- **A restart:** a run the API was planning when it stopped can't be carried on (its conversation is lost, and
+  planning the campaign again could schedule its posts twice). At start-up it ends `failed`: the campaign being planned
+  fails and the rest are skipped, with "Stopped when the server restarted.", and its starter is told. Queued runs
+  wait and are planned as usual.
+- **The worker:** `Jobs/SocialPlanWorker` takes the oldest queued run, woken when one is started and looking every
+  minute anyway. The API runs as one process; the run's state changes are conditional updates, so a stop and the
+  worker can't both end a campaign. `Proton:SocialPlanning:WorkerEnabled` is off in tests, which call the runner.
+- **The estimate:** the median cost of the last 20 planned campaigns (with a cost), times the campaigns chosen; with
+  fewer than 3 such campaigns it is `Proton:SocialPlanning:FallbackUsdPerCampaign` (0.12 USD) each and `basedOnRuns`
+  is 0.
+- **Not for Proton itself:** the chat can't start or stop a run (`ProtonCoverage`: `Open`): a person starts one after
+  seeing what it takes. Proton has no read tool for runs either: the Calendar shows the run, and the posts it scheduled
+  are read with the usual tools.
+
+| Endpoint | | |
+|---|---|---|
+| `GET /api/social/plan-runs/estimate?campaignIds=1&campaignIds=2` | `{campaigns, questions, questionsLeft, usd \| null, basedOnRuns}` | global rate limit; calls no model |
+| `POST /api/social/plan-runs` | `{campaignIds, from, to}` → `201` the run | rate policy `proton` |
+| `GET /api/social/plan-runs/current` | the latest run while it is queued or running, or within 12 hours after it ended; `204` otherwise | |
+| `GET /api/social/plan-runs/{id}` | the run | |
+| `POST /api/social/plan-runs/{id}/stop` | the run, stopped | |
+
+All five need `social:publish`, `social:manage` (Proton schedules with the drafting tools) and `proton:use`. A run: `{id, status, from, to, startedBy: {id, name}, createdAt,
+startedAt, finishedAt, postsScheduled, usd | null, campaigns: [{campaignId, name, status, postsScheduled, error,
+summary}]}`; `status` is `queued`, `running`, `done`, `failed` or `stopped`, a campaign's `queued`, `running`, `done`,
+`failed` or `skipped`.
+
+**Where the planning guidance comes from.** `Proton/Prompts/social-planning.md` is written in our own words for an
+architecture practice. Its ideas were adapted, not copied, from: coreyhaines31/marketingskills (MIT); Anthropic's
+knowledge-work-plugins, the content-creation and social-content-engine skills (Apache-2.0); the Hermes Agent
+social-media-content-calendar skill (MIT); and sergebulaev/instagram-skills (MIT, ideas only).
 
 ## Publishing
 

@@ -9157,6 +9157,147 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialPlanRun", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("decimal(12,6)")
+                        .HasColumnName("cost_usd");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("DateFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("date_from");
+
+                    b.Property<DateOnly>("DateTo")
+                        .HasColumnType("date")
+                        .HasColumnName("date_to");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("finished_at");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("started_at");
+
+                    b.Property<long>("StartedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("started_by_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_plan_runs");
+
+                    b.HasIndex("StartedById")
+                        .HasDatabaseName("ix_social_plan_runs_started_by_id");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_social_plan_runs_status_created_at");
+
+                    b.ToTable("social_plan_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_social_plan_runs_period", "`date_to` >= `date_from`");
+
+                            t.HasCheckConstraint("ck_social_plan_runs_status", "`status` IN ('queued', 'running', 'done', 'failed', 'stopped')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialPlanRunCampaign", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CampaignId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("decimal(12,6)")
+                        .HasColumnName("cost_usd");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("error");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("finished_at");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int")
+                        .HasColumnName("position");
+
+                    b.Property<int>("PostsScheduled")
+                        .HasColumnType("int")
+                        .HasColumnName("posts_scheduled");
+
+                    b.Property<long>("RunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("run_id");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)")
+                        .HasColumnName("summary");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_plan_run_campaigns");
+
+                    b.HasIndex("CampaignId")
+                        .HasDatabaseName("ix_social_plan_run_campaigns_campaign_id");
+
+                    b.HasIndex("FinishedAt")
+                        .HasDatabaseName("ix_social_plan_run_campaigns_finished_at");
+
+                    b.HasIndex("RunId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ix_social_plan_run_campaigns_run_id_position");
+
+                    b.ToTable("social_plan_run_campaigns", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_social_plan_run_campaigns_posts_non_negative", "`posts_scheduled` >= 0");
+
+                            t.HasCheckConstraint("ck_social_plan_run_campaigns_status", "`status` IN ('queued', 'running', 'done', 'failed', 'skipped')");
+                        });
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.SocialPost", b =>
                 {
                     b.Property<long>("Id")
@@ -13139,6 +13280,33 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Campaign");
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialPlanRun", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("StartedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_social_plan_runs_users_started_by_id");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialPlanRunCampaign", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.SocialCampaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_social_plan_run_campaigns_social_campaigns_campaign_id");
+
+                    b.HasOne("ID_Indetails.api.Models.SocialPlanRun", null)
+                        .WithMany("Campaigns")
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_social_plan_run_campaigns_social_plan_runs_run_id");
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.SocialPost", b =>
                 {
                     b.HasOne("ID_Indetails.api.Models.User", null)
@@ -13766,6 +13934,11 @@ namespace ID_Indetails.api.Data.Migrations
             modelBuilder.Entity("ID_Indetails.api.Models.SalaryAdvance", b =>
                 {
                     b.Navigation("Repayments");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialPlanRun", b =>
+                {
+                    b.Navigation("Campaigns");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialPost", b =>

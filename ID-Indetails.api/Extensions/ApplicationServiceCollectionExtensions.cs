@@ -370,6 +370,12 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialPostVideoService, SocialPostVideoService>();
         services.AddScoped<ISocialNoticeService, SocialNoticeService>();
         services.AddScoped<ISocialCalendarService, SocialCalendarService>();
+        services.AddScoped<ISocialPlanRunRepository, SocialPlanRunRepository>();
+        services.AddSingleton<SocialPlanSignal>();
+        services.AddSingleton<SocialPlanRunControl>();
+        services.AddScoped<ISocialPlanRunService, SocialPlanRunService>();
+        services.AddScoped<ISocialPlanRunner, SocialPlanRunner>();
+        services.AddHostedService<SocialPlanWorker>();
         services.AddScoped<ITalentRepository, TalentRepository>();
         services.AddScoped<TalentCvStore>();
         services.AddScoped<TalentIntake>();

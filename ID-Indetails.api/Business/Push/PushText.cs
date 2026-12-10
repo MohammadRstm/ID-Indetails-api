@@ -129,6 +129,7 @@ public static class PushText
                 Property(payload, "count") is { ValueKind: JsonValueKind.Number } posts && posts.GetInt32() > 1
                     ? $"{actor} scheduled {posts.GetInt32()} posts through Proton. Open ID InDetails to look, or to move them back to drafts."
                     : $"{actor} scheduled a post through Proton. Open ID InDetails to look, or to move it back to drafts."),
+            NotificationKinds.SocialPlanDone => PlanDone(payload),
             NotificationKinds.TalentApplications => new(
                 "New applications",
                 (count > 1 ? $"{count} new applications" : "A new application") + (Text(payload, "job") is { } job ? $" for {job}." : " to work with us.")),
@@ -331,6 +332,20 @@ public static class PushText
     private static string FromCampaign(JsonElement? payload) => Text(payload, "campaign") is { Length: > 0 } campaign ? $" from {campaign}" : "";
 
     private static string On(JsonElement? payload) => Text(payload, "platforms") is { Length: > 0 } platforms ? $" on {platforms}" : "";
+
+    /// <summary>"Proton scheduled 9 posts for 3 campaigns", or why it didn't finish.</summary>
+    private static PushMessageText PlanDone(JsonElement? payload)
+    {
+        var posts = Int(payload, "postsScheduled") ?? 0;
+        var campaigns = Int(payload, "campaigns") ?? 0;
+        var scheduled = $"{posts} post{(posts == 1 ? "" : "s")}";
+        return Text(payload, "status") switch
+        {
+            "stopped" => new("Plan stopped", $"The plan with Proton was stopped after {scheduled}. Open the Calendar to see them."),
+            "failed" => new("Plan not finished", $"Proton couldn't plan every campaign: it scheduled {scheduled}. Open the Calendar to see why."),
+            _ => new("Plan ready", $"Proton scheduled {scheduled} for {campaigns} campaign{(campaigns == 1 ? "" : "s")}. They wait for approval on the Calendar."),
+        };
+    }
 
     private static PushMessageText LeadSearchFinished(JsonElement? payload)
     {
