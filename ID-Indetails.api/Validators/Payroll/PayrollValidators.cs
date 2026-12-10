@@ -18,8 +18,8 @@ public sealed class SalaryListQueryValidator : AbstractValidator<SalaryListQuery
             .WithMessage($"Domain must be one of: {string.Join(", ", DomainCodes.All)}.");
         RuleFor(x => x.Search).MaximumLength(100).WithMessage("Search must be at most 100 characters.");
         RuleFor(x => x.Role)
-            .Must(r => r is null || RoleCodes.All.Contains(r))
-            .WithMessage($"Role must be one of: {string.Join(", ", RoleCodes.All)}.");
+            .Must(r => r is null || RoleCodes.Paid.Contains(r))
+            .WithMessage($"Role must be one of: {string.Join(", ", RoleCodes.Paid)}.");
         RuleFor(x => x.Page).ValidPage();
         RuleFor(x => x.PageSize).InclusiveBetween(1, EmployeeListQueryValidator.MaxPageSize)
             .WithMessage($"Page size must be between 1 and {EmployeeListQueryValidator.MaxPageSize}.");
@@ -37,8 +37,8 @@ public sealed class SalaryYearQueryValidator : AbstractValidator<SalaryYearQuery
             .WithMessage($"Domain must be one of: {string.Join(", ", DomainCodes.All)}.");
         RuleFor(x => x.Search).MaximumLength(100).WithMessage("Search must be at most 100 characters.");
         RuleFor(x => x.Role)
-            .Must(r => r is null || RoleCodes.All.Contains(r))
-            .WithMessage($"Role must be one of: {string.Join(", ", RoleCodes.All)}.");
+            .Must(r => r is null || RoleCodes.Paid.Contains(r))
+            .WithMessage($"Role must be one of: {string.Join(", ", RoleCodes.Paid)}.");
     }
 }
 

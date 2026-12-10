@@ -14,6 +14,7 @@ public static class ActivityEventKinds
     public const string EmployeeUpdated = "employee_updated";
     public const string EmployeeDeactivated = "employee_deactivated";
     public const string EmployeeReactivated = "employee_reactivated";
+    public const string SupportStaffAdded = "support_staff_added";
     public const string SessionsEnded = "sessions_ended";
     public const string SignInRestored = "sign_in_restored";
     public const string EmailChanged = "employee_email_changed";

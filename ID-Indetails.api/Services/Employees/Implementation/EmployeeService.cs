@@ -212,6 +212,56 @@ public sealed class EmployeeService(
         return await DescribeAsync(actor, userId, cancellationToken);
     }
 
+    public async Task<EmployeeResponse> AddSupportStaffAsync(AddSupportStaffRequest request, CancellationToken cancellationToken = default)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        // support staff belong to no business, so only someone who sees every business (the super admins) adds them
+        if (!actor.SeesEveryBusiness)
+        {
+            throw new ForbiddenException(ErrorCodes.Forbidden, "Only super admins add support staff.");
+        }
+
+        EmployeeRules.CheckSupportStaffStart(request.StartedOn, clock.CompanyToday).ThrowIfDenied();
+        var now = clock.UtcNow;
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        var user = new User
+        {
+            // never shown and never written to: support staff have no account (the .invalid domain can't receive mail)
+            Email = $"support-staff-{Guid.NewGuid():N}@support-staff.invalid",
+            FirstName = request.FirstName.Trim(),
+            LastName = request.LastName.Trim(),
+            Position = string.IsNullOrWhiteSpace(request.Position) ? null : request.Position.Trim(),
+            Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
+            RoleCode = RoleCodes.Staff,
+            DomainCode = null,
+            Status = UserStatus.Active,
+            JoinedOn = request.StartedOn,
+            CreatedAt = now,
+            CreatedById = actor.UserId,
+        };
+        users.Add(user);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        employees.AddPeriod(new EmploymentPeriod { UserId = user.Id, StartedOn = request.StartedOn, CreatedAt = now, CreatedById = actor.UserId });
+        users.AddPayHistory(new UserPayHistory
+        {
+            UserId = user.Id,
+            EffectiveFrom = request.StartedOn,
+            Amount = request.Amount,
+            Currency = request.Currency.ToUpperInvariant(),
+            OvertimeRate = 0,
+            Note = "Set when added",
+            CreatedAt = now,
+            CreatedById = actor.UserId,
+        });
+        activity.Add(UserEvent(user, ActivityEventKinds.SupportStaffAdded, actor.UserId, null));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return await DescribeAsync(actor, user.Id, cancellationToken);
+    }
+
     public async Task<EmployeeResponse> ReactivateAsync(long userId, ReactivateEmployeeRequest? request, CancellationToken cancellationToken = default)
     {
         var actor = await ActorAsync(cancellationToken);
@@ -224,7 +274,7 @@ public sealed class EmployeeService(
             ComeBack(user.Id, period, leftOn, request?.PayGap, actor.UserId);
         }
 
-        user.Status = EmployeeRules.ReactivatedStatus(hasPassword: user.PasswordHash is not null);
+        user.Status = EmployeeRules.ReactivatedStatus(hasPassword: user.PasswordHash is not null, user.RoleCode);
         user.DeactivatedAt = null;
         user.UpdatedAt = clock.UtcNow;
         activity.Add(UserEvent(user, ActivityEventKinds.EmployeeReactivated, actor.UserId, new { status = user.Status }));
