@@ -18,13 +18,15 @@ namespace ID_Indetails.api.Services.Reports.Implementation;
 /// <summary>
 /// Gathers the annual report from what the app already counts: the company overview for the year and the same span of
 /// last year, the year's months, each business's money by quarter and its projects, Design's billing and hours. Earned
-/// by progress is the monthly report's estimate (<see cref="ProgressEarnings"/>). Each source checks its own permission.
+/// by progress is the monthly report's estimate (<see cref="ProgressEarnings"/>); the cash book is <see cref="ICompanyCashService"/>'s.
+/// Each source checks its own permission.
 /// </summary>
 public sealed class AnnualReportService(
     ICompanyOverviewService overview,
     IDomainFinanceService finance,
     IUtilizationService utilization,
     ProgressEarnings earnings,
+    ICompanyCashService cash,
     IDocumentService documents,
     IClock clock) : IAnnualReportService
 {
@@ -140,7 +142,8 @@ public sealed class AnnualReportService(
         return new AnnualReport(
             year, inProgress, to, today, now, lastYear, months, businesses, shown, byClient, hours, labour, billing,
             overdue.OrderByDescending(a => a.DaysOverdue ?? 0).ToList(),
-            AnnualReportRules.Insights(facts), AnnualReportRules.FollowUps(facts));
+            AnnualReportRules.Insights(facts), AnnualReportRules.FollowUps(facts),
+            await cash.BookAsync(year, cancellationToken));
     }
 
     private static QuarterMoney Quarter(string label, FinanceDomainPeriodResponse money, decimal earned)

@@ -840,6 +840,89 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.CompanyCashAdjustment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_cash_adjustments");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_company_cash_adjustments_created_by_id");
+
+                    b.HasIndex("Day")
+                        .HasDatabaseName("ix_company_cash_adjustments_day");
+
+                    b.ToTable("company_cash_adjustments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_company_cash_adjustments_amount_not_zero", "`amount` <> 0");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.CompanyCashOpening", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("int")
+                        .HasColumnName("year");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTime>("SetAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("set_at");
+
+                    b.Property<long>("SetById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("set_by_id");
+
+                    b.HasKey("Year")
+                        .HasName("pk_company_cash_openings");
+
+                    b.HasIndex("SetById")
+                        .HasDatabaseName("ix_company_cash_openings_set_by_id");
+
+                    b.ToTable("company_cash_openings", (string)null);
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.CompanyHoliday", b =>
                 {
                     b.Property<long>("Id")
@@ -9421,6 +9504,26 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasConstraintName("fk_client_contacts_clients_client_id");
 
                     b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.CompanyCashAdjustment", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_cash_adjustments_users_created_by_id");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.CompanyCashOpening", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("SetById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_cash_openings_users_set_by_id");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.CompanyHoliday", b =>

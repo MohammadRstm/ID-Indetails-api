@@ -60,6 +60,10 @@ Settings, working time, personal schedules and company overhead. These belong to
 | `GET /api/company/project-pay/export?…` | `salary:view` | The same as CSV, each project with its full code (10 a minute per user) |
 | `POST /api/employees/{id}/hour-excuses` | `hours:excuse` | Excuses minutes, days or the whole month, paid or unpaid |
 | `DELETE /api/hour-excuses/{id}` | `hours:excuse` | Removes an excuse (kept in history) |
+| `GET /api/company/cash/{year}` | `company:view` and `financial:view` | The cash book's year: its opening (set, or last year's closing), who set it and why, and the year's adjustments. `404` before 2027 or past next year |
+| `PUT /api/company/cash/{year}/opening` | the same and `financial:write` | `{ amount, reason }`: sets or changes what the year starts with (USD, below zero when owing), from 2027 to next year |
+| `POST /api/company/cash/adjustments` | the same and `financial:write` | `{ day, amount, reason }`: money put in (above zero) or taken out (below zero), in USD, from 1 January 2027 to today. Returns `201` and the year |
+| `DELETE /api/company/cash/adjustments/{id}` | the same and `financial:write` | Removes an adjustment (`204`) |
 
 ## Settings
 
@@ -334,6 +338,33 @@ gathers it and `AnnualReportPdf` lays it out (the chart and number formats are s
 5. **People:** Design's hours by month and the highest labour costs of the year.
 6. **Cash:** Design's invoiced and collected by month, what clients owe by age (as of the day it is made), overdue
    invoices and what to follow up (`AnnualReportRules.FollowUps`).
+
+7. **Company cash** (from 2027, see [Cash book](#cash-book)): the opening, money in and out and the balance, a chart
+   of each month's net and the balance, money in and out by month, where the money went, the adjustments, and a few
+   findings (`CompanyCashRules.Insights`). Left out before 2027 and while a year has no opening.
+
+## Cash book
+
+The company's own money, year by year (owner decisions, 10 December 2026), kept in the annual report rather than as a
+page. It starts in **2027**: 2026 has too many projects not yet in the app.
+
+- **Opening:** a year starts with last year's closing balance. A super admin sets the first (2027's, worked out by the
+  company at the end of 2026) and may set any later one over the carried figure, always with a reason
+  (`company_cash_openings`, one row per year).
+- **Adjustments:** money put in or taken out that is neither income nor a cost (an owner bringing money in), dated, in
+  USD, with a reason (`company_cash_adjustments`). Money the CEOs take for themselves is a one-off company expense, not
+  an adjustment.
+- **Money in:** Design's client payments (with TVA, cash in hand), the supervision taken from Execution sites, advances
+  paid back in cash, and money put in.
+- **Money out:** the salaries handed over (Salaries' "to hand over": less what came off for advances), overhead lines,
+  one-off expenses, advances given, Design's project expenses, and money taken out.
+- **Left out:** Execution sites' own accounts (their clients' payments, site expenses, ground labour, pocket money);
+  only the supervision taken from them reaches the company.
+- **Whole months:** the year in progress runs to the end of last month. Other currencies are converted at their day's
+  rate (overhead and salaries at the month's); amounts with no rate are listed apart.
+
+`CompanyCashService` builds it from the records above; `CompanyCashRules` holds the rules (first year, carrying the
+balance, checks, where the money went, findings). Settings › Finance edits it.
 
 ## Project pay
 
