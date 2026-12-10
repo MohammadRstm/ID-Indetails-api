@@ -95,7 +95,8 @@ public sealed class MyTimeService(
                 overtime,
                 hours is null ? 0 : Math.Max(0, hours.Required - (logged - overtime)),
                 input.LedgerApplies ? SalaryCalculator.LedgerOf(input, monthWork).Short : null,
-                input.Calendar.HolidayOn(day)));
+                input.Calendar.HolidayOn(day),
+                input.Calendar.HolidayStartOn(day)));
     }
 
     public async Task<MyHoursResponse> HoursAsync(MyHoursQuery query, CancellationToken cancellationToken = default)
