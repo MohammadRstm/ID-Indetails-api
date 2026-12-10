@@ -1,11 +1,14 @@
 using System.Net;
 using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.Data;
 using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Clients;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.DTO.Response.Social;
 using ID_Indetails.api.Enums;
+using ID_Indetails.api.Models;
+using Microsoft.EntityFrameworkCore;
 using ID_Indetails.api.Services.Social.Abstraction;
 using ID_Indetails.api.Services.Social.Implementation;
 using Microsoft.AspNetCore.Hosting;
@@ -313,6 +316,8 @@ public class SocialAdsTests : IClassFixture<SocialAdsApiFactory>
 
         (marked.Status, marked.ClientId, marked.Note).ShouldBe((SocialLeadStatus.BecameClient, client.Id, "Called back"));
         marked.HandledByName.ShouldNotBeNullOrWhiteSpace();
+        // the client it became found the company through a lead ad
+        (await OkAsync<ClientResponse>(Client.GetAsync($"/api/clients/{client.Id}", s.SuperAdmin.AccessToken))).Source.ShouldBe(ClientSource.LeadAd);
         (await Client.PatchJsonAsync($"{Leads}/{row.Id}", new { status = "contacted", clientId = client.Id }, s.SuperAdmin.AccessToken))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -339,5 +344,76 @@ public class SocialAdsTests : IClassFixture<SocialAdsApiFactory>
         granted.IsSuccessStatusCode.ShouldBeTrue(await granted.Content.ReadAsStringAsync());
         (await Client.GetAsync(Leads, s.Staff.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await Client.GetAsync(Ads, s.Staff.AccessToken)).StatusCode.ShouldBeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Posts_of_the_company_s_usual_work_are_suggested_first_with_where_its_clients_live()
+    {
+        var s = await ReadyAsync();
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        async Task<long> TypeAsync(string name)
+            => (await OkAsync<ProjectTypeResponse>(Client.PostJsonAsync("/api/project-types", new { name = $"{name} {tag}" }, s.SuperAdmin.AccessToken))).Id;
+        var (tower, kiosk) = (await TypeAsync("Tower"), await TypeAsync("Kiosk"));
+        var client = await OkAsync<ClientResponse>(Client.PostJsonAsync("/api/clients", new
+        {
+            name = $"Gulf client {tag}",
+            domainCode = DomainCodes.Design,
+            label = "Client",
+            countryCode = "AE",
+            contacts = new[] { new { kind = "email", value = AuthTestSteps.NewEmail("gulf"), isWhatsapp = false } },
+        }, s.SuperAdmin.AccessToken));
+        async Task<long> ProjectAsync(long type)
+            => (await OkAsync<ID_Indetails.api.DTO.Response.Projects.ProjectResponse>(Client.PostJsonAsync("/api/projects", new
+            {
+                title = $"Project {Guid.NewGuid():N}"[..20], billingType = "client", domainCode = DomainCodes.Design, clientId = client.Id, projectTypeId = type,
+            }, s.SuperAdmin.AccessToken))).Id;
+        var towerProject = await ProjectAsync(tower);
+        for (var i = 0; i < 3; i++) await ProjectAsync(tower);
+        var kioskProject = await ProjectAsync(kiosk);
+
+        var (towerPost, kioskPost) = (await PublishedAsync(s), await PublishedAsync(s));
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            // each post shows a project through its campaign, went out ten days ago, and did equally well on Facebook
+            var db = scope.ServiceProvider.GetRequiredService<IdIndetailsDbContext>();
+            foreach (var (postId, projectId) in new[] { (towerPost.Id, towerProject), (kioskPost.Id, kioskProject) })
+            {
+                var campaign = new SocialCampaign { Name = $"Campaign {tag}", ProjectId = projectId, CreatedById = s.SuperAdmin.User.Id, CreatedAt = DateTime.UtcNow };
+                db.SocialCampaigns.Add(campaign);
+                await db.SaveChangesAsync();
+                var post = await db.SocialPosts.Include(p => p.Targets).SingleAsync(p => p.Id == postId);
+                post.CampaignId = campaign.Id;
+                post.PublishedAt = DateTime.UtcNow.AddDays(-10);
+                foreach (var target in post.Targets)
+                {
+                    target.PublishedAt = DateTime.UtcNow.AddDays(-10);
+                    db.SocialPostMetrics.Add(new SocialPostMetric
+                    {
+                        TargetId = target.Id, Day = DateOnly.FromDateTime(DateTime.UtcNow), Reach = 50_000_000, Likes = 9_000_000, FetchedAt = DateTime.UtcNow,
+                    });
+                }
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var answer = await OkAsync<SocialBoostSuggestionsResponse>(Client.GetAsync($"{Ads}/suggestions", s.SuperAdmin.AccessToken));
+
+        var towerType = answer.Mark.Single(t => t.TypeId == tower);
+        towerType.Projects.ShouldBe(4);
+        towerType.Countries.ShouldBe(["AE"]);
+        answer.Mark.Single(t => t.TypeId == kiosk).Share.ShouldBeLessThan(towerType.Share);
+        var first = answer.Posts.First(p => p.PostId == towerPost.Id);
+        (first.ProjectId, first.TypeName).ShouldBe((towerProject, $"Tower {tag}"));
+        first.Countries.ShouldBe(["AE"]);
+        first.Reasons.ShouldContain(r => r.StartsWith($"Tower {tag}: "));
+        var kioskIndex = answer.Posts.ToList().FindIndex(p => p.PostId == kioskPost.Id);
+        if (kioskIndex >= 0)
+        {
+            kioskIndex.ShouldBeGreaterThan(answer.Posts.ToList().FindIndex(p => p.PostId == towerPost.Id));
+        }
+
+        // a suggestion is the super admins' like the ads themselves
+        (await Client.GetAsync($"{Ads}/suggestions", s.Staff.AccessToken)).StatusCode.ShouldBeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
     }
 }

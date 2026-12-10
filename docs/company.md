@@ -38,6 +38,9 @@ Settings, working time, personal schedules and company overhead. These belong to
 | `POST /api/account-labels/{id}/archive`, `/restore` | `company_settings:manage` | Stops it being picked, or brings it back last. Repeating either changes nothing |
 | `DELETE /api/account-labels/{id}` | `company_settings:manage` | Removes a label nothing is filed under (`204`); one that payments or site expenses carry is `422 account_label_in_use` and can only be archived |
 | `PUT /api/account-labels/order` | `company_settings:manage` | `{ ids }`: the new order of the labels that can be picked, every one once (`422 account_label_order_stale` otherwise); answers every label, archived ones included |
+| `GET /api/project-types?includeArchived=` | Signed in (`company_settings:manage` for `includeArchived=true`) | The project types, first to last: `[{ id, name, position, archived, inUse }]` ([below](#project-types)) |
+| `POST /api/project-types`, `PUT /api/project-types/{id}` | `company_settings:manage` | `{ name }`: a new type, last in the list, or a new name |
+| `POST /api/project-types/{id}/archive`, `/restore`, `DELETE /api/project-types/{id}`, `PUT /api/project-types/order` | `company_settings:manage` | As the account labels: archive, restore, delete one no project has (`422 project_type_in_use`), reorder |
 | `GET /api/company/overview?from=&to=` | `company:view` | Both domains and the company for a period (this month to date by default) |
 | `GET /api/company/overview/monthly?months=13` or `?year=2026` | `company:view` | Revenue, costs, overhead, one-off expenses (`oneOffExpenses`), fixed salaries (`fixedSalaries`), paid leave (`paidLeave`), the overtime premium (`overtimePremium`), salary advances written off (`advanceWriteOffs`) and advertising (`advertising`) per month: the profit before company expenses, after overhead and one-offs, and the net profit after all of them, as the overview's (whole months; the last 1–36 months, or a year's months from January, up to this month in the current year; a future year, or one before 2000, is `400`) |
 | `GET /api/company/reports/monthly?month=2026-11-01` | `company:view` and `financial:view` | The monthly company report as a PDF to print or keep ([below](#monthly-report)); this month's runs to today, a later month or a day other than the 1st is `400` |
@@ -79,6 +82,23 @@ One company-wide list of labels (`account_labels`: Concrete, Finishing and Permi
 - Archiving stops a label being picked but never removes it: what already carries it keeps it. Restoring puts it last.
 - Only a label nothing is filed under (no payment, no site expense) can be deleted. One in use can only be archived, so no payment or expense ever loses its label; the database refuses it too (the foreign keys restrict). A deleted label's name is free again.
 - Every change is an `account_label_changed` event (company level, `change` and `name` in the payload), so only `company:view` sees it in the feed.
+
+## Project types
+
+One company-wide list of project types (`project_types`), the kind of build a project is: Villa, Apartment building,
+Apartment, Commercial, Hospitality, Interior, Landscape, Renovation and Other are seeded. Super admins edit it in
+Settings (`company_settings:manage`); everyone signed in can read it (`GET /api/project-types`). It works exactly like
+the account labels (`Business/Company/ProjectTypeRules.cs`):
+
+- A name is trimmed, required and at most 60 characters, unique whatever its case (`409 project_type_taken`).
+- Archiving stops a type being picked (`422 project_type_archived`) but a project that has it keeps it. Restoring puts
+  it last.
+- Only a type no project has can be deleted (`422 project_type_in_use`); one in use can only be archived.
+- A new order lists every type that can be picked, once (`422 project_type_order_stale`).
+
+A project's type and area say what the company mostly builds. The social media area ranks the posts worth boosting by
+it ([social-media.md](social-media.md#worth-boosting)), and Financial Intelligence will compare projects of the same type
+and size.
 
 ## Working time
 

@@ -725,6 +725,12 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("datetime(3)")
                         .HasColumnName("archived_at");
 
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("char(2)")
+                        .HasColumnName("country_code")
+                        .IsFixedLength();
+
                     b.Property<DateTime>("CreatedAt")
                         .HasPrecision(3)
                         .HasColumnType("datetime(3)")
@@ -761,6 +767,11 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("varchar(200)")
                         .HasColumnName("organisation");
 
+                    b.Property<string>("Source")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("source");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasPrecision(3)
                         .HasColumnType("datetime(3)")
@@ -778,7 +789,10 @@ namespace ID_Indetails.api.Data.Migrations
                     b.HasIndex("DomainCode")
                         .HasDatabaseName("ix_clients_domain_code");
 
-                    b.ToTable("clients", (string)null);
+                    b.ToTable("clients", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_clients_source", "`source` IN ('referral', 'instagram', 'facebook', 'website', 'lead_ad', 'walk_in', 'other')");
+                        });
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.ClientContact", b =>
@@ -4588,6 +4602,11 @@ namespace ID_Indetails.api.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<decimal?>("AreaM2")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasColumnName("area_m2");
+
                     b.Property<string>("BillingType")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -4686,6 +4705,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("project_fee");
 
+                    b.Property<long?>("ProjectTypeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("project_type_id");
+
                     b.Property<decimal>("Revenue")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
@@ -4769,6 +4792,9 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.HasIndex("ProgressSetById")
                         .HasDatabaseName("ix_projects_progress_set_by_id");
+
+                    b.HasIndex("ProjectTypeId")
+                        .HasDatabaseName("ix_projects_project_type_id");
 
                     b.HasIndex("ClientId", "DomainCode")
                         .HasDatabaseName("ix_projects_client_id_domain_code");
@@ -5502,6 +5528,110 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasDatabaseName("ix_project_staff_user_id_removed_at");
 
                     b.ToTable("project_staff", (string)null);
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.ProjectType", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("archived_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int")
+                        .HasColumnName("position");
+
+                    b.HasKey("Id")
+                        .HasName("pk_project_types");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_project_types_name");
+
+                    b.ToTable("project_types", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Villa",
+                            Position = 1
+                        },
+                        new
+                        {
+                            Id = 2L,
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Apartment building",
+                            Position = 2
+                        },
+                        new
+                        {
+                            Id = 3L,
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Apartment",
+                            Position = 3
+                        },
+                        new
+                        {
+                            Id = 4L,
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Commercial",
+                            Position = 4
+                        },
+                        new
+                        {
+                            Id = 5L,
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Hospitality",
+                            Position = 5
+                        },
+                        new
+                        {
+                            Id = 6L,
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Interior",
+                            Position = 6
+                        },
+                        new
+                        {
+                            Id = 7L,
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Landscape",
+                            Position = 7
+                        },
+                        new
+                        {
+                            Id = 8L,
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Renovation",
+                            Position = 8
+                        },
+                        new
+                        {
+                            Id = 9L,
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Other",
+                            Position = 9
+                        });
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.ProtonAction", b =>
@@ -11008,6 +11138,12 @@ namespace ID_Indetails.api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_projects_users_progress_set_by_id");
 
+                    b.HasOne("ID_Indetails.api.Models.ProjectType", "ProjectType")
+                        .WithMany()
+                        .HasForeignKey("ProjectTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_projects_project_types_project_type_id");
+
                     b.HasOne("ID_Indetails.api.Models.Client", "Client")
                         .WithMany("Projects")
                         .HasForeignKey("ClientId", "DomainCode")
@@ -11022,6 +11158,8 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("ProgressSetBy");
+
+                    b.Navigation("ProjectType");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.ProjectBudget", b =>

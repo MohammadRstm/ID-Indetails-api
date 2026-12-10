@@ -280,6 +280,18 @@ public static class ErrorCodes
     /// <summary>422. Payments or expenses are filed under this account label, so it can only be archived.</summary>
     public const string AccountLabelInUse = "account_label_in_use";
 
+    /// <summary>409. Another project type already has this name, whatever its case.</summary>
+    public const string ProjectTypeTaken = "project_type_taken";
+
+    /// <summary>422. The project types changed since the new order was made.</summary>
+    public const string ProjectTypeOrderStale = "project_type_order_stale";
+
+    /// <summary>422. An archived project type can't be newly picked.</summary>
+    public const string ProjectTypeArchived = "project_type_archived";
+
+    /// <summary>422. Projects carry this type, so it can only be archived.</summary>
+    public const string ProjectTypeInUse = "project_type_in_use";
+
     /// <summary>400. Supervision can't be recorded as taken on a day that hasn't come.</summary>
     public const string TakenDateInFuture = "taken_date_in_future";
 

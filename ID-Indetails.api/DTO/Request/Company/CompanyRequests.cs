@@ -154,6 +154,18 @@ public sealed record AccountLabelOrderRequest
     public IReadOnlyList<long> Ids { get; init; } = [];
 }
 
+/// <summary>A project type: its name.</summary>
+public sealed record ProjectTypeRequest
+{
+    public string Name { get; init; } = string.Empty;
+}
+
+/// <summary>The project types that can be picked, in their new order: every one of them, once.</summary>
+public sealed record ProjectTypeOrderRequest
+{
+    public IReadOnlyList<long> Ids { get; init; } = [];
+}
+
 /// <summary>A company holiday: its name and the days it covers, which need not follow each other.</summary>
 public sealed record SaveHolidayRequest
 {

@@ -174,6 +174,22 @@ public sealed class AccountLabelOrderRequestValidator : AbstractValidator<Accoun
     }
 }
 
+public sealed class ProjectTypeRequestValidator : AbstractValidator<ProjectTypeRequest>
+{
+    public ProjectTypeRequestValidator()
+    {
+        RuleFor(x => x.Name).ClientText("Name", ProjectTypeRules.MaxName, required: true);
+    }
+}
+
+public sealed class ProjectTypeOrderRequestValidator : AbstractValidator<ProjectTypeOrderRequest>
+{
+    public ProjectTypeOrderRequestValidator()
+    {
+        RuleFor(x => x.Ids).NotNull().WithMessage("List the project types in their new order.");
+    }
+}
+
 public sealed class SaveHolidayRequestValidator : AbstractValidator<SaveHolidayRequest>
 {
     public SaveHolidayRequestValidator()

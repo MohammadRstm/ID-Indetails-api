@@ -15,11 +15,15 @@ namespace ID_Indetails.api.Controllers;
 [ApiController]
 [Route("api/social/ads")]
 [HasPermission(PermissionCodes.SocialAdsManage)]
-public sealed class SocialAdsController(ISocialAdsService ads) : ControllerBase
+public sealed class SocialAdsController(ISocialAdsService ads, ISocialBoostSuggestionService suggestions) : ControllerBase
 {
     [HttpGet]
     public Task<SocialAdsResponse> Get([FromQuery] SocialAdsQuery query, CancellationToken cancellationToken)
         => ads.GetAsync(query, cancellationToken);
+
+    /// <summary>The posts most worth boosting, ranked by the company's mark and how each did. A suggestion only.</summary>
+    [HttpGet("suggestions")]
+    public Task<SocialBoostSuggestionsResponse> Suggestions(CancellationToken cancellationToken) => suggestions.GetAsync(cancellationToken);
 
     [HttpGet("{id:long}")]
     public Task<SocialAdResponse> Campaign(long id, CancellationToken cancellationToken) => ads.GetCampaignAsync(id, cancellationToken);

@@ -31,6 +31,7 @@ public sealed class ProjectRepository(IdIndetailsDbContext db) : IProjectReposit
             .ThenByDescending(p => p.Id)
             .Include(p => p.Client)
             .Include(p => p.Owner)
+            .Include(p => p.ProjectType)
             .Skip((search.Page - 1) * search.PageSize)
             .Take(search.PageSize)
             .ToListAsync(cancellationToken);
@@ -122,6 +123,7 @@ public sealed class ProjectRepository(IdIndetailsDbContext db) : IProjectReposit
             .AsNoTracking()
             .Include(p => p.Client)
             .Include(p => p.Owner)
+            .Include(p => p.ProjectType)
             .Include(p => p.ProgressSetBy)
             .SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
 

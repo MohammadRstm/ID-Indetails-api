@@ -198,6 +198,9 @@ The company asked for one place to plan and publish its posts. The full rules ar
 | S14 | **Ads** (decided 8 Dec 2026): Facebook and Instagram ads for being seen, messages and leads. **Only super admins spend**: `social_ads:manage` and `social_leads:view` are theirs alone by default, given to others only by hand. Every boost is held to two caps (one boost, one month), and Proton's boost is a typed money card in the Money family. |
 | S15 | **Ad spend is a company expense** (decided 8 Dec 2026): the company overview's Advertising line, each day at its rate. It is never put on a project, so Financials and project profit never change because of an ad. |
 | S16 | **Leads come into Hourline** from the Page's instant forms; "Make a client" fills in the usual client form and links the lead to the client. A lead's details are shown only to holders of `social_leads:view`. |
+| S17 | **Boost suggestions rank by the company's mark** (9 Dec 2026): the project types the company mostly gets (half by number of client projects of the last 3 years, half by agreed revenue), their usual size, and how a post did against the same platform's posts. A suggestion only; never a budget. |
+| S18 | **Project types are a list super admins edit** in Settings (seeded: Villa, Apartment building, Apartment, Commercial, Hospitality, Interior, Landscape, Renovation, Other), with an optional area in m² on each project. |
+| S19 | **Clients keep where they live and how they found us**, not their nationality or a bio: Meta targets ads by country, never by nationality, and a bio can't be counted. A client a lead is linked to gets the source `lead_ad`. |
 
 ## Open questions
 

@@ -51,4 +51,16 @@ public interface ISocialAdsRepository
 
     /// <summary>A person's name as the app shows it; null when there is no such person.</summary>
     Task<string?> PersonNameAsync(long userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Every domain's client projects that started on or after <paramref name="since"/> or finished since, with their
+    /// client and type. Not tracked.
+    /// </summary>
+    Task<IReadOnlyList<Project>> MarkProjectsAsync(DateOnly since, DateTime sinceUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>Each campaign's project: its own, else the one its website project shows.</summary>
+    Task<IReadOnlyDictionary<long, long>> CampaignProjectsAsync(IReadOnlyCollection<long> campaignIds, CancellationToken cancellationToken = default);
+
+    /// <summary>These projects with their type. Not tracked.</summary>
+    Task<IReadOnlyList<Project>> ProjectsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);
 }
