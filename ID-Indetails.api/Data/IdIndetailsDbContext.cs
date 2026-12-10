@@ -144,6 +144,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<OverheadItem> OverheadItems => Set<OverheadItem>();
     public DbSet<OverheadAmount> OverheadAmounts => Set<OverheadAmount>();
     public DbSet<OneOffExpense> OneOffExpenses => Set<OneOffExpense>();
+    public DbSet<CompanyCashOpening> CompanyCashOpenings => Set<CompanyCashOpening>();
+    public DbSet<CompanyCashAdjustment> CompanyCashAdjustments => Set<CompanyCashAdjustment>();
     public DbSet<SalaryAdvance> SalaryAdvances => Set<SalaryAdvance>();
     public DbSet<SalaryAdvanceRepayment> SalaryAdvanceRepayments => Set<SalaryAdvanceRepayment>();
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();

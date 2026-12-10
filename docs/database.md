@@ -43,7 +43,7 @@ The database is the second line of defence. The API must still filter every quer
 | Billing (cash ledger) | `invoices`, `invoice_lines`, `invoice_deliveries`, `invoice_sequences`, `payments`, `billing_settings`, `exchange_rates` |
 | Working time, hours ledger and time off | `working_time_policies`, `user_schedules`, `user_schedule_days`, `hour_excuses`, `hour_excuse_days`, `time_off_requests`, `company_holidays`, `company_holiday_days` |
 | Salary advances | `salary_advances`, `salary_advance_repayments` |
-| Company layer | `overhead_groups`, `overhead_items`, `overhead_amounts`, `one_off_expenses`, `account_labels`, `company_settings`, `domain_settings` |
+| Company layer | `overhead_groups`, `overhead_items`, `overhead_amounts`, `one_off_expenses`, `company_cash_openings`, `company_cash_adjustments`, `account_labels`, `company_settings`, `domain_settings` |
 
 ## Execution pricing
 
@@ -275,6 +275,11 @@ The `SocialAnalytics` migration (3 Dec 2026) is additive ([social-media.md](soci
 
 The `SocialVideo` migration (3 Dec 2026) adds one nullable column ([social-media.md](social-media.md#video)): `social_assets.duration_ms`, a video's length. No existing row changes, and no table is added. `Down` drops it.
 - Nothing else was added for video: a video's ready file is a `social_renders` row like a picture's (shape `vertical`), with its cut in `design_state`, the key its file will have in `storage_key`, and a `size_bytes` of 0 while the file is being made and -1 when it couldn't be made.
+
+The `CompanyCashBook` migration (10 Dec 2026) adds the cash book's two tables ([company.md](company.md#cash-book)); no existing row changes.
+- `company_cash_openings`: `year` (the key), `amount` (`decimal(18,2)`, below zero when owing), `reason` (300), `set_by_id` (a foreign key to `users`, RESTRICT) and `set_at`.
+- `company_cash_adjustments`: `day` (indexed), `amount` (`decimal(18,2)`, never 0: `ck_company_cash_adjustments_amount_not_zero`), `reason` (300), `created_by_id` (a foreign key to `users`, RESTRICT) and `created_at`.
+- `Down` drops both. The model now has 127 tables.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
