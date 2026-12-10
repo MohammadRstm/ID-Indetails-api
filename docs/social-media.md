@@ -938,9 +938,8 @@ handled it. **Make a client** opens the usual client form filled in, then links 
 (`PATCH /api/social/leads/{id}` with `became_client` and its `clientId`): there is no second way to make clients.
 
 The Leads page shows each lead as a card: what they answered (as chips, the form's keys turned into words), Call,
-WhatsApp and Email buttons, where they came from, and a "waiting" mark on a lead still new after a day. New leads come
-first in their own section, oldest first. The lead's window puts the contact buttons on top, the answers in a grid, and
-the status as buttons.
+WhatsApp and Email buttons, where they came from, and a "waiting" mark on a lead still new after a day. The lead's
+window puts the contact buttons on top, the answers in a grid, and the status as buttons.
 
 Leads are personal data: they show only to holders of `social_leads:view`, never in a log, and a notification says only
 how many arrived and from which campaign (`social_lead_received`).
