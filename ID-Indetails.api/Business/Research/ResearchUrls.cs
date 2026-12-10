@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace ID_Indetails.api.Business.Research;
 
 /// <summary>
@@ -34,6 +37,9 @@ public static class ResearchUrls
         var path = Uri.UnescapeDataString(uri.AbsolutePath).TrimEnd('/');
         return host + path + (query.Length > 0 ? "?" + query : "");
     }
+
+    /// <summary>SHA-256 of a canonical key in lower-case hex: the key's unique, indexable stand-in.</summary>
+    public static string Hash(string canonical) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
 
     /// <summary>The address's host in lower case, without <c>www.</c> or <c>m.</c>; empty when it isn't an address.</summary>
     public static string Host(string url)
