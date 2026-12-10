@@ -2,6 +2,7 @@ using System.Text.Json;
 using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Business.Auth;
 using ID_Indetails.api.Business.Common;
+using ID_Indetails.api.Business.Employees;
 using ID_Indetails.api.Business.TimeOff;
 using ID_Indetails.api.Business.WorkEntries;
 using ID_Indetails.api.Business.WorkingTime;
@@ -141,6 +142,52 @@ public sealed class TimeOffService(
         var (rows, total) = await timeOff.ListAsync(query.View, today, query.Page, query.PageSize, cancellationToken);
         var items = await DescribeAsync(rows, today, cancellationToken);
         return new PagedResponse<TimeOffResponse>(items, query.Page, query.PageSize, total);
+    }
+
+    public async Task<TimeOffResponse> RecordForStaffAsync(RecordStaffTimeOffRequest request, CancellationToken cancellationToken = default)
+    {
+        var actor = await DeciderAsync(cancellationToken);
+        long id;
+        await using (var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken))
+        {
+            var user = await users.GetByIdForUpdateAsync(request.UserId, cancellationToken);
+            if (user is null || user.RoleCode != RoleCodes.Staff || !EmployeeRules.CanSee(actor, user.DomainCode))
+            {
+                throw new NotFoundException(ErrorCodes.NotFound, "Support staff member not found.");
+            }
+
+            var calendar = (await payrollInputs.CalendarsAsync([user.Id], cancellationToken))[user.Id];
+            TimeOffRules.CheckRecorded(
+                    request.FirstDay,
+                    request.LastDay,
+                    clock.CompanyToday,
+                    user.Status == UserStatus.Active,
+                    WorkingDays(calendar, request.FirstDay, request.LastDay) > 0,
+                    await timeOff.HeldOnAsync(user.Id, request.FirstDay, request.LastDay, cancellationToken))
+                .ThrowIfDenied();
+
+            var now = clock.UtcNow;
+            var recorded = new TimeOffRequest
+            {
+                UserId = user.Id,
+                FirstDay = request.FirstDay,
+                LastDay = request.LastDay,
+                Reason = Clean(request.Note) ?? "Recorded by a super admin",
+                Status = TimeOffStatus.Approved,
+                IsPaid = request.IsPaid,
+                RequestedAt = now,
+                DecidedAt = now,
+                DecidedById = actor.UserId,
+            };
+            timeOff.Add(recorded);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            activity.Add(Event(recorded, ActivityEventKinds.TimeOffApproved, actor.UserId, now));
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            id = recorded.Id;
+        }
+
+        return await DescribeAsync(id, forSuperAdmins: true, cancellationToken);
     }
 
     public async Task<TimeOffResponse> ApproveAsync(long id, ApproveTimeOffRequest request, CancellationToken cancellationToken = default)

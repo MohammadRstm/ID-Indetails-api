@@ -17,6 +17,9 @@ public interface IEmployeeService
 
     Task<EmployeeResponse> DeactivateAsync(long userId, DeactivateEmployeeRequest? request, CancellationToken cancellationToken = default);
 
+    /// <summary>Adds a support staff member: active at once, with no account, paid a fixed salary from the day they started.</summary>
+    Task<EmployeeResponse> AddSupportStaffAsync(AddSupportStaffRequest request, CancellationToken cancellationToken = default);
+
     Task<EmployeeResponse> ReactivateAsync(long userId, ReactivateEmployeeRequest? request, CancellationToken cancellationToken = default);
 
     /// <summary>Signs them out everywhere at once and blocks their sign-in until <see cref="RestoreSignInAsync"/>.</summary>

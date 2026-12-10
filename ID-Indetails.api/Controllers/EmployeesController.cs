@@ -47,6 +47,13 @@ public sealed class EmployeesController(IEmployeeService employeeService, ISignI
         CancellationToken cancellationToken)
         => employeeService.DeactivateAsync(userId, request, cancellationToken);
 
+    /// <summary>Adds a support staff member (a cleaner, a driver): no account, a fixed salary. Super admins only.</summary>
+    [HttpPost("support-staff")]
+    [HasPermission(PermissionCodes.EmployeeInvite)]
+    [HasPermission(PermissionCodes.EmployeePayManage)]
+    public async Task<ActionResult<EmployeeResponse>> AddSupportStaff(AddSupportStaffRequest request, CancellationToken cancellationToken)
+        => StatusCode(StatusCodes.Status201Created, await employeeService.AddSupportStaffAsync(request, cancellationToken));
+
     /// <summary>Active again, or invited again if they never signed up. Someone who worked here starts a new period of employment.</summary>
     [HttpPost("{userId:long}/reactivate")]
     [HasPermission(PermissionCodes.EmployeeManage)]

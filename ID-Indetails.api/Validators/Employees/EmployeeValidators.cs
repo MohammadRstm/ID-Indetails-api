@@ -17,7 +17,8 @@ public sealed class EmployeeListQueryValidator : AbstractValidator<EmployeeListQ
     {
         RuleFor(x => x.Search).MaximumLength(100).WithMessage("Search must be at most 100 characters.");
         RuleFor(x => x.TeamId).GreaterThan(0).When(x => x.TeamId is not null).WithMessage("Department is invalid.");
-        RuleFor(x => x.Role).ValidRole().When(x => x.Role is not null);
+        RuleFor(x => x.Role).Must(r => RoleCodes.Paid.Contains(r!)).When(x => x.Role is not null)
+            .WithMessage($"Role must be one of: {string.Join(", ", RoleCodes.Paid)}.");
         RuleFor(x => x.Domain).ValidDomain().When(x => x.Domain is not null);
         RuleFor(x => x.Status).IsInEnum().WithMessage("Status must be invited, active or deactivated.");
         RuleFor(x => x.Page).ValidPage();
@@ -34,6 +35,22 @@ public sealed class UpdateEmployeeRequestValidator : AbstractValidator<UpdateEmp
         RuleFor(x => x.Phone).Phone();
         RuleFor(x => x.Position).MaximumLength(120).WithMessage("Position must be at most 120 characters.");
         RuleFor(x => x.TeamId).GreaterThan(0).When(x => x.TeamId is not null).WithMessage("Department is invalid.");
+    }
+}
+
+public sealed class AddSupportStaffRequestValidator : AbstractValidator<AddSupportStaffRequest>
+{
+    public AddSupportStaffRequestValidator()
+    {
+        RuleFor(x => x.FirstName).NotEmpty().WithMessage("Enter their first name.")
+            .MaximumLength(100).WithMessage("First name must be at most 100 characters.");
+        RuleFor(x => x.LastName).NotEmpty().WithMessage("Enter their last name.")
+            .MaximumLength(100).WithMessage("Last name must be at most 100 characters.");
+        RuleFor(x => x.Position).MaximumLength(120).WithMessage("The job must be at most 120 characters.");
+        RuleFor(x => x.Phone).Phone();
+        RuleFor(x => x.StartedOn).NotEqual(default(DateOnly)).WithMessage("Choose the day they started.");
+        RuleFor(x => x.Amount).Amount("Monthly salary", allowZero: false);
+        RuleFor(x => x.Currency).Currency();
     }
 }
 

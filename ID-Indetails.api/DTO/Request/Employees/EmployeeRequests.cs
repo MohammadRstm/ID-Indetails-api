@@ -13,7 +13,7 @@ public sealed record EmployeeListQuery
 
     public long? TeamId { get; init; }
 
-    /// <summary>super_admin, admin or employee.</summary>
+    /// <summary>super_admin, admin, employee or staff (support staff).</summary>
     public string? Role { get; init; }
 
     /// <summary>Home domain. Must be one the caller can see, or nothing is returned.</summary>
@@ -41,6 +41,25 @@ public sealed record UpdateEmployeeRequest
 
     /// <summary>A team of the person's domain, or null for none.</summary>
     public long? TeamId { get; init; }
+}
+
+/// <summary>A support staff member (a cleaner, a driver): no account, a fixed monthly salary from the day they start.</summary>
+public sealed record AddSupportStaffRequest
+{
+    public string FirstName { get; init; } = string.Empty;
+
+    public string LastName { get; init; } = string.Empty;
+
+    /// <summary>Their job: cleaner, driver, guard.</summary>
+    public string? Position { get; init; }
+
+    public string? Phone { get; init; }
+
+    public DateOnly StartedOn { get; init; }
+
+    public decimal Amount { get; init; }
+
+    public string Currency { get; init; } = "USD";
 }
 
 public sealed record ChangeRoleRequest

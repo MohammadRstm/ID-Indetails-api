@@ -1,3 +1,4 @@
+using ID_Indetails.api.Constants;
 using ID_Indetails.api.Data;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Models;
@@ -19,7 +20,7 @@ public sealed class ScheduleRepository(IdIndetailsDbContext db) : IScheduleRepos
         var query = db.Users
             .AsNoTracking()
             .Include(u => u.Team)
-            .Where(u => u.Status != UserStatus.Deactivated
+            .Where(u => u.Status != UserStatus.Deactivated && u.RoleCode != RoleCodes.Staff
                 && (u.DomainCode != null ? codes.Contains(u.DomainCode) : includeSuperAdmins));
 
         if (domain is not null)
