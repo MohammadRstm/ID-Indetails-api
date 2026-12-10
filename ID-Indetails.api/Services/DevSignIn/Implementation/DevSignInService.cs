@@ -25,7 +25,7 @@ public sealed class DevSignInService(
     private const string ClientsLabel = "Clients (portal)";
 
     // the order the groups show in: Design, then Execution, then the services, then anything else
-    private static readonly string[] DomainOrder = [DomainCodes.Design, DomainCodes.Execution, DomainCodes.Website, DomainCodes.Social];
+    private static readonly string[] DomainOrder = [DomainCodes.Design, DomainCodes.Execution, DomainCodes.Website, DomainCodes.Social, DomainCodes.Talent];
 
     private readonly ILogger _security = loggers.CreateLogger(SecurityLog.Category);
 
@@ -129,6 +129,7 @@ public sealed class DevSignInService(
             DomainCodes.Execution => "Execution",
             DomainCodes.Website => "Website",
             DomainCodes.Social => "Social media",
+            DomainCodes.Talent => "Talent",
             _ => "Company",
         };
         return $"{domain} {(s.RoleCode == RoleCodes.Admin ? "admins" : "employees")}";

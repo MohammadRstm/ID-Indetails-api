@@ -104,6 +104,10 @@ public static class PermissionCatalog
         new(P.SocialPublish, "Approve, schedule and publish social media posts, and change the social media settings", DomainCodes.Social),
         new(P.SocialAnalyticsView, "See how the company's social media posts and accounts perform", DomainCodes.Social),
 
+        // talent's own: its staff post job openings and review applicants, and anyone given one reaches the Talent area
+        new(P.TalentView, "View the company's job openings, the people who applied and their CVs", DomainCodes.Talent),
+        new(P.TalentManage, "Post and close job openings, and move applicants through hiring", DomainCodes.Talent),
+
         // Admins and super admins only: employees don't get Proton yet.
         new(P.ProtonUse, "Ask Proton, the company assistant, which proposes changes only for the person to confirm"),
         new(P.ProtonBudgetManage, "See Proton's costs and usage, and top up its monthly budget"),

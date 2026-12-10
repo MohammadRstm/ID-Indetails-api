@@ -289,6 +289,7 @@ public static class PushText
         DomainCodes.Execution => "Execution",
         DomainCodes.Website => "Website",
         DomainCodes.Social => "Social media",
+        DomainCodes.Talent => "Talent",
         _ => null,
     };
 

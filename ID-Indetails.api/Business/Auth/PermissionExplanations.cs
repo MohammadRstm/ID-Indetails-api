@@ -107,6 +107,10 @@ public static class PermissionExplanations
         [PermissionCodes.SocialAnalyticsView] = "See how the company's social media does: each account's followers and how they move, and each published post's reach, views, likes, comments, shares and saves, as Facebook and Instagram report them. It changes nothing.",
         [PermissionCodes.SocialPublish] = "Approve drafts, schedule posts and publish them on the company's Facebook Page and Instagram account, where everyone can see them. Also check the connection to the platforms and change how long media is kept.",
 
+        // Talent
+        [PermissionCodes.TalentView] = "See the Talent area: the company's job openings, everyone who applied through the website or was added by hand, their answers and their CVs. These are people's personal details: only for those who take part in hiring. Changing anything needs \"Post and close job openings, and move applicants through hiring\".",
+        [PermissionCodes.TalentManage] = "Write, open and close the job openings the website's careers page shows, move applicants from new to shortlisted, interview, offer, hired or not selected, keep notes on them, add a CV by hand, and delete an applicant and their CV for good. Telling an applicant they weren't selected emails them.",
+
         // Proton
         [PermissionCodes.ProtonUse] = "Ask Proton about the company and have it prepare changes. It sees only what this person could see in Hourline themselves, and changes nothing until they confirm.",
         [PermissionCodes.ProtonBudgetManage] = "See what Proton costs and who uses it, and top up its monthly budget.",

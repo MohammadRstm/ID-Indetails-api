@@ -107,6 +107,10 @@ public static class PermissionCodes
     public const string SocialPublish = "social:publish";
     public const string SocialAnalyticsView = "social_analytics:view";
 
+    // Talent: the company's job openings and the people who apply
+    public const string TalentView = "talent:view";
+    public const string TalentManage = "talent:manage";
+
     // Proton, the company assistant
     public const string ProtonUse = "proton:use";
     public const string ProtonBudgetManage = "proton_budget:manage";
