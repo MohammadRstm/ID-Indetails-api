@@ -4,7 +4,7 @@ using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.DTO.Response.Finance;
 using ID_Indetails.api.DTO.Response.Reports;
 using MigraDoc.DocumentObjectModel;
-using MigraDoc.DocumentObjectModel.Shapes.Charts;
+using static ID_Indetails.api.Services.Documents.Implementation.ReportParts;
 
 namespace ID_Indetails.api.Services.Documents.Implementation;
 
@@ -49,9 +49,6 @@ public sealed record MonthlyReport(
 public static class MonthlyReportPdf
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
-    private static readonly Color Black = Colors.Black;
-    private static readonly Color Grey = new(0x9A, 0x9A, 0x9A);
-    private static readonly Color LightGrey = new(0xE3, 0xE3, 0xE3);
 
     public static byte[] Render(MonthlyReport r, Letterhead head)
     {
@@ -98,42 +95,6 @@ public static class MonthlyReportPdf
         }
     }
 
-    private static void TrendChart(Section section, IReadOnlyList<CompanyMonthResponse> trend)
-    {
-        var chart = section.AddChart(ChartType.Column2D);
-        chart.Width = Unit.FromCentimeter(PdfLayout.ContentWidthCm);
-        chart.Height = Unit.FromCentimeter(6.5);
-        chart.LineFormat.Visible = false;
-
-        var revenue = chart.SeriesCollection.AddSeries();
-        revenue.Name = "Revenue";
-        revenue.Add(trend.Select(m => (double)m.Revenue).ToArray());
-        revenue.FillFormat.Color = Grey;
-        revenue.LineFormat.Visible = false;
-
-        var profit = chart.SeriesCollection.AddSeries();
-        profit.Name = "Net profit";
-        profit.ChartType = ChartType.Line;
-        profit.Add(trend.Select(m => (double)m.NetProfit).ToArray());
-        profit.LineFormat.Color = Black;
-        profit.LineFormat.Width = 1.5;
-        profit.MarkerStyle = MarkerStyle.Circle;
-        profit.MarkerSize = 5;
-        profit.MarkerForegroundColor = Black;
-        profit.MarkerBackgroundColor = Black;
-
-        chart.XValues.AddXSeries().Add(trend.Select(m => m.Month.ToString("MMM", Invariant)).ToArray());
-        chart.XAxis.TickLabels.Font.Size = 7.5;
-        chart.XAxis.MajorTickMark = TickMarkType.None;
-        chart.YAxis.TickLabels.Format = "$#,##0,'k'";
-        chart.YAxis.TickLabels.Font.Size = 7.5;
-        chart.YAxis.MajorTickMark = TickMarkType.Outside;
-        chart.YAxis.HasMajorGridlines = true;
-        chart.YAxis.MajorGridlines.LineFormat.Color = LightGrey;
-        chart.YAxis.MajorGridlines.LineFormat.Width = 0.5;
-        chart.PlotArea.LineFormat.Visible = false;
-    }
-
     private static void ProfitAndLoss(Section section, MonthlyReport r)
     {
         var now = r.Trend.Count > 0 ? r.Trend[^1] : null;
@@ -166,7 +127,7 @@ public static class MonthlyReportPdf
         Line(table, "    Advances written off", r.Now.AdvanceWriteOffs, r.Before.AdvanceWriteOffs, Average(r, m => m.AdvanceWriteOffs), cost: true);
         Line(table, "    Advertising", r.Now.Advertising, r.Before.Advertising, Average(r, m => m.Advertising), cost: true);
         var net = Line(table, "Net profit", r.Now.NetProfit, r.Before.NetProfit, Average(r, m => m.NetProfit), strong: true);
-        net.Borders.Top.Color = Black;
+        net.Borders.Top.Color = Colors.Black;
         net.Borders.Top.Width = 1;
 
         if (r.EarnedByMonth.Count > 0)
@@ -322,52 +283,9 @@ public static class MonthlyReportPdf
         => PdfLayout.AddRow(table, strong, label, cost ? Out(now) : Whole(now), cost ? Out(before) : Whole(before), ChangeText(now, before, cost),
             average is { } a ? (cost ? Out(a) : Whole(a)) : "-");
 
-    /// <summary>A short table stays on one page rather than leaving a row or two on the next.</summary>
-    private static void KeepTogether(MigraDoc.DocumentObjectModel.Tables.Table table)
-    {
-        if (table.Rows.Count > 1)
-        {
-            table.Rows[0].KeepWith = table.Rows.Count - 1;
-        }
-    }
-
     private static decimal Cost(CompanyMonthResponse? month, Func<CompanyMonthResponse, decimal> pick) => month is null ? 0 : pick(month);
 
     private static decimal? Average(MonthlyReport r, Func<CompanyMonthResponse, decimal> pick)
         => r.Trend.Count == 0 ? null : Math.Round(r.Trend.Average(pick), 2);
 
-    /// <summary>+6.5% or -6.5%; for a cost, the change of the cost itself, marked "worse" when it grew.</summary>
-    private static string ChangeText(decimal now, decimal before, bool cost)
-    {
-        if (MonthlyReportRules.Change(now, before) is not { } c)
-        {
-            return "-";
-        }
-
-        var text = (c >= 0 ? "+" : "-") + MonthlyReportRules.Pct(Math.Abs(c));
-        var worse = cost ? c > 0 : c < 0;
-        return worse ? text + " (worse)" : text;
-    }
-
-    private static string ChangeNote(decimal now, decimal before)
-        => MonthlyReportRules.Change(now, before) is { } c ? $"{(c >= 0 ? "+" : "-")}{MonthlyReportRules.Pct(Math.Abs(c))} on the month before" : "No month before to compare";
-
-    private static string Margin(decimal profit, decimal revenue) => revenue == 0 ? "No revenue" : $"{MonthlyReportRules.Pct(profit / revenue)} margin";
-
-    private static string MarginOf(decimal? share) => share is { } s ? MonthlyReportRules.Pct(s) : "-";
-
-    private static string Whole(decimal amount) => (amount < 0 ? "-$" : "$") + Math.Abs(Math.Round(amount)).ToString("N0", Invariant);
-
-    private static string Out(decimal amount) => amount == 0 ? "$0" : "-" + Whole(Math.Abs(amount)).TrimStart('-');
-
-    private static string Signed(decimal amount) => (amount > 0 ? "+" : "") + Whole(amount);
-
-    private static string Hours(int minutes) => (minutes / 60m).ToString("N0", Invariant) + " h";
-
-    private static string AgeLabel(AgingResponse a) => a switch
-    {
-        { FromDays: 0, ToDays: 0 } => "Not yet due",
-        { ToDays: null } => $"{a.FromDays - 1}+ days late",
-        _ => $"{a.FromDays} to {a.ToDays} days late",
-    };
 }
