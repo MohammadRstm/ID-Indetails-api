@@ -1,3 +1,5 @@
+using ID_Indetails.api.Enums;
+
 namespace ID_Indetails.api.Business.Social;
 
 /// <summary>What a platform says of a published post. A figure it didn't give is null.</summary>
@@ -38,4 +40,23 @@ public static class SocialAnalyticsRules
         var last = to ?? today;
         return (from ?? last.AddDays(-(DefaultRangeDays - 1)), last);
     }
+
+    /// <summary>From this age a post's figures hardly move: its reading is the one to compare others with.</summary>
+    public const int SettledAfterDays = 28;
+
+    /// <summary>How many whole company days something had been out on a day; never negative.</summary>
+    public static int AgeDays(DateOnly publishedOn, DateOnly day) => Math.Max(0, day.DayNumber - publishedOn.DayNumber);
+
+    public static bool IsSettled(int ageDays) => ageDays >= SettledAfterDays;
+
+    /// <summary>What kind of thing a place of a Hourline post is, from where it went and what it carries.</summary>
+    public static SocialItemFormat FormatOf(SocialPlacement placement, int mediaCount, bool video) => placement switch
+    {
+        SocialPlacement.Story => SocialItemFormat.Story,
+        SocialPlacement.Reel => SocialItemFormat.Reel,
+        _ when mediaCount == 0 => SocialItemFormat.Text,
+        _ when video => SocialItemFormat.Video,
+        _ when mediaCount > 1 => SocialItemFormat.Carousel,
+        _ => SocialItemFormat.Picture,
+    };
 }

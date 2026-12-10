@@ -387,9 +387,16 @@ public class SocialAdsTests : IClassFixture<SocialAdsApiFactory>
                 foreach (var target in post.Targets)
                 {
                     target.PublishedAt = DateTime.UtcNow.AddDays(-10);
+                    var item = new SocialPublishedItem
+                    {
+                        AccountId = target.AccountId, ExternalId = target.ExternalId!, TargetId = target.Id, Format = SocialItemFormat.Picture,
+                        PublishedAt = target.PublishedAt.Value, CreatedAt = DateTime.UtcNow,
+                    };
+                    db.SocialPublishedItems.Add(item);
+                    await db.SaveChangesAsync();
                     db.SocialPostMetrics.Add(new SocialPostMetric
                     {
-                        TargetId = target.Id, Day = DateOnly.FromDateTime(DateTime.UtcNow), Reach = 50_000_000, Likes = 9_000_000, FetchedAt = DateTime.UtcNow,
+                        ItemId = item.Id, Day = DateOnly.FromDateTime(DateTime.UtcNow), Reach = 50_000_000, Likes = 9_000_000, FetchedAt = DateTime.UtcNow,
                     });
                 }
             }

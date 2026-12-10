@@ -56,31 +56,34 @@ public sealed class SocialInsightsReader(
                 read++;
             }
 
-            foreach (var target in await analytics.TargetsToReadAsync(now.AddDays(-options.Value.ReadDays), cancellationToken))
+            await AddMissingItemsAsync(now, cancellationToken);
+            foreach (var item in await analytics.ItemsToReadAsync(now.AddDays(-options.Value.ReadDays), cancellationToken))
             {
                 MetaPostFigures figures;
                 try
                 {
-                    figures = target.Platform == SocialPlatform.Facebook
-                        ? await meta.GetPagePostFiguresAsync(pageToken ??= await meta.GetPageTokenAsync(cancellationToken), target.ExternalId, cancellationToken)
-                        : await meta.GetInstagramMediaFiguresAsync(target.ExternalId, target.Placement == SocialPlacement.Story, cancellationToken);
+                    figures = item.Platform == SocialPlatform.Facebook
+                        ? await meta.GetPagePostFiguresAsync(pageToken ??= await meta.GetPageTokenAsync(cancellationToken), item.ExternalId, cancellationToken)
+                        : await meta.GetInstagramMediaFiguresAsync(item.ExternalId, item.Format == SocialItemFormat.Story, cancellationToken);
                 }
                 catch (MetaRefusedException refused)
                 {
                     // removed on the platform, or a story past the day its figures last: nothing to read any more
-                    logger.LogInformation("Meta gave no figures for target {TargetId}: {Message}", target.Id, refused.Message);
+                    logger.LogInformation("Meta gave no figures for item {ItemId}: {Message}", item.Id, refused.Message);
                     continue;
                 }
 
-                var reading = await analytics.GetPostMetricAsync(target.Id, today, cancellationToken);
+                var reading = await analytics.GetPostMetricAsync(item.Id, today, cancellationToken);
                 if (reading is null)
                 {
-                    reading = new SocialPostMetric { TargetId = target.Id, Day = today };
+                    reading = new SocialPostMetric { ItemId = item.Id, Day = today };
                     analytics.Add(reading);
                 }
 
                 (reading.Reach, reading.Views, reading.Likes, reading.Comments, reading.Shares, reading.Saves, reading.FetchedAt)
                     = (figures.Reach, figures.Views, figures.Likes, figures.Comments, figures.Shares, figures.Saves, now);
+                reading.AgeDays = SocialAnalyticsRules.AgeDays(clock.ToCompanyDate(item.PublishedAt), today);
+                reading.Settled = SocialAnalyticsRules.IsSettled(reading.AgeDays.Value);
                 read++;
             }
         }
@@ -91,5 +94,31 @@ public sealed class SocialInsightsReader(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return read;
+    }
+
+    /// <summary>Every place that is out becomes an item, the thing its figures hang from.</summary>
+    private async Task AddMissingItemsAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var missing = await analytics.TargetsWithoutItemAsync(cancellationToken);
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var target in missing)
+        {
+            analytics.Add(new SocialPublishedItem
+            {
+                AccountId = target.AccountId,
+                ExternalId = target.ExternalId,
+                TargetId = target.Id,
+                Format = SocialAnalyticsRules.FormatOf(target.Placement, target.MediaCount, target.Video),
+                PublishedAt = target.PublishedAt,
+                Permalink = target.Permalink,
+                CreatedAt = now,
+            });
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

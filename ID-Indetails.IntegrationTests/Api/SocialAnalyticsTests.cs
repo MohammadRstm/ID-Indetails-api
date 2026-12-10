@@ -129,7 +129,8 @@ public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
         await using (var db = _api.Database.CreateContext())
         {
             var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3);
-            await db.SocialPostMetrics.Where(m => m.TargetId == onInstagram.Id).ExecuteUpdateAsync(set => set.SetProperty(m => m.Day, yesterday));
+            var item = await db.SocialPublishedItems.SingleAsync(i => i.TargetId == onInstagram.Id);
+            await db.SocialPostMetrics.Where(m => m.ItemId == item.Id).ExecuteUpdateAsync(set => set.SetProperty(m => m.Day, yesterday));
         }
 
         await ReadFiguresAsync();

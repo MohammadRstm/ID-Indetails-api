@@ -14,8 +14,9 @@ Code:
 - `Jobs/SocialMediaWorker.cs`, `Jobs/SocialMediaCleanupJob.cs`, `Jobs/SocialPublishJob.cs` and
   `Jobs/SocialConnectionJob.cs`;
 - the tables `social_settings`, `social_accounts`, `social_uploads`, `social_assets`, `social_posts`,
-  `social_post_media`, `social_post_targets`, `social_renders`, `social_campaigns`, `social_post_metrics`,
-  `social_account_metrics` and `social_metric_checks`;
+  `social_post_media`, `social_post_targets`, `social_renders`, `social_campaigns`, `social_published_items`,
+  `social_post_metrics`, `social_account_metrics`, `social_account_breakdowns`, `social_audience_snapshots`,
+  `social_follower_hours`, `social_ad_breakdowns` and `social_metric_checks`;
 - Proton's part: `Proton/Tools/SocialTools.cs`, `Proton/Actions/SocialActions.cs` and `Proton/Prompts/social.md`.
 
 The website's footer links (`website_social_links`, "social links") are a different thing: they belong to the Website
@@ -818,8 +819,12 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
 - **Each connected account**: its followers, and its reach and views of the last day where the platform gives them
   (`social_account_metrics`). Facebook's reach is its "viewers" (`page_total_media_view_unique`) and its views
   `page_media_view`; Instagram's are `reach` and `views`.
-- **Each place of a post that went out in the last `Social:Analytics:ReadDays` (90)** and that the platform gave an id
-  for (`social_post_metrics`): reach, views, likes (Facebook's reactions), comments, shares and saves.
+- **Each item that went out in the last `Social:Analytics:ReadDays` (90)** (`social_post_metrics`): reach, views,
+  likes (Facebook's reactions), comments, shares and saves. An **item** (`social_published_items`) is something that
+  went out on an account. Every place of a Hourline post the platform gave an id for becomes one at the next reading;
+  the table can also hold what was published outside Hourline, which nothing adds yet.
+- **Each reading knows its post's age** (`age_days`, whole company days since it went out), so posts can be compared
+  at the same age, and is `settled` from 28 days on, when figures hardly move.
 - **One reading a day.** The figures are the platforms' running totals, so a day's row is where a post stood by then;
   reading again the same day replaces that day's row. A figure the platform didn't give is null, never zero.
 - **A post the platform no longer answers for** (removed there, or a story past the day its figures last) is passed

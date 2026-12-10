@@ -16,8 +16,29 @@ public sealed class SocialAnalyticsRepository(IdIndetailsDbContext db) : ISocial
                   select new SocialTargetToRead(target.Id, account.Platform, target.Placement, target.ExternalId!))
             .ToListAsync(cancellationToken);
 
-    public Task<SocialPostMetric?> GetPostMetricAsync(long targetId, DateOnly day, CancellationToken cancellationToken = default)
-        => db.SocialPostMetrics.SingleOrDefaultAsync(m => m.TargetId == targetId && m.Day == day, cancellationToken);
+    public async Task<IReadOnlyList<SocialTargetWithoutItem>> TargetsWithoutItemAsync(CancellationToken cancellationToken = default)
+        => await db.SocialPostTargets.AsNoTracking()
+            .Where(t => t.Status == SocialTargetStatus.Published && t.ExternalId != null && t.PublishedAt != null
+                && !db.SocialPublishedItems.Any(i => i.TargetId == t.Id))
+            .OrderBy(t => t.Id)
+            .Select(t => new SocialTargetWithoutItem(
+                t.Id, t.AccountId, t.Placement, t.ExternalId!, t.PublishedAt!.Value, t.Permalink,
+                t.Post.Media.Count,
+                t.Post.Media.OrderBy(m => m.Position).Select(m => m.Asset.Kind == SocialAssetKind.Video).FirstOrDefault()))
+            .ToListAsync(cancellationToken);
+
+    public void Add(SocialPublishedItem item) => db.SocialPublishedItems.Add(item);
+
+    public async Task<IReadOnlyList<SocialItemToRead>> ItemsToReadAsync(DateTime publishedSince, CancellationToken cancellationToken = default)
+        => await (from item in db.SocialPublishedItems.AsNoTracking()
+                  join account in db.SocialAccounts.AsNoTracking() on item.AccountId equals account.Id
+                  where item.PublishedAt >= publishedSince && account.Status == SocialAccountStatus.Ok
+                  orderby item.PublishedAt descending
+                  select new SocialItemToRead(item.Id, account.Platform, item.Format, item.ExternalId, item.PublishedAt))
+            .ToListAsync(cancellationToken);
+
+    public Task<SocialPostMetric?> GetPostMetricAsync(long itemId, DateOnly day, CancellationToken cancellationToken = default)
+        => db.SocialPostMetrics.SingleOrDefaultAsync(m => m.ItemId == itemId && m.Day == day, cancellationToken);
 
     public Task<SocialAccountMetric?> GetAccountMetricAsync(long accountId, DateOnly day, CancellationToken cancellationToken = default)
         => db.SocialAccountMetrics.SingleOrDefaultAsync(m => m.AccountId == accountId && m.Day == day, cancellationToken);
@@ -39,16 +60,16 @@ public sealed class SocialAnalyticsRepository(IdIndetailsDbContext db) : ISocial
 
     public async Task<IReadOnlyDictionary<long, SocialPostMetric>> LatestPostMetricsAsync(
         IReadOnlyCollection<long> targetIds, CancellationToken cancellationToken = default)
-    {
-        var readings = await db.SocialPostMetrics.AsNoTracking().Where(m => targetIds.Contains(m.TargetId)).ToListAsync(cancellationToken);
-        return readings.GroupBy(m => m.TargetId).ToDictionary(g => g.Key, g => g.MaxBy(m => m.Day)!);
-    }
+        => (await PostMetricsAsync(targetIds, cancellationToken)).ToDictionary(g => g.Key, g => g.Last());
 
-    public async Task<IReadOnlyList<SocialPostMetric>> PostMetricsAsync(IReadOnlyCollection<long> targetIds, CancellationToken cancellationToken = default)
-        => await db.SocialPostMetrics.AsNoTracking()
-            .Where(m => targetIds.Contains(m.TargetId))
-            .OrderBy(m => m.Day)
-            .ToListAsync(cancellationToken);
+    public async Task<ILookup<long, SocialPostMetric>> PostMetricsAsync(IReadOnlyCollection<long> targetIds, CancellationToken cancellationToken = default)
+        => (await (from metric in db.SocialPostMetrics.AsNoTracking()
+                   join item in db.SocialPublishedItems.AsNoTracking() on metric.ItemId equals item.Id
+                   where item.TargetId != null && targetIds.Contains(item.TargetId.Value)
+                   orderby metric.Day
+                   select new { TargetId = item.TargetId!.Value, Metric = metric })
+                .ToListAsync(cancellationToken))
+            .ToLookup(x => x.TargetId, x => x.Metric);
 
     public async Task<IReadOnlyList<SocialAccountMetric>> AccountMetricsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
         => await db.SocialAccountMetrics.AsNoTracking()

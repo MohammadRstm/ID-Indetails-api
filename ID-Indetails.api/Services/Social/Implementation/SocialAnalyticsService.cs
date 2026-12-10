@@ -87,7 +87,7 @@ public sealed class SocialAnalyticsService(
     {
         var post = await posts.GetAsync(postId, cancellationToken: cancellationToken) ?? throw new NotFoundException(SocialPostChanges.NotFound);
         var published = post.Targets.Where(t => t.Status == SocialTargetStatus.Published).ToList();
-        var history = (await analytics.PostMetricsAsync(published.Select(t => t.Id).ToList(), cancellationToken)).ToLookup(m => m.TargetId);
+        var history = await analytics.PostMetricsAsync(published.Select(t => t.Id).ToList(), cancellationToken);
         return new SocialPostAnalyticsResponse(
             post.Id,
             published.Select(t =>

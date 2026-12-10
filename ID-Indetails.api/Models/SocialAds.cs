@@ -50,6 +50,9 @@ public class SocialAdCampaign
     /// <summary>The published place of a post the boost promotes.</summary>
     public long? TargetId { get; set; }
 
+    /// <summary>What an ad made in Ads Manager shows, when it is something that went out on an account.</summary>
+    public long? ItemId { get; set; }
+
     public SocialAdChat? Chat { get; set; }
 
     public string? LeadFormId { get; set; }
@@ -96,6 +99,17 @@ public class SocialAdMetric
     public long? Messages { get; set; }
 
     public long? Leads { get; set; }
+
+    public long? LinkClicks { get; set; }
+
+    public long? PostEngagements { get; set; }
+
+    public long? VideoPlays { get; set; }
+
+    public long? WatchMsAvg { get; set; }
+
+    /// <summary>How many times each person reached saw it, on average.</summary>
+    public decimal? Frequency { get; set; }
 
     public DateTime FetchedAt { get; set; }
 }
@@ -144,4 +158,29 @@ public class SocialLead
     public long? ClientId { get; set; }
 
     public SocialAdCampaign? Campaign { get; set; }
+}
+
+/// <summary>A campaign's day split one way, as Meta reports it. The keys are Meta's own.</summary>
+public class SocialAdBreakdown
+{
+    public long Id { get; set; }
+
+    public long CampaignId { get; set; }
+
+    public DateOnly Day { get; set; }
+
+    public SocialAdDimension Dimension { get; set; }
+
+    public string Key { get; set; } = string.Empty;
+
+    /// <summary>In the campaign's currency.</summary>
+    public decimal Spend { get; set; }
+
+    public long? Reach { get; set; }
+
+    public long? Impressions { get; set; }
+
+    public long? Clicks { get; set; }
+
+    public long? Results { get; set; }
 }

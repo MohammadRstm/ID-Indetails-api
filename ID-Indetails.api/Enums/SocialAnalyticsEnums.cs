@@ -1,0 +1,60 @@
+namespace ID_Indetails.api.Enums;
+
+/// <summary>What kind of thing went out on an account.</summary>
+public enum SocialItemFormat
+{
+    Picture,
+    Carousel,
+    Video,
+    Reel,
+    Story,
+    Text,
+    Link,
+}
+
+/// <summary>An account figure the platforms split.</summary>
+public enum SocialBreakdownMetric
+{
+    Reach,
+    Views,
+    Interactions,
+}
+
+/// <summary>The way an account's figure of a day is split.</summary>
+public enum SocialBreakdownDimension
+{
+    /// <summary>Posts, reels, stories and the rest.</summary>
+    ContentType,
+
+    /// <summary>Followers or not.</summary>
+    FollowType,
+
+    /// <summary>Which of the profile's buttons was tapped.</summary>
+    ContactButton,
+}
+
+/// <summary>Which people an audience snapshot counts.</summary>
+public enum SocialAudience
+{
+    Followers,
+    Engaged,
+    Reached,
+}
+
+public enum SocialAudienceDimension
+{
+    Country,
+    City,
+    Age,
+    Gender,
+    AgeGender,
+}
+
+/// <summary>The way a campaign's day is split.</summary>
+public enum SocialAdDimension
+{
+    Platform,
+    Position,
+    AgeGender,
+    Country,
+}
