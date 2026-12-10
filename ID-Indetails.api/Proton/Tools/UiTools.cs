@@ -246,6 +246,8 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
             [ProtonPage.SocialCampaigns] = (ProtonEndpoint.Of<SocialCampaignsController>(nameof(SocialCampaignsController.List)), null, true, "the social media campaigns"),
             [ProtonPage.SocialAccounts] = (ProtonEndpoint.Of<SocialController>(nameof(SocialController.Connection)), null, true, "the social media accounts"),
             [ProtonPage.SocialAnalytics] = (ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Get)), null, true, "the social media analytics"),
+            [ProtonPage.SocialAds] = (ProtonEndpoint.Of<SocialAdsController>(nameof(SocialAdsController.Get)), null, true, "the social media ads"),
+            [ProtonPage.SocialLeads] = (ProtonEndpoint.Of<SocialLeadsController>(nameof(SocialLeadsController.List)), null, true, "the social media leads"),
             // the Leads area: Lead Search, a service with no business domain either
             [ProtonPage.LeadSearchLeads] = (ProtonEndpoint.Of<LeadsController>(nameof(LeadsController.List)), null, true, "the leads"),
             [ProtonPage.LeadSearchSearches] = (ProtonEndpoint.Of<LeadSearchesController>(nameof(LeadSearchesController.List)), null, true, "the lead searches"),
@@ -292,7 +294,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
     internal static readonly IReadOnlySet<ProtonPage> SocialArea = new HashSet<ProtonPage>
     {
         ProtonPage.SocialCalendar, ProtonPage.SocialPosts, ProtonPage.SocialLibrary, ProtonPage.SocialCampaigns, ProtonPage.SocialAccounts,
-        ProtonPage.SocialAnalytics,
+        ProtonPage.SocialAnalytics, ProtonPage.SocialAds, ProtonPage.SocialLeads,
     };
 
     /// <summary>The pages of the Leads area (Lead Search): only for those who see it.</summary>
@@ -314,7 +316,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
         "their pay); in the Website area (the company's public " +
         "website) its projects, analytics, services, locations, contact (email and social links), site (favicon, under " +
         "construction, watermark check) and staff; in the Social media area (the company's posts on Facebook and Instagram) its " +
-        "social_calendar, social_posts, social_library, social_campaigns, social_accounts and social_analytics; in the Leads area " +
+        "social_calendar, social_posts, social_library, social_campaigns, social_accounts, social_analytics, social_ads (what the ads spent and brought) and social_leads (who filled in the ad forms); in the Leads area " +
         "(Lead Search) lead_search_leads (with lead_id for one lead), lead_search_searches and lead_search_setup. Only these pages " +
         "exist for Proton; it can't open any address. It never reads what salary or pay pages show.";
 

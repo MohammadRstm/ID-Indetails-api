@@ -15,7 +15,8 @@ public sealed record FakePublished(string Where, string? Caption, IReadOnlyList<
 public sealed class FakeMeta : IMetaClient
 {
     public static readonly IReadOnlyList<string> EveryPermission =
-        ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish"];
+        ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish",
+         "ads_read", "ads_management", "leads_retrieval"];
 
     private readonly Dictionary<string, string> _photoLinks = [];
     private readonly Dictionary<string, MetaContainerRequest> _containers = [];
@@ -61,6 +62,28 @@ public sealed class FakeMeta : IMetaClient
 
     public int Calls { get; private set; }
 
+    /// <summary>The ad account.</summary>
+    public MetaAdAccount AdAccount { get; set; } = new("act_333", "USD", true);
+
+    /// <summary>Every campaign on the ad account, by id: those a test puts there (made in Ads Manager) and those Hourline made.</summary>
+    public Dictionary<string, MetaAdCampaign> AdCampaigns { get; } = [];
+
+    /// <summary>What Meta was asked to make, in order: campaigns, ad sets and ads, each made paused.</summary>
+    public List<object> AdRequests { get; } = [];
+
+    /// <summary>Every status change asked for, in order, as "id:STATUS".</summary>
+    public List<string> AdStatusChanges { get; } = [];
+
+    /// <summary>A campaign's days, by its id.</summary>
+    public Dictionary<string, List<MetaAdDay>> AdDays { get; } = [];
+
+    public List<MetaLeadForm> LeadForms { get; } = [];
+
+    /// <summary>The leads of each form, by its id.</summary>
+    public Dictionary<string, List<MetaLead>> Leads { get; } = [];
+
+    public List<MetaTargetingOption> Targeting { get; } = [];
+
     /// <summary>Everything made visible, in order.</summary>
     public List<FakePublished> Published { get; } = [];
 
@@ -90,7 +113,18 @@ public sealed class FakeMeta : IMetaClient
         Published.Clear();
         PagePhotos.Clear();
         Containers.Clear();
+        AdAccount = new("act_333", "USD", true);
+        AdCampaigns.Clear();
+        AdRequests.Clear();
+        AdStatusChanges.Clear();
+        AdDays.Clear();
+        LeadForms.Clear();
+        Leads.Clear();
+        Targeting.Clear();
     }
+
+    /// <summary>An id no other run of the tests used: ad campaigns and leads are read in once by Meta's id.</summary>
+    public static string NewAdId() => Random.Shared.NextInt64(100_000_000_000, 999_999_999_999).ToString();
 
     public Task<MetaToken> InspectTokenAsync(CancellationToken cancellationToken = default)
         => Answer(RefusesApp, Token);
@@ -190,6 +224,60 @@ public sealed class FakeMeta : IMetaClient
 
     public Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default)
         => Do(nameof(GetInstagramAccountFiguresAsync), () => InstagramFigures);
+
+    public Task<MetaAdAccount> GetAdAccountAsync(string accountPath, CancellationToken cancellationToken = default)
+        => Do(nameof(GetAdAccountAsync), () => AdAccount);
+
+    public Task<IReadOnlyList<MetaAdCampaign>> ListAdCampaignsAsync(string accountPath, CancellationToken cancellationToken = default)
+        => Do<IReadOnlyList<MetaAdCampaign>>(nameof(ListAdCampaignsAsync), () => AdCampaigns.Values.ToList());
+
+    public Task<IReadOnlyList<MetaAdDay>> GetAdCampaignDaysAsync(string campaignId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+        => Do<IReadOnlyList<MetaAdDay>>(nameof(GetAdCampaignDaysAsync), () => AdDays.GetValueOrDefault(campaignId) ?? []);
+
+    public Task<string> CreateAdCampaignAsync(string accountPath, MetaCampaignRequest request, CancellationToken cancellationToken = default)
+        => Do(nameof(CreateAdCampaignAsync), () =>
+        {
+            AdRequests.Add(request);
+            var id = NewAdId();
+            AdCampaigns[id] = new MetaAdCampaign(id, request.Name, request.Objective, "PAUSED", null, null, null, null);
+            return id;
+        });
+
+    public Task<string> CreateAdSetAsync(string accountPath, MetaAdSetRequest request, CancellationToken cancellationToken = default)
+        => Do(nameof(CreateAdSetAsync), () =>
+        {
+            AdRequests.Add(request);
+            return NewAdId();
+        });
+
+    public Task<string> CreateAdAsync(string accountPath, MetaAdRequest request, CancellationToken cancellationToken = default)
+        => Do(nameof(CreateAdAsync), () =>
+        {
+            AdRequests.Add(request);
+            return NewAdId();
+        });
+
+    public Task SetAdStatusAsync(string objectId, string status, CancellationToken cancellationToken = default)
+        => Do(nameof(SetAdStatusAsync), () =>
+        {
+            AdStatusChanges.Add($"{objectId}:{status}");
+            if (AdCampaigns.TryGetValue(objectId, out var campaign))
+            {
+                AdCampaigns[objectId] = campaign with { EffectiveStatus = status };
+            }
+
+            return true;
+        });
+
+    public Task<IReadOnlyList<MetaTargetingOption>> SearchAdTargetingAsync(string kind, string query, CancellationToken cancellationToken = default)
+        => Do<IReadOnlyList<MetaTargetingOption>>(nameof(SearchAdTargetingAsync), () =>
+            Targeting.Where(o => (kind == "interest") == (o.Kind == "interest") && o.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList());
+
+    public Task<IReadOnlyList<MetaLeadForm>> ListLeadFormsAsync(string pageToken, CancellationToken cancellationToken = default)
+        => Do<IReadOnlyList<MetaLeadForm>>(nameof(ListLeadFormsAsync), () => LeadForms.ToList());
+
+    public Task<IReadOnlyList<MetaLead>> ListLeadsAsync(string pageToken, string formId, DateTime since, CancellationToken cancellationToken = default)
+        => Do<IReadOnlyList<MetaLead>>(nameof(ListLeadsAsync), () => (Leads.GetValueOrDefault(formId) ?? []).Where(l => l.SentAt > since).ToList());
 
     private string NewId() => (++_lastId + 9000).ToString();
 

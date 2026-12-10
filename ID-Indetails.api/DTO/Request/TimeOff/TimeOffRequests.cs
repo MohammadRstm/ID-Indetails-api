@@ -13,6 +13,21 @@ public sealed record AskTimeOffRequest
     public string Reason { get; init; } = string.Empty;
 }
 
+/// <summary>Time off a super admin records for a support staff member: it counts at once.</summary>
+public sealed record RecordStaffTimeOffRequest
+{
+    public long UserId { get; init; }
+
+    public DateOnly FirstDay { get; init; }
+
+    public DateOnly LastDay { get; init; }
+
+    /// <summary>Unpaid days come off the month's salary; paid ones change nothing.</summary>
+    public bool IsPaid { get; init; }
+
+    public string? Note { get; init; }
+}
+
 public sealed record ApproveTimeOffRequest
 {
     /// <summary>Whether the days off are paid.</summary>

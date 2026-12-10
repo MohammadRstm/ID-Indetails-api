@@ -130,6 +130,15 @@ public static class PushText
                     ? $"{actor} scheduled {posts.GetInt32()} posts through Proton. Open ID InDetails to look, or to move them back to drafts."
                     : $"{actor} scheduled a post through Proton. Open ID InDetails to look, or to move it back to drafts."),
 
+            // ads: never an amount on a lock screen; leads: never a person's details
+            NotificationKinds.SocialAdRejected => new("Ad refused", $"Meta refused the ad {Named(Text(payload, "name"), "of a boost")}. Open ID InDetails to see why."),
+            NotificationKinds.SocialAdFinished => new("Boost ended", $"The boost {Named(Text(payload, "name"), "")} has ended. Its results are in ID InDetails."),
+            NotificationKinds.SocialAdCapReached => new("Ad spending cap", "This month's ad spend reached its cap. Open ID InDetails to see it."),
+            NotificationKinds.SocialLeadReceived => new(
+                "New lead",
+                Property(payload, "count") is { ValueKind: JsonValueKind.Number } leads && leads.GetInt32() > 1
+                    ? $"{leads.GetInt32()} new leads{FromCampaign(payload)}."
+                    : $"A new lead{FromCampaign(payload)}."),
             // lead search: how it ended and how many leads qualified, never a lead's name
             NotificationKinds.LeadSearchFinished => LeadSearchFinished(payload),
 
@@ -283,6 +292,7 @@ public static class PushText
         RoleCodes.SuperAdmin => "a super admin",
         RoleCodes.Admin => "an admin",
         RoleCodes.Employee => "an employee",
+        RoleCodes.Staff => "support staff",
         _ => null,
     };
 
@@ -314,6 +324,8 @@ public static class PushText
     private static string At(JsonElement? payload) => Text(payload, "time") is { Length: > 0 } time ? $" at {time}" : "";
 
     /// <summary>" on Facebook and Instagram", from a payload's <c>platforms</c>.</summary>
+    private static string FromCampaign(JsonElement? payload) => Text(payload, "campaign") is { Length: > 0 } campaign ? $" from {campaign}" : "";
+
     private static string On(JsonElement? payload) => Text(payload, "platforms") is { Length: > 0 } platforms ? $" on {platforms}" : "";
 
     private static PushMessageText LeadSearchFinished(JsonElement? payload)

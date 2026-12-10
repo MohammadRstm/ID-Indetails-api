@@ -19,6 +19,12 @@ public sealed class TimeOffController(ITimeOffService timeOff) : ControllerBase
     public Task<PagedResponse<TimeOffResponse>> List([FromQuery] TimeOffListQuery query, CancellationToken cancellationToken)
         => timeOff.ListAsync(query, cancellationToken);
 
+    /// <summary>Records time off for a support staff member, who can't ask: approved at once, paid or unpaid.</summary>
+    [HttpPost("support-staff")]
+    [HasPermission(PermissionCodes.TimeOffDecide)]
+    public async Task<ActionResult<TimeOffResponse>> RecordForStaff(RecordStaffTimeOffRequest request, CancellationToken cancellationToken)
+        => StatusCode(StatusCodes.Status201Created, await timeOff.RecordForStaffAsync(request, cancellationToken));
+
     [HttpPost("{id:long}/approve")]
     [HasPermission(PermissionCodes.TimeOffDecide)]
     public Task<TimeOffResponse> Approve(long id, ApproveTimeOffRequest request, CancellationToken cancellationToken)

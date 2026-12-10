@@ -20,6 +20,7 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.HasData(
             new Role { Code = RoleCodes.SuperAdmin, Name = "Super admin", Rank = 3 },
             new Role { Code = RoleCodes.Admin, Name = "Admin", Rank = 2 },
-            new Role { Code = RoleCodes.Employee, Name = "Employee", Rank = 1 });
+            new Role { Code = RoleCodes.Employee, Name = "Employee", Rank = 1 },
+            new Role { Code = RoleCodes.Staff, Name = "Support staff", Rank = 0 });
     }
 }

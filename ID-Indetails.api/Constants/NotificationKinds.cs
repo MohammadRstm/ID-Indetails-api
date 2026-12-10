@@ -342,6 +342,20 @@ public static class NotificationKinds
     /// </summary>
     public const string SocialPostsScheduledByProton = "social_posts_scheduled_by_proton";
 
+    // Social media ads (subject: the ad campaign). Never a lead's name, phone or answers.
+
+    /// <summary>Meta refused a boost's ad (payload <c>name</c>). To whoever manages ads.</summary>
+    public const string SocialAdRejected = "social_ad_rejected";
+
+    /// <summary>A boost reached its end date (payload <c>name</c>). To whoever manages ads.</summary>
+    public const string SocialAdFinished = "social_ad_finished";
+
+    /// <summary>The month's ad spend reached its cap (payload <c>spent</c>, <c>cap</c>, <c>currency</c>, <c>month</c>). Once a month, to whoever manages ads.</summary>
+    public const string SocialAdCapReached = "social_ad_cap_reached";
+
+    /// <summary>New leads arrived (payload <c>count</c>, <c>campaign</c>: its name, when Hourline knows it). To whoever sees leads.</summary>
+    public const string SocialLeadReceived = "social_lead_received";
+
     /// <summary>
     /// A Lead Search search or deeper look you started ended (subject: the run, <c>lead_search_run</c>). Payload:
     /// <c>kind</c> (search, deeper_look), <c>status</c>, <c>stopReason</c>, <c>qualified</c>, <c>leadId</c>. No amounts.

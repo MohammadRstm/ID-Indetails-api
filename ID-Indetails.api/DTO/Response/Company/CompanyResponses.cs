@@ -132,6 +132,11 @@ public sealed record OneOffExpenseListResponse(
 /// <param name="InUse">Payments or expenses are filed under it, so it can be archived but not deleted.</param>
 public sealed record AccountLabelResponse(long Id, string Name, int Position, bool Archived, bool InUse);
 
+/// <summary>A kind of project a project may carry.</summary>
+/// <param name="Archived">It can't be picked any more but stays on the projects that already carry it.</param>
+/// <param name="InUse">Projects carry it, so it can be archived but not deleted.</param>
+public sealed record ProjectTypeResponse(long Id, string Name, int Position, bool Archived, bool InUse);
+
 /// <summary>A company holiday: every day of it is a paid day off with nothing to log.</summary>
 /// <param name="Days">Its days, first to last.</param>
 public sealed record HolidayResponse(long Id, string Name, IReadOnlyList<DateOnly> Days);

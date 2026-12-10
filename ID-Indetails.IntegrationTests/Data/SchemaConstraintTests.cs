@@ -23,7 +23,7 @@ public class SchemaConstraintTests(MigratedDatabaseFixture db) : IClassFixture<M
         await using var context = db.CreateContext();
 
         (await context.Domains.CountAsync()).ShouldBe(DomainCodes.All.Count);
-        (await context.Roles.CountAsync()).ShouldBe(RoleCodes.All.Count);
+        (await context.Roles.CountAsync()).ShouldBe(RoleCodes.Paid.Count);
         (await context.Permissions.CountAsync()).ShouldBe(PermissionCatalog.Definitions.Count);
         (await context.RolePermissions.CountAsync()).ShouldBe(PermissionCatalog.Grants.Sum(g => g.Value.Count));
 
@@ -65,6 +65,23 @@ public class SchemaConstraintTests(MigratedDatabaseFixture db) : IClassFixture<M
             $"INSERT INTO users (email, role_code, domain_code, status, must_change_password, created_at) " +
             $"VALUES ('{Email()}', 'employee', 'design', 'active', 0, {Now})",
             "ck_users_active_has_credentials");
+    }
+
+    [Fact]
+    public async Task Support_staff_are_active_with_a_name_and_no_domain_and_never_have_a_password()
+    {
+        (await InsertAsync(
+            $"INSERT INTO users (email, first_name, last_name, role_code, domain_code, status, must_change_password, created_at) " +
+            $"VALUES ('{Email()}', 'Yasmine', 'Cleaner', 'staff', NULL, 'active', 0, {Now})")).ShouldBeGreaterThan(0);
+
+        await ShouldViolateAsync(
+            $"INSERT INTO users (email, first_name, last_name, role_code, domain_code, status, must_change_password, created_at) " +
+            $"VALUES ('{Email()}', 'Yasmine', 'Cleaner', 'staff', 'design', 'active', 0, {Now})",
+            "ck_users_super_admin_has_no_domain");
+        await ShouldViolateAsync(
+            $"INSERT INTO users (email, password_hash, first_name, last_name, role_code, domain_code, status, must_change_password, created_at) " +
+            $"VALUES ('{Email()}', 'x', 'Yasmine', 'Cleaner', 'staff', NULL, 'active', 0, {Now})",
+            "ck_users_staff_has_no_password");
     }
 
     [Fact]

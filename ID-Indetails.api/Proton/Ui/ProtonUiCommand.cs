@@ -68,6 +68,8 @@ public enum ProtonPage
     SocialCampaigns,
     SocialAccounts,
     SocialAnalytics,
+    SocialAds,
+    SocialLeads,
     // the Leads area: Lead Search's leads (or one lead, by its id), its searches and their cost, and its setup
     LeadSearchLeads,
     LeadSearchSearches,

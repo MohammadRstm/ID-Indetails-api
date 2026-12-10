@@ -169,6 +169,9 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetSocialMaterialTool>();
         services.AddScoped<IProtonTool, LookAtSocialPicturesTool>();
         services.AddScoped<IProtonTool, GetSocialAnalyticsTool>();
+        services.AddScoped<IProtonTool, GetSocialAdsTool>();
+        services.AddScoped<IProtonTool, SuggestSocialBoostsTool>();
+        services.AddScoped<IProtonTool, GetSocialLeadsTool>();
 
         // Lead Search: its leads, without their quotes, and its searches and their cost.
         services.AddScoped<IProtonTool, GetLeadsTool>();
@@ -304,6 +307,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeSocialPostTool>();
         services.AddScoped<IProtonTool, ProposeSocialCampaignTool>();
         services.AddScoped<IProtonTool, ProposeSocialSubmitTool>();
+        services.AddScoped<IProtonTool, ProposeSocialBoostTool>();
         services.AddScoped<IProtonTool, ScheduleSocialPostsTool>();
         services.AddScoped<IProtonTool, ScheduleSocialCampaignTool>();
         services.AddScoped<IProtonTool, ProposeChangeProjectStatusTool>();

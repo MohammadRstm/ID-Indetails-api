@@ -127,6 +127,37 @@ public sealed class SocialNotifier(INotificationSender sender, ILiveUpdates live
             await sender.HoldersAsync(DomainCodes.Social, PermissionCodes.SocialPublish, cancellationToken),
             cancellationToken);
 
+    /// <summary>Meta refused a boost's ad: whoever manages ads is told.</summary>
+    public async Task AdRejectedAsync(SocialAdCampaign campaign, CancellationToken cancellationToken)
+        => await sender.SendAsync(
+            new NotificationDraft(NotificationKinds.SocialAdRejected, null, DomainCodes.Social, null, "social_ad", campaign.Id, new { name = campaign.Name }),
+            await sender.HoldersAsync(DomainCodes.Social, PermissionCodes.SocialAdsManage, cancellationToken),
+            cancellationToken);
+
+    /// <summary>A boost reached its end date: whoever manages ads is told.</summary>
+    public async Task AdFinishedAsync(SocialAdCampaign campaign, CancellationToken cancellationToken)
+        => await sender.SendAsync(
+            new NotificationDraft(NotificationKinds.SocialAdFinished, null, DomainCodes.Social, null, "social_ad", campaign.Id, new { name = campaign.Name }),
+            await sender.HoldersAsync(DomainCodes.Social, PermissionCodes.SocialAdsManage, cancellationToken),
+            cancellationToken);
+
+    /// <summary>The month's spend reached its cap: whoever manages ads is told, once that month.</summary>
+    public async Task AdCapReachedAsync(DateOnly month, decimal spent, decimal cap, string currency, CancellationToken cancellationToken)
+        => await sender.SendOnceAsync(
+            new NotificationDraft(NotificationKinds.SocialAdCapReached, null, DomainCodes.Social, null, null, null, new { spent, cap, currency, month }),
+            $"social-ad-cap:{month:yyyy-MM}",
+            await sender.HoldersAsync(DomainCodes.Social, PermissionCodes.SocialAdsManage, cancellationToken),
+            cancellationToken);
+
+    /// <summary>New leads arrived: whoever sees leads is told how many, and from which campaign; never who.</summary>
+    public async Task LeadsReceivedAsync(int count, long? campaignId, string? campaignName, CancellationToken cancellationToken)
+        => await sender.SendAsync(
+            new NotificationDraft(
+                NotificationKinds.SocialLeadReceived, null, DomainCodes.Social, null, campaignId is null ? null : "social_ad", campaignId,
+                new { count, campaign = campaignName }),
+            await sender.HoldersAsync(DomainCodes.Social, PermissionCodes.SocialLeadsView, cancellationToken),
+            cancellationToken);
+
     private static NotificationDraft Draft(string kind, long? actorId, SocialPost post, object payload)
         => new(kind, actorId, DomainCodes.Social, null, "social_post", post.Id, payload);
 

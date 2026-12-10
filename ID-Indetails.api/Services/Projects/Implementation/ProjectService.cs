@@ -4,6 +4,7 @@ using ID_Indetails.api.Business.Auth;
 using ID_Indetails.api.Business.Billing;
 using ID_Indetails.api.Business.Clients;
 using ID_Indetails.api.Business.Common;
+using ID_Indetails.api.Business.Company;
 using ID_Indetails.api.Business.Employees;
 using ID_Indetails.api.Business.Expenses;
 using ID_Indetails.api.Business.Finance;
@@ -62,6 +63,7 @@ public sealed class ProjectService(
     ISiteTeamRepository siteTeams,
     IProjectDepartmentRepository departments,
     ILabourRepository labour,
+    IProjectTypeRepository projectTypes,
     IUnitOfWork unitOfWork,
     IProfitFloor floor,
     IFileClaims fileClaims,
@@ -227,6 +229,7 @@ public sealed class ProjectService(
         Throw(ProjectDepartmentRules.CheckChosen(domain, departmentIds, chosenDepartments));
 
         await EnsureClientAsync(request.ClientId, domain, cancellationToken);
+        await EnsureTypePickableAsync(request.ProjectTypeId, null, cancellationToken);
         var ownerId = request.OwnerId ?? actor.UserId;
         await EnsureOwnerAsync(actor, ownerId, domain, cancellationToken);
 
@@ -242,6 +245,8 @@ public sealed class ProjectService(
             BuildingCode = ProjectCodeRules.Clean(request.BuildingCode ?? ProjectCodeRules.BuildingCodeOf(request.Title)),
             Description = Clean(request.Description),
             Location = Clean(request.Location),
+            ProjectTypeId = request.ProjectTypeId,
+            AreaM2 = request.AreaM2,
             Icon = Clean(request.Icon),
             Tint = Clean(request.Tint) ?? ProjectColorRules.Pick(await projects.OpenProjectTintsAsync(domain, cancellationToken), Random.Shared),
             Status = ProjectStatus.Active,
@@ -369,6 +374,18 @@ public sealed class ProjectService(
         project.Title = request.Title.Trim();
         project.Description = Clean(request.Description);
         project.Location = Clean(request.Location);
+        // left out, the type and the area stay: the phone app and older callers don't send them; 0 clears them
+        if (request.ProjectTypeId is { } typeId)
+        {
+            await EnsureTypePickableAsync(typeId > 0 ? typeId : null, project.ProjectTypeId, cancellationToken);
+            project.ProjectTypeId = typeId > 0 ? typeId : null;
+        }
+
+        if (request.AreaM2 is { } area)
+        {
+            project.AreaM2 = area > 0 ? area : null;
+        }
+
         project.Icon = Clean(request.Icon);
         // every project keeps a colour: left out, it stays
         project.Tint = Clean(request.Tint) ?? project.Tint;
@@ -402,6 +419,18 @@ public sealed class ProjectService(
         await transaction.CommitAsync(cancellationToken);
 
         return await DescribeAsync(actor, project.Id, cancellationToken);
+    }
+
+    /// <summary>A type must exist; an archived one can't be newly picked, though a project that carries it keeps it.</summary>
+    private async Task EnsureTypePickableAsync(long? typeId, long? currentTypeId, CancellationToken cancellationToken)
+    {
+        if (typeId is not { } id)
+        {
+            return;
+        }
+
+        var type = await projectTypes.GetAsync(id, cancellationToken);
+        Throw(ProjectTypeRules.CheckPickable(type is not null, type?.ArchivedAt is not null, currentTypeId == id, "projectTypeId"));
     }
 
     private static ForbiddenException CfaPriceForbidden()
@@ -783,6 +812,8 @@ public sealed class ProjectService(
             Code = ProjectCodeRules.Full(p.ProjectCode, p.BuildingCode),
             Description = p.Description,
             Location = p.Location,
+            Type = TypeOf(p),
+            AreaM2 = p.AreaM2,
             Icon = p.Icon,
             Tint = p.Tint,
             PhotoFileId = p.PhotoFileId,
@@ -951,6 +982,9 @@ public sealed class ProjectService(
     private static ProjectClientResponse? ClientOf(Project p)
         => p.Client is null ? null : new ProjectClientResponse(p.Client.Id, ClientRules.DisplayName(p.Client.Name, p.Client.Organisation));
 
+    private static ProjectTypeRefResponse? TypeOf(Project p)
+        => p.ProjectType is null ? null : new ProjectTypeRefResponse(p.ProjectType.Id, p.ProjectType.Name);
+
     private static ProjectOwnerResponse OwnerOf(Project p)
         => new(p.Owner.Id, $"{p.Owner.FirstName} {p.Owner.LastName}".Trim() is { Length: > 0 } name ? name : p.Owner.Email);
 
@@ -964,6 +998,8 @@ public sealed class ProjectService(
         Code = ProjectCodeRules.Full(p.ProjectCode, p.BuildingCode),
         Description = p.Description,
         Location = p.Location,
+        Type = TypeOf(p),
+        AreaM2 = p.AreaM2,
         Icon = p.Icon,
         Tint = p.Tint,
         PhotoFileId = p.PhotoFileId,

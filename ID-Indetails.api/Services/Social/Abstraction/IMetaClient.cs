@@ -67,6 +67,38 @@ public interface IMetaClient
 
     /// <summary>The Instagram account's followers, and its reach of the last day where Meta gives it.</summary>
     Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default);
+
+    // Ads (Meta's Marketing API), on the ad account named by its path (act_ and its number)
+
+    /// <summary>The ad account: its currency, and whether it can run ads.</summary>
+    Task<MetaAdAccount> GetAdAccountAsync(string accountPath, CancellationToken cancellationToken = default);
+
+    /// <summary>Every campaign on the ad account, however it was made.</summary>
+    Task<IReadOnlyList<MetaAdCampaign>> ListAdCampaignsAsync(string accountPath, CancellationToken cancellationToken = default);
+
+    /// <summary>A campaign's spend and results, day by day, from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    Task<IReadOnlyList<MetaAdDay>> GetAdCampaignDaysAsync(string campaignId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
+    /// <summary>Makes a campaign, paused. Returns its id.</summary>
+    Task<string> CreateAdCampaignAsync(string accountPath, MetaCampaignRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Makes an ad set in a campaign, paused. Returns its id.</summary>
+    Task<string> CreateAdSetAsync(string accountPath, MetaAdSetRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Makes the ad in an ad set, paused, from an existing post. Returns its id.</summary>
+    Task<string> CreateAdAsync(string accountPath, MetaAdRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets a campaign's, ad set's or ad's status: <c>ACTIVE</c>, <c>PAUSED</c> or <c>ARCHIVED</c>.</summary>
+    Task SetAdStatusAsync(string objectId, string status, CancellationToken cancellationToken = default);
+
+    /// <summary>Places (<c>place</c>: countries and cities) or interests (<c>interest</c>) Meta targets by, matching <paramref name="query"/>.</summary>
+    Task<IReadOnlyList<MetaTargetingOption>> SearchAdTargetingAsync(string kind, string query, CancellationToken cancellationToken = default);
+
+    /// <summary>The Page's instant forms.</summary>
+    Task<IReadOnlyList<MetaLeadForm>> ListLeadFormsAsync(string pageToken, CancellationToken cancellationToken = default);
+
+    /// <summary>The leads an instant form received after <paramref name="since"/>.</summary>
+    Task<IReadOnlyList<MetaLead>> ListLeadsAsync(string pageToken, string formId, DateTime since, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Meta answered a call with a refusal. The message is Meta's own.</summary>

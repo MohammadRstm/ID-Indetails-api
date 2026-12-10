@@ -35,6 +35,13 @@ A client of a domain the caller can't see reads as `404`. Adding one in such a d
 - **A contact belongs to one client per domain**, archived clients included. Emails are compared ignoring case and spaces, phones by their digits only. A second client with the same contact is `409 contact_taken`.
 - **The same name** is allowed (two people can share a name). The response's `nameSharedWithAnotherClient` flags it so the client can warn.
 
+- **Lives in:** `countryCode`, optional, an ISO 3166 country code (`LB`, `AE`, `FR`...). It says where the client
+  lives, not their nationality: Meta targets ads by country, and the boost suggestions offer the countries a type's
+  clients live in ([social-media.md](social-media.md#worth-boosting)). Nationality and a bio are deliberately not kept.
+- **How they found us:** `source`, optional: `referral`, `instagram`, `facebook`, `website`, `lead_ad`, `walk_in` or
+  `other`. A client a lead is linked to gets `lead_ad` when it has no source yet. Like every client field, an edit
+  replaces both: left out, they are cleared.
+
 ## Activity
 
 `client_added`, `client_updated`, `client_archived`, `client_restored`, `client_deleted` (with the name in the payload). The client is the event's subject (`subject_type = 'client'`), and `activity_events.client_id` is left empty.

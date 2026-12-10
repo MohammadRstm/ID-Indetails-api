@@ -55,6 +55,9 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<SocialCampaign> SocialCampaigns => Set<SocialCampaign>();
     public DbSet<SocialPostMetric> SocialPostMetrics => Set<SocialPostMetric>();
     public DbSet<SocialAccountMetric> SocialAccountMetrics => Set<SocialAccountMetric>();
+    public DbSet<SocialAdCampaign> SocialAdCampaigns => Set<SocialAdCampaign>();
+    public DbSet<SocialAdMetric> SocialAdMetrics => Set<SocialAdMetric>();
+    public DbSet<SocialLead> SocialLeads => Set<SocialLead>();
 
     // Clients and projects
     public DbSet<Client> Clients => Set<Client>();
@@ -137,6 +140,7 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     // Company layer
     public DbSet<OverheadGroup> OverheadGroups => Set<OverheadGroup>();
     public DbSet<AccountLabel> AccountLabels => Set<AccountLabel>();
+    public DbSet<ProjectType> ProjectTypes => Set<ProjectType>();
 
     public DbSet<OverheadItem> OverheadItems => Set<OverheadItem>();
     public DbSet<OverheadAmount> OverheadAmounts => Set<OverheadAmount>();
@@ -259,6 +263,12 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<SocialTargetStatus>(configurationBuilder);
         StoreAsSnakeCase<SocialPlacement>(configurationBuilder);
         StoreAsSnakeCase<SocialShape>(configurationBuilder);
+        StoreAsSnakeCase<SocialAdGoal>(configurationBuilder);
+        StoreAsSnakeCase<SocialAdStatus>(configurationBuilder);
+        StoreAsSnakeCase<SocialAdStep>(configurationBuilder);
+        StoreAsSnakeCase<SocialAdChat>(configurationBuilder);
+        StoreAsSnakeCase<SocialLeadStatus>(configurationBuilder);
+        StoreAsSnakeCase<ClientSource>(configurationBuilder);
         StoreAsSnakeCase<ResearchService>(configurationBuilder);
         StoreAsSnakeCase<ResearchProvider>(configurationBuilder);
         StoreAsSnakeCase<ResearchSearchStatus>(configurationBuilder);
