@@ -934,7 +934,7 @@ one question per campaign, in the background, as the person who started the run:
   unchanged. Usage is recorded as for any question, and the run keeps each campaign's estimated cost.
 - **Who it acts as:** a principal built from the user's record with the claims a sign-in gives
   (`Authorization/StaffPrincipal`), set on the scope's `HttpContext` so every tool checks that person's permissions as
-  ever. Before each campaign they must still be active and hold `social:publish` and `proton:use`.
+  ever. Before each campaign they must still be active and hold `social:publish`, `social:manage` and `proton:use`.
 - **The prompt:** the chat's, which includes `social-planning.md` (how to plan a span of posts: what is true first,
   then the plan, then each post), and a request the server writes for each campaign (`SocialPlanRules.Request`). The
   request is marked typed, so the Social family's scheduling tools may run.

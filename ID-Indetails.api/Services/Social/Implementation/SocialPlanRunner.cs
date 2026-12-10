@@ -140,7 +140,7 @@ public sealed class SocialPlanRunner(
         var services = scope.ServiceProvider;
         var user = await services.GetRequiredService<IUserRepository>().GetByIdAsync(run.StartedById, CancellationToken.None);
         var access = await services.GetRequiredService<IPermissionService>().GetAccessAsync(run.StartedById, CancellationToken.None);
-        if (user is not { Status: UserStatus.Active } || !access.Has(PermissionCodes.SocialPublish) || !access.Has(PermissionCodes.ProtonUse))
+        if (user is not { Status: UserStatus.Active } || !access.Has(PermissionCodes.SocialPublish) || !access.Has(PermissionCodes.SocialManage) || !access.Has(PermissionCodes.ProtonUse))
         {
             return new Planned(SocialPlanCampaignStatus.Failed, 0, 0, "Whoever started this plan can no longer plan with Proton.", null, EndsRun: true);
         }

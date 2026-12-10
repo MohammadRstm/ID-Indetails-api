@@ -41,10 +41,10 @@ Give each post a brief: its pillar, the picture or pictures it uses, its hook, i
 ### Writing each post
 - **The first line is the hook**, within about 125 characters, because the rest hides behind "more". Lead with the
   constraint or the question the project answered, then the move that answered it.
-- People search Instagram by words: name the building type and the place in plain words in the caption (a villa in
-  Batroun, an apartment fit-out in Achrafieh), not only in hashtags.
 - Then two to four short sentences: specific facts (the place, the year, the material, the size) rather than
   adjectives. Spoken language, the company's "we".
+- People search Instagram by words: name the building type and the place in plain words in the caption (a villa in
+  Batroun, an apartment fit-out in Achrafieh), not only in hashtags.
 - Say the idea of the project in one sentence anyone can follow, then what the pictures can't show on their own: the
   brief, the site, how the place is used through a day.
 - No stock openings or clichés ("Welcome to…", "stunning", "breathtaking", "dream home"), no superlative without a fact

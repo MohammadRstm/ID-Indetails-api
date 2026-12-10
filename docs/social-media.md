@@ -659,7 +659,7 @@ area's admins and the super admins are told, and they can move the posts back to
 | `GET /api/social/plan-runs/{id}` | the run | |
 | `POST /api/social/plan-runs/{id}/stop` | the run, stopped | |
 
-All five need `social:publish` and `proton:use`. A run: `{id, status, from, to, startedBy: {id, name}, createdAt,
+All five need `social:publish`, `social:manage` (Proton schedules with the drafting tools) and `proton:use`. A run: `{id, status, from, to, startedBy: {id, name}, createdAt,
 startedAt, finishedAt, postsScheduled, usd | null, campaigns: [{campaignId, name, status, postsScheduled, error,
 summary}]}`; `status` is `queued`, `running`, `done`, `failed` or `stopped`, a campaign's `queued`, `running`, `done`,
 `failed` or `skipped`.

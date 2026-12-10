@@ -11,12 +11,14 @@ namespace ID_Indetails.api.Controllers;
 
 /// <summary>
 /// "Plan with Proton" on the Calendar: Proton plans and schedules the posts of chosen campaigns across a period, in
-/// the background, and the posts wait for approval as ever. Needs <c>social:publish</c> and <c>proton:use</c>; money
+/// the background, and the posts wait for approval as ever. Needs <c>social:publish</c>, <c>social:manage</c> (Proton
+/// schedules with the drafting tools) and <c>proton:use</c>; money
 /// shows only to <c>proton_budget:manage</c>. See docs/social-media.md, "Planning with Proton".
 /// </summary>
 [ApiController]
 [Route("api/social/plan-runs")]
 [HasPermission(PermissionCodes.SocialPublish)]
+[HasPermission(PermissionCodes.SocialManage)]
 [HasPermission(PermissionCodes.ProtonUse)]
 public sealed class SocialPlanRunsController(ISocialPlanRunService runs) : ControllerBase
 {
