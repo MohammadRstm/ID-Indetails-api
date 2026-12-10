@@ -1,0 +1,122 @@
+{
+  "description": "An architecture, interior design and construction company based in Lebanon, working in West and Central Africa and the Gulf.",
+  "services": [
+    "architectural design",
+    "interior design",
+    "landscape",
+    "construction and execution",
+    "site supervision",
+    "renovation"
+  ],
+  "projectTypes": [
+    "villas",
+    "residences",
+    "hotels",
+    "restaurants",
+    "commercial",
+    "mixed-use"
+  ],
+  "markets": [
+    {
+      "code": "LB",
+      "name": "Lebanon",
+      "languages": [
+        "ar",
+        "fr",
+        "en"
+      ]
+    },
+    {
+      "code": "GH",
+      "name": "Ghana",
+      "languages": [
+        "en"
+      ]
+    },
+    {
+      "code": "LR",
+      "name": "Liberia",
+      "languages": [
+        "en"
+      ]
+    },
+    {
+      "code": "SL",
+      "name": "Sierra Leone",
+      "languages": [
+        "en"
+      ]
+    },
+    {
+      "code": "CG",
+      "name": "Republic of the Congo",
+      "languages": [
+        "fr"
+      ]
+    },
+    {
+      "code": "SA",
+      "name": "Saudi Arabia",
+      "languages": [
+        "ar",
+        "en"
+      ]
+    },
+    {
+      "code": "AE",
+      "name": "United Arab Emirates",
+      "languages": [
+        "ar",
+        "en"
+      ]
+    },
+    {
+      "code": "QA",
+      "name": "Qatar",
+      "languages": [
+        "ar",
+        "en"
+      ]
+    },
+    {
+      "code": "OM",
+      "name": "Oman",
+      "languages": [
+        "ar",
+        "en"
+      ]
+    },
+    {
+      "code": "IQ",
+      "name": "Iraq (Kurdistan region)",
+      "languages": [
+        "ar",
+        "en"
+      ]
+    }
+  ],
+  "idealClients": [
+    "private owners building or renovating a house or villa",
+    "real estate developers",
+    "hotel, restaurant and retail owners",
+    "companies building offices or headquarters",
+    "public and donor-funded buildings (schools, clinics, reconstruction)",
+    "main contractors who need a design or finishing partner"
+  ],
+  "exclusions": [
+    "roads, bridges, dams and other civil infrastructure",
+    "MEP-only and supply-only contracts",
+    "work in countries outside the market list",
+    "job adverts for individual architects or engineers",
+    "companies that only sell building materials"
+  ],
+  "signals": [
+    "an explicit request for an architect, designer or contractor",
+    "a tender or a call for expressions of interest",
+    "an announced project at its idea, planning, permit or tender stage",
+    "a funding or land announcement",
+    "a developer launching a project",
+    "a call for a partner or a subcontractor"
+  ],
+  "source": "assumptions only: the public website has not been read"
+}
