@@ -90,7 +90,8 @@ public sealed record MyScheduleDayResponse(
     int OvertimeMinutes,
     int LeftMinutes,
     int? MonthShortMinutes,
-    string? Holiday = null);
+    string? Holiday = null,
+    int? HolidayStartMinute = null);
 
 /// <param name="Schedule">The caller's week: their own schedule where they have one, otherwise the company week.</param>
 /// <param name="CompanyWeek">The company policy in force: its break and overtime multiplier apply to everyone.</param>

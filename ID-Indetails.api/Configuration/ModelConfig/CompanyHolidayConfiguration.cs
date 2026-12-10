@@ -26,7 +26,10 @@ public class CompanyHolidayDayConfiguration : IEntityTypeConfiguration<CompanyHo
 {
     public void Configure(EntityTypeBuilder<CompanyHolidayDay> builder)
     {
-        builder.ToTable("company_holiday_days");
+        builder.ToTable("company_holiday_days", t =>
+            t.HasCheckConstraint(
+                "ck_company_holiday_days_start_minute",
+                "`start_minute` IS NULL OR (`start_minute` > 0 AND `start_minute` < 1440 AND `start_minute` % 15 = 0)"));
 
         builder.HasKey(x => x.Id);
 

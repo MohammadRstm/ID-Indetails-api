@@ -307,6 +307,8 @@ The `LeadObjectiveDrafts` migration (10 Dec 2026) lets Claude draft Lead Search 
 - `lead_objectives`: `drafted_by_run_id`, nullable, a foreign key to `lead_search_runs` (RESTRICT), indexed: the run that drafted it, while it is a draft. `ck_lead_objectives_draft_off` keeps a draft switched off.
 - `Down` drops them and puts the kind check back. No table is added.
 
+The `HolidayStartTimes` migration (10 Dec 2026) adds `company_holiday_days.start_minute` (nullable `smallint`, minutes after midnight on the quarter hour, checked by `ck_company_holiday_days_start_minute`): a holiday day that starts at an hour ([company.md](company.md#company-holidays)). Existing days stay whole days; no row changes. `Down` drops the check and the column.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

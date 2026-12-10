@@ -65,7 +65,7 @@ public sealed class ExcuseTrimmer(
             worked,
             splits.Sum(s => s.Normal),
             expected,
-            day => input.Calendar.HoursOn(day)?.Required ?? 0);
+            day => input.Calendar.ExpectedHoursOn(day)?.Required ?? 0);
 
         foreach (var change in changes)
         {

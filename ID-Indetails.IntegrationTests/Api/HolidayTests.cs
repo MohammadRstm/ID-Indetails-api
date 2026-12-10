@@ -128,6 +128,49 @@ public class HolidayTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_day_can_start_at_an_hour_and_only_hours_past_it_become_holiday_overtime()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var project = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
+
+        // Thursday 10 April 2092 in Beirut: 09:00 to 12:00, then 14:00 to 16:00
+        await _steps.ExecuteAsync(
+            "INSERT INTO work_entries (user_id, project_id, description, started_at, ended_at, created_at) VALUES " +
+            "(@u, @p, 'Morning', '2092-04-10 06:00:00', '2092-04-10 09:00:00', UTC_TIMESTAMP(3)), " +
+            "(@u, @p, 'Afternoon', '2092-04-10 11:00:00', '2092-04-10 13:00:00', UTC_TIMESTAMP(3))",
+            ("@u", employee.User.Id), ("@p", project.Id));
+        var morning = await _steps.ScalarAsync<long>("SELECT id FROM work_entries WHERE user_id = @u AND description = 'Morning'", ("@u", employee.User.Id));
+        var afternoon = await _steps.ScalarAsync<long>("SELECT id FROM work_entries WHERE user_id = @u AND description = 'Afternoon'", ("@u", employee.User.Id));
+
+        // from 1 PM on the 10th, the whole 11th
+        var holiday = await OkAsync<HolidayResponse>(Client.PostJsonAsync("/api/holidays",
+            new { name = "Long weekend", days = new[] { "2092-04-10", "2092-04-11" }, starts = new[] { new { day = "2092-04-10", minute = 780 } } },
+            superAdmin.AccessToken));
+        holiday.Starts.ShouldBe([new HolidayStartResponse(new(2092, 4, 10), 780)]);
+        (await OvertimeMarkAsync(morning)).ShouldBe(0);
+        (await OvertimeMarkAsync(afternoon)).ShouldBe(1);
+
+        // the whole day: the morning too; back to 1 PM: the morning is normal again
+        await OkAsync<HolidayResponse>(Client.PutJsonAsync($"/api/holidays/{holiday.Id}",
+            new { name = "Long weekend", days = new[] { "2092-04-10", "2092-04-11" } }, superAdmin.AccessToken));
+        (await OvertimeMarkAsync(morning)).ShouldBe(1);
+        await OkAsync<HolidayResponse>(Client.PutJsonAsync($"/api/holidays/{holiday.Id}",
+            new { name = "Long weekend", days = new[] { "2092-04-10", "2092-04-11" }, starts = new[] { new { day = "2092-04-10", minute = 780 } } },
+            superAdmin.AccessToken));
+        (await OvertimeMarkAsync(morning)).ShouldBe(0);
+        (await OvertimeMarkAsync(afternoon)).ShouldBe(1);
+
+        // a start is on the quarter hour, on one of the holiday's days
+        await (await Client.PostJsonAsync("/api/holidays",
+                new { name = "Odd", days = new[] { "2092-05-06" }, starts = new[] { new { day = "2092-05-06", minute = 790 } } }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        await (await Client.PostJsonAsync("/api/holidays",
+                new { name = "Elsewhere", days = new[] { "2092-05-06" }, starts = new[] { new { day = "2092-05-07", minute = 780 } } }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+    }
+
+    [Fact]
     public async Task Hours_on_a_holiday_wait_for_a_super_admin_and_the_day_expects_nothing()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();

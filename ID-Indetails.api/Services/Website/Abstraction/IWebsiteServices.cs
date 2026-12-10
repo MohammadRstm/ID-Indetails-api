@@ -83,6 +83,19 @@ public interface IWebsiteContentService
     Task<WebsiteContentResponse> SetUnderConstructionAsync(WebsiteUnderConstructionRequest request, CancellationToken cancellationToken = default);
 }
 
+/// <summary>What the website tells search engines and AI crawlers (docs/website.md, "Search engines").</summary>
+public interface IWebsitePageService
+{
+    /// <summary>The page at the website's <paramref name="path"/>, whatever it is: an address that is no page is a 404 page.</summary>
+    Task<PublicWebsitePage> PageAsync(string? path, CancellationToken cancellationToken = default);
+
+    /// <summary>The website's pages for search engines, as sitemap XML with each project's photos.</summary>
+    Task<string> SitemapAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The company and its work in brief, as Markdown for AI assistants (https://llmstxt.org).</summary>
+    Task<string> LlmsTextAsync(CancellationToken cancellationToken = default);
+}
+
 /// <summary>What the public website reads, with no sign-in, and its contact form.</summary>
 public interface IPublicWebsiteService
 {

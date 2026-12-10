@@ -139,7 +139,11 @@ public sealed record ProjectTypeResponse(long Id, string Name, int Position, boo
 
 /// <summary>A company holiday: every day of it is a paid day off with nothing to log.</summary>
 /// <param name="Days">Its days, first to last.</param>
-public sealed record HolidayResponse(long Id, string Name, IReadOnlyList<DateOnly> Days);
+/// <param name="Starts">The days that start at an hour (minutes after midnight); every other day is the whole day.</param>
+public sealed record HolidayResponse(long Id, string Name, IReadOnlyList<DateOnly> Days, IReadOnlyList<HolidayStartResponse> Starts);
+
+/// <summary>A holiday day that starts at an hour: a normal working day until <paramref name="Minute"/>, a paid holiday from then on.</summary>
+public sealed record HolidayStartResponse(DateOnly Day, int Minute);
 
 /// <summary>
 /// Hours already logged on some days, for the holiday form: adding a holiday on them turns those hours into overtime.

@@ -987,6 +987,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("holiday_id");
 
+                    b.Property<short?>("StartMinute")
+                        .HasColumnType("smallint")
+                        .HasColumnName("start_minute");
+
                     b.HasKey("Id")
                         .HasName("pk_company_holiday_days");
 
@@ -997,7 +1001,10 @@ namespace ID_Indetails.api.Data.Migrations
                     b.HasIndex("HolidayId")
                         .HasDatabaseName("ix_company_holiday_days_holiday_id");
 
-                    b.ToTable("company_holiday_days", (string)null);
+                    b.ToTable("company_holiday_days", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_company_holiday_days_start_minute", "`start_minute` IS NULL OR (`start_minute` > 0 AND `start_minute` < 1440 AND `start_minute` % 15 = 0)");
+                        });
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.CompanySettings", b =>
