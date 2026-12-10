@@ -43,4 +43,25 @@ public class CompanyReportsTests(ApiFactory api) : IClassFixture<ApiFactory>
         await (await Client.GetAsync($"/api/company/reports/monthly?month={MonthOf(DateTime.UtcNow)}", admin.AccessToken))
             .ShouldFailWithAsync(403, ErrorCodes.Forbidden);
     }
+
+    [Fact]
+    public async Task A_super_admin_downloads_the_annual_report_of_this_year_so_far_or_of_a_past_year()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, admin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        var year = DateTime.UtcNow.Year;
+
+        foreach (var (asked, name) in new[] { (year, $"annual-report-{year}-to-date"), (year - 1, $"annual-report-{year - 1}") })
+        {
+            var pdf = await Client.GetAsync($"/api/company/reports/annual?year={asked}", superAdmin.AccessToken);
+            ((int)pdf.StatusCode).ShouldBe(200, await pdf.Content.ReadAsStringAsync());
+            pdf.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+            pdf.Content.Headers.ContentDisposition!.FileName!.ShouldContain(name);
+            (await pdf.Content.ReadAsByteArrayAsync()).Take(4).ShouldBe("%PDF"u8.ToArray());
+        }
+
+        await (await Client.GetAsync($"/api/company/reports/annual?year={year + 1}", superAdmin.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        await (await Client.GetAsync($"/api/company/reports/annual?year={year}", admin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+    }
 }
+
