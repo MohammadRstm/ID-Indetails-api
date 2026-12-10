@@ -341,4 +341,13 @@ public static class NotificationKinds
     /// <c>campaign</c>, <c>caption</c>, <c>postIds</c>, <c>day</c>, <c>time</c>.
     /// </summary>
     public const string SocialPostsScheduledByProton = "social_posts_scheduled_by_proton";
+
+    // Talent (subject: the job, or none for the general pool). The payload names the job, never the applicant.
+
+    /// <summary>
+    /// New applications came in through the careers page (payload <c>job</c>: its title, or null for the general pool).
+    /// One rolling notification per job counts them until read. To the job's owner, or, without one and for the
+    /// general pool, to whoever holds <c>talent:manage</c>.
+    /// </summary>
+    public const string TalentApplications = "talent_applications";
 }

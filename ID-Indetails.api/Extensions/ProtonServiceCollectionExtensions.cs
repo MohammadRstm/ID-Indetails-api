@@ -169,6 +169,9 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetSocialMaterialTool>();
         services.AddScoped<IProtonTool, LookAtSocialPicturesTool>();
         services.AddScoped<IProtonTool, GetSocialAnalyticsTool>();
+
+        // Talent: the job openings and how many applied, never who.
+        services.AddScoped<IProtonTool, GetJobOpeningsTool>();
         services.AddScoped<ProtonBriefingService>();
 
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.

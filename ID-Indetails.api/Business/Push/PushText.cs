@@ -129,6 +129,9 @@ public static class PushText
                 Property(payload, "count") is { ValueKind: JsonValueKind.Number } posts && posts.GetInt32() > 1
                     ? $"{actor} scheduled {posts.GetInt32()} posts through Proton. Open ID InDetails to look, or to move them back to drafts."
                     : $"{actor} scheduled a post through Proton. Open ID InDetails to look, or to move it back to drafts."),
+            NotificationKinds.TalentApplications => new(
+                "New applications",
+                (count > 1 ? $"{count} new applications" : "A new application") + (Text(payload, "job") is { } job ? $" for {job}." : " to work with us.")),
 
             // time off: who and when, never why or whether it is paid
             NotificationKinds.TimeOffRequested => new("Time off", $"{Named(Text(payload, "name"), Someone)} asks for time off{From(payload)}."),

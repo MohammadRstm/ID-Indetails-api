@@ -53,6 +53,8 @@ public class DatabaseModelTests
             "company_holiday_days",
             // a social media post's pictures and places are part of it, and what was made ready of a picture goes with it
             "social_post_media", "social_post_targets", "social_renders",
+            // a job's requirements are part of it, and a person's applications go with them when they are deleted
+            "job_requirements", "job_applications",
         };
 
         var cascading = Model.GetEntityTypes()

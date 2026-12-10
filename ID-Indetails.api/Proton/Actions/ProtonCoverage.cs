@@ -413,6 +413,19 @@ public static class ProtonCoverage
         Action("Website.RemoveFavicon", "propose_remove_website_favicon", T2, ProtonFamily.Website),
         Action("Website.SetUnderConstruction", "propose_website_under_construction", T2, ProtonFamily.Website),
         Elsewhere("PublicWebsite.SendContactMessage", "a website visitor's message, sent without signing in", externalSend: true),
+        Elsewhere("PublicWebsite.Apply", "someone applying for a job on the careers page, with their own CV, without signing in", externalSend: true),
+        // Talent: hiring decisions and anything about a person who applied stay with a person, on the Talent pages. Proton
+        // reads the jobs and how many applied (never a CV) and opens the page; it never moves, rejects or emails an applicant.
+        Open("Talent.CreateJob", "a job is written on the Talent area's Jobs page, where its requirements are checked for fairness"),
+        Open("Talent.UpdateJob", "a job is changed on its page in the Talent area"),
+        Open("Talent.OpenJob", "putting a job on the public careers page is done from its page"),
+        Open("Talent.CloseJob", "a job is taken off the careers page from its page"),
+        Open("Talent.DeleteJob", "a job nobody applied to is deleted from its page"),
+        Open("Talent.SetStatus", "moving someone through hiring is a person's decision, made after reading their CV; it may email them", externalSend: true),
+        Open("Talent.SetNote", "notes on a person who applied are written on their application"),
+        Open("Talent.AddApplication", "it needs the person's CV from the device of whoever adds them, which Proton doesn't have"),
+        Open("Talent.Consider", "putting someone forward for another job is a person's decision, made on their application"),
+        Open("Talent.DeleteApplicant", "deleting a person who applied, with their CVs, for good is done on their application"),
         // Social media: Proton drafts posts, plans campaigns, sends drafts for approval, and schedules posts with a notice
         // (its two tools that run at once, with no card: decided by the owner, business-rules-review S11). Giving a post its time and
         // sending it out stay with a person who publishes, on the page: they reach the public and can't be taken back

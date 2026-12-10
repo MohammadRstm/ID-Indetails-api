@@ -242,6 +242,9 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
             [ProtonPage.SocialCampaigns] = (ProtonEndpoint.Of<SocialCampaignsController>(nameof(SocialCampaignsController.List)), null, true, "the social media campaigns"),
             [ProtonPage.SocialAccounts] = (ProtonEndpoint.Of<SocialController>(nameof(SocialController.Connection)), null, true, "the social media accounts"),
             [ProtonPage.SocialAnalytics] = (ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Get)), null, true, "the social media analytics"),
+            // the Talent area: a service too, with no business domain
+            [ProtonPage.TalentJobs] = (ProtonEndpoint.Of<TalentController>(nameof(TalentController.Jobs)), null, true, "the job openings"),
+            [ProtonPage.TalentApplicants] = (ProtonEndpoint.Of<TalentController>(nameof(TalentController.Applications)), null, true, "the people who applied"),
         };
 
     private static ProtonEndpoint WebsiteRead => ProtonEndpoint.Of<WebsiteController>(nameof(WebsiteController.Projects));
@@ -287,6 +290,9 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
         ProtonPage.SocialAnalytics,
     };
 
+    /// <summary>The pages of the Talent area: only for those who see it.</summary>
+    internal static readonly IReadOnlySet<ProtonPage> TalentArea = new HashSet<ProtonPage> { ProtonPage.TalentJobs, ProtonPage.TalentApplicants };
+
     public override string Name => "open_page";
 
     public override string Description =>
@@ -300,7 +306,8 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
         "their pay); in the Website area (the company's public " +
         "website) its projects, analytics, services, locations, contact (email and social links), site (favicon, under " +
         "construction, watermark check) and staff; in the Social media area (the company's posts on Facebook and Instagram) its " +
-        "social_calendar, social_posts, social_library, social_campaigns, social_accounts and social_analytics. Only these pages exist for Proton; it can't open any address. It never reads what salary or pay pages show.";
+        "social_calendar, social_posts, social_library, social_campaigns, social_accounts and social_analytics; in the Talent area " +
+        "(the company's job openings) talent_jobs and talent_applicants, the people who applied, where hiring decisions are made. Only these pages exist for Proton; it can't open any address. It never reads what salary or pay pages show.";
 
     // anyone who uses Proton, social media staff included (they see no projects): each page or window checks its own permission
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfRuleBased<NotificationsController>(nameof(NotificationsController.List));
@@ -335,6 +342,11 @@ public sealed class OpenPageTool(ProtonRecords records) : ProtonTool<OpenPageInp
         if (SocialArea.Contains(input.Page) && !context.Access.VisibleDomains.Contains(DomainCodes.Social))
         {
             throw new ProtonToolInputException("This user doesn't have the Social media area.");
+        }
+
+        if (TalentArea.Contains(input.Page) && !context.Access.VisibleDomains.Contains(DomainCodes.Talent))
+        {
+            throw new ProtonToolInputException("This user doesn't have the Talent area.");
         }
 
         string? domain = null;

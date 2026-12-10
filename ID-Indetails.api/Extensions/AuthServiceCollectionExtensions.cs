@@ -248,6 +248,10 @@ public static class AuthServiceCollectionExtensions
                 "website-contact:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.WebsiteContactPermitsPerHour, Window = TimeSpan.FromHours(1) }));
 
+            options.AddPolicy(RateLimitPolicies.CareersApplication, context => RateLimitPartition.GetFixedWindowLimiter(
+                "careers-application:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.CareersApplicationPermitsPerHour, Window = TimeSpan.FromHours(1) }));
+
             options.AddPolicy(RateLimitPolicies.WebsiteAnalytics, context => RateLimitPartition.GetFixedWindowLimiter(
                 "website-analytics:" + (context.User.FindFirst(AuthClaimTypes.UserId)?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
                 _ => PerMinute(limits.WebsiteAnalyticsPermitsPerMinute)));

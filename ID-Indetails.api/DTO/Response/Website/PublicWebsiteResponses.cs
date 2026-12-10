@@ -1,3 +1,5 @@
+using ID_Indetails.api.Enums;
+
 namespace ID_Indetails.api.DTO.Response.Website;
 
 // What the public website reads (docs/website.md). The shapes are the website's own; picture addresses are paths on
@@ -46,3 +48,32 @@ public sealed record PublicWebsiteSocialLink(long Id, string Label, string Url);
 /// <param name="FaviconUrl">Null until a favicon is chosen.</param>
 /// <param name="UnderConstruction">The website shows only its construction page, Contact and Privacy.</param>
 public sealed record PublicWebsiteSettings(string? FaviconUrl, bool UnderConstruction);
+
+/// <summary>A job's pay, a month's, when the job shows it: a range, or only its bottom or top.</summary>
+public sealed record PublicJobPay(decimal? Min, decimal? Max, string Currency);
+
+/// <param name="CountryCode">ISO 3166-1 alpha-2, upper case ("LB").</param>
+/// <param name="ClosesOn">The last day it takes applications; null when it has none.</param>
+/// <param name="OpenedAt">When it was posted (JobPosting's datePosted).</param>
+public sealed record PublicJobSummary(
+    string Slug,
+    string Title,
+    string City,
+    string Country,
+    string CountryCode,
+    JobWorkplace Workplace,
+    JobContractType ContractType,
+    PublicJobPay? Pay,
+    DateOnly? ClosesOn,
+    DateTime OpenedAt);
+
+/// <param name="Portfolio">Whether the form asks for a portfolio link.</param>
+public sealed record PublicJob(
+    PublicJobSummary Summary,
+    string Description,
+    IReadOnlyList<string> MustHave,
+    IReadOnlyList<string> NiceToHave,
+    JobPortfolioRule Portfolio);
+
+/// <summary>The careers page: every job taking applications, newest first. The general form is always there.</summary>
+public sealed record PublicCareers(IReadOnlyList<PublicJobSummary> Jobs);
