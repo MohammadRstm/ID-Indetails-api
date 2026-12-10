@@ -564,4 +564,7 @@ public static class ErrorCodes
 
     /// <summary>422. An ad campaign can't be paused, started again, stopped or tried again in the state it is in.</summary>
     public const string SocialAdLocked = "social_ad_locked";
+
+    /// <summary>409. Proton is already planning social media posts: one "Plan with Proton" run at a time for the company.</summary>
+    public const string SocialPlanBusy = "social_plan_busy";
 }

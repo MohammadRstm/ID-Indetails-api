@@ -1,6 +1,7 @@
 using System.Globalization;
 using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.Data;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Models;
 using ID_Indetails.api.Services.Common.Abstraction;
@@ -118,6 +119,24 @@ public sealed class SocialNotifier(INotificationSender sender, ILiveUpdates live
             told,
             cancellationToken);
     }
+
+    /// <summary>
+    /// A "Plan with Proton" run ended: whoever started it is told how it went, unless they stopped it themselves
+    /// (<paramref name="actorId"/>). Never its cost.
+    /// </summary>
+    public Task PlanRunEndedAsync(SocialPlanRun run, long? actorId, CancellationToken cancellationToken)
+        => sender.SendAsync(
+            new NotificationDraft(
+                NotificationKinds.SocialPlanDone, actorId, DomainCodes.Social, null, "social_plan_run", run.Id,
+                new
+                {
+                    status = SnakeCaseEnum.ToDb(run.Status),
+                    postsScheduled = run.Campaigns.Sum(c => c.PostsScheduled),
+                    campaigns = run.Campaigns.Count,
+                    failed = run.Campaigns.Count(c => c.Status == SocialPlanCampaignStatus.Failed),
+                }),
+            [run.StartedById],
+            cancellationToken);
 
     /// <summary>The connection to Meta needs attention: whoever publishes is told, once per <paramref name="key"/>.</summary>
     public async Task ConnectionAsync(int problems, string key, CancellationToken cancellationToken)
