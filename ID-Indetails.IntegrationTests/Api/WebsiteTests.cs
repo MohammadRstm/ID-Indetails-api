@@ -1,9 +1,13 @@
 using ID_Indetails.api.Business.Website;
+using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.DTO.Response.Website;
 using ID_Indetails.api.Enums;
+using ID_Indetails.api.RateLimiting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Shouldly;
 
 namespace ID_Indetails.IntegrationTests.Api;
@@ -467,6 +471,10 @@ public class WebsiteTests(ApiFactory api) : IClassFixture<ApiFactory>
             .ReadAsync<WebsiteContentResponse>();
         down.UnderConstructionSince.ShouldNotBeNull();
         (await PublicSettingsAsync()).UnderConstruction.ShouldBeTrue();
+        // crawlers are told the pages are away for a while, all but Contact and Privacy
+        (await PageAsync("/")).Status.ShouldBe(503);
+        (await PageAsync("/studio")).Status.ShouldBe(503);
+        (await PageAsync("/contact")).Status.ShouldBe(200);
         // switching it on again keeps the day it started
         (await (await Client.PutJsonAsync("/api/website/under-construction", new { underConstruction = true }, superAdmin.AccessToken))
             .ReadAsync<WebsiteContentResponse>()).UnderConstructionSince.ShouldBe(down.UnderConstructionSince);
@@ -485,6 +493,56 @@ public class WebsiteTests(ApiFactory api) : IClassFixture<ApiFactory>
             .ReadAsync<WebsiteContentResponse>();
         back.UnderConstructionSince.ShouldBeNull();
         (await PublicSettingsAsync()).UnderConstruction.ShouldBeFalse();
+        (await PageAsync("/")).Status.ShouldBe(200);
+    }
+
+    private string Origin => api.Services.GetRequiredService<IOptions<WebsiteOptions>>().Value.Origin;
+
+    private async Task<PublicWebsitePage> PageAsync(string path)
+        => await (await Client.GetAsync($"{Public}/page?path={Uri.EscapeDataString(path)}")).ReadAsync<PublicWebsitePage>();
+
+    [Fact]
+    public async Task Crawlers_read_each_page_with_its_status_tags_and_text()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var shown = await PublishedAsync(superAdmin, "Villa Crawled");
+        var draft = await CreateAsync(superAdmin, Full(Unique("Villa Hidden"), await PngAsync(superAdmin), await PngAsync(superAdmin), published: false));
+
+        var page = await PageAsync($"/projects/{shown.Slug}");
+        page.Status.ShouldBe(200);
+        page.Head.ShouldContain($"<title>{shown.Title} · Villa in Beirut, Lebanon · ID-Indetails</title>");
+        page.Head.ShouldContain($"<link rel=\"canonical\" href=\"{Origin}/projects/{shown.Slug}\">");
+        page.Head.ShouldContain("<script type=\"application/ld+json\">");
+        page.Body.ShouldContain($"<h1>{shown.Title}</h1>");
+        page.Body.ShouldContain("<p>A family villa above the sea.</p>");
+
+        (await PageAsync($"/projects/{draft.Slug}")).Status.ShouldBe(404);
+        (await PageAsync("/nowhere")).Status.ShouldBe(404);
+        (await (await Client.GetAsync($"{Public}/page")).ReadAsync<PublicWebsitePage>()).Status.ShouldBe(404);
+        (await PageAsync("/studio")).Head.ShouldContain($"<link rel=\"canonical\" href=\"{Origin}/studio\">");
+    }
+
+    [Fact]
+    public async Task The_sitemap_and_llms_text_list_published_projects_only()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var shown = await PublishedAsync(superAdmin, "Villa Mapped");
+        var draft = await CreateAsync(superAdmin, Full(Unique("Villa Unmapped"), await PngAsync(superAdmin), await PngAsync(superAdmin), published: false));
+
+        var sitemap = await Client.GetAsync($"{Public}/sitemap.xml");
+        ((int)sitemap.StatusCode).ShouldBe(200);
+        sitemap.Content.Headers.ContentType!.MediaType.ShouldBe("application/xml");
+        var xml = await sitemap.Content.ReadAsStringAsync();
+        xml.ShouldContain($"<loc>{Origin}/projects/{shown.Slug}</loc>");
+        xml.ShouldContain($"<image:loc>{Origin}{PublicWebsitePaths.File(shown.HeroFileId!.Value)}</image:loc>");
+        xml.ShouldNotContain(draft.Slug);
+
+        var llms = await Client.GetAsync($"{Public}/llms.txt");
+        llms.Content.Headers.ContentType!.MediaType.ShouldBe("text/plain");
+        var text = await llms.Content.ReadAsStringAsync();
+        text.ShouldStartWith("# ID-Indetails");
+        text.ShouldContain($"[{shown.Title}]({Origin}/projects/{shown.Slug})");
+        text.ShouldNotContain(draft.Slug);
     }
 
     /// <summary>A draft with only the place given: coordinates, or a city and country, or both.</summary>

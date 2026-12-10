@@ -77,3 +77,9 @@ public sealed record PublicJob(
 
 /// <summary>The careers page: every job taking applications, newest first. The general form is always there.</summary>
 public sealed record PublicCareers(IReadOnlyList<PublicJobSummary> Jobs);
+
+/// <summary>A page of the website as crawlers read it, which the website's server puts into the app's page.</summary>
+/// <param name="Status">200, 404 for an address that is no page, 503 while the website is under construction.</param>
+/// <param name="Head">The tags for the page's head: title, description, canonical address, link previews, schema.org data.</param>
+/// <param name="Body">The page's text and links as HTML, for crawlers and browsers without scripts.</param>
+public sealed record PublicWebsitePage(int Status, string Head, string Body);

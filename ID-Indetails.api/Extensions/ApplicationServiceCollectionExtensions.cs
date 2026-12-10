@@ -192,6 +192,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddOptions<WebsiteContactOptions>().BindConfiguration(WebsiteContactOptions.SectionName)
             .Validate(o => o.FallbackAddress.Length == 0 || new EmailAddressAttribute().IsValid(o.FallbackAddress), "WebsiteContact:FallbackAddress is not an email address.")
             .ValidateOnStart();
+        services.AddOptions<WebsiteOptions>().BindConfiguration(WebsiteOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<FileStorageOptions>().BindConfiguration(FileStorageOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PortalContentOptions>().BindConfiguration(PortalContentOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<NotificationSchedulerOptions>().BindConfiguration(NotificationSchedulerOptions.SectionName)
@@ -307,6 +308,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IWebsiteProjectService, WebsiteProjectService>();
         services.AddScoped<IWebsiteContentService, WebsiteContentService>();
         services.AddScoped<IPublicWebsiteService, PublicWebsiteService>();
+        services.AddScoped<IWebsitePageService, WebsitePageService>();
         services.AddScoped<IWebsiteAnalyticsService, WebsiteAnalyticsService>();
         services.AddOptions<GoogleAnalyticsOptions>().BindConfiguration(GoogleAnalyticsOptions.SectionName)
             .ValidateDataAnnotations()
