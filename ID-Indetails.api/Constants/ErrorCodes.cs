@@ -565,6 +565,12 @@ public static class ErrorCodes
     /// <summary>422. An ad campaign can't be paused, started again, stopped or tried again in the state it is in.</summary>
     public const string SocialAdLocked = "social_ad_locked";
 
+    /// <summary>503. A research provider (Exa, Anthropic) has no key set on the server.</summary>
+    public const string ResearchNotConfigured = "research_not_configured";
+
+    /// <summary>503. A research provider didn't answer, is failing or is limiting requests; the reason is in the server log.</summary>
+    public const string ResearchUnavailable = "research_unavailable";
+
     /// <summary>422. A job can't open yet: it needs a must-have requirement and a closing day still ahead.</summary>
     public const string JobNotReady = "job_not_ready";
 

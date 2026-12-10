@@ -109,6 +109,10 @@ public static class PermissionCodes
     public const string SocialAdsManage = "social_ads:manage";
     public const string SocialLeadsView = "social_leads:view";
 
+    // Lead Search: business opportunities found on the web
+    public const string LeadSearchView = "lead_search:view";
+    public const string LeadSearchRun = "lead_search:run";
+
     // Talent: the company's job openings and the people who apply
     public const string TalentView = "talent:view";
     public const string TalentManage = "talent:manage";

@@ -126,6 +126,13 @@ public class InvitationPolicyTests
     }
 
     [Fact]
+    public void Lead_search_staff_are_invited_as_admins_only()
+    {
+        InvitationPolicy.Evaluate(SuperAdmin, RoleCodes.Admin, DomainCodes.Leads).DomainCode.ShouldBe(DomainCodes.Leads);
+        InvitationPolicy.Evaluate(SuperAdmin, RoleCodes.Employee, DomainCodes.Leads).DenialReason.ShouldBe("Lead Search staff are admins.");
+    }
+
+    [Fact]
     public void Talent_staff_are_invited_as_admins_only()
     {
         InvitationPolicy.Evaluate(SuperAdmin, RoleCodes.Admin, DomainCodes.Talent).DomainCode.ShouldBe(DomainCodes.Talent);
