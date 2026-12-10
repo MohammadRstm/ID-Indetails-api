@@ -315,7 +315,7 @@ public sealed class WorkEntryService(
             .Select(c => (c.Entry, Days: new TimeOffRules.EntryDays(c.Before, DaysOf(c.Entry.StartedAt, c.Entry.EndedAt))))
             .ToList();
         var touched = pieces.SelectMany(p => p.Days.Before.Concat(p.Days.After)).ToList();
-        var holidayPeriods = await HolidayPeriodsAsync(actor, touched, cancellationToken);
+        var holidayPeriods = await HolidayPeriodsAsync(actor, touched, changed.Select(c => c.Entry).ToList(), cancellationToken);
         var periods = (await timeOff.PeriodsOnAsync(actor.UserId, touched, cancellationToken)).Concat(holidayPeriods).ToList();
         foreach (var (entry, days) in pieces)
         {
@@ -342,9 +342,11 @@ public sealed class WorkEntryService(
 
     /// <summary>
     /// The company holidays among the days that the person works, as days off: only where the hours ledger applies
-    /// (Design employees). Admins and super admins log nothing a holiday could change.
+    /// (Design employees). Admins and super admins log nothing a holiday could change. A day the holiday starts on at an
+    /// hour counts only when their hours run past it and a changed entry reaches past it: hours before it are a normal day's.
     /// </summary>
-    private async Task<IReadOnlyList<TimeOffRules.Period>> HolidayPeriodsAsync(UserAccess actor, IReadOnlyList<DateOnly> days, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<TimeOffRules.Period>> HolidayPeriodsAsync(
+        UserAccess actor, IReadOnlyList<DateOnly> days, IReadOnlyList<WorkEntry> changed, CancellationToken cancellationToken)
     {
         if (actor.Role != RoleCodes.Employee || actor.Domain != DomainCodes.Design)
         {
@@ -358,7 +360,13 @@ public sealed class WorkEntryService(
         }
 
         var calendar = (await payrollInputs.CalendarsAsync([actor.UserId], cancellationToken))[actor.UserId];
-        return HolidayRules.PeriodsOn(days, holidayDays, d => calendar.HoursOn(d) is not null);
+        bool OnHoliday(DateOnly day)
+            => calendar.HolidayStartOn(day) is not { } start
+                ? calendar.HoursOn(day) is not null
+                : HolidayRules.LeavesHoliday(calendar.HoursOn(day), start)
+                    && changed.Any(e => HolidayRules.Reaches(
+                        day, start, clock.ToCompanyTime(WorkEntryRules.AsUtc(e.StartedAt)), clock.ToCompanyTime(WorkEntryRules.AsUtc(e.EndedAt))));
+        return HolidayRules.PeriodsOn(days, holidayDays, OnHoliday);
     }
 
     /// <summary>The change, kept for the super admins: hours on a day of the person's own time off, or on a company holiday.</summary>

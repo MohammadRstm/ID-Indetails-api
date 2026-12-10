@@ -272,14 +272,21 @@ public static class SalaryCalculator
             return null;
         }
 
-        var expected = monthDays.Sum(d => d.Hours!.Expected);
+        // the hours the ledger expects: a holiday from an hour ends the day then, and the rest is paid, so it counts
+        var expectedDays = monthDays
+            .Select(d => input.LedgerApplies ? input.Calendar.ExpectedHoursOn(d.Day) : d.Hours)
+            .Zip(monthDays, (h, d) => (d.Day, Hours: h))
+            .Where(d => d.Hours is not null)
+            .ToList();
+        var expected = expectedDays.Sum(d => d.Hours!.Expected);
         var paidExcuses = input.Excuses.Where(e => e.IsPaid).Sum(e => e.Kind == ExcuseKind.WholeMonth
             ? expected
-            : (e.Minutes ?? 0) + HoursLedger.BreakShareOf(e.Minutes ?? 0, monthDays.Select(d => d.Hours!))
-                + monthDays.Where(d => e.Days.Contains(d.Day)).Sum(d => d.Hours!.Expected));
+            : (e.Minutes ?? 0) + HoursLedger.BreakShareOf(e.Minutes ?? 0, expectedDays.Select(d => d.Hours!))
+                + expectedDays.Where(d => e.Days.Contains(d.Day)).Sum(d => d.Hours!.Expected));
+        var holidayHours = input.LedgerApplies ? monthDays.Sum(d => input.Calendar.HolidayExpectedOn(d.Day)) : 0;
         var normalByDay = work.GroupBy(w => w.Day).ToDictionary(g => g.Key, g => g.Sum(w => w.Normal));
-        var breaks = monthDays.Where(d => d.Hours!.BreakCounts).Sum(d => d.Hours!.BreakTaken(normalByDay.GetValueOrDefault(d.Day)));
-        return new Threshold(Math.Max(hours * 60, expected), work.Sum(w => w.Minutes) + breaks + paidExcuses);
+        var breaks = expectedDays.Where(d => d.Hours!.BreakCounts).Sum(d => d.Hours!.BreakTaken(normalByDay.GetValueOrDefault(d.Day)));
+        return new Threshold(Math.Max(hours * 60, expected), work.Sum(w => w.Minutes) + breaks + paidExcuses + holidayHours);
     }
 
     /// <summary>The overtime paid past the threshold, by work entry: <paramref name="past"/> minutes taken from the latest overtime first.</summary>
@@ -351,7 +358,8 @@ public static class SalaryCalculator
         return input.Excuses.Any(e => e.Kind == ExcuseKind.WholeMonth && e.IsPaid)
             ? pay.BasePay
             : Round(ExcusedMinutes(input, paid: true) / 60m * pay.HourlyRate
-                + ExcusedDays(input, input.Month.AddMonths(1), paid: true).Sum(d => d.Minutes / 60m * HourlyRateOn(input, pay.Terms, d.Day)));
+                + ExcusedDays(input, input.Month.AddMonths(1), paid: true).Sum(d => d.Minutes / 60m * HourlyRateOn(input, pay.Terms, d.Day))
+                + HolidayHours(input).Sum(d => d.Minutes / 60m * HourlyRateOn(input, pay.Terms, d.Day)));
     }
 
     /// <summary>
@@ -387,12 +395,27 @@ public static class SalaryCalculator
     private static int ExcusedMinutes(Input input, bool paid)
         => input.Excuses.Where(e => e.IsPaid == paid && e.Kind != ExcuseKind.WholeMonth).Sum(e => e.Minutes ?? 0);
 
-    /// <summary>Each paid (or unpaid) day off within the month while employed, with its full paid day.</summary>
+    /// <summary>
+    /// Each paid (or unpaid) day off within the month while employed, with its full paid day: on a holiday that starts at
+    /// an hour, only the paid day until then (the rest is the holiday's, paid whatever the time off).
+    /// </summary>
     private static IEnumerable<(DateOnly Day, int Minutes)> ExcusedDays(Input input, DateOnly next, bool paid)
         => input.Excuses.Where(e => e.IsPaid == paid && e.Kind != ExcuseKind.WholeMonth)
             .SelectMany(e => e.Days)
-            .Where(d => d >= input.Month && d < next && d >= input.JoinedOn && !(d > input.LeftOn) && !Employment.InGap(input.Gaps, d))
-            .Select(d => (Day: d, Minutes: input.Calendar.HoursOn(d)?.Span ?? 0));
+            .Where(d => d >= input.Month && d < next && Employed(input, d))
+            .Select(d => (Day: d, Minutes: (input.LedgerApplies ? input.Calendar.ExpectedHoursOn(d) : input.Calendar.HoursOn(d))?.Span ?? 0));
+
+    /// <summary>The paid holiday minutes of the month's days a holiday starts on at an hour, while employed (Design's ledger only).</summary>
+    private static IEnumerable<(DateOnly Day, int Minutes)> HolidayHours(Input input)
+        => input.LedgerApplies
+            ? HoursLedger.Days(input.Month, input.Month.AddMonths(1))
+                .Where(d => Employed(input, d))
+                .Select(d => (Day: d, Minutes: input.Calendar.HolidayMinutesOn(d)))
+                .Where(d => d.Minutes > 0)
+            : [];
+
+    private static bool Employed(Input input, DateOnly day)
+        => day >= input.JoinedOn && !(day > input.LeftOn) && !Employment.InGap(input.Gaps, day);
 
     private static decimal Round(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 }

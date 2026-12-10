@@ -172,4 +172,9 @@ public sealed record SaveHolidayRequest
     public string Name { get; init; } = string.Empty;
 
     public IReadOnlyList<DateOnly> Days { get; init; } = [];
+
+    /// <summary>The days among <see cref="Days"/> that start at an hour: minutes after midnight, on the quarter hour.</summary>
+    public IReadOnlyList<HolidayStartRequest>? Starts { get; init; }
 }
+
+public sealed record HolidayStartRequest(DateOnly Day, int Minute);

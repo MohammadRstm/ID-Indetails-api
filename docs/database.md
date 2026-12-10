@@ -302,6 +302,8 @@ The `SocialPlanRuns` migration (10 Dec 2026) adds the two tables of "Plan with P
 - `social_plan_run_campaigns`: `run_id` (cascades), `campaign_id` (a foreign key to `social_campaigns`, RESTRICT; a campaign is only ever soft-deleted), `position` (unique with `run_id`), `status` (`queued`, `running`, `done`, `failed`, `skipped`; checked), `posts_scheduled` (checked not negative), `cost_usd` (`decimal(12,6)`), `error` (500), `summary` (2,000: Proton's own words on what it planned), `started_at` and `finished_at` (indexed: the estimate reads the latest finished campaigns).
 - `Down` drops both. The model now has 133 tables.
 
+The `HolidayStartTimes` migration (10 Dec 2026) adds `company_holiday_days.start_minute` (nullable `smallint`, minutes after midnight on the quarter hour, checked by `ck_company_holiday_days_start_minute`): a holiday day that starts at an hour ([company.md](company.md#company-holidays)). Existing days stay whole days; no row changes. `Down` drops the check and the column.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

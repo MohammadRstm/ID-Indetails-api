@@ -56,7 +56,9 @@ public sealed class HourExcuseService(
         var month = DateOnly.ParseExact(request.Month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
         var days = request.Kind == ExcuseKind.Days ? request.Days.Distinct().Order().ToList() : [];
         ExcuseRules.Check(month, clock.CompanyToday, request.Kind, days).ThrowIfDenied();
-        HolidayRules.CheckExcuse(days, (await holidays.DaysAsync(cancellationToken)).Keys.ToHashSet()).ThrowIfDenied();
+        // a day the holiday covers whole can't be excused too; one it starts on at an hour can, for the hours before it
+        var starts = await holidays.StartsAsync(cancellationToken);
+        HolidayRules.CheckExcuse(days, (await holidays.DaysAsync(cancellationToken)).Keys.Where(d => !starts.ContainsKey(d)).ToHashSet()).ThrowIfDenied();
 
         var excuse = new HourExcuse
         {
