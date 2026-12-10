@@ -881,8 +881,10 @@ how many arrived and from which campaign (`social_lead_received`).
 ## Worth boosting
 
 Which published posts are most worth boosting (`GET /api/social/ads/suggestions`, `social_ads:manage`). A suggestion
-only: it never sets a budget and never boosts. The Ads page shows it as **Worth boosting**, with a Boost button that
-opens the Boost window with the suggested countries filled in; Proton reads it with `suggest_social_boosts`.
+only: it never sets a budget and never boosts. The Ads page shows it as **Worth boosting**: each post with its score, the
+suggested countries to boost in (where clients of its type live), a Why button that shows its reasons, and a Boost
+button that opens the Boost window with those countries filled in; Proton reads it with `suggest_social_boosts`.
+It is worked out each time it is read, from figures already stored, and calls no model.
 `Business/Social/BoostSuggestionRules.cs`:
 
 - **The mark** is the project types the company mostly gets, from the client projects (every domain, internal ones
