@@ -142,6 +142,10 @@ A summary is `{ slug, title, city, country, countryCode, workplace, contractType
 `pay` is `{ min, max, currency }` (either end may be null) or null when it isn't shown. Answers may be cached for a
 minute.
 
+**For search engines** the careers page and each open job are also served whole to crawlers, a job with its
+`JobPosting` data for Google's job search; a closed job is a `404` there, and leaves the sitemap
+([website.md](website.md#search-engines)).
+
 **The form:**
 
 | Field | Rule |
