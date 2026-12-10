@@ -112,6 +112,9 @@ public static class PermissionExplanations
         // Lead Search
         [PermissionCodes.LeadSearchView] = "See Lead Search: the leads it found on the web, each with the short quotes and page link behind it, whether it matches an existing client, the searches that ran and what each one cost. It changes nothing.",
         [PermissionCodes.LeadSearchRun] = "Start lead searches and deeper looks at a lead, which pay outside providers within the monthly cap, and cancel them. Also edit the company profile and objectives searches use, and shortlist, dismiss or note leads. Nothing is ever sent to anyone found.",
+        // Talent
+        [PermissionCodes.TalentView] = "See the Talent area: the company's job openings, everyone who applied through the website or was added by hand, their answers and their CVs. These are people's personal details: only for those who take part in hiring. Changing anything needs \"Post and close job openings, and move applicants through hiring\".",
+        [PermissionCodes.TalentManage] = "Write, open and close the job openings the website's careers page shows, move applicants from new to shortlisted, interview, offer, hired or not selected, keep notes on them, add a CV by hand, and delete an applicant and their CV for good. Telling an applicant they weren't selected emails them.",
 
         // Proton
         [PermissionCodes.ProtonUse] = "Ask Proton about the company and have it prepare changes. It sees only what this person could see in Hourline themselves, and changes nothing until they confirm.",
