@@ -164,6 +164,9 @@ Under `/api/public/website`. JSON is camelCase, and lists come in display order.
 | `GET /settings` | `{ faviconUrl, underConstruction }`: `faviconUrl` is null until one is chosen |
 | `GET /files/{id}` | A picture the website shows: a published project's, or the favicon. Anything else is `404`. Always a new WebP copy, never the uploaded file. `?size=` asks for a smaller copy: its longest side, rounded up to 160, 480, 960 or 1920 px (the default) |
 | `POST /contact-messages` | `{ name, email, phone?, message, website }`. `202` once emailed |
+| `GET /page?path=` | The website's page at `path` as crawlers read it: `{ status, head, body }` ([Search engines](#search-engines)) |
+| `GET /sitemap.xml` | The website's sitemap, which it serves at `/sitemap.xml` |
+| `GET /llms.txt` | The company and its work in brief for AI assistants, which the website serves at `/llms.txt` |
 
 A project:
 
@@ -202,6 +205,46 @@ The Website area's **Site** page can put the website under construction, after a
 - **The API keeps answering:** every public endpoint still works, and the contact form most of all, since the construction page sends visitors to it. Which pages to show is the website's decision.
 - **Since when:** `company_settings.website_under_construction_since` holds when it was switched on; null means the website is live. Switching it on again keeps the first date.
 - **Timing:** the settings answer is cached for 60 seconds, so a switch shows on the website within a minute.
+
+## Search engines
+
+The website is a single-page app: without the API it would show crawlers an empty page. So its nginx asks the API for
+each page's tags and text on every page request and puts them into the app's page (the website's
+`deploy/page.js`). Crawlers that run no scripts (Bing, ChatGPT, Claude, Perplexity, link previews) read the page whole,
+and Google needn't wait for the app to draw it. Built in `Business/Website/WebsitePages.cs` from exactly what the
+public API serves, so crawlers read what visitors see.
+
+`GET /page?path=/projects/villa-rizk` answers `{ status, head, body }`:
+- **`status`:** `200`; `404` for an address that is no page (an unknown path, or a project that isn't published);
+  `503` for every page but Contact and Privacy while the website is [under construction](#under-construction). The
+  website answers with it, so a missing project is a real 404, not a copy of the home page. The endpoint itself is
+  always `200`.
+- **`head`:** the title, the meta description (the page's own text, plain, at most 160 characters), the canonical
+  address, Open Graph and Twitter card tags (the project's main photo, else the first project of the strip), and
+  schema.org JSON-LD. A 404 or 503 page carries only its title, its description and `noindex`.
+- **`body`:** the page's text and links as plain HTML: the project's title as its `h1`, its description in paragraphs
+  (`**bold**` as `strong`), its facts, photos and the previous and next projects; the home page's list of projects;
+  the services; the email, phones and studio addresses. The website hides it and shows it only without scripts.
+
+The pages, as the website reads its addresses: `/` (and `/projects`, which is the home page's grid, so its canonical is
+`/`), `/projects/{slug}`, `/studio`, `/contact`, `/privacy`, each with or without a final `/`.
+
+**Structured data.** Every page carries a schema.org graph: the company as an `Organization` (its logo: the favicon
+chosen on the Site page, else the website's own; its email; its social links as `sameAs`; each office as a
+`LocalBusiness` with its address, phone and position; its services as `knowsAbout`; "ID InDetails" and "ID Indetails"
+as other spellings of its name), the `WebSite`, the page itself, and a `BreadcrumbList`. A project's page adds a
+`CreativeWork` with its type, year, status, place (its position only when one was typed in, never a picked one) and
+every photo as an `ImageObject` credited to the company. The Studio page adds a `Service` for each service, served in
+the countries of the projects and offices.
+
+**Sitemap.** `/`, `/studio`, `/contact` and each published project, with when the project was last edited and its
+photos for Google Images. Privacy is left out; while the website is under construction only Contact is listed.
+
+**llms.txt** ([llmstxt.org](https://llmstxt.org)): what the company does, its offices, email and social links, its
+services, and each project with a link and a line about it. Under construction, the projects are left out.
+
+**Addresses** are built on `Website:PublicUrl` (the website's origin, like `https://id-indetails.com`), never on the
+address a request came in on. Production sets it from `WEBSITE_DOMAIN`.
 
 ## The contact form
 
