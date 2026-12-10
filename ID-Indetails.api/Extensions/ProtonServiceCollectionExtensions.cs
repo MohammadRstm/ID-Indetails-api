@@ -169,6 +169,9 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetSocialMaterialTool>();
         services.AddScoped<IProtonTool, LookAtSocialPicturesTool>();
         services.AddScoped<IProtonTool, GetSocialAnalyticsTool>();
+        services.AddScoped<IProtonTool, GetSocialAdsTool>();
+        services.AddScoped<IProtonTool, SuggestSocialBoostsTool>();
+        services.AddScoped<IProtonTool, GetSocialLeadsTool>();
 
         // Talent: the job openings and how many applied, never who.
         services.AddScoped<IProtonTool, GetJobOpeningsTool>();
@@ -303,6 +306,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeSocialPostTool>();
         services.AddScoped<IProtonTool, ProposeSocialCampaignTool>();
         services.AddScoped<IProtonTool, ProposeSocialSubmitTool>();
+        services.AddScoped<IProtonTool, ProposeSocialBoostTool>();
         services.AddScoped<IProtonTool, ScheduleSocialPostsTool>();
         services.AddScoped<IProtonTool, ScheduleSocialCampaignTool>();
         services.AddScoped<IProtonTool, ProposeChangeProjectStatusTool>();

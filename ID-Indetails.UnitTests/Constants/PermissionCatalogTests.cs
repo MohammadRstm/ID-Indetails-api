@@ -189,5 +189,6 @@ public class PermissionCatalogTests
     public void Role_strings_match_the_client()
     {
         RoleCodes.All.ShouldBe(["super_admin", "admin", "employee"]);
+        RoleCodes.Staff.ShouldBe("staff");
     }
 }

@@ -84,6 +84,12 @@ public sealed record CreateClientRequest
     /// <summary>May be empty when the caller works in only one domain.</summary>
     public string? DomainCode { get; init; }
 
+    /// <summary>Where the client lives: an ISO 3166-1 alpha-2 code (LB, FR), any case. Optional.</summary>
+    public string? CountryCode { get; init; }
+
+    /// <summary>How the client found the company. Optional.</summary>
+    public ClientSource? Source { get; init; }
+
     public IReadOnlyList<ClientContactRequest> Contacts { get; init; } = [];
 }
 
@@ -97,6 +103,12 @@ public sealed record UpdateClientRequest
     public string Label { get; init; } = string.Empty;
 
     public string? Note { get; init; }
+
+    /// <summary>Where the client lives: an ISO 3166-1 alpha-2 code (LB, FR), any case. Left out, it is cleared.</summary>
+    public string? CountryCode { get; init; }
+
+    /// <summary>How the client found the company. Left out, it is cleared.</summary>
+    public ClientSource? Source { get; init; }
 
     public IReadOnlyList<ClientContactRequest> Contacts { get; init; } = [];
 }

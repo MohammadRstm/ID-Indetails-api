@@ -45,6 +45,12 @@ public sealed record CreateProjectRequest
     /// <summary>Where the work is: a site's address, a building, a town.</summary>
     public string? Location { get; init; }
 
+    /// <summary>The kind of project, from <c>GET /api/project-types</c>; not an archived one. Optional.</summary>
+    public long? ProjectTypeId { get; init; }
+
+    /// <summary>How big the work is, in m², above 0 and at most 1,000,000, two decimals at most. Optional.</summary>
+    public decimal? AreaM2 { get; init; }
+
     public string? Icon { get; init; }
 
     public string? Tint { get; init; }
@@ -132,6 +138,15 @@ public sealed record UpdateProjectRequest
 
     /// <summary>Where the work is: a site's address, a building, a town.</summary>
     public string? Location { get; init; }
+
+    /// <summary>
+    /// The kind of project, from <c>GET /api/project-types</c>. Left out, it stays as it is (the phone app doesn't send
+    /// it); 0 clears it. An archived type can't be newly picked, but a project that carries one keeps it.
+    /// </summary>
+    public long? ProjectTypeId { get; init; }
+
+    /// <summary>How big the work is, in m², at most 1,000,000. Left out, it stays as it is; 0 clears it.</summary>
+    public decimal? AreaM2 { get; init; }
 
     public string? Icon { get; init; }
 

@@ -1,3 +1,5 @@
+using ID_Indetails.api.Data;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Extensions;
 using ID_Indetails.api.Models;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +11,8 @@ public class ClientConfiguration : IEntityTypeConfiguration<Client>
 {
     public void Configure(EntityTypeBuilder<Client> builder)
     {
-        builder.ToTable("clients");
+        builder.ToTable("clients", t =>
+            t.HasCheckConstraint("ck_clients_source", SnakeCaseEnum.CheckSql<ClientSource>("source")));
 
         builder.HasKey(x => x.Id);
 
@@ -22,6 +25,7 @@ public class ClientConfiguration : IEntityTypeConfiguration<Client>
         builder.Property(x => x.Organisation).HasMaxLength(200);
         builder.Property(x => x.Label).HasMaxLength(60);
         builder.Property(x => x.Note).IsLongText();
+        builder.Property(x => x.CountryCode).HasMaxLength(2).IsFixedLength();
 
         builder.HasOne(x => x.Domain)
             .WithMany()

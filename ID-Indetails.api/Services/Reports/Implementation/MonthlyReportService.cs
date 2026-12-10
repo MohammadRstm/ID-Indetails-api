@@ -143,6 +143,6 @@ public sealed class MonthlyReportService(
 
     private static bool HasUnconverted(CompanyOverviewResponse o)
         => o.UnconvertedOverhead.Count + o.UnconvertedOneOffExpenses.Count + o.UnconvertedFixedSalaries.Count + o.UnconvertedPaidLeave.Count
-            + o.UnconvertedOvertimePremium.Count + o.UnconvertedAdvanceWriteOffs.Count + o.UnconvertedInvoices.Count
+            + o.UnconvertedOvertimePremium.Count + o.UnconvertedAdvanceWriteOffs.Count + o.UnconvertedAdvertising.Count + o.UnconvertedInvoices.Count
             + o.Domains.Sum(d => d.UnconvertedCosts.Count) > 0;
 }

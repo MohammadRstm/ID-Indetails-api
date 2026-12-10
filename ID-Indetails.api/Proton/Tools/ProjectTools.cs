@@ -79,6 +79,8 @@ public sealed record ProjectRow(
     int? DaysOverdue,
     int ProgressPct,
     string? Location,
+    string? Type,
+    decimal? AreaM2,
     ProjectWorkRow? Work,
     ProjectMoneyRow? Money);
 
@@ -238,6 +240,8 @@ public sealed class ListProjectsTool(IProjectService projects) : ProtonTool<List
         ProjectOverdue.DaysOverdue(p.TargetDate, p.Status, today),
         p.ProgressPct,
         p.Location,
+        p.Type?.Name,
+        p.AreaM2,
         p.Work is { } w ? new ProjectWorkRow(ProtonText.Hours(w.TotalMinutes), ProtonText.Hours(w.MinutesLast14Days), w.ContributorCount, w.LastStartedAt) : null,
         p.Money is { } m
             ? new ProjectMoneyRow(m.Revenue, m.Cost, m.Profit, ProtonAnalysis.Pct(m.Margin), m.MarginKnown, m.Invoiced, m.Outstanding, m.HasUnconverted,
@@ -257,6 +261,8 @@ public sealed record ProjectCard(
     BillingType BillingType,
     string? Description,
     string? Location,
+    string? Type,
+    decimal? AreaM2,
     ProtonNamed? Client,
     ProtonNamed Owner,
     DateOnly StartDate,
@@ -279,7 +285,7 @@ public sealed class GetProjectTool(IProjectService projects) : ProtonTool<Projec
     public override string Name => "get_project";
 
     public override string Description =>
-        "A project's details: its codes, status, client, owner, dates, progress, whether it is overdue, and an Execution site's " +
+        "A project's details: its codes, status, type, area in m², client, owner, dates, progress, whether it is overdue, and an Execution site's " +
         "staff (the employees who oversee it and write its daily logs), and a Design project's departments by name (get_project_departments " +
         "has their shares and budgets). Use get_project_team for who worked on a Design " +
         "project and get_project_financials for its money.";
@@ -291,7 +297,7 @@ public sealed class GetProjectTool(IProjectService projects) : ProtonTool<Projec
         var p = await projects.GetAsync(input.ProjectId, cancellationToken);
         var card = new ProjectCard(
             p.Id, p.Title, p.ProjectCode, p.BuildingCode, p.Domain, p.Status, p.BillingType,
-            ProtonText.Cut(p.Description, 600), p.Location,
+            ProtonText.Cut(p.Description, 600), p.Location, p.Type?.Name, p.AreaM2,
             p.Client is { } c ? new ProtonNamed(c.Id, c.DisplayName) : null,
             new ProtonNamed(p.Owner.Id, p.Owner.Name),
             p.StartDate, p.TargetDate,

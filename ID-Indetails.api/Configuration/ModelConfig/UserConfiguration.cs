@@ -15,15 +15,19 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         {
             t.HasCheckConstraint("ck_users_status", SnakeCaseEnum.CheckSql<UserStatus>("status"));
 
-            // Super admins stand outside both domains; everyone else belongs to exactly one.
+            // Super admins and support staff stand outside both domains; everyone else belongs to exactly one.
             t.HasCheckConstraint(
                 "ck_users_super_admin_has_no_domain",
-                $"(`role_code` = '{RoleCodes.SuperAdmin}') = (`domain_code` IS NULL)");
+                $"(`role_code` IN ('{RoleCodes.SuperAdmin}', '{RoleCodes.Staff}')) = (`domain_code` IS NULL)");
 
-            // Invited users have no password or name until they accept the invitation.
+            // Invited users have no password or name until they accept the invitation. Support staff never have a
+            // password: they are active with a name only.
             t.HasCheckConstraint(
                 "ck_users_active_has_credentials",
-                "`status` <> 'active' OR (`password_hash` IS NOT NULL AND `first_name` IS NOT NULL AND `last_name` IS NOT NULL)");
+                $"`status` <> 'active' OR ((`password_hash` IS NOT NULL OR `role_code` = '{RoleCodes.Staff}') AND `first_name` IS NOT NULL AND `last_name` IS NOT NULL)");
+            t.HasCheckConstraint(
+                "ck_users_staff_has_no_password",
+                $"`role_code` <> '{RoleCodes.Staff}' OR `password_hash` IS NULL");
         });
 
         builder.HasKey(x => x.Id);

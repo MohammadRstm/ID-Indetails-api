@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ID_Indetails.api.Business.Clients;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Clients;
@@ -42,6 +43,12 @@ public sealed record CreateClientInput : ProtonActionInput
     [Description("design or execution. Needed only when the user sees both: ask them if they didn't say.")]
     public string? Domain { get; init; }
 
+    [Description("Where the client lives, as a two-letter ISO country code (LB, FR, CI), when the user says it.")]
+    public string? Country { get; init; }
+
+    [Description("How the client found the company, when the user says it.")]
+    public ClientSource? Source { get; init; }
+
     [Description("Only contacts the user gave; never made up.")]
     public IReadOnlyList<ClientContactInput>? Contacts { get; init; }
 }
@@ -75,6 +82,8 @@ public sealed class ProposeCreateClientTool(IClientService clients) : ProtonActi
             Label = ClientText.Clean(input.Label) ?? "Client",
             Note = ClientText.Clean(input.Note),
             DomainCode = domain,
+            CountryCode = ClientText.Country(input.Country),
+            Source = input.Source,
             Contacts = ClientText.ContactsOf(input.Contacts),
         };
 
@@ -92,6 +101,16 @@ public sealed class ProposeCreateClientTool(IClientService clients) : ProtonActi
         }
 
         changes.Add(new ProtonChange("Label", null, request.Label));
+        if (request.CountryCode is not null)
+        {
+            changes.Add(new ProtonChange("Country", null, request.CountryCode));
+        }
+
+        if (request.Source is { } source)
+        {
+            changes.Add(new ProtonChange("Found us through", null, ClientText.SourceName(source)));
+        }
+
         changes.AddRange(request.Contacts.Select(c => new ProtonChange(ClientText.ContactLabel(c), null, c.Value)));
         if (request.Note is not null)
         {
@@ -127,6 +146,15 @@ public sealed record UpdateClientInput : ProtonActionInput
     [Description("The new note; an empty string removes it.")]
     public string? Note { get; init; }
 
+    [Description("Where the client lives, as a two-letter ISO country code (LB, FR, CI); an empty string removes it.")]
+    public string? Country { get; init; }
+
+    [Description("How the client found the company.")]
+    public ClientSource? Source { get; init; }
+
+    [Description("Remove how the client found the company.")]
+    public bool ClearSource { get; init; }
+
     [Description("Contacts to add. Existing contacts stay unless listed in remove_contact_ids.")]
     public IReadOnlyList<ClientContactInput>? AddContacts { get; init; }
 
@@ -140,7 +168,7 @@ public sealed class ProposeUpdateClientTool(IClientService clients) : ProtonActi
     public override string Name => "propose_update_client";
 
     public override string Description =>
-        "Propose changing a client's name, organisation, label or note, or adding and removing contacts (use get_client " +
+        "Propose changing a client's name, organisation, label, note, country or how they found the company, or adding and removing contacts (use get_client " +
         "first). Nothing changes until the user confirms the card.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Low;
@@ -167,6 +195,8 @@ public sealed class ProposeUpdateClientTool(IClientService clients) : ProtonActi
             Organisation = input.Organisation is null ? before.Organisation : ClientText.Clean(input.Organisation),
             Label = ClientText.Clean(input.Label) ?? before.Label,
             Note = input.Note is null ? before.Note : ClientText.Clean(input.Note),
+            CountryCode = input.Country is null ? before.CountryCode : ClientText.Country(input.Country),
+            Source = input.ClearSource ? null : input.Source ?? before.Source,
             Contacts = [.. kept, .. added],
         };
 
@@ -183,6 +213,8 @@ public sealed class ProposeUpdateClientTool(IClientService clients) : ProtonActi
         Compare("Organisation", before.Organisation, after.Organisation);
         Compare("Label", before.Label, after.Label);
         Compare("Note", ProtonText.Cut(before.Note, 200), ProtonText.Cut(after.Note, 200));
+        Compare("Country", before.CountryCode, after.CountryCode);
+        Compare("Found us through", before.Source is { } was ? ClientText.SourceName(was) : null, after.Source is { } now ? ClientText.SourceName(now) : null);
         changes.AddRange(current.Contacts.Where(c => removed.Contains(c.Id)).Select(c => new ProtonChange($"Remove {ClientText.ContactLabel(ClientText.RequestOf(c))}", c.Value, "removed")));
         changes.AddRange(added.Select(c => new ProtonChange($"Add {ClientText.ContactLabel(c)}", null, c.Value)));
         if (changes.Count == 0)
@@ -311,11 +343,26 @@ internal static class ClientText
         Organisation = c.Organisation,
         Label = c.Label ?? "Client",
         Note = c.Note,
+        CountryCode = c.CountryCode,
+        Source = c.Source,
         Contacts = c.Contacts.Select(RequestOf).ToList(),
     };
 
     public static bool Same(UpdateClientRequest a, UpdateClientRequest b)
-        => a.Name == b.Name && a.Organisation == b.Organisation && a.Label == b.Label && a.Note == b.Note && a.Contacts.SequenceEqual(b.Contacts);
+        => a.Name == b.Name && a.Organisation == b.Organisation && a.Label == b.Label && a.Note == b.Note
+           && a.CountryCode == b.CountryCode && a.Source == b.Source && a.Contacts.SequenceEqual(b.Contacts);
+
+    /// <summary>A country the user gave, as its ISO code in capitals; null for none.</summary>
+    public static string? Country(string? code)
+        => Clean(code) is not { } given ? null
+            : CountryCodes.Normalize(given) ?? throw new ProtonToolInputException($"{given} isn't a country code: give the two-letter ISO code, like LB or FR.");
+
+    public static string SourceName(ClientSource source) => source switch
+    {
+        ClientSource.LeadAd => "A lead ad",
+        ClientSource.WalkIn => "Walked in",
+        _ => source.ToString(),
+    };
 
     public static string ContactLabel(ClientContactRequest c)
         => $"{(c.Kind == ContactKind.Email ? "Email" : c.IsWhatsapp ? "WhatsApp" : "Phone")}{(c.Label is { Length: > 0 } label && label != "Main" ? $" ({label})" : "")}";

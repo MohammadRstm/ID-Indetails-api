@@ -106,6 +106,8 @@ public static class PermissionCodes
     public const string SocialManage = "social:manage";
     public const string SocialPublish = "social:publish";
     public const string SocialAnalyticsView = "social_analytics:view";
+    public const string SocialAdsManage = "social_ads:manage";
+    public const string SocialLeadsView = "social_leads:view";
 
     // Talent: the company's job openings and the people who apply
     public const string TalentView = "talent:view";

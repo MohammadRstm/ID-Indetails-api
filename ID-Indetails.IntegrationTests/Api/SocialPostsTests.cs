@@ -16,7 +16,7 @@ namespace ID_Indetails.IntegrationTests.Api;
 /// Same API with Meta switched on (answered by <see cref="ApiFactory.Meta"/>) and a public address, so the links the
 /// platforms are given are whole. The publishing job is off: each test runs it by hand.
 /// </summary>
-public sealed class SocialPublishingApiFactory : ApiFactory
+public class SocialPublishingApiFactory : ApiFactory
 {
     public const string PublicAddress = "https://hourline.test";
 

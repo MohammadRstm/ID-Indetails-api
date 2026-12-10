@@ -38,6 +38,10 @@ public static class NotificationAccess
         [NotificationKinds.SalaryAdvanceUnsettled] = PermissionCodes.SalaryAdvanceManage,
         [NotificationKinds.SocialPostSubmitted] = PermissionCodes.SocialPublish,
         [NotificationKinds.SocialConnectionProblem] = PermissionCodes.SocialPublish,
+        [NotificationKinds.SocialAdRejected] = PermissionCodes.SocialAdsManage,
+        [NotificationKinds.SocialAdFinished] = PermissionCodes.SocialAdsManage,
+        [NotificationKinds.SocialAdCapReached] = PermissionCodes.SocialAdsManage,
+        [NotificationKinds.SocialLeadReceived] = PermissionCodes.SocialLeadsView,
         [NotificationKinds.TalentApplications] = PermissionCodes.TalentView,
     };
 

@@ -78,7 +78,7 @@ public static class EmployeeRules
     /// </summary>
     public static RuleDenial? CheckEndSessions(UserAccess actor, Target target, bool alreadyEnded)
     {
-        if (CheckSessionsTarget(actor, target) is { } denial)
+        if ((CheckSessionsTarget(actor, target) ?? CheckHasAccount(target, "sessions")) is { } denial)
         {
             return denial;
         }
@@ -96,6 +96,7 @@ public static class EmployeeRules
     /// <summary>Letting someone whose sessions were ended sign in again (<c>session:manage</c>).</summary>
     public static RuleDenial? CheckRestoreSignIn(UserAccess actor, Target target, bool ended)
         => CheckSessionsTarget(actor, target)
+            ?? CheckHasAccount(target, "sign-in")
             ?? (ended ? null : RuleDenial.BusinessRule(ErrorCodes.SessionsNotEnded, "Their sign-in isn't suspended."));
 
     private static RuleDenial? CheckSessionsTarget(UserAccess actor, Target target)
@@ -117,9 +118,22 @@ public static class EmployeeRules
 
     /// <summary>
     /// A reactivated account is active again if the person had already signed up, otherwise
-    /// it goes back to invited (and needs a fresh invitation link).
+    /// it goes back to invited (and needs a fresh invitation link). Support staff, who never sign in, are active again.
     /// </summary>
-    public static UserStatus ReactivatedStatus(bool hasPassword) => hasPassword ? UserStatus.Active : UserStatus.Invited;
+    public static UserStatus ReactivatedStatus(bool hasPassword, string role)
+        => hasPassword || role == RoleCodes.Staff ? UserStatus.Active : UserStatus.Invited;
+
+    /// <summary>The day a support staff member started: any day already past, or up to a month ahead.</summary>
+    public static RuleDenial? CheckSupportStaffStart(DateOnly startedOn, DateOnly today)
+        => startedOn > today.AddMonths(1)
+            ? RuleDenial.Invalid(ErrorCodes.ValidationFailed, "startedOn", "They can start at most a month from today.")
+            : null;
+
+    /// <summary>Support staff have no account, so nothing about one applies to them (sign-in, email, role, business).</summary>
+    public static RuleDenial? CheckHasAccount(Target target, string what)
+        => target.Role == RoleCodes.Staff
+            ? RuleDenial.BusinessRule(ErrorCodes.SupportStaffHaveNoAccount, $"Support staff have no account, so they have no {what}.")
+            : null;
 
     /// <summary>
     /// A manual role change.
@@ -150,6 +164,13 @@ public static class EmployeeRules
         if (newRole == target.Role)
         {
             return Deny(RuleDenial.BusinessRule(ErrorCodes.RoleUnchanged, "This person already has that role."));
+        }
+
+        // support staff keep their role: someone who becomes an employee leaves and is invited (owner decision, 10 Dec 2026)
+        if (target.Role == RoleCodes.Staff || newRole == RoleCodes.Staff)
+        {
+            return Deny(RuleDenial.BusinessRule(
+                ErrorCodes.SupportStaffHaveNoAccount, "Support staff keep their role: to give them an account, they leave and are invited."));
         }
 
         if ((newRole == RoleCodes.SuperAdmin || target.Role == RoleCodes.SuperAdmin)
@@ -242,6 +263,11 @@ public static class EmployeeRules
             return RuleDenial.Forbidden(ErrorCodes.EmployeeChangeNotAllowed, "You cannot move your own account.");
         }
 
+        if (CheckHasAccount(target, "business to move to") is { } noAccount)
+        {
+            return noAccount;
+        }
+
         if (target.Role == RoleCodes.SuperAdmin)
         {
             return RuleDenial.BusinessRule(ErrorCodes.SuperAdminHasNoDomain, "Super admins do not belong to a domain.");
@@ -277,6 +303,11 @@ public static class EmployeeRules
         if (target.Id == actor.UserId)
         {
             return RuleDenial.Forbidden(ErrorCodes.EmployeeChangeNotAllowed, "Change your own sign-in address from your profile, with your password.");
+        }
+
+        if (CheckHasAccount(target, "sign-in address") is { } noAccount)
+        {
+            return noAccount;
         }
 
         if (CheckCanChange(actor, target) is { } denial)

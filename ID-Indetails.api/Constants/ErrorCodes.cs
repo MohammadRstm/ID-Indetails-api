@@ -64,6 +64,9 @@ public static class ErrorCodes
     public const string SessionsAlreadyEnded = "sessions_already_ended";
     public const string SessionsNotEnded = "sessions_not_ended";
     public const string UserNotDeactivated = "user_not_deactivated";
+
+    /// <summary>422. Support staff have no account: no sign-in, email, role change or business move.</summary>
+    public const string SupportStaffHaveNoAccount = "support_staff_have_no_account";
     public const string LastWorkingDayInvalid = "last_working_day_invalid";
     public const string PayGapRequired = "pay_gap_required";
     public const string PayGapNotAsked = "pay_gap_not_asked";
@@ -276,6 +279,18 @@ public static class ErrorCodes
 
     /// <summary>422. Payments or expenses are filed under this account label, so it can only be archived.</summary>
     public const string AccountLabelInUse = "account_label_in_use";
+
+    /// <summary>409. Another project type already has this name, whatever its case.</summary>
+    public const string ProjectTypeTaken = "project_type_taken";
+
+    /// <summary>422. The project types changed since the new order was made.</summary>
+    public const string ProjectTypeOrderStale = "project_type_order_stale";
+
+    /// <summary>422. An archived project type can't be newly picked.</summary>
+    public const string ProjectTypeArchived = "project_type_archived";
+
+    /// <summary>422. Projects carry this type, so it can only be archived.</summary>
+    public const string ProjectTypeInUse = "project_type_in_use";
 
     /// <summary>400. Supervision can't be recorded as taken on a day that hasn't come.</summary>
     public const string TakenDateInFuture = "taken_date_in_future";
@@ -537,6 +552,18 @@ public static class ErrorCodes
 
     /// <summary>422. The person has scheduled as many posts with a notice today as one person may.</summary>
     public const string SocialNoticeLimit = "social_notice_limit";
+
+    /// <summary>503. Ads aren't connected: they are switched off, or the ad account isn't set on the server.</summary>
+    public const string SocialAdsNotConfigured = "social_ads_not_configured";
+
+    /// <summary>422. A boost would spend more than the cap per boost or the month's cap allows.</summary>
+    public const string SocialAdCapExceeded = "social_ad_cap_exceeded";
+
+    /// <summary>422. Only a post's place that went out can be boosted, with a goal and audience that suit it.</summary>
+    public const string SocialAdNotBoostable = "social_ad_not_boostable";
+
+    /// <summary>422. An ad campaign can't be paused, started again, stopped or tried again in the state it is in.</summary>
+    public const string SocialAdLocked = "social_ad_locked";
 
     /// <summary>422. A job can't open yet: it needs a must-have requirement and a closing day still ahead.</summary>
     public const string JobNotReady = "job_not_ready";

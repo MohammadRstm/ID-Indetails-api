@@ -103,6 +103,8 @@ public static class PermissionCatalog
         new(P.SocialManage, "Add media to the social media library, write draft posts and send them for approval", DomainCodes.Social),
         new(P.SocialPublish, "Approve, schedule and publish social media posts, and change the social media settings", DomainCodes.Social),
         new(P.SocialAnalyticsView, "See how the company's social media posts and accounts perform", DomainCodes.Social),
+        new(P.SocialAdsManage, "See the company's Facebook and Instagram ads and what they spend, boost posts, stop ads and set the spending caps", DomainCodes.Social, Sensitivity: Money),
+        new(P.SocialLeadsView, "See the people who filled in the company's ad forms (leads) and mark how each was handled", DomainCodes.Social),
 
         // talent's own: its staff post job openings and review applicants, and anyone given one reaches the Talent area
         new(P.TalentView, "View the company's job openings, the people who applied and their CVs", DomainCodes.Talent),
@@ -133,6 +135,8 @@ public static class PermissionCatalog
         P.EmployeeInvite, P.EmployeePayManage, P.MessageAnnounce, P.MessageManageGroups, P.ProjectDelete,
         // the BOA is the CEO's own record for the client (1 Dec 2026)
         P.BoaManage,
+        // ads spend the company's money, and leads are people's details (8 Dec 2026)
+        P.SocialAdsManage, P.SocialLeadsView,
     ];
 
     /// <summary>

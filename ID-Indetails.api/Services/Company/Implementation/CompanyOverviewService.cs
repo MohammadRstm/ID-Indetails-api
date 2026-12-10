@@ -15,6 +15,7 @@ using ID_Indetails.api.Models;
 using ID_Indetails.api.Repositories.Company.Abstraction;
 using ID_Indetails.api.Repositories.Finance.Abstraction;
 using ID_Indetails.api.Repositories.Payroll.Abstraction;
+using ID_Indetails.api.Repositories.Social.Abstraction;
 using ID_Indetails.api.Services.Auth.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
@@ -31,7 +32,8 @@ namespace ID_Indetails.api.Services.Company.Implementation;
 /// and converted at the rate of its month. A salary advance written off is a company expense on the day it was settled,
 /// converted like a one-off expense (advances otherwise change no figure here). Fixed salaries (the pay of everyone who logs no hours: admins, super admins
 /// and Execution's site staff), Design paid leave and the overtime premium past a salary's threshold are company costs
-/// like overhead: no project carries them. Every figure needs company:view, checked here as well as on the endpoint.
+/// like overhead: no project carries them. So is advertising: what the company's ads spent each day, converted at that
+/// day's rate. Every figure needs company:view, checked here as well as on the endpoint.
 /// </summary>
 public sealed class CompanyOverviewService(
     ICompanyFinanceRepository company,
@@ -39,6 +41,7 @@ public sealed class CompanyOverviewService(
     IProjectFinanceRepository financeSources,
     IOverheadRepository overheads,
     ISalaryAdvanceRepository salaryAdvances,
+    ISocialAdsRepository socialAds,
     IPayrollRepository payroll,
     IPayrollInputs payrollInputs,
     ICurrentUser currentUser,
@@ -159,10 +162,12 @@ public sealed class CompanyOverviewService(
         var (overhead, unconverted) = await OverheadAsync(shares.Select(s => (s.Month, s.Calendar)), data.Rates, cancellationToken);
         var (oneOffs, unconvertedOneOffs) = await OneOffsAsync(start, end, data.Rates, cancellationToken);
         var (writeOffs, unconvertedWriteOffs) = await AdvanceWriteOffsAsync(start, end, data.Rates, cancellationToken);
+        var (advertising, unconvertedAdvertising) = AtDayRates(
+            (await socialAds.SpendAsync(start, end, cancellationToken)).Select(s => (s.Day, s.Currency, s.Amount)), data.Rates);
         var salaryCosts = await SalaryCostsAsync(shares, data.Rates, cancellationToken);
         var (salaries, paidLeave, premium) = (salaryCosts.Fixed.Total, salaryCosts.PaidLeave.Total, salaryCosts.OvertimePremium.Total);
         var gross = domains.Sum(d => d.Profit);
-        var expenses = overhead + oneOffs + salaries + paidLeave + premium + writeOffs;
+        var expenses = overhead + oneOffs + salaries + paidLeave + premium + writeOffs + advertising;
 
         return new CompanyOverviewResponse(
             start,
@@ -183,6 +188,8 @@ public sealed class CompanyOverviewService(
             salaryCosts.OvertimePremium.Unconverted,
             writeOffs,
             unconvertedWriteOffs,
+            advertising,
+            unconvertedAdvertising,
             salaries,
             salaryCosts.Fixed.Unconverted,
             expenses,
@@ -235,12 +242,14 @@ public sealed class CompanyOverviewService(
         var lines = await overheads.ListAsync(cancellationToken);
         var oneOffExpenses = await overheads.OneOffsAsync(keys.Min(), keys.Max().AddMonths(1).AddDays(-1), cancellationToken);
         var writtenOff = await salaryAdvances.WriteOffsAsync(keys.Min(), keys.Max().AddMonths(1).AddDays(-1), cancellationToken);
+        var adSpend = await socialAds.SpendAsync(keys.Min(), keys.Max().AddMonths(1).AddDays(-1), cancellationToken);
         var result = new List<CompanyMonthResponse>();
         foreach (var month in keys)
         {
             var (overhead, _) = OverheadOf(lines, [(month, 1m)], data.Rates);
             var (oneOffs, _) = AtDayRates(oneOffExpenses.Where(e => Recognition.MonthOf(e.SpentOn) == month).Select(e => (e.SpentOn, e.Currency, e.Amount)), data.Rates);
             var (advanceWriteOffs, _) = AtDayRates(writtenOff.Where(w => Recognition.MonthOf(w.Day) == month).Select(w => (w.Day, w.Currency, w.Amount)), data.Rates);
+            var (advertising, _) = AtDayRates(adSpend.Where(a => Recognition.MonthOf(a.Day) == month).Select(a => (a.Day, a.Currency, a.Amount)), data.Rates);
             // each domain as its Financials chart gives it, so a month adds up to the overview's gross profit to the cent
             var periods = businesses.Select(projects => data.Period(projects, month, month.AddMonths(1).AddDays(-1))).ToList();
             decimal Cost(Func<PeriodMoney.CostTotals, decimal> source) => PeriodMoney.Round(periods.Sum(p => source(p.Cost)));
@@ -249,8 +258,8 @@ public sealed class CompanyOverviewService(
 
             result.Add(new CompanyMonthResponse(
                 month, periods.Sum(p => p.Received), Cost(c => c.Labour), Cost(c => c.Expenses), Cost(c => c.SiteExpenses), Cost(c => c.GroundLabour),
-                overhead, oneOffs, fixedSalaries, paidLeave, premium, advanceWriteOffs, before, before - overhead - oneOffs,
-                before - overhead - oneOffs - fixedSalaries - paidLeave - premium - advanceWriteOffs));
+                overhead, oneOffs, fixedSalaries, paidLeave, premium, advanceWriteOffs, advertising, before, before - overhead - oneOffs,
+                before - overhead - oneOffs - fixedSalaries - paidLeave - premium - advanceWriteOffs - advertising));
         }
 
         return result;

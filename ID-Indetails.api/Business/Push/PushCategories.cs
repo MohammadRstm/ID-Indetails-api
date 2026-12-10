@@ -117,6 +117,10 @@ public static class PushCategories
         [NotificationKinds.SocialPostFailed] = NotificationCategory.Social,
         [NotificationKinds.SocialPostMissed] = NotificationCategory.Social,
         [NotificationKinds.SocialConnectionProblem] = NotificationCategory.Social,
+        [NotificationKinds.SocialAdRejected] = NotificationCategory.Social,
+        [NotificationKinds.SocialAdFinished] = NotificationCategory.Social,
+        [NotificationKinds.SocialAdCapReached] = NotificationCategory.Social,
+        [NotificationKinds.SocialLeadReceived] = NotificationCategory.Social,
         [NotificationKinds.SocialPostsScheduledByProton] = NotificationCategory.Social,
         [NotificationKinds.TalentApplications] = NotificationCategory.People,
     };

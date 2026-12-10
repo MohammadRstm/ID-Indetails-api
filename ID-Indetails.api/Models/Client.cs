@@ -1,3 +1,5 @@
+using ID_Indetails.api.Enums;
+
 namespace ID_Indetails.api.Models;
 
 /// <summary>
@@ -19,6 +21,12 @@ public class Client
     public string? Label { get; set; }
 
     public string? Note { get; set; }
+
+    /// <summary>Where the client lives: an ISO 3166-1 alpha-2 code in capitals (LB, FR, CI). Optional.</summary>
+    public string? CountryCode { get; set; }
+
+    /// <summary>How the client found the company, when known. Set to a lead ad when a lead is linked to the client.</summary>
+    public ClientSource? Source { get; set; }
 
     public DateTime? ArchivedAt { get; set; }
 

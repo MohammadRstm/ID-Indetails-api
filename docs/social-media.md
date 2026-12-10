@@ -773,6 +773,143 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
 | `Enabled` | `true` | The daily reading. The integration tests switch it off and read by hand |
 | `ReadDays` | `90` | How long after it went out a post's figures are still read (7 to 366) |
 
+## Ads
+
+The company's Facebook and Instagram ads, decided by the owner on 8 December 2026: the goal is being seen, getting
+messages and collecting leads; **only super admins spend money**; and **ad spend is a company expense**, never a
+project's. Built against the fake Meta: nothing calls Meta's ads API until the ad account is set (`Social:Ads`).
+
+**How Meta builds an ad.** A campaign (its goal), an ad set (budget, dates, who sees it, where) and the ad (what is
+shown). A boost makes one of each, with the ad pointing at a post that already went out. One ad has one goal, so each
+boost picks **Seen** (`OUTCOME_AWARENESS`, optimised for reach), **Messages** (`OUTCOME_ENGAGEMENT`, chats on Messenger
+or Instagram Direct) or **Leads** (`OUTCOME_LEADS`, one of the Page's instant forms on the Facebook post). The Ads page
+shows all three results side by side. Meta reviews each ad, and charges the card on the ad account: Hourline never holds
+or enters payment details.
+
+**Permissions.** `social_ads:manage` (Money sensitivity) sees the ads and their spend, boosts, pauses, starts again,
+stops and sets the caps. `social_leads:view` sees the leads and marks them. Both are limited to the area and held only
+by super admins (`SuperAdminOnly`); either can be given by hand to one of the area's staff. Social media's staff hold
+neither by default.
+
+**Reading** (`SocialAdsJob`, `SocialAdsReader`). Once a day every campaign on the ad account is read: its status (Meta's
+`effective_status`, read as `SocialAdRules.StatusOf`), and its days of the last `ReadDays` (spend, reach, impressions,
+clicks, chats started, leads), one `social_ad_metrics` row a day that a later reading replaces, as late charges settle.
+Campaigns made in Ads Manager are read in too, marked "made in Ads Manager", with their goal taken from their objective
+(anything else is `other`). A boost still being made is left to its own steps.
+
+**Boosting** (`POST /api/social/ads/boosts`). Only a post or reel that went out can be boosted, never a story. The rules
+(`SocialAdRules.CheckBoost`, pure):
+- a goal, and a daily or a total budget of at least `MinDailyBudget` a day, for 1 to 90 days from now;
+- the audience: countries, or cities with a radius (1 to 80 km), ages 18 to 65+, optional interests, Facebook,
+  Instagram or both, always including the post's own platform; places and interests come from Meta's search
+  (`GET /api/social/ads/targeting`);
+- Messages needs where people write (Instagram Direct needs Instagram); Leads needs one of the Page's forms
+  (`GET /api/social/ads/lead-forms`) and the Facebook post;
+- **housing** (Meta's special category, for an ad about selling or renting homes): every age, no interests, and cities
+  of at least 15 km;
+- **the caps** (`PUT /api/social/ads/caps`, columns on `social_settings`, in the ad account's currency): what one boost
+  plans to spend (its total, or daily × days), and what the boosts started this calendar month plan, failed and refused
+  ones left out. A boost past either is refused (`social_ad_cap_exceeded`). When the month's real spend reaches its cap,
+  the super admins are told once.
+
+**Never spending twice.** The campaign, the ad set and the ad are each made **paused** and their ids saved before the
+next is asked for. Only the last step switches them on, the ad and ad set first and the campaign last, so nothing spends
+before it. A refused or unreachable step leaves the boost `failed` with Meta's reason, to try again from where it stopped
+(`POST .../{id}/retry`). A first step whose answer was lost may have made the campaign: its name carries
+`(Hourline #id)`, and a retry takes that campaign rather than make another. A paused campaign left behind this way never
+spends and isn't shown.
+
+**Pause, start again, stop** (`/pause`, `/resume`, `/stop`). Stop archives the campaign at Meta and can't be undone.
+
+**Company expense.** The company overview's **Advertising** line (`advertising`, `unconvertedAdvertising`) is each day's
+spend converted at that day's rate, part of `expenses` and `netProfit`; the monthly chart and the monthly report carry it
+too ([company.md](company.md)). Financials and projects never do.
+
+**Notifications** (to holders of `social_ads:manage`): `social_ad_rejected`, `social_ad_finished`,
+`social_ad_cap_reached`. A push never shows an amount.
+
+### Ad endpoints
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/social/ads?from&to&goal&status&search&postId` | The period's totals (spend, reach added up by day, clicks, messages, leads, cost per message and lead), every campaign with what it spent and brought in the period, and the caps |
+| `GET /api/social/ads/suggestions` | The posts most worth boosting, with the company's mark (see "Worth boosting") |
+| `GET /api/social/ads/{id}` | One campaign: its audience, and its days since it started |
+| `POST /api/social/ads/refresh` | Reads the ad account now; refused within five minutes of the last |
+| `POST /api/social/ads/boosts` | Boosts a published post |
+| `POST /api/social/ads/{id}/retry`, `/pause`, `/resume`, `/stop` | As above |
+| `GET`, `PUT /api/social/ads/caps` | The two caps, this month's planned and real spend |
+| `GET /api/social/ads/targeting?kind=place|interest&q=` | Meta's countries and cities, or interests |
+| `GET /api/social/ads/lead-forms` | The Page's instant forms |
+
+All need `social_ads:manage`. Without the ad account, reading the page works and everything that asks Meta is `503
+social_ads_not_configured`.
+
+### Configuration (`Social:Ads`)
+
+| Setting | Default | Notes |
+|---|---|---|
+| `Enabled` | `false` | Needs `Social:Meta` on too; the token needs `ads_read`, `ads_management` and `leads_retrieval` |
+| `AdAccountId` | | The ad account's id, with or without `act_` |
+| `ReadingEnabled` | `true` | The reading job. The integration tests switch it off and read by hand |
+| `ReadDays` | `7` | How many days back each reading asks for a campaign's days (3 to 90) |
+| `LeadsEveryMinutes` | `15` | How often new leads are read (5 to 240) |
+| `MinDailyBudget` | `1` | The least a boost may spend a day, in the account's currency |
+
+**Not tried against real Meta yet.** The field names follow Meta's docs for v27 (objectives, `destination_type`, the
+lead form on an existing post, `special_ad_categories`, the insights actions). The first real boost, once the ad
+account exists, is one small one the owner approves first ($1 a day for a day), checked in Ads Manager and here.
+
+## Leads
+
+Who filled in one of the Page's instant forms. Read every `LeadsEveryMinutes` from every form of the Page (Meta's
+webhook needs a public address and another app review, so it can come later), each lead once by Meta's id. The name,
+phone and email are taken out of Meta's standard questions; every other answer is kept as it was asked
+(`SocialAdRules.SplitLead`). A lead's status is new, contacted, became a client or not interested, with a note and who
+handled it. **Make a client** opens the usual client form filled in, then links the lead to the new client
+(`PATCH /api/social/leads/{id}` with `became_client` and its `clientId`): there is no second way to make clients.
+
+Leads are personal data: they show only to holders of `social_leads:view`, never in a log, and a notification says only
+how many arrived and from which campaign (`social_lead_received`).
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/social/leads?status&campaignId&search&page&pageSize` | A page of leads, newest first, with how many are new |
+| `GET /api/social/leads/{id}` | One lead with its answers |
+| `PATCH /api/social/leads/{id}` | Its status, a note, and the client it became |
+
+## Worth boosting
+
+Which published posts are most worth boosting (`GET /api/social/ads/suggestions`, `social_ads:manage`). A suggestion
+only: it never sets a budget and never boosts. The Ads page shows it as **Worth boosting**, with a Boost button that
+opens the Boost window with the suggested countries filled in; Proton reads it with `suggest_social_boosts`.
+`Business/Social/BoostSuggestionRules.cs`:
+
+- **The mark** is the project types the company mostly gets, from the client projects (every domain, internal ones
+  left out) that started or finished in the last 3 years. A type's share is half its share of the typed projects and
+  half its share of their agreed revenue in USD (the shared calculator's, so a site's live agreed amount counts). The
+  mark is every type with at least 15%, and always the top three.
+- **Usual size:** the middle half (25th to 75th percentile) of a type's areas, once at least 3 of its projects have one.
+- **Where their clients live:** the 3 countries most of a type's clients live in, each client counted once.
+- **A post's project** is its campaign's (or its campaign's website project's linked project), else the project most
+  of its pictures came from.
+- **Score out of 100** for each published feed post or reel (stories can't be boosted) of the last 180 days:
+
+  | Part | Points | How |
+  |---|---|---|
+  | Fits the mark | 50 | Its type's share ÷ the top type's share; 0 with no project or no type |
+  | Usual size | 10 | Its project's area is in its type's usual range |
+  | Did well on its own | 35 | Its percentile among the same platform's posts of the last 90 days: half reach, half interactions ÷ reach |
+  | Fresh | 5 | Full up to 60 days, nothing from 180 |
+
+- Left out: posts boosted now or in the last 30 days, and posts less than 2 days old, whose figures haven't settled.
+- The top 5 come back with their reasons in words, the mark with each type's share, usual size and countries, and what
+  couldn't be counted (projects with no type or area, clients with no country), so the user knows how far to trust it.
+
+Inspired by Meta Business Suite (it suggests boosting posts that already do well) and Hootsuite's boost rules
+(engagement above the account's own average); the mark is what neither can know. Lookalike audiences built from the
+client list are left out: they would send clients' details to Meta.
+
 ## Talking to Meta
 
 `MetaGraphClient` (`IMetaClient`):

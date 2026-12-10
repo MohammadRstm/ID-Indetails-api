@@ -68,6 +68,8 @@ public enum ProtonPage
     SocialCampaigns,
     SocialAccounts,
     SocialAnalytics,
+    SocialAds,
+    SocialLeads,
     // the Talent area: the company's job openings and the people who applied, for those who may see it
     TalentJobs,
     TalentApplicants,

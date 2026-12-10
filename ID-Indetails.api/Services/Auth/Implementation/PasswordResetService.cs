@@ -45,7 +45,8 @@ public sealed class PasswordResetService(
     private async Task CreateLinkAsync(ForgotPasswordRequest request, CancellationToken cancellationToken)
     {
         var user = await users.GetByEmailAsync(EmailAddress.Normalize(request.Email), cancellationToken);
-        if (user is null || !PasswordResetRules.CanReset(user.Status))
+        // support staff never sign in, so they never get a link
+        if (user is null || user.RoleCode == RoleCodes.Staff || !PasswordResetRules.CanReset(user.Status))
         {
             return;
         }

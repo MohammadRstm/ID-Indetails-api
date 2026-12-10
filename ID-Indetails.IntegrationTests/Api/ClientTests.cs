@@ -95,6 +95,75 @@ public class ClientTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_client_says_where_they_live_and_how_they_found_us()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, admin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        var organisation = $"Reach {Guid.NewGuid():N}"[..20];
+
+        var created = await Client.PostJsonAsync("/api/clients", new
+        {
+            name = "Nour Haddad",
+            organisation,
+            label = "Client",
+            countryCode = " lb ",
+            source = "instagram",
+            contacts = new[] { new { kind = "email", value = AuthTestSteps.NewEmail("reach") } },
+        }, admin.AccessToken);
+        ((int)created.StatusCode).ShouldBe(201, await created.Content.ReadAsStringAsync());
+        var client = await created.ReadAsync<ClientResponse>();
+        (client.CountryCode, client.Source).ShouldBe(("LB", ID_Indetails.api.Enums.ClientSource.Instagram));
+        (await created.Content.ReadAsStringAsync()).ShouldContain("\"source\":\"instagram\"");
+
+        var list = await (await Client.GetAsync($"/api/clients?search={Uri.EscapeDataString(organisation)}", admin.AccessToken))
+            .ReadAsync<PagedResponse<ClientSummaryResponse>>();
+        var row = list.Items.Single(c => c.Id == client.Id);
+        (row.CountryCode, row.Source).ShouldBe(("LB", ID_Indetails.api.Enums.ClientSource.Instagram));
+
+        var updated = await Client.PutJsonAsync($"/api/clients/{client.Id}", new
+        {
+            name = client.Name,
+            organisation,
+            label = "Client",
+            countryCode = "FR",
+            source = "walk_in",
+            contacts = new[] { new { kind = "email", value = client.Contacts[0].Value } },
+        }, admin.AccessToken);
+        var changed = await updated.ReadAsync<ClientResponse>();
+        (changed.CountryCode, changed.Source).ShouldBe(("FR", ID_Indetails.api.Enums.ClientSource.WalkIn));
+
+        // the edit replaces every field: left out, they are cleared
+        var cleared = await (await Client.PutJsonAsync($"/api/clients/{client.Id}", new
+        {
+            name = client.Name,
+            organisation,
+            label = "Client",
+            contacts = new[] { new { kind = "email", value = client.Contacts[0].Value } },
+        }, admin.AccessToken)).ReadAsync<ClientResponse>();
+        cleared.CountryCode.ShouldBeNull();
+        cleared.Source.ShouldBeNull();
+
+        foreach (var country in new[] { "XX", "LBN", "1B" })
+        {
+            (await (await Client.PostJsonAsync("/api/clients", new
+            {
+                name = "Bad country",
+                label = "Client",
+                countryCode = country,
+                contacts = new[] { new { kind = "email", value = AuthTestSteps.NewEmail("bad") } },
+            }, admin.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed)).Errors!.Keys.ShouldContain("countryCode");
+        }
+
+        await (await Client.PostJsonAsync("/api/clients", new
+        {
+            name = "Bad source",
+            label = "Client",
+            source = "billboard",
+            contacts = new[] { new { kind = "email", value = AuthTestSteps.NewEmail("bad") } },
+        }, admin.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+    }
+
+    [Fact]
     public async Task Clients_of_another_domain_read_as_not_found()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();

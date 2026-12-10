@@ -17,6 +17,9 @@ public interface ITimeOffService
 
     Task<PagedResponse<TimeOffResponse>> ListAsync(TimeOffListQuery query, CancellationToken cancellationToken = default);
 
+    /// <summary>Records time off for a support staff member (time_off:decide): approved at once, paid or unpaid.</summary>
+    Task<TimeOffResponse> RecordForStaffAsync(RecordStaffTimeOffRequest request, CancellationToken cancellationToken = default);
+
     Task<TimeOffResponse> ApproveAsync(long id, ApproveTimeOffRequest request, CancellationToken cancellationToken = default);
 
     Task<TimeOffResponse> DeclineAsync(long id, TimeOffNoteRequest request, CancellationToken cancellationToken = default);

@@ -261,6 +261,58 @@ public class ProjectTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_project_carries_a_type_and_an_area_that_a_left_out_edit_keeps_and_0_clears()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var types = await (await Client.GetAsync("/api/project-types", superAdmin.AccessToken)).ReadAsync<List<ID_Indetails.api.DTO.Response.Company.ProjectTypeResponse>>();
+        var villa = types.Single(t => t.Name == "Villa");
+        var interior = types.Single(t => t.Name == "Interior");
+
+        var title = "Villa " + Guid.NewGuid().ToString("N")[..8];
+        var created = await Client.PostJsonAsync("/api/projects", new
+        {
+            title, billingType = "internal", domainCode = DomainCodes.Design, projectTypeId = villa.Id, areaM2 = 420.5m,
+        }, superAdmin.AccessToken);
+        ((int)created.StatusCode).ShouldBe(201, await created.Content.ReadAsStringAsync());
+        var project = await created.ReadAsync<ProjectResponse>();
+        project.Type.ShouldBe(new ProjectTypeRefResponse(villa.Id, "Villa"));
+        project.AreaM2.ShouldBe(420.5m);
+
+        var list = await (await Client.GetAsync($"/api/projects?domain=design&search={Uri.EscapeDataString(title)}&pageSize=100", superAdmin.AccessToken))
+            .ReadAsync<PagedResponse<ProjectSummaryResponse>>();
+        var row = list.Items.Single(p => p.Id == project.Id);
+        (row.Type, row.AreaM2).ShouldBe((new ProjectTypeRefResponse(villa.Id, "Villa"), 420.5m));
+
+        async Task<ProjectResponse> EditAsync(object body)
+        {
+            var response = await Client.PutJsonAsync($"/api/projects/{project.Id}", body, superAdmin.AccessToken);
+            ((int)response.StatusCode).ShouldBe(200, await response.Content.ReadAsStringAsync());
+            return await response.ReadAsync<ProjectResponse>();
+        }
+
+        var changed = await EditAsync(new { title = project.Title, ownerId = project.Owner.Id, projectTypeId = interior.Id, areaM2 = 95m });
+        (changed.Type!.Name, changed.AreaM2).ShouldBe(("Interior", 95m));
+        // the phone app's edit leaves them out: they stay
+        var kept = await EditAsync(new { title = project.Title, ownerId = project.Owner.Id });
+        (kept.Type!.Name, kept.AreaM2).ShouldBe(("Interior", 95m));
+        var cleared = await EditAsync(new { title = project.Title, ownerId = project.Owner.Id, projectTypeId = 0, areaM2 = 0m });
+        cleared.Type.ShouldBeNull();
+        cleared.AreaM2.ShouldBeNull();
+
+        // an area is above 0 on a new project, at most 1,000,000 m², in hundredths
+        foreach (var area in new[] { 0m, -5m, 1_000_000.01m, 12.345m })
+        {
+            (await (await Client.PostJsonAsync("/api/projects",
+                    new { title = "Bad area", billingType = "internal", domainCode = DomainCodes.Design, areaM2 = area }, superAdmin.AccessToken))
+                .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed)).Errors!.Keys.ShouldContain("areaM2");
+        }
+
+        await (await Client.PutJsonAsync($"/api/projects/{project.Id}",
+                new { title = project.Title, ownerId = project.Owner.Id, areaM2 = 2_000_000m }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+    }
+
+    [Fact]
     public async Task Archived_and_other_domain_clients_cannot_be_chosen()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
