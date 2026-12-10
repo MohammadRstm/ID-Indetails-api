@@ -280,6 +280,7 @@ public static class PushText
         RoleCodes.SuperAdmin => "a super admin",
         RoleCodes.Admin => "an admin",
         RoleCodes.Employee => "an employee",
+        RoleCodes.Staff => "support staff",
         _ => null,
     };
 

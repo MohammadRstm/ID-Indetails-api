@@ -109,6 +109,14 @@ Who holds the permissions: `time_off:request` is limited to Design and held by e
 
 Nothing happens when they had no open requests. Time off already over is left alone.
 
+## Support staff
+
+Support staff can't ask ([employees.md](employees.md#support-staff)): a super admin records their time off,
+`POST /api/time-off/support-staff` (`time_off:decide`) `{ userId, firstDay, lastDay, isPaid, note? }`. It is approved
+at once, from the first of this month (a closed month's salary never changes) up to six months ahead, on at least one
+of their working days and on none they already have off (`TimeOffRules.CheckRecorded`). It is corrected like any
+approved time off (Change), and no notification is sent.
+
 ## Pay
 
 Granted time off (approved, rejected or ended) feeds pay as **day excuses**, one for each month it touches (`TimeOffRules.ExcusesIn`, used by `PayrollInputs` and the missed-hours check). Every pay, ledger and reminder rule for day excuses then applies unchanged ([company.md](company.md)):

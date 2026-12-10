@@ -18,7 +18,7 @@ public sealed class MessagingRepository(IdIndetailsDbContext db) : IMessagingRep
     }
 
     public Task<IReadOnlyList<ChatPerson>> ActivePeopleAsync(CancellationToken cancellationToken = default)
-        => People(db.Users.Where(u => u.Status == UserStatus.Active), cancellationToken);
+        => People(db.Users.Where(u => u.Status == UserStatus.Active && u.RoleCode != RoleCodes.Staff), cancellationToken);
 
     public async Task<IReadOnlyList<ChatTeam>> TeamsAsync(CancellationToken cancellationToken = default)
         => await db.Teams.AsNoTracking()

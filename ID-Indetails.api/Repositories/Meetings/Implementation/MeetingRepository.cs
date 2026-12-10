@@ -1,4 +1,5 @@
 using ID_Indetails.api.Business.Common;
+using ID_Indetails.api.Constants;
 using ID_Indetails.api.Data;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Models;
@@ -57,7 +58,7 @@ public sealed class MeetingRepository(IdIndetailsDbContext db) : IMeetingReposit
     public async Task<IReadOnlyList<MeetingInvitee>> ActivePeopleAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default)
         => await db.Users
             .AsNoTracking()
-            .Where(u => ids.Contains(u.Id) && u.Status == UserStatus.Active)
+            .Where(u => ids.Contains(u.Id) && u.Status == UserStatus.Active && u.RoleCode != RoleCodes.Staff)
             .Select(u => new MeetingInvitee(u.Id, u.DomainCode))
             .ToListAsync(cancellationToken);
 
