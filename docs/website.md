@@ -164,6 +164,8 @@ Under `/api/public/website`. JSON is camelCase, and lists come in display order.
 | `GET /settings` | `{ faviconUrl, underConstruction }`: `faviconUrl` is null until one is chosen |
 | `GET /files/{id}` | A picture the website shows: a published project's, or the favicon. Anything else is `404`. Always a new WebP copy, never the uploaded file. `?size=` asks for a smaller copy: its longest side, rounded up to 160, 480, 960 or 1920 px (the default) |
 | `POST /contact-messages` | `{ name, email, phone?, message, website }`. `202` once emailed |
+| `GET /careers`, `GET /careers/{slug}` | The jobs taking applications, and one of them ([talent.md](talent.md#the-careers-page-no-sign-in)) |
+| `POST /careers/applications` | A job application with its CV, as multipart/form-data. `202` once kept ([talent.md](talent.md#the-careers-page-no-sign-in)) |
 
 A project:
 
@@ -194,6 +196,7 @@ A project:
 **Rate limits.**
 - Every request under `/api/public/website` has its own bucket: 600 a minute per IP address (`RateLimiting:PublicWebsitePermitsPerMinute`). A page loads every picture through the API, so the 60-a-minute anonymous limit would be too tight.
 - The contact form is also limited to 5 messages an hour per IP address (`RateLimiting:WebsiteContactPermitsPerHour`), failed ones included.
+- Job applications are limited to 20 an hour per IP address (`RateLimiting:CareersApplicationPermitsPerHour`), failed ones included.
 
 ## Under construction
 

@@ -65,6 +65,7 @@ An Execution project has a **work price** (`projects.project_fee`, 0 until a BOQ
 | Activity, messaging, files | `activity_events`, `notifications` (kept a week), `notification_sent_keys` (who was sent each once-only notification), `conversations` (a `dm`, a team's `group`, the one `announcements` row, which the `Announcements` migration inserts, or a `custom_group` with a name and an optional photo), `conversation_members` (who is in each custom group), `messages`, `message_mentions`, `message_attachments`, `conversation_reads` (each person's read and received markers), `message_reads` (when each person read each announcement), `files`, `user_board_layouts` |
 | Phone app | `user_devices`, `user_notification_settings`, `user_notification_mutes` |
 | Social media | `social_settings` (one row at most), `social_accounts` (the Facebook Page and Instagram account found by the connection check; never a token), `social_uploads` (files on their way to the library), `social_assets` (the library's pictures and videos; their bytes live in the content store), `social_posts` with `social_post_media` (its pictures in order) and `social_post_targets` (each place it goes, and how that went), `social_renders` (a post's picture or video made ready for a shape), `social_campaigns` (a named run of posts about a project), `social_post_metrics` and `social_account_metrics` (the platforms' figures, one reading a day) |
+| Talent | `job_positions` (a job opening: draft, open or closed, its page address, optional pay, its revision), `job_requirements` (its must-haves and nice-to-haves, in order), `applicants` (a person who applied, one per email) and `job_applications` (one per job, or one for the general pool, with the CV's key in the content store, the answers, the agreement to the privacy notice and the status). How long a person is kept is worked out from their jobs, never stored ([talent.md](talent.md#how-long-people-are-kept)) |
 
 ## Accounts and sign-in
 
@@ -141,7 +142,7 @@ One value is a deliberate cache: `projects.progress_pct` (done ÷ total requirem
 ## Seed data
 
 The initial migration seeds:
-- **`domains`:** `design` and `execution` (`website` and `social`, the services, came with their own migrations).
+- **`domains`:** `design` and `execution` (`website`, `social` and `talent`, the services, came with their own migrations).
 - **`roles`:** `super_admin`, `admin` and `employee`.
 - **`permissions` and `role_permissions`:** from `Constants/PermissionCatalog.cs`.
 
