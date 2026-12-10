@@ -50,6 +50,9 @@ ID InDetails is a company of architectural engineers. This repository is the API
     only draft: nothing reaches a platform without `social:publish`. Through Proton, anyone who drafts can have posts
     given their times with no card, but none goes out until someone with `social:publish` approves it; the area's
     admins and the super admins are told and can move them back to drafts.
+    **Ads** (decided 8 December 2026): super admins boost published posts for being seen, messages or leads
+    (`social_ads:manage`, `social_leads:view`), held to a per-boost and a monthly cap. Ad spend is a company expense,
+    the company overview's Advertising line, never a project's.
 - **The company area** sits above the domains: the overview, salaries, schedules, overhead, settings and permissions.
 - **Roles** (`super_admin`, `admin`, `employee`) only supply *default* permissions. Endpoints check **permissions**,
   never roles. A domain the caller can't see reads as `404`.

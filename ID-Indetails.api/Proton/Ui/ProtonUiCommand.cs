@@ -68,6 +68,8 @@ public enum ProtonPage
     SocialCampaigns,
     SocialAccounts,
     SocialAnalytics,
+    SocialAds,
+    SocialLeads,
     // an employee's own month of meetings
     Calendar,
 }

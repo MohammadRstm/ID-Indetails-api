@@ -540,4 +540,16 @@ public static class ErrorCodes
 
     /// <summary>422. The person has scheduled as many posts with a notice today as one person may.</summary>
     public const string SocialNoticeLimit = "social_notice_limit";
+
+    /// <summary>503. Ads aren't connected: they are switched off, or the ad account isn't set on the server.</summary>
+    public const string SocialAdsNotConfigured = "social_ads_not_configured";
+
+    /// <summary>422. A boost would spend more than the cap per boost or the month's cap allows.</summary>
+    public const string SocialAdCapExceeded = "social_ad_cap_exceeded";
+
+    /// <summary>422. Only a post's place that went out can be boosted, with a goal and audience that suit it.</summary>
+    public const string SocialAdNotBoostable = "social_ad_not_boostable";
+
+    /// <summary>422. An ad campaign can't be paused, started again, stopped or tried again in the state it is in.</summary>
+    public const string SocialAdLocked = "social_ad_locked";
 }

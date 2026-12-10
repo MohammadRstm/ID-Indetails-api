@@ -105,6 +105,8 @@ public static class PermissionExplanations
         [PermissionCodes.SocialView] = "See the Social media area: the calendar of posts, each post and its status, and the media library. Writing posts needs \"Add media to the social media library, write draft posts and send them for approval\".",
         [PermissionCodes.SocialManage] = "Add pictures and videos to the social media library, write and edit draft posts, and send them for approval. Nothing reaches a platform until someone who publishes approves it.",
         [PermissionCodes.SocialAnalyticsView] = "See how the company's social media does: each account's followers and how they move, and each published post's reach, views, likes, comments, shares and saves, as Facebook and Instagram report them. It changes nothing.",
+        [PermissionCodes.SocialAdsManage] = "Spend the company's money on Facebook and Instagram ads: boost a published post with a budget and an audience, pause, start again or stop an ad, and set the caps on what one boost and one month may spend. Also see every ad's spend and results. Ad spend is a company expense.",
+        [PermissionCodes.SocialLeadsView] = "See the name, phone, email and answers of everyone who filled in one of the company's ad forms, and mark each as contacted, a new client or not interested.",
         [PermissionCodes.SocialPublish] = "Approve drafts, schedule posts and publish them on the company's Facebook Page and Instagram account, where everyone can see them. Also check the connection to the platforms and change how long media is kept.",
 
         // Proton
