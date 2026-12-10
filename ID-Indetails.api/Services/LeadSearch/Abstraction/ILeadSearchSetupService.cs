@@ -15,4 +15,12 @@ public interface ILeadSearchSetupService
     Task<LeadObjectiveResponse> CreateObjectiveAsync(LeadObjectiveRequest request, CancellationToken cancellationToken = default);
 
     Task<LeadObjectiveResponse> UpdateObjectiveAsync(long id, LeadObjectiveRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Discards a draft that was never switched on; any other objective is switched off instead.</summary>
+    Task DeleteObjectiveAsync(long id, CancellationToken cancellationToken = default);
+
+    Task<LeadObjectiveDraftEstimateResponse> DraftEstimateAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Queues a drafting run (docs/lead-search.md, "Drafting objectives").</summary>
+    Task<LeadSearchRunResponse> DraftObjectivesAsync(DraftLeadObjectivesRequest request, CancellationToken cancellationToken = default);
 }

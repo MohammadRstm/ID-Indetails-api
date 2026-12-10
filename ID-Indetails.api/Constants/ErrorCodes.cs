@@ -595,6 +595,9 @@ public static class ErrorCodes
     /// <summary>422. The objective's market isn't one of the Lead Search profile's markets.</summary>
     public const string LeadObjectiveMarketUnknown = "lead_objective_market_unknown";
 
+    /// <summary>422. Only a drafted Lead Search objective that was never switched on can be discarded.</summary>
+    public const string LeadObjectiveNotDraft = "lead_objective_not_draft";
+
     /// <summary>422. The profile leaves out a market that active objectives still search.</summary>
     public const string LeadSearchMarketInUse = "lead_search_market_in_use";
 }

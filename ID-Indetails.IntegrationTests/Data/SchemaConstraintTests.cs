@@ -726,6 +726,17 @@ public class SchemaConstraintTests(MigratedDatabaseFixture db) : IClassFixture<M
         var leadId = await InsertAsync(LeadSql());
         await ShouldViolateAsync(RunSql(userId, "search", leadId: leadId.ToString()), "ck_lead_search_runs_lead_with_deeper_look");
         (await InsertAsync(RunSql(userId, "deeper_look", leadId: leadId.ToString()))).ShouldBeGreaterThan(0);
+
+        // a drafting run is for one market and language, or for the gaps; no other run is for any
+        await ShouldViolateAsync(RunSql(userId, "search", leadId: "NULL", pair: "'LB', 'ar'"), "ck_lead_search_runs_pair_with_draft");
+        await ShouldViolateAsync(RunSql(userId, "objective_draft", leadId: "NULL", pair: "'LB', NULL"), "ck_lead_search_runs_pair_with_draft");
+        (await InsertAsync(RunSql(userId, "objective_draft", leadId: "NULL"))).ShouldBeGreaterThan(0);
+        var draftRunId = await InsertAsync(RunSql(userId, "objective_draft", leadId: "NULL", pair: "'LB', 'ar'"));
+        // a draft is never switched on as a draft
+        await ShouldViolateAsync(
+            "INSERT INTO lead_objectives (code, market, language, dialect, category, `window`, intent, brief, queries, active, high_value, needs_review, drafted_by_run_id, created_at, updated_at) " +
+            $"VALUES ('ZZ-01', 'LB', 'ar', 0, 'Tenders', 'tender', 'explicit', 'Brief', '[\"q\"]', 1, 0, 1, {draftRunId}, {Now}, {Now})",
+            "ck_lead_objectives_draft_off");
     }
 
     [Fact]
@@ -850,9 +861,10 @@ public class SchemaConstraintTests(MigratedDatabaseFixture db) : IClassFixture<M
                $"VALUES ('https://{key}', '{key}', SHA2('{key}', 256), {organisation}, {(privatePerson ? 1 : 0)}, 'tender', 'explicit', 'qualified_explicit', {score}, 'new', {clientSql}, {Now}, {Now}, {Now})";
     }
 
-    private static string RunSql(long startedById, string kind, string leadId) =>
-        "INSERT INTO lead_search_runs (kind, lead_id, started_by_id, status, estimate_usd, cap_usd, spent_usd, objectives, approach_a, results, kept, `checked`, qualified, cancel_requested, queued_at) " +
-        $"VALUES ('{kind}', {leadId}, {startedById}, 'queued', 5, 10, 0, 0, 0, 0, 0, 0, 0, 0, {Now})";
+    /// <summary>A queued run; <paramref name="pair"/> is the SQL of its market and language.</summary>
+    private static string RunSql(long startedById, string kind, string leadId, string pair = "NULL, NULL") =>
+        "INSERT INTO lead_search_runs (kind, lead_id, market, language, started_by_id, status, estimate_usd, cap_usd, spent_usd, objectives, approach_a, results, kept, `checked`, qualified, cancel_requested, queued_at) " +
+        $"VALUES ('{kind}', {leadId}, {pair}, {startedById}, 'queued', 5, 10, 0, 0, 0, 0, 0, 0, 0, 0, {Now})";
 
     private async Task ExecuteAsync(string sql)
     {

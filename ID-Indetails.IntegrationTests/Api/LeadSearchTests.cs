@@ -49,6 +49,7 @@ public class LeadSearchTests : IClassFixture<LeadSearchApiFactory>
 {
     private const string Leads = "/api/lead-search/leads";
     private const string Searches = "/api/lead-search/searches";
+    private const string Objectives = "/api/lead-search/objectives";
 
     private readonly LeadSearchApiFactory _api;
     private readonly AuthTestSteps _steps;
@@ -390,6 +391,147 @@ public class LeadSearchTests : IClassFixture<LeadSearchApiFactory>
             .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
     }
 
+    private static object Drafted(string market, string language, string category, params string[] queries) => new
+    {
+        market, language, dialect = false, city = "", category, window = "signal", intent = "indirect", brief = $"{category} being planned.", queries,
+    };
+
+    private static object ObjectiveBody(LeadObjectiveResponse o, bool active) => new
+    {
+        o.Code, o.Market, o.Language, o.Dialect, o.City, o.Category, o.Window, o.Intent, o.Brief, o.Queries, active, o.HighValue, o.NeedsReview,
+    };
+
+    [Fact]
+    public async Task Drafts_are_checked_and_added_switched_off_for_review_then_discarded_or_switched_on()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var marker = Guid.NewGuid().ToString("N")[..8];
+        await OkAsync<ClientResponse>(Client.PostJsonAsync("/api/clients", new
+        {
+            name = $"Cedar Client {marker}",
+            organisation = $"Cedar Holdings {marker}",
+            domainCode = DomainCodes.Design,
+            label = "Client",
+            contacts = new[] { new { kind = "phone", value = "+96170000002", isWhatsapp = false } },
+        }, superAdmin.AccessToken), 201);
+
+        var before = await OkAsync<LeadObjectivesResponse>(Client.GetAsync(Objectives, superAdmin.AccessToken));
+        before.Pairs.ShouldContain(p => p.Market == "OM" && p.Language == "en" && p.MarketName == "Oman");
+        foreach (var pair in before.Pairs)
+        {
+            pair.Active.ShouldBe(before.Items.Count(o => o.Active && o.Market == pair.Market && o.Language == pair.Language));
+            pair.Gap.ShouldBe(pair.Active <= 1);
+        }
+
+        var taken = before.Items.First(o => o.Active).Queries[0];
+        _api.Research.Drafts = new
+        {
+            objectives = new object[]
+            {
+                Drafted("OM", "en", "Hotels", $"muscat hotel architect {marker}", $"oman resort design {marker}"),
+                Drafted("OM", "en", "Repeats", taken.ToUpperInvariant()),
+                Drafted("GH", "en", "Elsewhere", $"accra hotel architect {marker}"),
+                Drafted("OM", "en", "Too many", "a", "b", "c", "d", "e", "f"),
+            },
+        };
+        var asked = await OkAsync<LeadSearchRunResponse>(
+            Client.PostJsonAsync($"{Objectives}/drafts", new { market = "om", language = "EN", count = 3 }, superAdmin.AccessToken), 201);
+        asked.ShouldSatisfyAllConditions(
+            r => r.Kind.ShouldBe(LeadSearchRunKind.ObjectiveDraft),
+            r => r.Market.ShouldBe("OM"),
+            r => r.Language.ShouldBe("en"),
+            r => r.Objectives.ShouldBe(3));
+        (await RunNextAsync()).ShouldBeTrue();
+
+        var run = (await SearchAsync(superAdmin, asked.Id)).Run;
+        run.Status.ShouldBe(ResearchSearchStatus.Completed);
+        run.Results.ShouldBe(4);
+        run.Kept.ShouldBe(1);
+        // Claude was given the profile and the objectives' own wording: no client
+        var sent = string.Join("\n", _api.Research.Sent);
+        sent.ShouldContain("Draft up to 3 new objectives for Oman (OM) in English.");
+        sent.ShouldNotContain(marker);
+
+        var after = await OkAsync<LeadObjectivesResponse>(Client.GetAsync(Objectives, superAdmin.AccessToken));
+        var draft = after.Items.Single(o => o.Queries.Contains($"muscat hotel architect {marker}"));
+        draft.ShouldSatisfyAllConditions(
+            d => d.Code.ShouldMatch(@"^EN-\d{2,}$"),
+            d => d.Market.ShouldBe("OM"),
+            d => d.Active.ShouldBeFalse(),
+            d => d.NeedsReview.ShouldBeTrue(),
+            d => d.HighValue.ShouldBeFalse(),
+            d => d.DraftedAt.ShouldNotBeNull());
+        after.Items.ShouldNotContain(o => o.Queries.Contains($"accra hotel architect {marker}"));
+
+        // a draft is discarded; an objective that isn't one never is
+        (await Client.DeleteAsync($"{Objectives}/{draft.Id}", superAdmin.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await OkAsync<LeadObjectivesResponse>(Client.GetAsync(Objectives, superAdmin.AccessToken))).Items.ShouldNotContain(o => o.Id == draft.Id);
+        var seeded = before.Items.Single(o => o.Code == "EN-02");
+        await (await Client.DeleteAsync($"{Objectives}/{seeded.Id}", superAdmin.AccessToken)).ShouldFailWithAsync(422, ErrorCodes.LeadObjectiveNotDraft);
+
+        // for the gaps: a draft switched on is an ordinary objective from then on
+        _api.Research.Drafts = new { objectives = new[] { Drafted("OM", "ar", "Hotels", $"فندق مسقط {marker}") } };
+        var gaps = await OkAsync<LeadSearchRunResponse>(Client.PostJsonAsync($"{Objectives}/drafts", new { }, superAdmin.AccessToken), 201);
+        gaps.Market.ShouldBeNull();
+        gaps.Objectives.ShouldBe(12);
+        (await RunNextAsync()).ShouldBeTrue();
+        var arabic = (await OkAsync<LeadObjectivesResponse>(Client.GetAsync(Objectives, superAdmin.AccessToken))).Items
+            .Single(o => o.Queries.Contains($"فندق مسقط {marker}"));
+        arabic.Code.ShouldStartWith("AR-");
+        var on = await OkAsync<LeadObjectiveResponse>(Client.PutJsonAsync($"{Objectives}/{arabic.Id}", ObjectiveBody(arabic, active: true), superAdmin.AccessToken));
+        on.Active.ShouldBeTrue();
+        on.DraftedAt.ShouldBeNull();
+        await (await Client.DeleteAsync($"{Objectives}/{arabic.Id}", superAdmin.AccessToken)).ShouldFailWithAsync(422, ErrorCodes.LeadObjectiveNotDraft);
+
+        // switched off again, so the other tests' searches don't search it
+        await OkAsync<LeadObjectiveResponse>(Client.PutJsonAsync($"{Objectives}/{arabic.Id}", ObjectiveBody(arabic, active: false), superAdmin.AccessToken));
+    }
+
+    [Fact]
+    public async Task Drafting_needs_lead_search_run_a_pair_of_the_profile_and_no_other_run_and_an_empty_answer_adds_nothing()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var designAdmin = await GrantAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        var viewer = await GrantAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design, PermissionCodes.LeadSearchView);
+
+        await (await Client.GetAsync($"{Objectives}/drafts/estimate", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        var estimate = await OkAsync<LeadObjectiveDraftEstimateResponse>(Client.GetAsync($"{Objectives}/drafts/estimate", viewer.AccessToken));
+        estimate.ShouldSatisfyAllConditions(
+            e => e.EstimateUsd.ShouldBe(0.13m),
+            e => e.MostItCanSpendUsd.ShouldBe(0.40m),
+            e => e.DraftCapUsd.ShouldBe(1m),
+            e => e.MaxForPair.ShouldBe(5),
+            e => e.MaxForGaps.ShouldBe(12));
+        await (await Client.PostJsonAsync($"{Objectives}/drafts", new { }, viewer.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.DeleteAsync($"{Objectives}/1", viewer.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+
+        await (await Client.PostJsonAsync($"{Objectives}/drafts", new { market = "OM" }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        await (await Client.PostJsonAsync($"{Objectives}/drafts", new { market = "OM", language = "en", count = 6 }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        await (await Client.PostJsonAsync($"{Objectives}/drafts", new { market = "OM", language = "fr" }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(422, ErrorCodes.LeadObjectiveMarketUnknown);
+
+        // one run at a time, whatever its kind; a queued drafting run is cancelled at once
+        var queued = await OkAsync<LeadSearchRunResponse>(
+            Client.PostJsonAsync($"{Objectives}/drafts", new { market = "OM", language = "en", count = 2 }, superAdmin.AccessToken), 201);
+        await (await Client.PostEmptyAsync(Searches, superAdmin.AccessToken)).ShouldFailWithAsync(409, ErrorCodes.LeadSearchBusy);
+        await (await Client.PostJsonAsync($"{Objectives}/drafts", new { }, superAdmin.AccessToken)).ShouldFailWithAsync(409, ErrorCodes.LeadSearchBusy);
+        (await OkAsync<LeadObjectiveDraftEstimateResponse>(Client.GetAsync($"{Objectives}/drafts/estimate", superAdmin.AccessToken))).Blocker
+            .ShouldBe(ErrorCodes.LeadSearchBusy);
+        (await OkAsync<LeadSearchRunResponse>(Client.PostEmptyAsync($"{Searches}/{queued.Id}/cancel", superAdmin.AccessToken))).Status
+            .ShouldBe(ResearchSearchStatus.Cancelled);
+        (await RunNextAsync()).ShouldBeFalse();
+
+        // Claude answered nothing: the run ends with nothing added
+        var empty = await OkAsync<LeadSearchRunResponse>(
+            Client.PostJsonAsync($"{Objectives}/drafts", new { market = "OM", language = "en", count = 2 }, superAdmin.AccessToken), 201);
+        (await RunNextAsync()).ShouldBeTrue();
+        var ended = (await SearchAsync(superAdmin, empty.Id)).Run;
+        ended.Status.ShouldBe(ResearchSearchStatus.Completed);
+        ended.Kept.ShouldBe(0);
+    }
+
     [Fact]
     public async Task Proton_reads_the_leads_without_their_quotes_and_opens_one()
     {
@@ -440,7 +582,7 @@ public class LeadSearchNotConfiguredTests(ApiFactory api) : IClassFixture<ApiFac
     private readonly AuthTestSteps _steps = new(api);
 
     [Fact]
-    public async Task A_search_without_provider_keys_is_refused_as_not_configured()
+    public async Task A_search_or_drafting_without_provider_keys_is_refused_as_not_configured()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
 
@@ -449,5 +591,11 @@ public class LeadSearchNotConfiguredTests(ApiFactory api) : IClassFixture<ApiFac
         var estimate = await (await _steps.Client.GetAsync("/api/lead-search/searches/estimate", superAdmin.AccessToken)).ReadAsync<LeadSearchEstimateResponse>();
         estimate.CanStart.ShouldBeFalse();
         estimate.Blocker.ShouldBe(ErrorCodes.ResearchNotConfigured);
+
+        await (await _steps.Client.PostJsonAsync("/api/lead-search/objectives/drafts", new { }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(503, ErrorCodes.ResearchNotConfigured);
+        var drafting = await (await _steps.Client.GetAsync("/api/lead-search/objectives/drafts/estimate", superAdmin.AccessToken))
+            .ReadAsync<LeadObjectiveDraftEstimateResponse>();
+        drafting.Blocker.ShouldBe(ErrorCodes.ResearchNotConfigured);
     }
 }

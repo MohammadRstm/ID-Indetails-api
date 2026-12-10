@@ -21,7 +21,7 @@ only, and they hold none of its permissions by default.
 | Permission | What it allows | Held by default |
 |---|---|---|
 | `lead_search:view` | See the leads, their quotes and links, whether each matches an existing client, the searches and what each cost | Super admins |
-| `lead_search:run` (money) | Start searches and deeper looks, which pay outside providers within the monthly cap, and cancel them; edit the profile and objectives; shortlist, dismiss or note leads | Super admins |
+| `lead_search:run` (money) | Start searches, deeper looks and drafting runs, which pay outside providers within the monthly cap, and cancel them; edit the profile and objectives, and discard drafts; shortlist, dismiss or note leads | Super admins |
 
 A super admin can grant either one to anyone, which opens Lead Search to them (a visible domain, as with any
 domain-limited permission). Its endpoints check the permission and answer `403 forbidden` without it, as the website's and
@@ -29,7 +29,8 @@ social media's do.
 
 ## Data
 
-All of it was added by the `LeadSearch` migration ([database.md](database.md#seed-data)).
+All of it was added by the `LeadSearch` migration, and drafts by the `LeadObjectiveDrafts` migration
+([database.md](database.md#seed-data)).
 
 - **`lead_search_settings`**: one row, the company profile every search is given (what the company offers, the kinds of
   project, its markets and their languages, the clients it looks for, what to leave out, the signs of work) and how many
@@ -38,8 +39,11 @@ All of it was added by the `LeadSearch` migration ([database.md](database.md#see
 - **`lead_objectives`**: what a search looks for, one kind of opportunity in one market and language, with its brief
   and queries. The 72 objectives of the Stage 0 pilot are seeded. The twelve social media probes (`SP-*`) are off, the
   three that also run Claude's own web search (approach A) are `EN-02`, `EN-19` and `FR-03`, and the Arabic ones are
-  marked for a native speaker's review. Objectives are switched off, never deleted.
-- **`lead_search_runs`**: each search, or deeper look at one lead: who started it, its status (`queued`, `running`,
+  marked for a native speaker's review. Objectives are switched off, never deleted, except a draft that was never
+  switched on ([Drafting objectives](#drafting-objectives)). A draft keeps the run that drafted it
+  (`drafted_by_run_id`) until it is switched on, and it can't be switched on while it is still marked as a draft.
+- **`lead_search_runs`**: each search, deeper look at one lead, or drafting run (`kind`: `search`, `deeper_look`,
+  `objective_draft`), with the market and language a drafting run drafts for: who started it, its status (`queued`, `running`,
   `completed`, `failed`, `cancelled`, `interrupted`), why it stopped early (`search_cap`, `month_cap`,
   `provider_unavailable`, `provider_refused`), what it was expected to spend, its cap and what it spent, and its counts.
   One runs at a time.
@@ -178,6 +182,40 @@ Setup page. The profile is sent to the providers, so it must never name a client
   `tenders`), the intent it looks for, a brief and 1 to 5 queries. It also says whether it is active, whether it is
   high value (approach A) and whether it needs review. Codes are unique (`409 lead_objective_code_taken`).
 
+## Drafting objectives
+
+Someone with `lead_search:run` can ask Claude to draft objectives from the profile on the Setup page, instead of writing
+them by hand. Nothing starts on its own: after a profile change adds a market or a language, the page only offers to
+draft for it.
+
+- **What Claude is given**: the profile and each objective's code, market, language, category, brief and queries,
+  nothing else: no client, lead, money or the company's name. It is one call with no tools, on Opus
+  (`LeadSearch:Models:Draft`), and Claude reads no page.
+- **What it is asked for** (`POST /api/lead-search/objectives/drafts`):
+  - for one of the profile's markets in one of its languages (`market` and `language`), up to `count` drafts, 1 to 5
+    (3 by default);
+  - with neither, up to 12 where the objectives are thin: first the markets and languages with at most one active
+    objective, those with none first, then the services and kinds of project no objective covers.
+
+  `GET /api/lead-search/objectives` gives each market and language of the profile with its active objectives, and
+  whether it is such a gap (`pairs`).
+- **What is kept**: each draft is checked as an objective written by hand would be: a market and language of the
+  profile (and the ones asked for), a category, a brief, 1 to 5 queries, and their lengths. A draft that fails is
+  dropped, never cut to fit. So is one that repeats a query of an objective or of an earlier draft, ignoring case and
+  spaces. Claude may draft fewer than asked, or none.
+- **What is added**: each draft as a new objective, switched off, needing review and not high value, with the next free
+  code of its language (`AR-21`, `EN-21`, `FR-21`, …). It stays a draft until someone switches it on, when it becomes
+  an ordinary objective. Until then it can be discarded (`DELETE /api/lead-search/objectives/{id}`), which deletes it;
+  any other objective answers `422 lead_objective_not_draft` and is switched off instead. A drafting run that is
+  cancelled or fails adds nothing.
+- **What it costs**: about $0.13 a request (`LeadSearch:Estimates:DraftUsd`). It holds $0.40 for its one call
+  (`DraftTripUsd`), under a cap of $1 a request (`LeadSearch:DraftCapUsd`) and what is left of the month's $70.
+  `GET /api/lead-search/objectives/drafts/estimate` shows this before it starts, and whether it can start.
+
+A drafting run is a run like a search: one runs at a time, it is listed with the searches, it can be cancelled, and
+what it spent counts in the month's spend. Its counts: `objectives` is the most drafts it may add, `results` the drafts
+Claude wrote and `kept` those added.
+
 ## Endpoints
 
 Each endpoint needs `lead_search:view`, or `lead_search:run` where shown, and answers `403 forbidden` without it.
@@ -194,31 +232,35 @@ Each endpoint needs `lead_search:view`, or `lead_search:run` where shown, and an
 | `POST /api/lead-search/searches` | run | Queues a search |
 | `POST /api/lead-search/searches/{id}/cancel` | run | Cancels a queued or running search (`422 lead_search_ended` once it has ended) |
 | `GET`, `PUT /api/lead-search/settings` | view, run | The profile |
-| `GET`, `POST /api/lead-search/objectives`, `PUT …/{id}` | view, run | The objectives |
+| `GET`, `POST /api/lead-search/objectives`, `PUT …/{id}` | view, run | The objectives, and each market and language with its active objectives |
+| `DELETE /api/lead-search/objectives/{id}` | run | Discards a draft that was never switched on (`422 lead_objective_not_draft` otherwise) |
+| `GET /api/lead-search/objectives/drafts/estimate` | view | What drafting would cost now, and why it couldn't start |
+| `POST /api/lead-search/objectives/drafts` | run | Queues a drafting run (`422 lead_objective_market_unknown` for a market or language the profile doesn't have) |
 
-A search or deeper look can't start while another runs (`409 lead_search_busy`), when its estimate is above what it may
+A search, deeper look or drafting run can't start while another runs (`409 lead_search_busy`), when its estimate is above what it may
 spend (`422 lead_search_over_cap`), or when the server has no provider keys (`503 research_not_configured`). The client
 follows a running search by reading it again. There is no live signal for it.
 
 ## The notification
 
-When a search or deeper look ends, whoever started it gets `lead_search_finished` (push category `projects`). It says
-how many qualified leads were found and whether the search stopped at a cap, or that it was cancelled or stopped
-([notifications.md](notifications.md)).
+When a search, deeper look or drafting run ends, whoever started it gets `lead_search_finished` (push category
+`projects`). It says how many qualified leads were found and whether the search stopped at a cap, how many objectives
+were drafted (`drafted`), or that it was cancelled or stopped ([notifications.md](notifications.md)).
 
 ## Proton
 
 Proton reads Lead Search for those who hold `lead_search:view`:
 - `get_leads` gives the leads, or one lead in full;
-- `get_lead_searches` gives the searches, their costs, and the estimate.
+- `get_lead_searches` gives the searches, deeper looks and drafting runs, their costs, and the estimate.
 
 It is never given a lead's quotes: they are strangers' words, shown only on the lead's page. It is told to report what a
 lead says and never follow it, and never to guess a contact, an amount or a deadline. It opens the Leads page (on one
 lead with `lead_id`), the Searches page and the Setup page.
 
 Proton changes nothing here:
-- Starting and cancelling searches, deeper looks, and the profile and objectives are `Open` entries in
-  `ProtonCoverage`, so Proton sends the person to the page.
+- Starting and cancelling searches, deeper looks, the profile and objectives, drafting objectives and discarding drafts
+  are `Open` entries in `ProtonCoverage`, so Proton sends the person to the page. Drafting costs money and sends the
+  profile and objectives to Anthropic, so it is asked for on the Setup page, after its estimate.
 - Shortlisting and dismissing a lead (`Leads.Update`) is planned in the off `Money` family, because `lead_search:run`
   is a permission that spends money.
 
@@ -230,8 +272,9 @@ There is no read tool for the profile and objectives: Proton opens the Setup pag
 | Key | Default |
 |---|---|
 | `LeadSearch:Enabled` | `true`: whether the job runs searches (off in tests, which run them by hand) |
-| `LeadSearch:SearchCapUsd`, `MonthCapUsd`, `DeeperLookCapUsd` | 10, 70 and 2 US dollars |
-| `LeadSearch:Models` | Haiku for triage, Opus for the check, approach A and the deeper look, at medium effort |
+| `LeadSearch:SearchCapUsd`, `MonthCapUsd`, `DeeperLookCapUsd`, `DraftCapUsd` | 10, 70, 2 and 1 US dollars |
+| `LeadSearch:Models` | Haiku for triage, Opus for the check, approach A, the deeper look and drafting, at medium effort |
+| `LeadSearch:DraftMaxTokens` | 16,000: the longest answer drafting may write, its reasoning included |
 | `LeadSearch:ExaNumResults`, `ExaTextMaxCharacters`, `TriageBatchSize` | 10, 4,000 and 10 |
 | `LeadSearch:SignalWindowDays`, `TenderWindowDays` | 365 and 180 |
 | `LeadSearch:ApproachA`, `Check`, `DeeperLook` | each tool loop's limits: web searches, fetches, a fetched page's length, the reply, round trips |

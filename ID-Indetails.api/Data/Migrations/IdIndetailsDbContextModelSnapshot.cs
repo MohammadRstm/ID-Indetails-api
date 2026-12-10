@@ -2502,6 +2502,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("dialect");
 
+                    b.Property<long?>("DraftedByRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("drafted_by_run_id");
+
                     b.Property<bool>("HighValue")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("high_value");
@@ -2553,8 +2557,13 @@ namespace ID_Indetails.api.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_lead_objectives_code");
 
+                    b.HasIndex("DraftedByRunId")
+                        .HasDatabaseName("ix_lead_objectives_drafted_by_run_id");
+
                     b.ToTable("lead_objectives", null, t =>
                         {
+                            t.HasCheckConstraint("ck_lead_objectives_draft_off", "`drafted_by_run_id` IS NULL OR NOT `active`");
+
                             t.HasCheckConstraint("ck_lead_objectives_intent", "`intent` IN ('explicit', 'indirect', 'prospect', 'none')");
 
                             t.HasCheckConstraint("ck_lead_objectives_window", "`window` IN ('signal', 'tender')");
@@ -2607,9 +2616,20 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("varchar(20)")
                         .HasColumnName("kind");
 
+                    b.Property<string>("Language")
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)")
+                        .HasColumnName("language");
+
                     b.Property<long?>("LeadId")
                         .HasColumnType("bigint")
                         .HasColumnName("lead_id");
+
+                    b.Property<string>("Market")
+                        .HasMaxLength(2)
+                        .HasColumnType("char(2)")
+                        .HasColumnName("market")
+                        .IsFixedLength();
 
                     b.Property<int>("Objectives")
                         .HasColumnType("int")
@@ -2672,9 +2692,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_lead_search_runs_amounts_non_negative", "`estimate_usd` >= 0 AND `cap_usd` >= 0 AND `spent_usd` >= 0");
 
-                            t.HasCheckConstraint("ck_lead_search_runs_kind", "`kind` IN ('search', 'deeper_look')");
+                            t.HasCheckConstraint("ck_lead_search_runs_kind", "`kind` IN ('search', 'deeper_look', 'objective_draft')");
 
                             t.HasCheckConstraint("ck_lead_search_runs_lead_with_deeper_look", "(`kind` = 'deeper_look') = (`lead_id` IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_lead_search_runs_pair_with_draft", "(`market` IS NULL) = (`language` IS NULL) AND (`market` IS NULL OR `kind` = 'objective_draft')");
 
                             t.HasCheckConstraint("ck_lead_search_runs_status", "`status` IN ('queued', 'running', 'completed', 'failed', 'cancelled', 'interrupted')");
 
@@ -11417,6 +11439,15 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasConstraintName("fk_lead_hits_lead_search_runs_run_id");
 
                     b.Navigation("Lead");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.LeadObjective", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.LeadSearchRun", null)
+                        .WithMany()
+                        .HasForeignKey("DraftedByRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lead_objectives_lead_search_runs_drafted_by_run_id");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.LeadSearchRun", b =>

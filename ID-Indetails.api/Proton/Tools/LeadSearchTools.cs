@@ -154,9 +154,12 @@ public sealed record LeadSearchesInput
     public bool? Estimate { get; init; }
 }
 
-/// <param name="Kind">search or deeper_look.</param>
+/// <param name="Kind">search, deeper_look or objective_draft (Claude drafting objectives from the profile).</param>
 /// <param name="Stopped">Why it stopped early: search_cap, month_cap, provider_refused or provider_unavailable.</param>
-/// <param name="Results">Pages the search came back with; <paramref name="Kept"/> passed triage; <paramref name="Checked"/> were read.</param>
+/// <param name="Results">
+/// Pages the search came back with; <paramref name="Kept"/> passed triage; <paramref name="Checked"/> were read. For
+/// objective_draft, the drafts Claude wrote and those added switched off for review.
+/// </param>
 public sealed record LeadSearchRow(
     long Id, string Kind, long? LeadId, string? StartedBy, string Status, string? Stopped, decimal EstimateUsd, decimal CapUsd, decimal SpentUsd,
     int Objectives, int Results, int Kept, int Checked, int Qualified, string Queued, string? Finished);
@@ -164,7 +167,7 @@ public sealed record LeadSearchRow(
 /// <param name="CanRun">This user may start a search or a deeper look.</param>
 public sealed record LeadSearchesList(int Count, decimal SpentThisMonthUsd, decimal MonthCapUsd, decimal LeftThisMonthUsd, bool CanRun, IReadOnlyList<LeadSearchRow> Searches);
 
-/// <summary>Lead Search's searches and deeper looks: how they ended and what they cost, as its Searches page shows them.</summary>
+/// <summary>Lead Search's searches, deeper looks and drafting runs: how they ended and what they cost, as its Searches page shows them.</summary>
 public sealed class GetLeadSearchesTool(ILeadSearchRunService runs, IClock clock) : ProtonTool<LeadSearchesInput>
 {
     private const int Max = 20;
@@ -172,7 +175,7 @@ public sealed class GetLeadSearchesTool(ILeadSearchRunService runs, IClock clock
     public override string Name => "get_lead_searches";
 
     public override string Description =>
-        "Lead Search's searches and deeper looks (the Leads area), newest first: who started each, how it ended, what it was " +
+        "Lead Search's searches, deeper looks and objective drafting runs (the Leads area), newest first: who started each, how it ended, what it was " +
         "estimated to cost, its cap and what it spent in US dollars, and how many pages it found, kept, read and qualified; " +
         "with this month's spend against the monthly cap. With search_id, one search's cost by provider. With estimate, what a " +
         "new search would cost now and why it couldn't start (lead_search_busy, lead_search_over_cap, research_not_configured).";
