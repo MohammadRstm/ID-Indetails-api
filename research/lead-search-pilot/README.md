@@ -22,6 +22,10 @@ code, database or Proton tool.
 Exa's terms don't allow keeping copies of its results, so `runs/` is deleted once the report is written. `results/`
 keeps only URLs, our labels, and quotes of under 25 words from pages the verifier fetched itself.
 
+The business contacts the verifier recorded (the review sheet's `business_contact` column and its quotes) were
+removed from `results/` before it was merged, because this repository is public. `review-sheet` would write them
+again.
+
 ## Keys
 
 The two keys live in the API's own .NET user secrets (id `4a6fab00-4657-4867-8ccb-ab9ea741843f`), beside the API's
