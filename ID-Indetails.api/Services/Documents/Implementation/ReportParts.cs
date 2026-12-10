@@ -17,6 +17,16 @@ internal static class ReportParts
     private static readonly Color LightGrey = new(0xE3, 0xE3, 0xE3);
 
     internal static void TrendChart(Section section, IReadOnlyList<CompanyMonthResponse> trend)
+        => TrendChart(section, trend.Select(m => m.Month).ToList(), "Revenue", trend.Select(m => m.Revenue).ToList(), "Net profit", trend.Select(m => m.NetProfit).ToList());
+
+    /// <summary>Months as grey bars with a black line over them.</summary>
+    internal static void TrendChart(
+        Section section,
+        IReadOnlyList<DateOnly> months,
+        string barsName,
+        IReadOnlyList<decimal> bars,
+        string lineName,
+        IReadOnlyList<decimal> line)
     {
         var chart = section.AddChart(ChartType.Column2D);
         chart.Width = Unit.FromCentimeter(PdfLayout.ContentWidthCm);
@@ -24,15 +34,15 @@ internal static class ReportParts
         chart.LineFormat.Visible = false;
 
         var revenue = chart.SeriesCollection.AddSeries();
-        revenue.Name = "Revenue";
-        revenue.Add(trend.Select(m => (double)m.Revenue).ToArray());
+        revenue.Name = barsName;
+        revenue.Add(bars.Select(b => (double)b).ToArray());
         revenue.FillFormat.Color = Grey;
         revenue.LineFormat.Visible = false;
 
         var profit = chart.SeriesCollection.AddSeries();
-        profit.Name = "Net profit";
+        profit.Name = lineName;
         profit.ChartType = ChartType.Line;
-        profit.Add(trend.Select(m => (double)m.NetProfit).ToArray());
+        profit.Add(line.Select(l => (double)l).ToArray());
         profit.LineFormat.Color = Black;
         profit.LineFormat.Width = 1.5;
         profit.MarkerStyle = MarkerStyle.Circle;
@@ -40,7 +50,7 @@ internal static class ReportParts
         profit.MarkerForegroundColor = Black;
         profit.MarkerBackgroundColor = Black;
 
-        chart.XValues.AddXSeries().Add(trend.Select(m => m.Month.ToString("MMM", Invariant)).ToArray());
+        chart.XValues.AddXSeries().Add(months.Select(m => m.ToString("MMM", Invariant)).ToArray());
         chart.XAxis.TickLabels.Font.Size = 7.5;
         chart.XAxis.MajorTickMark = TickMarkType.None;
         chart.YAxis.TickLabels.Format = "$#,##0,'k'";
