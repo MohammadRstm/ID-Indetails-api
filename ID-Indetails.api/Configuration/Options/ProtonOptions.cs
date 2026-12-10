@@ -106,6 +106,47 @@ public sealed class ProtonOptions
     public ProtonFileOptions Files { get; init; } = new();
 
     public ProtonSuggestionOptions Suggestions { get; init; } = new();
+
+    public ProtonSocialPlanningOptions SocialPlanning { get; init; } = new();
+}
+
+/// <summary>
+/// "Plan with Proton" runs on the Social media area's Calendar (docs/social-media.md, "Planning with Proton"): a
+/// campaign is one question with room for more reading than a chat question, run in the background. The chat's own
+/// limits don't change.
+/// </summary>
+public sealed class ProtonSocialPlanningOptions
+{
+    /// <summary>The background worker that plans the runs. Off, runs wait queued.</summary>
+    public bool WorkerEnabled { get; init; } = true;
+
+    /// <summary>Tool calls for one campaign, against the chat's <see cref="ProtonOptions.MaxToolCallsPerQuestion"/>.</summary>
+    [Range(1, 40)]
+    public int MaxToolCalls { get; init; } = 24;
+
+    /// <summary>Model calls for one campaign, against the chat's <see cref="ProtonOptions.MaxRoundTrips"/>.</summary>
+    [Range(1, 20)]
+    public int MaxRoundTrips { get; init; } = 12;
+
+    /// <summary>Project files read for one campaign, against the chat's <see cref="ProtonFileOptions.MaxReadsPerQuestion"/>.</summary>
+    [Range(1, 10)]
+    public int MaxFileReads { get; init; } = 4;
+
+    /// <summary>The whole of one campaign, every model call and tool included.</summary>
+    [Range(30, 600)]
+    public int TimeoutSeconds { get; init; } = 180;
+
+    /// <summary>What one campaign is expected to cost while too few have been planned to tell.</summary>
+    [Range(0, 100)]
+    public decimal FallbackUsdPerCampaign { get; init; } = 0.12m;
+
+    /// <summary>The latest planned campaigns the estimate takes the median of.</summary>
+    [Range(1, 500)]
+    public int EstimateFromLast { get; init; } = 20;
+
+    /// <summary>Fewer planned campaigns than this, and the estimate uses <see cref="FallbackUsdPerCampaign"/>.</summary>
+    [Range(1, 100)]
+    public int FallbackRunsNeeded { get; init; } = 3;
 }
 
 /// <summary>Replies Proton suggests in the discussions with clients: how many a person gets a day, and how much each reads and writes.</summary>

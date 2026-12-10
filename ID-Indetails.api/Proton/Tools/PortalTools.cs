@@ -165,9 +165,10 @@ public sealed class ReadProjectFileTool(
         }
 
         var limits = options.Value.Files;
-        if (context.FilesRead >= limits.MaxReadsPerQuestion)
+        var maxReads = context.MaxFileReads ?? limits.MaxReadsPerQuestion;
+        if (context.FilesRead >= maxReads)
         {
-            throw new ProtonToolInputException($"Only {limits.MaxReadsPerQuestion} files can be read for one question: answer with what you have, or let the user ask again.");
+            throw new ProtonToolInputException($"Only {maxReads} files can be read for one question: answer with what you have, or let the user ask again.");
         }
 
         var file = await files.ReadAsync(input.ProjectId, input.ItemId, limits.MaxBytes, cancellationToken);

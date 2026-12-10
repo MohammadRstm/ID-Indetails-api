@@ -100,6 +100,9 @@ public sealed class ProtonToolContext(
     /// <summary>Project files read for this question so far: each can be tens of thousands of tokens.</summary>
     public int FilesRead { get; set; }
 
+    /// <summary>How many project files this question may read; null for the chat's own limit (<c>Proton:Files:MaxReadsPerQuestion</c>).</summary>
+    public int? MaxFileReads { get; set; }
+
     /// <summary>The datasets the conversation holds from earlier questions.</summary>
     public void Hold(IEnumerable<Ui.ProtonHeldDataset> datasets, int next)
     {
