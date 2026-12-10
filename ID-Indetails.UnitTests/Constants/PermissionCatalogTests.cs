@@ -1,4 +1,5 @@
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.Enums;
 using Shouldly;
 
 namespace ID_Indetails.UnitTests.Constants;
@@ -105,6 +106,20 @@ public class PermissionCatalogTests
         GrantsOf(RoleCodes.SuperAdmin).ShouldContain(PermissionCodes.SocialPublish);
         GrantsOf(RoleCodes.Admin).ShouldNotContain(PermissionCodes.SocialPublish);
         GrantsOf(RoleCodes.Employee).ShouldNotContain(c => c.StartsWith("social"));
+    }
+
+    [Fact]
+    public void Lead_search_s_permissions_belong_to_lead_search()
+        => PermissionCatalog.Definitions.Where(d => d.Code.StartsWith("lead_search:")).Select(d => d.DomainCode).ShouldBe([DomainCodes.Leads, DomainCodes.Leads]);
+
+    [Fact]
+    public void Only_super_admins_hold_lead_search_by_default_and_running_it_spends_money()
+    {
+        GrantsOf(RoleCodes.SuperAdmin).ShouldContain(PermissionCodes.LeadSearchView);
+        GrantsOf(RoleCodes.SuperAdmin).ShouldContain(PermissionCodes.LeadSearchRun);
+        GrantsOf(RoleCodes.Admin).ShouldNotContain(c => c.StartsWith("lead_search:"));
+        GrantsOf(RoleCodes.Employee).ShouldNotContain(c => c.StartsWith("lead_search:"));
+        PermissionCatalog.Definitions.Single(d => d.Code == PermissionCodes.LeadSearchRun).Sensitivity.ShouldBe(PermissionSensitivity.Money);
     }
 
     [Fact]

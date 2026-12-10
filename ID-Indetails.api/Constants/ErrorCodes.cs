@@ -567,4 +567,10 @@ public static class ErrorCodes
 
     /// <summary>409. Proton is already planning social media posts: one "Plan with Proton" run at a time for the company.</summary>
     public const string SocialPlanBusy = "social_plan_busy";
+
+    /// <summary>503. A research provider (Exa, Anthropic) has no key set on the server.</summary>
+    public const string ResearchNotConfigured = "research_not_configured";
+
+    /// <summary>503. A research provider didn't answer, is failing or is limiting requests; the reason is in the server log.</summary>
+    public const string ResearchUnavailable = "research_unavailable";
 }

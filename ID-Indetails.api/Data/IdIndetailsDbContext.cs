@@ -184,6 +184,16 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<ProtonStoredConversation> ProtonConversations => Set<ProtonStoredConversation>();
     public DbSet<ProtonStoredMessage> ProtonConversationMessages => Set<ProtonStoredMessage>();
 
+    // Research services: the shared cost ledger and source registry, and Lead Search
+    public DbSet<ResearchCost> ResearchCosts => Set<ResearchCost>();
+    public DbSet<ResearchSource> ResearchSources => Set<ResearchSource>();
+    public DbSet<LeadSearchSettings> LeadSearchSettings => Set<LeadSearchSettings>();
+    public DbSet<LeadObjective> LeadObjectives => Set<LeadObjective>();
+    public DbSet<LeadSearchRun> LeadSearchRuns => Set<LeadSearchRun>();
+    public DbSet<Lead> Leads => Set<Lead>();
+    public DbSet<LeadEvidence> LeadEvidence => Set<LeadEvidence>();
+    public DbSet<LeadHit> LeadHits => Set<LeadHit>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdIndetailsDbContext).Assembly);
@@ -263,6 +273,21 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<SocialPlanRunStatus>(configurationBuilder);
         StoreAsSnakeCase<SocialPlanCampaignStatus>(configurationBuilder);
         StoreAsSnakeCase<ClientSource>(configurationBuilder);
+        StoreAsSnakeCase<ResearchService>(configurationBuilder);
+        StoreAsSnakeCase<ResearchProvider>(configurationBuilder);
+        StoreAsSnakeCase<ResearchSearchStatus>(configurationBuilder);
+        StoreAsSnakeCase<LeadSearchRunKind>(configurationBuilder);
+        StoreAsSnakeCase<LeadSearchStopReason>(configurationBuilder);
+        StoreAsSnakeCase<LeadObjectiveWindow>(configurationBuilder);
+        StoreAsSnakeCase<LeadIntent>(configurationBuilder);
+        StoreAsSnakeCase<LeadStage>(configurationBuilder);
+        StoreAsSnakeCase<LeadService>(configurationBuilder);
+        StoreAsSnakeCase<LeadLabel>(configurationBuilder);
+        StoreAsSnakeCase<LeadDateSource>(configurationBuilder);
+        StoreAsSnakeCase<LeadStatus>(configurationBuilder);
+        StoreAsSnakeCase<LeadClientMatch>(configurationBuilder);
+        StoreAsSnakeCase<LeadEvidenceSource>(configurationBuilder);
+        StoreAsSnakeCase<LeadApproach>(configurationBuilder);
     }
 
     private static void StoreAsSnakeCase<TEnum>(ModelConfigurationBuilder configurationBuilder)
