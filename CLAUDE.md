@@ -53,6 +53,10 @@ ID InDetails is a company of architectural engineers. This repository is the API
     **Ads** (decided 8 December 2026): super admins boost published posts for being seen, messages or leads
     (`social_ads:manage`, `social_leads:view`), held to a per-boost and a monthly cap. Ad spend is a company expense,
     the company overview's Advertising line, never a project's.
+  - **Talent** is a service domain like Website: job openings are written in Hourline and shown on the website's
+    careers page, where anyone applies to a job or in general, with a CV kept in the content store. Its staff are
+    admins only, with no Proton by default. Only a person moves an application on or tells someone they weren't
+    selected; nothing rejects or emails anyone on its own.
 - **The company area** sits above the domains: the overview, salaries, schedules, overhead, settings and permissions.
 - **Roles** (`super_admin`, `admin`, `employee`) only supply *default* permissions. Endpoints check **permissions**,
   never roles. A domain the caller can't see reads as `404`.
@@ -92,6 +96,7 @@ Feature work usually touches the API and the client together: one `MR-<Topic>` b
 | PDFs (invoices, quotes, BOQs, reports) | [documents.md](docs/documents.md) |
 | The public website and its dashboard | [website.md](docs/website.md) |
 | Social media: the domain, its settings, the connection to Meta, what Meta allows | [social-media.md](docs/social-media.md) |
+| Talent: job openings, the careers page, who applied and how long they're kept | [talent.md](docs/talent.md) |
 | Proton, the assistant | [proton.md](docs/proton.md). The `proton-stage-*-plan.md` files are history. |
 | Tables, migrations, seed data | [database.md](docs/database.md) |
 | Local setup, deployment, the server | [local-development.md](docs/local-development.md), [deployment.md](docs/deployment.md), [server-setup.md](docs/server-setup.md) |
@@ -185,7 +190,7 @@ Feature work usually touches the API and the client together: one `MR-<Topic>` b
   - `Business/Auth/PermissionExplanations.cs`;
   - a migration for the seed;
   - the client's `P.*` codes and personas.
-- **A new write endpoint:** an entry in `Proton/Actions/ProtonCoverage.cs`, either `Action(...)` or `Never(...)` with a reason.
+- **A new write endpoint:** an entry in `Proton/Actions/ProtonCoverage.cs`: `Action(...)` when Proton does it, or `Open`, `ReadOnly`, `Elsewhere`, `Own` or `Planned` with a reason.
 - **A new feature or a changed one:** besides its `ProtonCoverage` entry, Proton's read tool for it, a way to open its
   page, tab or window, and its wording in the tool descriptions and `Proton/Prompts`, or a note in
   [docs/proton.md](docs/proton.md) of what is left out and why.
