@@ -34,10 +34,12 @@ public sealed class JobPositionRequestValidator : AbstractValidator<JobPositionR
 {
     public JobPositionRequestValidator()
     {
+        // the title goes into emails' subjects too: one line, no control characters
         RuleFor(x => x.Title).Required("The title", TalentRules.MaxTitleLength)
-            .Must(t => t is null || WebsiteRules.SlugOf(t).Length > 0).WithMessage("The title needs a letter or a digit.");
-        RuleFor(x => x.City).Required("The city", TalentRules.MaxPlaceLength);
-        RuleFor(x => x.Country).Required("The country", TalentRules.MaxPlaceLength);
+            .Must(t => t is null || WebsiteRules.SlugOf(t).Length > 0).WithMessage("The title needs a letter or a digit.")
+            .Must(OneLine).WithMessage("The title is one line.");
+        RuleFor(x => x.City).Required("The city", TalentRules.MaxPlaceLength).Must(OneLine).WithMessage("The city is one line.");
+        RuleFor(x => x.Country).Required("The country", TalentRules.MaxPlaceLength).Must(OneLine).WithMessage("The country is one line.");
         RuleFor(x => x.Workplace).IsInEnum();
         RuleFor(x => x.ContractType).IsInEnum();
         RuleFor(x => x.Portfolio).IsInEnum();
@@ -59,8 +61,10 @@ public sealed class JobPositionRequestValidator : AbstractValidator<JobPositionR
         RuleForEach(x => x.Requirements).ChildRules(r => r.RuleFor(q => q.Text)
             .Must(t => !string.IsNullOrWhiteSpace(t) && t.Trim().Length is >= TalentRules.MinRequirementLength and <= TalentRules.MaxRequirementLength)
             .WithMessage($"Each requirement must be {TalentRules.MinRequirementLength} to {TalentRules.MaxRequirementLength} characters.")
-            .Must(t => t is null || !t.Contains('\n')).WithMessage("Each requirement is one line."));
+            .Must(OneLine).WithMessage("Each requirement is one line."));
     }
+
+    private static bool OneLine(string? text) => text is null || !text.Any(char.IsControl);
 }
 
 public sealed class ApplicationStatusRequestValidator : AbstractValidator<ApplicationStatusRequest>
