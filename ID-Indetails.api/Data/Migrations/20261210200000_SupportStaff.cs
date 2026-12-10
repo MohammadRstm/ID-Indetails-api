@@ -20,6 +20,7 @@ namespace ID_Indetails.api.Data.Migrations
             migrationBuilder.InsertData(
                 table: "roles",
                 columns: new[] { "code", "name", "rank" },
+                columnTypes: new[] { "varchar(32)", "varchar(64)", "tinyint unsigned" },
                 values: new object[] { "staff", "Support staff", (byte)0 });
 
             migrationBuilder.DropCheckConstraint(name: "ck_users_active_has_credentials", table: "users");
@@ -58,7 +59,7 @@ namespace ID_Indetails.api.Data.Migrations
                 table: "users",
                 sql: "(`role_code` = 'super_admin') = (`domain_code` IS NULL)");
 
-            migrationBuilder.DeleteData(table: "roles", keyColumn: "code", keyValue: "staff");
+            migrationBuilder.DeleteData(table: "roles", keyColumn: "code", keyColumnType: "varchar(32)", keyValue: "staff");
         }
     }
 }

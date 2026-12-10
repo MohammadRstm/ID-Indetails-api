@@ -61,7 +61,7 @@ public class SupportStaffTests(ApiFactory api) : IClassFixture<ApiFactory>
             .ShouldFailWithAsync(422, ErrorCodes.SupportStaffHaveNoAccount);
         await (await Client.PostEmptyAsync($"/api/employees/{staff.Id}/sessions/end", superAdmin.AccessToken))
             .ShouldFailWithAsync(422, ErrorCodes.SupportStaffHaveNoAccount);
-        await (await Client.PostJsonAsync("/api/auth/forgot-password", new { email = staff.Email })).IsSuccessStatusCode.ShouldBeTrue();
+        (await Client.PostJsonAsync("/api/auth/forgot-password", new { email = staff.Email })).IsSuccessStatusCode.ShouldBeTrue();
     }
 
     [Fact]
