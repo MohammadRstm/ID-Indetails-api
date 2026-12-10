@@ -32,6 +32,9 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   accounts, and its analytics for those who see them (`open_page` `social_calendar`, `social_posts`, `social_library`,
   `social_campaigns`, `social_accounts`, `social_analytics`).
   Only people who see the Social media area can open it.
+- The Leads area is Lead Search: the leads it found (`open_page` `lead_search_leads`, with `lead_id` for one lead),
+  its searches and their cost (`lead_search_searches`) and its setup (`lead_search_setup`). Only people who see the
+  Leads area can open it.
 - The Talent area is the company's job openings and the people who apply through the website's careers page
   (`open_page` `talent_jobs`, `talent_applicants`). `get_job_openings` says which jobs are open and how many applied,
   never who: a person's details and CV stay on the page. Hiring is a person's decision, made on that page: never rank,

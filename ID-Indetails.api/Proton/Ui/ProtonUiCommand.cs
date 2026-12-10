@@ -70,6 +70,10 @@ public enum ProtonPage
     SocialAnalytics,
     SocialAds,
     SocialLeads,
+    // the Leads area: Lead Search's leads (or one lead, by its id), its searches and their cost, and its setup
+    LeadSearchLeads,
+    LeadSearchSearches,
+    LeadSearchSetup,
     // the Talent area: the company's job openings and the people who applied, for those who may see it
     TalentJobs,
     TalentApplicants,
@@ -229,6 +233,7 @@ public enum ProtonPageTab
 /// from records the user may see; the app validates it again and maps it to its own route.
 /// </summary>
 /// <param name="Label">What is being opened, in words, from the record's own name ("Villa Mounir").</param>
+/// <param name="Id">The record opened; on the leads page, the one lead it opens on.</param>
 /// <param name="Domain">The business the record or page belongs to; null for company pages and company-wide people.</param>
 /// <param name="ClientId">Projects page only: show that client's projects.</param>
 /// <param name="Tab">Financials: overview to insights; Design Reports: utilization. No other page has one.</param>

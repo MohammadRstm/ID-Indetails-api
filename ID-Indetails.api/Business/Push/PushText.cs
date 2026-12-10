@@ -142,6 +142,8 @@ public static class PushText
                 Property(payload, "count") is { ValueKind: JsonValueKind.Number } leads && leads.GetInt32() > 1
                     ? $"{leads.GetInt32()} new leads{FromCampaign(payload)}."
                     : $"A new lead{FromCampaign(payload)}."),
+            // lead search: how it ended and how many leads qualified, never a lead's name
+            NotificationKinds.LeadSearchFinished => LeadSearchFinished(payload),
 
             // time off: who and when, never why or whether it is paid
             NotificationKinds.TimeOffRequested => new("Time off", $"{Named(Text(payload, "name"), Someone)} asks for time off{From(payload)}."),
@@ -329,6 +331,28 @@ public static class PushText
     private static string FromCampaign(JsonElement? payload) => Text(payload, "campaign") is { Length: > 0 } campaign ? $" from {campaign}" : "";
 
     private static string On(JsonElement? payload) => Text(payload, "platforms") is { Length: > 0 } platforms ? $" on {platforms}" : "";
+
+    private static PushMessageText LeadSearchFinished(JsonElement? payload)
+    {
+        var ended = Text(payload, "status");
+        if (Text(payload, "kind") == "deeper_look")
+        {
+            return ended == "completed"
+                ? new("Deeper look done", "The deeper look at a lead is done. Open ID InDetails to read it.")
+                : new("Deeper look stopped", "A deeper look at a lead didn't finish. Open ID InDetails to see why.");
+        }
+
+        if (ended == "cancelled") return new("Lead search cancelled", "A lead search was cancelled.");
+        if (ended != "completed") return new("Lead search stopped", "A lead search didn't finish. Open ID InDetails to see why.");
+        var found = Int(payload, "qualified") switch
+        {
+            null or 0 => "No qualified lead was found",
+            1 => "1 qualified lead was found",
+            var n => $"{n} qualified leads were found",
+        };
+        var capped = Text(payload, "stopReason") is { Length: > 0 } ? ", before the search reached its cost cap" : "";
+        return new("Lead search done", $"{found}{capped}. Open ID InDetails to look.");
+    }
 
     private static JsonElement? Property(JsonElement? payload, string name)
         => payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var value) ? value : null;

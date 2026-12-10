@@ -1,0 +1,9 @@
+# Raw provider responses, candidates and the cost ledger stay on this machine. Exa's terms forbid copying or
+# storing its output, so nothing under runs/ is ever committed, and it is deleted after the report.
+runs/
+
+# The client list is private and never leaves this computer.
+data/clients.local.csv
+
+bin/
+obj/

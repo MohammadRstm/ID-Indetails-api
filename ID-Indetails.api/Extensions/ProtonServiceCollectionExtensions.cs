@@ -173,6 +173,9 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, SuggestSocialBoostsTool>();
         services.AddScoped<IProtonTool, GetSocialLeadsTool>();
 
+        // Lead Search: its leads, without their quotes, and its searches and their cost.
+        services.AddScoped<IProtonTool, GetLeadsTool>();
+        services.AddScoped<IProtonTool, GetLeadSearchesTool>();
         // Talent: the job openings and how many applied, never who.
         services.AddScoped<IProtonTool, GetJobOpeningsTool>();
         services.AddScoped<ProtonBriefingService>();

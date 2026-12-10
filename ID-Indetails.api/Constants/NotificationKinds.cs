@@ -356,6 +356,12 @@ public static class NotificationKinds
     /// <summary>New leads arrived (payload <c>count</c>, <c>campaign</c>: its name, when Hourline knows it). To whoever sees leads.</summary>
     public const string SocialLeadReceived = "social_lead_received";
 
+    /// <summary>
+    /// A Lead Search search or deeper look you started ended (subject: the run, <c>lead_search_run</c>). Payload:
+    /// <c>kind</c> (search, deeper_look), <c>status</c>, <c>stopReason</c>, <c>qualified</c>, <c>leadId</c>. No amounts.
+    /// </summary>
+    public const string LeadSearchFinished = "lead_search_finished";
+
     // Talent (subject: the job, or none for the general pool). The payload names the job, never the applicant.
 
     /// <summary>

@@ -112,6 +112,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Social:Publishing:Enabled", "false");
         builder.UseSetting("Social:Publishing:ConnectionCheckEnabled", "false");
         builder.UseSetting("Social:Analytics:Enabled", "false");
+        builder.UseSetting("LeadSearch:Enabled", "false");
         builder.UseSetting("Push:DeviceCleanupEnabled", "false");
         builder.UseSetting("Push:Enabled", PushEnabled ? "true" : "false");
         builder.UseSetting("Push:WebPush:PublicKey", Vapid.Public);

@@ -39,6 +39,8 @@ public static class ProtonStatus
         ["analyze_labor_costs"] = "Adding up the labour by month and department…",
         ["analyze_employee_utilization"] = "Comparing logged hours with expected hours…",
         ["get_project_budget"] = "Checking the budget against the cost so far…",
+        ["get_leads"] = "Going through the leads…",
+        ["get_lead_searches"] = "Checking the lead searches…",
         ["open_record"] = "Opening it…",
         ["open_page"] = "Opening it…",
         ["offer_choices"] = "Lining up the options…",
