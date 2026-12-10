@@ -1,6 +1,7 @@
 using ID_Indetails.api.Business.Common;
 using ID_Indetails.api.Business.Payroll;
 using ID_Indetails.api.Business.TimeOff;
+using ID_Indetails.api.Business.WorkingTime;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Enums;
 
@@ -17,6 +18,9 @@ namespace ID_Indetails.api.Business.Company;
 /// <item>hours put on it wait for a super admin's approval, as on a day of time off (<see cref="PeriodsOn"/>), and hours
 /// already there when it is added become overtime.</item>
 /// </list>
+/// A day can start at an hour instead (decided 10 December 2026): before it, a normal working day; from it, the part of
+/// each person's schedule left is paid holiday hours (<see cref="PersonCalendar.HolidayMinutesOn"/>), never
+/// short, and hours logged from then on wait for approval. Time off and hand excuses that day cover only the part before.
 /// Admins, super admins and Execution's site staff are on a fixed salary, so a holiday changes nothing for them.
 /// </summary>
 public static class HolidayRules
@@ -65,6 +69,44 @@ public static class HolidayRules
             .Where(d => holidays.Contains(d) && isWorkingDay(d))
             .Select(d => new TimeOffRules.Period(0, d, d, TimeOffStatus.Approved, null, IsPaid: true))
             .ToList();
+
+    /// <summary>
+    /// Whether work from <paramref name="localStart"/> to <paramref name="localEnd"/> (company time) is on a holiday day's
+    /// holiday: any of it on a whole-day holiday; on one that starts at an hour, the part of the day from then on.
+    /// </summary>
+    public static bool Reaches(DateOnly day, int? startMinute, DateTime localStart, DateTime localEnd)
+    {
+        var dayStart = day.ToDateTime(TimeOnly.MinValue);
+        var from = startMinute is { } minute ? dayStart.AddMinutes(minute) : dayStart;
+        return localStart < dayStart.AddDays(1) && localEnd > from;
+    }
+
+    /// <summary>Whether a day the holiday starts on at an hour leaves the person any holiday: their hours run past it.</summary>
+    public static bool LeavesHoliday(WorkHours? hours, int startMinute) => hours is not null && hours.End > startMinute;
+
+    /// <summary>
+    /// Each day that starts at an hour is one of the holiday's days, at a quarter hour after midnight and before the
+    /// next one; a day given twice is refused.
+    /// </summary>
+    public static RuleDenial? CheckStarts(IReadOnlyCollection<DateOnly> days, IReadOnlyList<(DateOnly Day, int Minute)> starts)
+    {
+        if (starts.Any(s => !days.Contains(s.Day)))
+        {
+            return RuleDenial.Invalid(ErrorCodes.ValidationFailed, "starts", "A start time is for one of the holiday's days.");
+        }
+
+        if (starts.Select(s => s.Day).Distinct().Count() != starts.Count)
+        {
+            return RuleDenial.Invalid(ErrorCodes.ValidationFailed, "starts", "Give each day one start time.");
+        }
+
+        return starts.Any(s => s.Minute <= 0 || s.Minute >= 24 * 60 || s.Minute % StartStep != 0)
+            ? RuleDenial.Invalid(ErrorCodes.ValidationFailed, "starts", "Choose a start time on the quarter hour, after midnight.")
+            : null;
+    }
+
+    /// <summary>Start times are on the quarter hour.</summary>
+    public const int StartStep = 15;
 
     /// <summary>Hours logged for someone else can't land on a holiday without that approval.</summary>
     public static RuleDenial HoursLoggedForSomeone(DateOnly day)

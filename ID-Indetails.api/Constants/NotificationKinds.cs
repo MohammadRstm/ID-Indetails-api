@@ -367,4 +367,13 @@ public static class NotificationKinds
     /// <c>kind</c> (search, deeper_look), <c>status</c>, <c>stopReason</c>, <c>qualified</c>, <c>leadId</c>. No amounts.
     /// </summary>
     public const string LeadSearchFinished = "lead_search_finished";
+
+    // Talent (subject: the job, or none for the general pool). The payload names the job, never the applicant.
+
+    /// <summary>
+    /// New applications came in through the careers page (payload <c>job</c>: its title, or null for the general pool).
+    /// One rolling notification per job counts them until read. To the job's owner, or, without one and for the
+    /// general pool, to whoever holds <c>talent:manage</c>.
+    /// </summary>
+    public const string TalentApplications = "talent_applications";
 }

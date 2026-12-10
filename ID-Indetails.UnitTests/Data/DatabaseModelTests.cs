@@ -20,7 +20,7 @@ public class DatabaseModelTests
     {
         var tables = Model.GetEntityTypes().Select(e => e.GetTableName()!).ToList();
 
-        tables.Count.ShouldBe(142);
+        tables.Count.ShouldBe(146);
         tables.ShouldAllBe(t => t == t.ToLowerInvariant() && !t.Contains(' '));
     }
 
@@ -57,6 +57,8 @@ public class DatabaseModelTests
             "social_plan_run_campaigns",
             // a lead's quotes, and what found it, are part of it
             "lead_evidence", "lead_hits",
+            // a job's requirements are part of it, and a person's applications go with them when they are deleted
+            "job_requirements", "job_applications",
         };
 
         var cascading = Model.GetEntityTypes()

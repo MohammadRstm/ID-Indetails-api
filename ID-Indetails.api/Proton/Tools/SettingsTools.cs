@@ -71,7 +71,9 @@ public sealed class ListHolidaysTool(IHolidayService holidays) : ProtonTool<List
     public override string Description =>
         "The company holidays of a year (this year by default): each holiday's name and its days. A holiday is a paid day " +
         "off for every Design employee who works that day: nothing to log, and hours logged on it wait for a super admin's " +
-        "approval. Use it for \"is Friday a holiday?\", \"when is the next holiday?\", \"how many holidays this year?\".";
+        "approval. A day listed in starts begins at an hour instead (minute after midnight, e.g. 780 = 1 PM): a normal " +
+        "working day until then, a paid holiday from then on. Use it for \"is Friday a holiday?\", \"when is the next " +
+        "holiday?\", \"how many holidays this year?\".";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfRuleBased<HolidaysController>(nameof(HolidaysController.List));
 

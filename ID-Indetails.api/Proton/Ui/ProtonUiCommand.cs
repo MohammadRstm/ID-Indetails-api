@@ -74,6 +74,9 @@ public enum ProtonPage
     LeadSearchLeads,
     LeadSearchSearches,
     LeadSearchSetup,
+    // the Talent area: the company's job openings and the people who applied, for those who may see it
+    TalentJobs,
+    TalentApplicants,
     // an employee's own month of meetings
     Calendar,
 }

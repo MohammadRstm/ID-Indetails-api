@@ -93,12 +93,18 @@ public class PermissionCatalogTests
             PermissionCodes.WebsiteView, PermissionCodes.WebsiteManage, PermissionCodes.WebsiteAnalyticsView,
             // limited to social media: only its own admins hold them by default, and none of them publishes
             PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialAnalyticsView,
+            // limited to talent: only its own admins hold them by default
+            PermissionCodes.TalentView, PermissionCodes.TalentManage,
         ], ignoreOrder: true);
     }
 
     [Fact]
     public void Social_media_s_permissions_belong_to_social_media()
         => PermissionCatalog.Definitions.Where(d => d.Code.StartsWith("social:") || d.Code.StartsWith("social_")).ShouldAllBe(d => d.DomainCode == DomainCodes.Social);
+
+    [Fact]
+    public void Talent_s_permissions_belong_to_talent()
+        => PermissionCatalog.Definitions.Where(d => d.Code.StartsWith("talent:")).ShouldAllBe(d => d.DomainCode == DomainCodes.Talent);
 
     [Fact]
     public void Only_super_admins_publish_on_social_media_by_default()

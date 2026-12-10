@@ -27,5 +27,11 @@ public class CompanyHolidayDay
 
     public DateOnly Day { get; set; }
 
+    /// <summary>
+    /// When the holiday starts that day, in minutes after midnight (company time): from then on it is a paid holiday,
+    /// before it a normal working day. Null: the whole day.
+    /// </summary>
+    public short? StartMinute { get; set; }
+
     public CompanyHoliday Holiday { get; set; } = null!;
 }

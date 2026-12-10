@@ -35,14 +35,14 @@ public static class PaidBreaks
                      .Where(s => s.Normal > 0)
                      .GroupBy(s => s.Day))
         {
-            var breakMinutes = calendar.HoursOn(day.Key)?.PaidBreak ?? 0;
+            var breakMinutes = calendar.ExpectedHoursOn(day.Key)?.PaidBreak ?? 0;
             if (breakMinutes <= 0)
             {
                 continue;
             }
 
             var normal = day.Sum(s => s.Normal);
-            var shared = calendar.HoursOn(day.Key)!.BreakTaken(normal);
+            var shared = calendar.ExpectedHoursOn(day.Key)!.BreakTaken(normal);
             if (shared <= 0)
             {
                 continue;
@@ -70,7 +70,7 @@ public static class PaidBreaks
         => Overtime.Of(work.Select(w => new Overtime.Work(w.Id, w.Day, w.Start, w.Minutes, w.AllOvertime)), calendar)
             .Where(s => s.Normal > 0)
             .GroupBy(s => s.Day)
-            .Select(day => (Day: day.Key, Hours: calendar.HoursOn(day.Key), Normal: day.Sum(s => s.Normal)))
+            .Select(day => (Day: day.Key, Hours: calendar.ExpectedHoursOn(day.Key), Normal: day.Sum(s => s.Normal)))
             .Where(d => d.Hours is { PaidBreak: > 0 })
             .Select(d => (d.Day, d.Hours!.BreakUnshared(d.Normal)))
             .Where(d => d.Item2 > 0)

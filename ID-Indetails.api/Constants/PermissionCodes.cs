@@ -113,6 +113,10 @@ public static class PermissionCodes
     public const string LeadSearchView = "lead_search:view";
     public const string LeadSearchRun = "lead_search:run";
 
+    // Talent: the company's job openings and the people who apply
+    public const string TalentView = "talent:view";
+    public const string TalentManage = "talent:manage";
+
     // Proton, the company assistant
     public const string ProtonUse = "proton:use";
     public const string ProtonBudgetManage = "proton_budget:manage";

@@ -61,6 +61,10 @@ public sealed class RateLimitOptions
     [Range(1, 1_000)]
     public int WebsiteContactPermitsPerHour { get; init; } = 5;
 
+    /// <summary>Applications from the careers page, per IP per hour. Each one keeps a CV and sends an email; many phones share an address.</summary>
+    [Range(1, 1_000)]
+    public int CareersApplicationPermitsPerHour { get; init; } = 20;
+
     /// <summary>The Website area's analytics, per signed-in user per minute. Answers are cached, but each new period asks Google.</summary>
     [Range(1, 10_000)]
     public int WebsiteAnalyticsPermitsPerMinute { get; init; } = 30;

@@ -110,6 +110,9 @@ public static class PermissionCatalog
         new(P.LeadSearchView, "See the leads Lead Search found, their quotes, the searches and what they cost", DomainCodes.Leads),
         new(P.LeadSearchRun, "Start lead searches and deeper looks, which spend money; edit the search profile and objectives; decide on leads",
             DomainCodes.Leads, PermissionSensitivity.Money),
+        // talent's own: its staff post job openings and review applicants, and anyone given one reaches the Talent area
+        new(P.TalentView, "View the company's job openings, the people who applied and their CVs", DomainCodes.Talent),
+        new(P.TalentManage, "Post and close job openings, and move applicants through hiring", DomainCodes.Talent),
 
         // Admins and super admins only: employees don't get Proton yet.
         new(P.ProtonUse, "Ask Proton, the company assistant, which proposes changes only for the person to confirm"),

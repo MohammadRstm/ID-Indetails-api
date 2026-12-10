@@ -47,9 +47,10 @@ public sealed class PayrollInputs(
         var personal = (await schedules.SchedulesAsync(userIds, cancellationToken)).ToLookup(s => s.UserId);
         var policies = await PoliciesAsync(cancellationToken);
         var holidayDays = await holidays.DaysAsync(cancellationToken);
+        var holidayStarts = await holidays.StartsAsync(cancellationToken);
 
         return userIds.Distinct().ToDictionary(id => id, id => new PersonCalendar(policies, personal[id].Select(s => new PersonCalendar.Schedule(
-            s.EffectiveFrom, s.FollowsDefault, s.Days.ToDictionary(d => (int)d.Weekday, d => ((int)d.StartMinute, (int)d.EndMinute)))), holidayDays));
+            s.EffectiveFrom, s.FollowsDefault, s.Days.ToDictionary(d => (int)d.Weekday, d => ((int)d.StartMinute, (int)d.EndMinute)))), holidayDays, holidayStarts));
     }
 
     public async Task<IReadOnlyDictionary<long, RoleHistory>> RoleHistoriesAsync(
