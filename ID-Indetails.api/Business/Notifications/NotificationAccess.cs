@@ -43,6 +43,7 @@ public static class NotificationAccess
         [NotificationKinds.SocialAdFinished] = PermissionCodes.SocialAdsManage,
         [NotificationKinds.SocialAdCapReached] = PermissionCodes.SocialAdsManage,
         [NotificationKinds.SocialLeadReceived] = PermissionCodes.SocialLeadsView,
+        [NotificationKinds.TalentApplications] = PermissionCodes.TalentView,
     };
 
     /// <summary>The kinds <paramref name="reader"/> may no longer read.</summary>

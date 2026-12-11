@@ -131,7 +131,7 @@ public sealed class SalaryService(
         IReadOnlyList<HolidayDayResponse> holidays = input.LedgerApplies
             ? employedDays
                 .Where(d => input.Calendar.HolidayOn(d) is not null && input.Calendar.HoursOn(d) is not null)
-                .Select(d => new HolidayDayResponse(d, input.Calendar.HolidayOn(d)!))
+                .Select(d => new HolidayDayResponse(d, input.Calendar.HolidayOn(d)!, input.Calendar.HolidayStartOn(d)))
                 .ToList()
             : [];
 

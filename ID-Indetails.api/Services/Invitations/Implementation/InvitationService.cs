@@ -302,6 +302,7 @@ public sealed class InvitationService(
         DomainCodes.Website => "the Website",
         DomainCodes.Social => "Social media",
         DomainCodes.Leads => "Lead Search",
+        DomainCodes.Talent => "Talent",
         _ => "the company",
     };
 

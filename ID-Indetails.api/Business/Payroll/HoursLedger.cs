@@ -147,7 +147,7 @@ public static class HoursLedger
         var end = leftOn is { } left && left.AddDays(1) < untilExclusive ? left.AddDays(1) : untilExclusive;
         return Days(start, end)
             .Where(d => !Employment.InGap(gaps, d))
-            .Select(d => (Day: d, Hours: calendar.HoursOn(d)))
+            .Select(d => (Day: d, Hours: calendar.ExpectedHoursOn(d)))
             .Where(d => d.Hours is not null)
             .Select(d => new WorkingDay(d.Day, d.Hours!))
             .ToList();

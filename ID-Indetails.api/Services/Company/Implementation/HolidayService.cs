@@ -24,13 +24,22 @@ public sealed class HolidayCalendar(IHolidayRepository holidays, IMemoryCache ca
 {
     private const string CacheKey = "company:holidays";
 
+    private sealed record Cached(IReadOnlyDictionary<DateOnly, string> Days, IReadOnlyDictionary<DateOnly, int> Starts);
+
     public async Task<IReadOnlyDictionary<DateOnly, string>> DaysAsync(CancellationToken cancellationToken = default)
+        => (await LoadAsync(cancellationToken)).Days;
+
+    public async Task<IReadOnlyDictionary<DateOnly, int>> StartsAsync(CancellationToken cancellationToken = default)
+        => (await LoadAsync(cancellationToken)).Starts;
+
+    private async Task<Cached> LoadAsync(CancellationToken cancellationToken)
         => (await cache.GetOrCreateAsync(CacheKey, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
-            return (IReadOnlyDictionary<DateOnly, string>)(await holidays.ListAsync(cancellationToken))
-                .SelectMany(h => h.Days.Select(d => (d.Day, h.Name)))
-                .ToDictionary(d => d.Day, d => d.Name);
+            var days = (await holidays.ListAsync(cancellationToken)).SelectMany(h => h.Days.Select(d => (Day: d, h.Name))).ToList();
+            return new Cached(
+                days.ToDictionary(d => d.Day.Day, d => d.Name),
+                days.Where(d => d.Day.StartMinute is not null).ToDictionary(d => d.Day.Day, d => (int)d.Day.StartMinute!.Value));
         }))!;
 
     public void Forget() => cache.Remove(CacheKey);
@@ -101,6 +110,9 @@ public sealed class HolidayService(
     {
         var name = request.Name.Trim();
         var days = request.Days.Distinct().Order().ToList();
+        var starts = (request.Starts ?? []).Select(s => (s.Day, s.Minute)).ToList();
+        HolidayRules.CheckStarts(days, starts).ThrowIfDenied();
+        var startOf = starts.ToDictionary(s => s.Day, s => (short?)s.Minute);
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         var holiday = id is { } existing
@@ -109,9 +121,16 @@ public sealed class HolidayService(
         HolidayRules.Check(days, await holidays.TakenAsync(days, id, cancellationToken)).ThrowIfDenied();
 
         var before = holiday.Days.Select(d => d.Day).ToHashSet();
+        // a day that stays but starts at another time (or none) changes its hours too
+        var restarted = holiday.Days.Where(d => days.Contains(d.Day) && d.StartMinute != startOf.GetValueOrDefault(d.Day)).Select(d => d.Day).ToList();
         holiday.Name = name;
         holiday.Days.RemoveAll(d => !days.Contains(d.Day));
-        holiday.Days.AddRange(days.Where(d => !before.Contains(d)).Select(d => new CompanyHolidayDay { Day = d }));
+        foreach (var day in holiday.Days)
+        {
+            day.StartMinute = startOf.GetValueOrDefault(day.Day);
+        }
+
+        holiday.Days.AddRange(days.Where(d => !before.Contains(d)).Select(d => new CompanyHolidayDay { Day = d, StartMinute = startOf.GetValueOrDefault(d) }));
         if (id is null)
         {
             holidays.Add(holiday);
@@ -122,10 +141,11 @@ public sealed class HolidayService(
         // the days added and the days taken away are the ones whose hours change
         var touched = before.ToHashSet();
         touched.SymmetricExceptWith(days);
+        touched.UnionWith(restarted);
         await RemarkAsync(touched, cancellationToken);
 
-        activity.Add(Event(holiday.Id, id is null ? "added" : "changed", name, days));
-        await NotifyAsync(id is null ? NotificationKinds.HolidayAdded : NotificationKinds.HolidayChanged, holiday.Id, name, days, cancellationToken);
+        activity.Add(Event(holiday.Id, id is null ? "added" : "changed", name, days, starts));
+        await NotifyAsync(id is null ? NotificationKinds.HolidayAdded : NotificationKinds.HolidayChanged, holiday.Id, name, days, cancellationToken, starts);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         calendar.Forget();
@@ -135,7 +155,8 @@ public sealed class HolidayService(
 
     /// <summary>
     /// The hours on <paramref name="touched"/> days follow the holidays as they now stand: an entry on a holiday the
-    /// person works is overtime; one no longer on a holiday (nor on a day of their time off) is normal hours again.
+    /// person works is overtime (on a day that starts at an hour, one reaching past it, where their hours do too); one no
+    /// longer on a holiday (nor on a day of their time off) is normal hours again.
     /// </summary>
     private async Task RemarkAsync(IReadOnlySet<DateOnly> touched, CancellationToken cancellationToken)
     {
@@ -144,7 +165,7 @@ public sealed class HolidayService(
             return;
         }
 
-        var holidayDays = (await holidays.ListAsync(cancellationToken)).SelectMany(h => h.Days.Select(d => d.Day)).ToHashSet();
+        var holidayDays = (await holidays.ListAsync(cancellationToken)).SelectMany(h => h.Days).ToDictionary(d => d.Day, d => (int?)d.StartMinute);
         var hours = await EntriesOnAsync(touched, cancellationToken);
         if (hours.Count == 0)
         {
@@ -155,7 +176,12 @@ public sealed class HolidayService(
             .ToLookup(p => p.UserId, p => p.Period);
         foreach (var (entry, days, personCalendar) in hours)
         {
-            if (days.Any(d => holidayDays.Contains(d) && personCalendar.HoursOn(d) is not null))
+            var (start, end) = (clock.ToCompanyTime(entry.StartedAt), clock.ToCompanyTime(entry.EndedAt));
+            bool OnHoliday(DateOnly d)
+                => holidayDays.TryGetValue(d, out var from)
+                    && (from is { } minute ? HolidayRules.LeavesHoliday(personCalendar.HoursOn(d), minute) : personCalendar.HoursOn(d) is not null)
+                    && HolidayRules.Reaches(d, from, start, end);
+            if (days.Any(OnHoliday))
             {
                 entry.TimeOffOvertime = true;
             }
@@ -223,18 +249,19 @@ public sealed class HolidayService(
         return last > first ? [first, last] : [first];
     }
 
-    private ActivityEvent Event(long holidayId, string change, string name, IReadOnlyList<DateOnly> days) => new()
+    private ActivityEvent Event(long holidayId, string change, string name, IReadOnlyList<DateOnly> days, IReadOnlyList<(DateOnly Day, int Minute)>? starts = null) => new()
     {
         Kind = ActivityEventKinds.HolidayChanged,
         OccurredAt = clock.UtcNow,
         ActorId = currentUser.Id,
         SubjectType = "holiday",
         SubjectId = holidayId,
-        Payload = JsonSerializer.Serialize(new { change, name, days }),
+        Payload = JsonSerializer.Serialize(new { change, name, days, starts = (starts ?? []).Select(s => new { day = s.Day, minute = s.Minute }) }),
     };
 
     /// <summary>Every active staff member: each domain's people and the super admins. Clients aren't users, so never them.</summary>
-    private async Task NotifyAsync(string kind, long holidayId, string name, IReadOnlyList<DateOnly> days, CancellationToken cancellationToken)
+    private async Task NotifyAsync(
+        string kind, long holidayId, string name, IReadOnlyList<DateOnly> days, CancellationToken cancellationToken, IReadOnlyList<(DateOnly Day, int Minute)>? starts = null)
     {
         var staff = new List<long>(await notifications.SuperAdminsAsync(cancellationToken));
         foreach (var domain in DomainCodes.All)
@@ -244,11 +271,12 @@ public sealed class HolidayService(
 
         await notifications.SendAsync(
             new NotificationDraft(kind, currentUser.Id, null, null, "holiday", holidayId,
-                new { name, days, firstDay = days[0], lastDay = days[^1] }),
+                new { name, days, firstDay = days[0], lastDay = days[^1], starts = (starts ?? []).Select(s => new { day = s.Day, minute = s.Minute }) }),
             staff,
             cancellationToken);
     }
 
     private static HolidayResponse ToResponse(CompanyHoliday holiday)
-        => new(holiday.Id, holiday.Name, holiday.Days.Select(d => d.Day).Order().ToList());
+        => new(holiday.Id, holiday.Name, holiday.Days.Select(d => d.Day).Order().ToList(),
+            holiday.Days.Where(d => d.StartMinute is not null).OrderBy(d => d.Day).Select(d => new HolidayStartResponse(d.Day, d.StartMinute!.Value)).ToList());
 }

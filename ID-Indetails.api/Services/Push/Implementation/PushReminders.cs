@@ -54,7 +54,8 @@ public sealed class PushReminders(
             var input = month.Input;
             var inside = Overtime.Of(input.Work, input.Calendar).Where(w => w.Day == today).Sum(w => w.Normal);
             var excused = input.Excuses.Any(e => e.Kind == ExcuseKind.WholeMonth || e.Days.Contains(today));
-            if (ReminderRules.LogReminderDue(input.Calendar.HoursOn(today), minute, inside, excused)
+            // a holiday from an hour ends the day then: the reminder comes before it
+            if (ReminderRules.LogReminderDue(input.Calendar.ExpectedHoursOn(today), minute, inside, excused)
                 && sent.TryMark(month.User.Id, PushKinds.LogReminder, null, today))
             {
                 pushes.Reminder(month.User.Id, PushKinds.LogReminder, PushTarget.OfPage("work"), null);

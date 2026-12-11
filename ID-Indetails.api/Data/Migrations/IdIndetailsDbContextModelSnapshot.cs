@@ -173,6 +173,62 @@ namespace ID_Indetails.api.Data.Migrations
                     b.ToTable("activity_events", (string)null);
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.Applicant", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("country");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
+                        .HasColumnName("phone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_applicants");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_applicants_email");
+
+                    b.ToTable("applicants", (string)null);
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.BillingSettings", b =>
                 {
                     b.Property<string>("DomainCode")
@@ -987,6 +1043,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("holiday_id");
 
+                    b.Property<short?>("StartMinute")
+                        .HasColumnType("smallint")
+                        .HasColumnName("start_minute");
+
                     b.HasKey("Id")
                         .HasName("pk_company_holiday_days");
 
@@ -997,7 +1057,10 @@ namespace ID_Indetails.api.Data.Migrations
                     b.HasIndex("HolidayId")
                         .HasDatabaseName("ix_company_holiday_days_holiday_id");
 
-                    b.ToTable("company_holiday_days", (string)null);
+                    b.ToTable("company_holiday_days", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_company_holiday_days_start_minute", "`start_minute` IS NULL OR (`start_minute` > 0 AND `start_minute` < 1440 AND `start_minute` % 15 = 0)");
+                        });
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.CompanySettings", b =>
@@ -1460,6 +1523,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             Code = "leads",
                             Name = "Lead Search"
+                        },
+                        new
+                        {
+                            Code = "talent",
+                            Name = "Talent"
                         });
                 });
 
@@ -2043,6 +2111,365 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_invoice_sequences_number_non_negative", "`last_number` >= 0");
                         });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.JobApplication", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("AddedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("added_by_id");
+
+                    b.Property<long>("ApplicantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("applicant_id");
+
+                    b.Property<DateTime?>("ConsentAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("consent_at");
+
+                    b.Property<string>("CvKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("cv_key");
+
+                    b.Property<string>("CvName")
+                        .IsRequired()
+                        .HasMaxLength(110)
+                        .HasColumnType("varchar(110)")
+                        .HasColumnName("cv_name");
+
+                    b.Property<long>("CvSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cv_size");
+
+                    b.Property<string>("CvType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("cv_type");
+
+                    b.Property<DateOnly?>("EarliestStart")
+                        .HasColumnType("date")
+                        .HasColumnName("earliest_start");
+
+                    b.Property<decimal?>("ExpectedPay")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)")
+                        .HasColumnName("expected_pay");
+
+                    b.Property<string>("ExpectedPayCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("char(3)")
+                        .HasColumnName("expected_pay_currency")
+                        .IsFixedLength();
+
+                    b.Property<string>("HeardFrom")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("heard_from");
+
+                    b.Property<long?>("JobPositionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("job_position_id");
+
+                    b.Property<bool>("KeepForFuture")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("keep_for_future");
+
+                    b.Property<DateTime?>("NotSelectedEmailedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("not_selected_emailed_at");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(255)
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<string>("PortfolioUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("portfolio_url");
+
+                    b.Property<string>("PrivacyNoticeVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("privacy_notice_version");
+
+                    b.Property<string>("RightToWork")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("right_to_work");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("StatusChangedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<long?>("StatusChangedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("status_changed_by_id");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long?>("UpdatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_job_applications");
+
+                    b.HasIndex("AddedById")
+                        .HasDatabaseName("ix_job_applications_added_by_id");
+
+                    b.HasIndex("CvKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_job_applications_cv_key");
+
+                    b.HasIndex("StatusChangedById")
+                        .HasDatabaseName("ix_job_applications_status_changed_by_id");
+
+                    b.HasIndex("UpdatedById")
+                        .HasDatabaseName("ix_job_applications_updated_by_id");
+
+                    b.HasIndex("ApplicantId", "JobPositionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_job_applications_applicant_id_job_position_id");
+
+                    b.HasIndex("JobPositionId", "Status")
+                        .HasDatabaseName("ix_job_applications_job_position_id_status");
+
+                    b.ToTable("job_applications", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_job_applications_expected_pay", "(`expected_pay` IS NULL) = (`expected_pay_currency` IS NULL)");
+
+                            t.HasCheckConstraint("ck_job_applications_right_to_work", "`right_to_work` IN ('yes', 'needs_visa')");
+
+                            t.HasCheckConstraint("ck_job_applications_status", "`status` IN ('new', 'shortlisted', 'interview', 'offer', 'hired', 'not_selected', 'withdrew')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.JobPosition", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("city");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateOnly?>("ClosesOn")
+                        .HasColumnType("date")
+                        .HasColumnName("closes_on");
+
+                    b.Property<string>("ContractType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("contract_type");
+
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("country");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("CreatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<DateTime?>("OpenedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("opened_at");
+
+                    b.Property<long?>("OwnerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("PayCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("char(3)")
+                        .HasColumnName("pay_currency")
+                        .IsFixedLength();
+
+                    b.Property<decimal?>("PayMax")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)")
+                        .HasColumnName("pay_max");
+
+                    b.Property<decimal?>("PayMin")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)")
+                        .HasColumnName("pay_min");
+
+                    b.Property<bool>("PayShown")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("pay_shown");
+
+                    b.Property<string>("Portfolio")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("portfolio");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long?>("UpdatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<string>("Workplace")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("workplace");
+
+                    b.HasKey("Id")
+                        .HasName("pk_job_positions");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_job_positions_created_by_id");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_job_positions_owner_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_job_positions_slug");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_job_positions_status");
+
+                    b.HasIndex("UpdatedById")
+                        .HasDatabaseName("ix_job_positions_updated_by_id");
+
+                    b.ToTable("job_positions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_job_positions_contract_type", "`contract_type` IN ('full_time', 'part_time', 'contract', 'internship')");
+
+                            t.HasCheckConstraint("ck_job_positions_pay", "(`pay_min` IS NULL AND `pay_max` IS NULL AND `pay_currency` IS NULL) OR (`pay_currency` IS NOT NULL AND (`pay_min` IS NOT NULL OR `pay_max` IS NOT NULL))");
+
+                            t.HasCheckConstraint("ck_job_positions_pay_range", "`pay_min` IS NULL OR `pay_max` IS NULL OR `pay_max` >= `pay_min`");
+
+                            t.HasCheckConstraint("ck_job_positions_portfolio", "`portfolio` IN ('not_asked', 'optional', 'required')");
+
+                            t.HasCheckConstraint("ck_job_positions_status", "`status` IN ('draft', 'open', 'closed')");
+
+                            t.HasCheckConstraint("ck_job_positions_workplace", "`workplace` IN ('on_site', 'hybrid', 'remote')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.JobRequirement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("JobPositionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("job_position_id");
+
+                    b.Property<bool>("MustHave")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("must_have");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_job_requirements");
+
+                    b.HasIndex("JobPositionId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ix_job_requirements_job_position_id_position");
+
+                    b.ToTable("job_requirements", (string)null);
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.LabourWeek", b =>
@@ -3942,6 +4369,18 @@ namespace ID_Indetails.api.Data.Migrations
                             Code = "lead_search:run",
                             Description = "Start lead searches and deeper looks, which spend money; edit the search profile and objectives; decide on leads",
                             DomainCode = "leads"
+                        },
+                        new
+                        {
+                            Code = "talent:view",
+                            Description = "View the company's job openings, the people who applied and their CVs",
+                            DomainCode = "talent"
+                        },
+                        new
+                        {
+                            Code = "talent:manage",
+                            Description = "Post and close job openings, and move applicants through hiring",
+                            DomainCode = "talent"
                         },
                         new
                         {
@@ -7453,6 +7892,16 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             RoleCode = "super_admin",
+                            PermissionCode = "talent:view"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
+                            PermissionCode = "talent:manage"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
                             PermissionCode = "proton:use"
                         },
                         new
@@ -7629,6 +8078,16 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             RoleCode = "admin",
                             PermissionCode = "social_analytics:view"
+                        },
+                        new
+                        {
+                            RoleCode = "admin",
+                            PermissionCode = "talent:view"
+                        },
+                        new
+                        {
+                            RoleCode = "admin",
+                            PermissionCode = "talent:manage"
                         },
                         new
                         {
@@ -11327,6 +11786,71 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Domain");
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.JobApplication", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("AddedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_job_applications_users_added_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.Applicant", null)
+                        .WithMany("Applications")
+                        .HasForeignKey("ApplicantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_job_applications_applicants_applicant_id");
+
+                    b.HasOne("ID_Indetails.api.Models.JobPosition", null)
+                        .WithMany()
+                        .HasForeignKey("JobPositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_job_applications_job_positions_job_position_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("StatusChangedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_job_applications_users_status_changed_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_job_applications_users_updated_by_id");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.JobPosition", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_job_positions_users_created_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_job_positions_users_owner_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_job_positions_users_updated_by_id");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.JobRequirement", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.JobPosition", null)
+                        .WithMany("Requirements")
+                        .HasForeignKey("JobPositionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_job_requirements_job_positions_job_position_id");
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.LabourWeek", b =>
                 {
                     b.HasOne("ID_Indetails.api.Models.Project", "Project")
@@ -13291,6 +13815,11 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasConstraintName("fk_working_time_policies_users_created_by_id");
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.Applicant", b =>
+                {
+                    b.Navigation("Applications");
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.Boq", b =>
                 {
                     b.Navigation("Deliveries");
@@ -13336,6 +13865,11 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Lines");
 
                     b.Navigation("Payments");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.JobPosition", b =>
+                {
+                    b.Navigation("Requirements");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.LabourWeek", b =>

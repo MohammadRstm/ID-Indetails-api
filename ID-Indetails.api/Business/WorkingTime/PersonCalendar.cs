@@ -52,18 +52,31 @@ public sealed class PersonCalendar
     private readonly List<Policy> _policies;
     private readonly List<Schedule> _schedules;
     private readonly IReadOnlyDictionary<DateOnly, string> _holidays;
+    private readonly IReadOnlyDictionary<DateOnly, int> _starts;
 
     /// <param name="holidays">The company holidays, each day with its holiday's name.</param>
-    public PersonCalendar(IEnumerable<Policy> policies, IEnumerable<Schedule> schedules, IReadOnlyDictionary<DateOnly, string>? holidays = null)
+    /// <param name="starts">
+    /// The holiday days that start at an hour (minutes after midnight): a working day until then, a paid holiday from
+    /// then on. Any other holiday day is the whole day.
+    /// </param>
+    public PersonCalendar(
+        IEnumerable<Policy> policies,
+        IEnumerable<Schedule> schedules,
+        IReadOnlyDictionary<DateOnly, string>? holidays = null,
+        IReadOnlyDictionary<DateOnly, int>? starts = null)
     {
         _policies = policies.OrderBy(p => p.EffectiveFrom).ToList();
         _schedules = schedules.OrderBy(s => s.EffectiveFrom).ToList();
         _holidays = holidays ?? new Dictionary<DateOnly, string>();
-        Holidays = _holidays.Keys.ToHashSet();
+        _starts = (starts ?? new Dictionary<DateOnly, int>()).Where(s => _holidays.ContainsKey(s.Key)).ToDictionary(s => s.Key, s => s.Value);
+        Holidays = _holidays.Keys.Where(d => !_starts.ContainsKey(d)).ToHashSet();
     }
 
-    /// <summary>Every company holiday day, working day or not.</summary>
+    /// <summary>Every whole-day company holiday, working day or not (a day starting at an hour is <see cref="HolidayStartOn"/>).</summary>
     public IReadOnlySet<DateOnly> Holidays { get; }
+
+    /// <summary>The minute a holiday starts on <paramref name="day"/> when it starts at an hour; null otherwise.</summary>
+    public int? HolidayStartOn(DateOnly day) => _starts.TryGetValue(day, out var start) ? start : null;
 
     public Policy PolicyOn(DateOnly day) => _policies.LastOrDefault(p => p.EffectiveFrom <= day) ?? _policies[0];
 
@@ -71,10 +84,41 @@ public sealed class PersonCalendar
     public string? HolidayOn(DateOnly day) => _holidays.GetValueOrDefault(day);
 
     /// <summary>
-    /// The hours expected of them that day: their scheduled hours, or null on a day off or a company holiday. Pay keeps
-    /// <see cref="HoursOn"/>, so a holiday is still paid and the month's hourly rate doesn't change.
+    /// The hours expected of them that day: their scheduled hours, or null on a day off or a whole-day company holiday;
+    /// on a holiday that starts at an hour, their hours until then. Pay keeps <see cref="HoursOn"/>, so a holiday is
+    /// still paid and the month's hourly rate doesn't change.
     /// </summary>
-    public WorkHours? WorkingHoursOn(DateOnly day) => _holidays.ContainsKey(day) ? null : HoursOn(day);
+    public WorkHours? WorkingHoursOn(DateOnly day)
+        => !_holidays.ContainsKey(day) ? HoursOn(day)
+            : HolidayStartOn(day) is { } start ? Before(HoursOn(day), start)
+            : null;
+
+    /// <summary>
+    /// The hours a day's ledger expects: as <see cref="HoursOn"/>, except on a holiday that starts at an hour, whose hours
+    /// end then (null when it starts before their day). A whole-day holiday keeps its hours: it is excused as a day.
+    /// </summary>
+    public WorkHours? ExpectedHoursOn(DateOnly day)
+        => HolidayStartOn(day) is { } start ? Before(HoursOn(day), start) : HoursOn(day);
+
+    /// <summary>
+    /// The paid holiday minutes of a day that starts at an hour: the part of their schedule from then on, which nobody
+    /// expects and the company pays (0 on any other day, or when their day ends before it starts).
+    /// </summary>
+    public int HolidayMinutesOn(DateOnly day)
+        => HolidayStartOn(day) is { } start && HoursOn(day) is { } hours ? hours.Span - (Before(hours, start)?.Span ?? 0) : 0;
+
+    /// <summary>
+    /// The expected minutes a holiday starting at an hour takes off the day, which count as paid for the overtime
+    /// threshold: the day's expected hours less those before it starts.
+    /// </summary>
+    public int HolidayExpectedOn(DateOnly day)
+        => HolidayStartOn(day) is { } start && HoursOn(day) is { } hours ? hours.Expected - (Before(hours, start)?.Expected ?? 0) : 0;
+
+    /// <summary>A day's hours cut short when a holiday starts: none if it starts before them, all of them if after.</summary>
+    private static WorkHours? Before(WorkHours? hours, int start)
+        => hours is null || start <= hours.Start ? null
+            : start >= hours.End ? hours
+            : hours with { End = start };
 
     /// <returns>The hours scheduled that day, holiday or not, or null on a day off.</returns>
     public WorkHours? HoursOn(DateOnly day)
