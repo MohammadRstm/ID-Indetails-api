@@ -1,6 +1,7 @@
 # Setting up the production server
 
 Once, before the first deployment. Afterwards every release is **Actions → Deploy** ([deployment.md](deployment.md)).
+The public demo server has its own guide, built on this one: [demo-server-setup.md](demo-server-setup.md).
 
 The steps marked **(server)** are typed on the server, in the Linux shell over SSH. The steps marked **(your PC)**
 are typed in **cmd** on your Windows machine, which has `ssh`, `scp`, `ssh-keygen` and `curl` built in.

@@ -1,5 +1,7 @@
 # The public demo server
 
+Setting one up: [demo-server-setup.md](demo-server-setup.md).
+
 A second, separate server runs the same images as production with a lead's demo data, for pitching the system to new
 companies. Every update deployed to production can go to the demo too; only the data differs. The first lead is BAD.
 
