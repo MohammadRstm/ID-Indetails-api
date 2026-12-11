@@ -23,6 +23,7 @@ public sealed class SocialAnalyticsService(
     ISocialRepository social,
     ISocialPostRepository posts,
     ISocialInsightsReader reader,
+    ISocialAnalyticsWorkspaceService workspace,
     SocialAssetViews assets,
     IMemoryCache cache,
     IClock clock,
@@ -87,16 +88,40 @@ public sealed class SocialAnalyticsService(
     {
         var post = await posts.GetAsync(postId, cancellationToken: cancellationToken) ?? throw new NotFoundException(SocialPostChanges.NotFound);
         var published = post.Targets.Where(t => t.Status == SocialTargetStatus.Published).ToList();
-        var history = (await analytics.PostMetricsAsync(published.Select(t => t.Id).ToList(), cancellationToken)).ToLookup(m => m.TargetId);
+        var history = await analytics.PostMetricsAsync(published.Select(t => t.Id).ToList(), cancellationToken);
+        var (peers, items) = await workspace.PeersAsync(cancellationToken);
+        var today = clock.CompanyToday;
         return new SocialPostAnalyticsResponse(
             post.Id,
             published.Select(t =>
             {
                 var days = history[t.Id].OrderBy(m => m.Day).ToList();
+                var latest = days.Count == 0 ? null : Figures(days[^1]);
+                var item = items.GetValueOrDefault(t.Id);
+                var format = item?.Format
+                    ?? SocialAnalyticsRules.FormatOf(t.Placement, post.Media.Count, post.Media.Any(m => m.Asset.Kind == SocialAssetKind.Video));
+                var age = t.PublishedAt is { } wentOut ? SocialAnalyticsRules.AgeDays(clock.ToCompanyDate(wentOut), today) : 0;
+                var boosted = item?.Boosted ?? false;
+                var against = boosted ? null : SocialInsightRules.AgainstUsual(latest?.Reach, peers.Usual(t.AccountId, format, item?.ItemId, age));
+                var points = days.Select(SocialAnalyticsWorkspaceService.Point).ToList();
                 return new SocialTargetAnalyticsResponse(
                     t.Id, t.Account.Platform, t.Placement, t.Permalink, t.PublishedAt,
-                    days.Count == 0 ? null : Figures(days[^1]),
-                    days.Select(m => new SocialFiguresDayResponse(m.Day, Figures(m))).ToList());
+                    latest,
+                    days.Select(m => new SocialFiguresDayResponse(m.Day, Figures(m))).ToList(),
+                    format,
+                    boosted,
+                    age,
+                    latest is null ? null : SocialInsightRules.InteractionRate(latest.Interactions, latest.Reach),
+                    SocialInsightRules.Standing(age, against),
+                    against,
+                    days.Count == 0 ? null : Detail(days[^1]),
+                    SocialInsightRules.Checkpoints.Select(checkpoint =>
+                    {
+                        // its own point only once it has lived that long; the usual is drawn for every checkpoint
+                        var own = age >= checkpoint ? SocialInsightRules.At(points, checkpoint) : null;
+                        var usual = peers.Usual(t.AccountId, format, item?.ItemId, checkpoint);
+                        return new SocialCurvePointResponse(checkpoint, own?.Reach, own?.Interactions, usual.Reach, usual.Sample);
+                    }).ToList());
             }).ToList(),
             await analytics.LastReadAtAsync(cancellationToken));
     }
@@ -140,6 +165,10 @@ public sealed class SocialAnalyticsService(
             .ToList();
     }
 
-    private static SocialFiguresResponse Figures(SocialPostMetric m)
+    private static SocialFiguresDetailResponse Detail(SocialPostMetric m)
+        => new(m.Reposts, m.ProfileVisits, m.Follows, m.LinkClicks, m.Clicks, m.Replies, m.NavForward, m.NavBack, m.NavExit, m.NavNext,
+            m.WatchMsAvg, m.WatchMsTotal, m.SkipRate, m.Plays);
+
+    internal static SocialFiguresResponse Figures(SocialPostMetric m)
         => new(m.Reach, m.Views, m.Likes, m.Comments, m.Shares, m.Saves, SocialAnalyticsRules.Interactions(m.Likes, m.Comments, m.Shares, m.Saves));
 }

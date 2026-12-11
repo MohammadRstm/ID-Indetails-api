@@ -209,6 +209,45 @@ public sealed class SocialAdsReader(
             (row.Spend, row.Reach, row.Impressions, row.Clicks, row.Messages, row.Leads, row.FetchedAt)
                 = (day.Spend, day.Reach, day.Impressions, day.Clicks, day.Messages, day.Leads, now);
         }
+
+        await ReadPartsAsync(campaign, today.AddDays(-options.Value.ReadDays), today, cancellationToken);
+    }
+
+    /// <summary>
+    /// Where and to whom the campaign's days went. A split Meta refuses (one that needs switching on for the ad account,
+    /// say) is skipped and the others are still read: the days themselves are already kept.
+    /// </summary>
+    private async Task ReadPartsAsync(SocialAdCampaign campaign, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        foreach (var (dimension, breakdowns) in SocialPaidRules.Breakdowns)
+        {
+            try
+            {
+                var parts = await meta.GetAdCampaignPartsAsync(campaign.ExternalId!, breakdowns, from, to, cancellationToken);
+                var rows = parts
+                    .GroupBy(p => (p.Day, Key: SocialPaidRules.Key(p.Key).ToLowerInvariant()))
+                    .Where(g => g.Key.Key.Length > 0)
+                    .Select(g => new SocialAdBreakdown
+                    {
+                        CampaignId = campaign.Id,
+                        Day = g.Key.Day,
+                        Dimension = dimension,
+                        Key = g.Key.Key,
+                        Spend = g.Sum(p => p.Spend),
+                        Reach = SocialInsightRules.Sum(g.Select(p => p.Reach)),
+                        Impressions = SocialInsightRules.Sum(g.Select(p => p.Impressions)),
+                        Clicks = SocialInsightRules.Sum(g.Select(p => p.Clicks)),
+                        Results = SocialInsightRules.Sum(g.Select(p => SocialPaidRules.Results(campaign.Goal, p.Messages, p.Leads))),
+                    })
+                    .ToList();
+                await ads.ReplaceBreakdownsAsync(campaign.Id, dimension, from, rows, cancellationToken);
+            }
+            catch (MetaRefusedException refused)
+            {
+                logger.LogWarning(
+                    "Meta refused a campaign's days by {Dimension} ({Status}, code {Code}).", dimension, refused.Status, refused.Code);
+            }
+        }
     }
 
     /// <summary>Tells the super admins, once a month, when the month's real spend reached its cap.</summary>
