@@ -38,6 +38,7 @@ public class SocialAdCampaignConfiguration : IEntityTypeConfiguration<SocialAdCa
 
         // a place that went out is never removed, so its boost never loses it
         builder.HasOne(x => x.Target).WithMany().HasForeignKey(x => x.TargetId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SocialPublishedItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -53,6 +54,25 @@ public class SocialAdMetricConfiguration : IEntityTypeConfiguration<SocialAdMetr
         // one reading a day for each campaign
         builder.HasIndex(x => new { x.CampaignId, x.Day }).IsUnique();
         builder.HasIndex(x => x.Day);
+
+        builder.Property(x => x.Frequency).HasPrecision(9, 4);
+
+        builder.HasOne<SocialAdCampaign>().WithMany().HasForeignKey(x => x.CampaignId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class SocialAdBreakdownConfiguration : IEntityTypeConfiguration<SocialAdBreakdown>
+{
+    public void Configure(EntityTypeBuilder<SocialAdBreakdown> builder)
+    {
+        builder.ToTable("social_ad_breakdowns", t =>
+            t.HasCheckConstraint("ck_social_ad_breakdowns_dimension", SnakeCaseEnum.CheckSql<SocialAdDimension>("dimension")));
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Key).IsRequired().HasMaxLength(80);
+
+        builder.HasIndex(x => new { x.CampaignId, x.Day, x.Dimension, x.Key }).IsUnique();
 
         builder.HasOne<SocialAdCampaign>().WithMany().HasForeignKey(x => x.CampaignId).OnDelete(DeleteBehavior.Restrict);
     }

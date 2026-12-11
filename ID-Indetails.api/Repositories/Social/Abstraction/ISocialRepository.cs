@@ -216,14 +216,37 @@ public interface ISocialCampaignRepository
 /// <summary>A place of a post that is out, whose figures the platform can be asked for.</summary>
 public sealed record SocialTargetToRead(long Id, SocialPlatform Platform, SocialPlacement Placement, string ExternalId);
 
+/// <summary>A place that is out and has no item yet.</summary>
+public sealed record SocialTargetWithoutItem(
+    long Id, long AccountId, SocialPlacement Placement, string ExternalId, DateTime PublishedAt, string? Permalink, int MediaCount, bool Video);
+
+/// <summary>Something that went out, whose figures the platform can be asked for.</summary>
+public sealed record SocialItemToRead(long Id, SocialPlatform Platform, SocialItemFormat Format, string ExternalId, DateTime PublishedAt);
+
+/// <summary>Something that went out, with every reading of it, oldest first.</summary>
+/// <param name="Boosted">It ran as an ad at some time.</param>
+public sealed record SocialItemHistory(
+    long ItemId, long? TargetId, long AccountId, SocialItemFormat Format, bool Boosted, DateTime PublishedAt, IReadOnlyList<SocialPostMetric> Readings);
+
 /// <summary>The figures read from the platforms: one reading a day for each account and each place of a post.</summary>
 public interface ISocialAnalyticsRepository
 {
+    /// <summary>What went out in a span of time, each with its readings.</summary>
+    Task<IReadOnlyList<SocialItemHistory>> ItemHistoriesAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
+
     /// <summary>The places that went out since <paramref name="publishedSince"/> and that the platform gave an id for, newest first.</summary>
     Task<IReadOnlyList<SocialTargetToRead>> TargetsToReadAsync(DateTime publishedSince, CancellationToken cancellationToken = default);
 
-    /// <summary>A place's reading of a day, tracked; null when there is none yet.</summary>
-    Task<SocialPostMetric?> GetPostMetricAsync(long targetId, DateOnly day, CancellationToken cancellationToken = default);
+    /// <summary>The places that are out and have no item yet, with what tells an item's format.</summary>
+    Task<IReadOnlyList<SocialTargetWithoutItem>> TargetsWithoutItemAsync(CancellationToken cancellationToken = default);
+
+    void Add(SocialPublishedItem item);
+
+    /// <summary>The items that went out since <paramref name="publishedSince"/> on accounts that work, newest first.</summary>
+    Task<IReadOnlyList<SocialItemToRead>> ItemsToReadAsync(DateTime publishedSince, CancellationToken cancellationToken = default);
+
+    /// <summary>An item's reading of a day, tracked; null when there is none yet.</summary>
+    Task<SocialPostMetric?> GetPostMetricAsync(long itemId, DateOnly day, CancellationToken cancellationToken = default);
 
     Task<SocialAccountMetric?> GetAccountMetricAsync(long accountId, DateOnly day, CancellationToken cancellationToken = default);
 
@@ -231,14 +254,28 @@ public interface ISocialAnalyticsRepository
 
     void Add(SocialAccountMetric metric);
 
+    /// <summary>Puts an account's split figures of a day in place of what that day already holds.</summary>
+    Task ReplaceBreakdownsAsync(long accountId, DateOnly day, IReadOnlyList<SocialAccountBreakdown> rows, CancellationToken cancellationToken = default);
+
+    /// <summary>The day of an account's latest audience snapshot; null when it has none.</summary>
+    Task<DateOnly?> LatestAudienceDayAsync(long accountId, CancellationToken cancellationToken = default);
+
+    void Add(SocialAudienceSnapshot snapshot);
+
+    /// <summary>Each account's latest audience snapshot taken on or before a day.</summary>
+    Task<IReadOnlyList<SocialAudienceSnapshot>> LatestAudienceAsync(DateOnly upTo, CancellationToken cancellationToken = default);
+
+    /// <summary>The accounts' daily splits over a span of days.</summary>
+    Task<IReadOnlyList<SocialAccountBreakdown>> BreakdownsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
     /// <summary>Posts with a place that went out in the span, latest first, as a list shows them. Untracked.</summary>
     Task<IReadOnlyList<SocialPost>> PublishedPostsAsync(DateTime fromUtc, DateTime toUtc, int take, CancellationToken cancellationToken = default);
 
-    /// <summary>Each place's latest reading.</summary>
+    /// <summary>Each place's latest reading, by the place's id.</summary>
     Task<IReadOnlyDictionary<long, SocialPostMetric>> LatestPostMetricsAsync(IReadOnlyCollection<long> targetIds, CancellationToken cancellationToken = default);
 
-    /// <summary>Every reading of these places, oldest first.</summary>
-    Task<IReadOnlyList<SocialPostMetric>> PostMetricsAsync(IReadOnlyCollection<long> targetIds, CancellationToken cancellationToken = default);
+    /// <summary>Every reading of these places, oldest first, by the place's id.</summary>
+    Task<ILookup<long, SocialPostMetric>> PostMetricsAsync(IReadOnlyCollection<long> targetIds, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<SocialAccountMetric>> AccountMetricsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
 

@@ -35,6 +35,7 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
     private const string PostViews = "post_media_view";
     private const string PageViewers = "page_total_media_view_unique";
     private const string PageViews = "page_media_view";
+    private const string InstagramDay = "&period=day&metric_type=total_value";
 
     private MetaOptions Settings => options.Value;
 
@@ -222,42 +223,129 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
         return Text(json.RootElement, "permalink");
     }
 
-    public async Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, CancellationToken cancellationToken = default)
+    public async Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, SocialItemFormat format, CancellationToken cancellationToken = default)
     {
         var id = Uri.EscapeDataString(postId);
         using var json = await GetAsync(
             $"{id}?fields=shares,comments.summary(true).limit(0),reactions.summary(true).limit(0)&appsecret_proof={Proof(pageToken)}", pageToken, cancellationToken);
-        var insights = await InsightsAsync(id, [PostViewers, PostViews], "", pageToken, cancellationToken);
+        var insights = await InsightsAsync(id, "insights", [PostViewers, PostViews, "post_clicks"], "", pageToken, cancellationToken);
+        // a reel's plays and watch time are a video's figures, asked on their own edge
+        var video = format == SocialItemFormat.Reel
+            ? await InsightsAsync(id, "video_insights", ["fb_reels_total_plays", "post_video_avg_time_watched", "post_video_view_time"], "", pageToken, cancellationToken)
+            : Nothing;
         return new MetaPostFigures(
             Of(insights, PostViewers), Of(insights, PostViews),
             Number(json.RootElement, "reactions", "summary", "total_count"), Number(json.RootElement, "comments", "summary", "total_count"),
-            Number(json.RootElement, "shares", "count"), null);
+            Number(json.RootElement, "shares", "count"), null)
+        {
+            Clicks = Of(insights, "post_clicks"),
+            Plays = Of(video, "fb_reels_total_plays"),
+            WatchMsAvg = Of(video, "post_video_avg_time_watched"),
+            WatchMsTotal = Of(video, "post_video_view_time"),
+        };
     }
 
-    public async Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, bool story, CancellationToken cancellationToken = default)
+    public async Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, SocialItemFormat format, CancellationToken cancellationToken = default)
     {
         var id = Uri.EscapeDataString(mediaId);
         using var json = await GetAsync($"{id}?fields=like_count,comments_count&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
-        var insights = await InsightsAsync(id, story ? ["reach", "views"] : ["reach", "views", "saved", "shares"], "", Settings.AccessToken, cancellationToken);
+        string[] metrics = format switch
+        {
+            SocialItemFormat.Story => ["reach", "views", "shares", "replies", "profile_visits", "follows", "link_clicks"],
+            SocialItemFormat.Reel => ["reach", "views", "saved", "shares", "reposts", "ig_reels_avg_watch_time", "ig_reels_video_view_total_time", "reels_skip_rate"],
+            _ => ["reach", "views", "saved", "shares", "reposts", "profile_visits", "follows"],
+        };
+        var insights = await InsightsAsync(id, "insights", metrics, "", Settings.AccessToken, cancellationToken);
+        var moves = format == SocialItemFormat.Story
+            ? (await PartsAsync(id, "navigation", "&breakdown=story_navigation_action_type", Settings.AccessToken, cancellationToken)).ToDictionary(p => p.Key, p => p.Value)
+            : [];
         return new MetaPostFigures(
             Of(insights, "reach"), Of(insights, "views"), Number(json.RootElement, "like_count"), Number(json.RootElement, "comments_count"),
-            Of(insights, "shares"), Of(insights, "saved"));
+            Of(insights, "shares"), Of(insights, "saved"))
+        {
+            Reposts = Of(insights, "reposts"),
+            ProfileVisits = Of(insights, "profile_visits"),
+            Follows = Of(insights, "follows"),
+            Replies = Of(insights, "replies"),
+            LinkClicks = Of(insights, "link_clicks"),
+            NavForward = Move(moves, "tap_forward"),
+            NavBack = Move(moves, "tap_back"),
+            NavExit = Move(moves, "tap_exit"),
+            NavNext = Move(moves, "swipe_forward"),
+            WatchMsAvg = Of(insights, "ig_reels_avg_watch_time"),
+            WatchMsTotal = Of(insights, "ig_reels_video_view_total_time"),
+            SkipRate = insights.TryGetValue("reels_skip_rate", out var skipped) ? skipped : null,
+        };
     }
 
     public async Task<MetaAccountFigures> GetPageFiguresAsync(string pageToken, CancellationToken cancellationToken = default)
     {
         using var json = await GetAsync($"{Settings.PageId}?fields=followers_count,fan_count&appsecret_proof={Proof(pageToken)}", pageToken, cancellationToken);
-        var insights = await InsightsAsync(Settings.PageId, [PageViewers, PageViews], "&period=day", pageToken, cancellationToken);
+        var insights = await InsightsAsync(
+            Settings.PageId, "insights",
+            [PageViewers, PageViews, "page_post_engagements", "page_daily_follows_unique", "page_daily_unfollows_unique", "page_views_total", "page_video_views"],
+            "&period=day", pageToken, cancellationToken);
+        var week = await InsightsAsync(Settings.PageId, "insights", [PageViewers], "&period=week", pageToken, cancellationToken);
+        var month = await InsightsAsync(Settings.PageId, "insights", [PageViewers], "&period=days_28", pageToken, cancellationToken);
         return new MetaAccountFigures(
-            Number(json.RootElement, "followers_count") ?? Number(json.RootElement, "fan_count"), Of(insights, PageViewers), Of(insights, PageViews));
+            Number(json.RootElement, "followers_count") ?? Number(json.RootElement, "fan_count"), Of(insights, PageViewers), Of(insights, PageViews))
+        {
+            Reach7d = Of(week, PageViewers),
+            Reach28d = Of(month, PageViewers),
+            Interactions = Of(insights, "page_post_engagements"),
+            FollowsGained = Of(insights, "page_daily_follows_unique"),
+            Unfollows = Of(insights, "page_daily_unfollows_unique"),
+            PageViews = Of(insights, "page_views_total"),
+            VideoViews = Of(insights, "page_video_views"),
+        };
     }
 
     public async Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default)
     {
         var id = Uri.EscapeDataString(instagramAccountId);
         using var json = await GetAsync($"{id}?fields=followers_count&appsecret_proof={Proof()}", Settings.AccessToken, cancellationToken);
-        var insights = await InsightsAsync(id, ["reach", "views"], "&period=day&metric_type=total_value", Settings.AccessToken, cancellationToken);
-        return new MetaAccountFigures(Number(json.RootElement, "followers_count"), Of(insights, "reach"), Of(insights, "views"));
+        var insights = await InsightsAsync(
+            id, "insights", ["reach", "views", "accounts_engaged", "total_interactions", "profile_links_taps"], InstagramDay, Settings.AccessToken, cancellationToken);
+        var follows = (await PartsAsync(id, "follows_and_unfollows", $"{InstagramDay}&breakdown=follow_type", Settings.AccessToken, cancellationToken))
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
+        return new MetaAccountFigures(Number(json.RootElement, "followers_count"), Of(insights, "reach"), Of(insights, "views"))
+        {
+            Interactions = Of(insights, "total_interactions"),
+            AccountsEngaged = Of(insights, "accounts_engaged"),
+            ProfileLinkTaps = Of(insights, "profile_links_taps"),
+            // Instagram's own words: who became a follower that day, and who stopped being one
+            FollowsGained = Move(follows, "FOLLOWER"),
+            Unfollows = Move(follows, "NON_FOLLOWER"),
+        };
+    }
+
+    public Task<IReadOnlyList<MetaPart>> GetInstagramPartsAsync(
+        string instagramAccountId, string metric, string breakdown, string query, CancellationToken cancellationToken = default)
+        => PartsAsync(Uri.EscapeDataString(instagramAccountId), metric, $"&{query}&breakdown={breakdown}", Settings.AccessToken, cancellationToken);
+
+    public async Task<IReadOnlyList<MetaPart>> GetPagePartsAsync(string pageToken, string metric, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var json = await GetAsync($"{Settings.PageId}/insights?metric={metric}&period=day&appsecret_proof={Proof(pageToken)}", pageToken, cancellationToken);
+            // the latest day's value is an object: one count for each country or city
+            if (!json.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array || data.GetArrayLength() == 0
+                || !data[0].TryGetProperty("values", out var values) || values.ValueKind != JsonValueKind.Array || values.GetArrayLength() == 0
+                || !values[values.GetArrayLength() - 1].TryGetProperty("value", out var latest) || latest.ValueKind != JsonValueKind.Object)
+            {
+                return [];
+            }
+
+            return latest.EnumerateObject()
+                .Where(p => p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt64(out _))
+                .Select(p => new MetaPart(p.Name, p.Value.GetInt64()))
+                .ToList();
+        }
+        catch (MetaRefusedException refused)
+        {
+            logger.LogInformation("Meta gave no {Metric} ({Status}, code {Code}).", metric, refused.Status, refused.Code);
+            return [];
+        }
     }
 
     public async Task<SocialMetricAnswer> AskMetricAsync(string objectId, SocialMetricProbe probe, string? pageToken = null, CancellationToken cancellationToken = default)
@@ -283,13 +371,13 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
     /// refuses several asked together because it doesn't know one of them, each is asked alone, so one retired name
     /// never costs the others.
     /// </summary>
-    private async Task<IReadOnlyDictionary<string, long>> InsightsAsync(
-        string objectId, IReadOnlyList<string> metrics, string query, string bearer, CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<string, decimal>> InsightsAsync(
+        string objectId, string edge, IReadOnlyList<string> metrics, string query, string bearer, CancellationToken cancellationToken)
     {
-        var figures = new Dictionary<string, long>(StringComparer.Ordinal);
+        var figures = new Dictionary<string, decimal>(StringComparer.Ordinal);
         try
         {
-            await ReadInsightsAsync(objectId, metrics, query, bearer, figures, cancellationToken);
+            await ReadInsightsAsync(objectId, edge, metrics, query, bearer, figures, cancellationToken);
         }
         catch (MetaRefusedException refused) when (refused.Code == UnknownMetricCode && metrics.Count > 1)
         {
@@ -297,7 +385,7 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
             {
                 try
                 {
-                    await ReadInsightsAsync(objectId, [metric], query, bearer, figures, cancellationToken);
+                    await ReadInsightsAsync(objectId, edge, [metric], query, bearer, figures, cancellationToken);
                 }
                 catch (MetaRefusedException alone)
                 {
@@ -314,9 +402,10 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
     }
 
     private async Task ReadInsightsAsync(
-        string objectId, IReadOnlyList<string> metrics, string query, string bearer, Dictionary<string, long> figures, CancellationToken cancellationToken)
+        string objectId, string edge, IReadOnlyList<string> metrics, string query, string bearer, Dictionary<string, decimal> figures,
+        CancellationToken cancellationToken)
     {
-        using var json = await GetAsync($"{objectId}/insights?metric={string.Join(',', metrics)}{query}&appsecret_proof={Proof(bearer)}", bearer, cancellationToken);
+        using var json = await GetAsync($"{objectId}/{edge}?metric={string.Join(',', metrics)}{query}&appsecret_proof={Proof(bearer)}", bearer, cancellationToken);
         if (!json.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
         {
             return;
@@ -324,9 +413,9 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
 
         foreach (var metric in data.EnumerateArray())
         {
-            var value = Number(metric, "total_value", "value")
+            var value = Amount(metric, "total_value", "value")
                 ?? (metric.TryGetProperty("values", out var values) && values.ValueKind == JsonValueKind.Array && values.GetArrayLength() > 0
-                    ? Number(values[values.GetArrayLength() - 1], "value")
+                    ? Amount(values[values.GetArrayLength() - 1], "value")
                     : null);
             if (Text(metric, "name") is { } name && value is { } known)
             {
@@ -335,7 +424,63 @@ public sealed partial class MetaGraphClient(HttpClient http, IOptions<MetaOption
         }
     }
 
-    private static long? Of(IReadOnlyDictionary<string, long> figures, string metric) => figures.TryGetValue(metric, out var value) ? value : null;
+    /// <summary>
+    /// One figure split one way: each part under the platform's own key (two keys joined by a dot when it is split two
+    /// ways at once). A refusal means the figure isn't given: no parts, not a failure.
+    /// </summary>
+    private async Task<IReadOnlyList<MetaPart>> PartsAsync(string objectId, string metric, string query, string bearer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var json = await GetAsync($"{objectId}/insights?metric={metric}{query}&appsecret_proof={Proof(bearer)}", bearer, cancellationToken);
+            if (!json.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array || data.GetArrayLength() == 0
+                || !data[0].TryGetProperty("total_value", out var total) || total.ValueKind != JsonValueKind.Object
+                || !total.TryGetProperty("breakdowns", out var breakdowns) || breakdowns.ValueKind != JsonValueKind.Array || breakdowns.GetArrayLength() == 0
+                || !breakdowns[0].TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            var parts = new List<MetaPart>();
+            foreach (var result in results.EnumerateArray())
+            {
+                if (Number(result, "value") is { } value
+                    && result.TryGetProperty("dimension_values", out var keys) && keys.ValueKind == JsonValueKind.Array && keys.GetArrayLength() > 0)
+                {
+                    parts.Add(new MetaPart(string.Join('.', keys.EnumerateArray().Select(k => k.GetString())), value));
+                }
+            }
+
+            return parts;
+        }
+        catch (MetaRefusedException refused)
+        {
+            logger.LogInformation("Meta gave no {Metric} ({Status}, code {Code}).", metric, refused.Status, refused.Code);
+            return [];
+        }
+    }
+
+    private static readonly IReadOnlyDictionary<string, decimal> Nothing = new Dictionary<string, decimal>();
+
+    private static long? Of(IReadOnlyDictionary<string, decimal> figures, string metric)
+        => figures.TryGetValue(metric, out var value) ? (long)Math.Round(value) : null;
+
+    private static long? Move(IReadOnlyDictionary<string, long> parts, string key) => parts.TryGetValue(key, out var value) ? value : null;
+
+    /// <summary>A number at the end of a path of properties, whole or not; null when any step is missing or it isn't one.</summary>
+    private static decimal? Amount(JsonElement element, params string[] path)
+    {
+        foreach (var name in path)
+        {
+            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out element))
+            {
+                return null;
+            }
+        }
+
+        return element.ValueKind == JsonValueKind.Number && element.TryGetDecimal(out var number) ? number : null;
+    }
+
 
     /// <summary>A whole number at the end of a path of properties; null when any step is missing or it isn't one.</summary>
     private static long? Number(JsonElement element, params string[] path)

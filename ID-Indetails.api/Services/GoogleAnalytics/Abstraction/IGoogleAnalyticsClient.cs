@@ -15,7 +15,17 @@ public interface IGoogleAnalyticsClient
 
     /// <summary>The last 30 minutes.</summary>
     Task<GoogleAnalyticsRealtime> RealtimeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The visits of the days from..to whose campaign tag starts with <paramref name="campaignPrefix"/>, by day, source,
+    /// medium and campaign. Throws as <see cref="ReportAsync"/> does.
+    /// </summary>
+    Task<IReadOnlyList<AnalyticsTaggedVisits>> TaggedVisitsAsync(
+        DateOnly from, DateOnly to, string campaignPrefix, CancellationToken cancellationToken = default);
 }
+
+/// <summary>One day's visits under one tag. <c>ContactSends</c> counts the <c>generate_lead</c> events of those visits.</summary>
+public sealed record AnalyticsTaggedVisits(DateOnly Day, string Source, string Medium, string Campaign, long Sessions, long Visitors, long ContactSends);
 
 /// <summary>What Google answered for a period, before its days are filled in and its project pages named.</summary>
 /// <param name="Thresholded">Google left out rows with very few visitors.</param>
