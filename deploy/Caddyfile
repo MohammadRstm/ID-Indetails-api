@@ -14,6 +14,8 @@
 	header {
 		# Browsers use https only for this site, for a year, once they have seen it.
 		Strict-Transport-Security "max-age=31536000"
+		# "all" in production; the demo server keeps search engines out ("noindex, nofollow")
+		X-Robots-Tag "{$ROBOTS_TAG:all}"
 		-Server
 	}
 
@@ -29,6 +31,8 @@
 
 	header {
 		Strict-Transport-Security "max-age=31536000"
+		# "all" in production; the demo server keeps search engines out ("noindex, nofollow")
+		X-Robots-Tag "{$ROBOTS_TAG:all}"
 		-Server
 	}
 
