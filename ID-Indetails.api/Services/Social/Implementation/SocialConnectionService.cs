@@ -75,9 +75,9 @@ public sealed class SocialConnectionService(
         {
             token = await meta.InspectTokenAsync(cancellationToken);
         }
-        catch (MetaRefusedException)
+        catch (MetaRefusedException refused)
         {
-            return (new ConnectionFindings([SocialRules.AppRefusedMessage], []), null);
+            return (new ConnectionFindings([SocialRules.AppRefused(refused.Code)], []), null);
         }
 
         MetaPage? page = null;

@@ -358,6 +358,11 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialAnalyticsRepository, SocialAnalyticsRepository>();
         services.AddScoped<ISocialInsightsReader, SocialInsightsReader>();
         services.AddScoped<ISocialAnalyticsService, SocialAnalyticsService>();
+        services.AddScoped<ISocialAnalyticsWorkspaceService, SocialAnalyticsWorkspaceService>();
+        services.AddScoped<ISocialAudienceService, SocialAudienceService>();
+        services.AddScoped<ISocialPaidMediaService, SocialPaidMediaService>();
+        services.AddScoped<ISocialFindingsService, SocialFindingsService>();
+        services.AddScoped<ISocialMetricCheckService, SocialMetricCheckService>();
         services.AddHostedService<SocialInsightsJob>();
         services.AddOptions<SocialAdsOptions>().BindConfiguration(SocialAdsOptions.SectionName).ValidateDataAnnotations()
             .Validate(o => o.Problem() is null, "Social:Ads needs the ad account's id when it is enabled.").ValidateOnStart();
@@ -367,6 +372,13 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialBoostSuggestionService, SocialBoostSuggestionService>();
         services.AddScoped<ISocialLeadsService, SocialLeadsService>();
         services.AddHostedService<SocialAdsJob>();
+        services.AddScoped<ISocialOutcomesRepository, SocialOutcomesRepository>();
+        services.AddScoped<ISocialLinksService, SocialLinksService>();
+        services.AddScoped<ISocialLinkVisitsReader, SocialLinkVisitsReader>();
+        services.AddHostedService<SocialLinkVisitsJob>();
+        services.AddScoped<ISocialEnquiriesService, SocialEnquiriesService>();
+        services.AddScoped<ISocialOutcomesService, SocialOutcomesService>();
+        services.AddHostedService<SocialEnquiryCleanupJob>();
         services.AddScoped<ISocialCampaignService, SocialCampaignService>();
         services.AddScoped<ISocialProjectPicturesService, SocialProjectPicturesService>();
         services.AddSingleton<SocialPublishSignal>();

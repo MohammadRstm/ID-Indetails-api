@@ -1,5 +1,6 @@
 using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Services.Social.Abstraction;
 
@@ -16,7 +17,7 @@ public sealed class FakeMeta : IMetaClient
 {
     public static readonly IReadOnlyList<string> EveryPermission =
         ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish",
-         "ads_read", "ads_management", "leads_retrieval"];
+         "read_insights", "instagram_manage_insights", "ads_read", "ads_management", "leads_retrieval"];
 
     private readonly Dictionary<string, string> _photoLinks = [];
     private readonly Dictionary<string, MetaContainerRequest> _containers = [];
@@ -33,11 +34,26 @@ public sealed class FakeMeta : IMetaClient
     /// <summary>What a published post's figures are, by the platform's own id of it; any other post gets <see cref="PostFigures"/>.</summary>
     public Dictionary<string, MetaPostFigures> FiguresOf { get; } = [];
 
+    /// <summary>
+    /// A figure's parts: Instagram's under "metric/breakdown" (<c>reach/follow_type</c>), the Page's under its metric.
+    /// Anything else has none.
+    /// </summary>
+    public Dictionary<string, IReadOnlyList<MetaPart>> PartsOf { get; } = [];
+
     public MetaPostFigures PostFigures { get; set; } = new(120, 300, 14, 3, 2, 5);
 
     public MetaAccountFigures PageFigures { get; set; } = new(1500, 800, null);
 
     public MetaAccountFigures InstagramFigures { get; set; } = new(2400, 1900, null);
+
+    /// <summary>Figures Meta refuses when asked whether it gives them, by name, with its reason.</summary>
+    public Dictionary<string, string> RefusedMetrics { get; } = [];
+
+    /// <summary>Figures Meta takes the question for and gives nothing.</summary>
+    public HashSet<string> EmptyMetrics { get; } = [];
+
+    /// <summary>Every figure asked for: what it was asked of, its name, and whether with the Page's own token.</summary>
+    public List<(string ObjectId, SocialMetricProbe Probe, bool AsPage)> MetricsAsked { get; } = [];
 
     /// <summary>What Instagram says of a container it hasn't published.</summary>
     public string ContainerStatus { get; set; } = "FINISHED";
@@ -77,6 +93,9 @@ public sealed class FakeMeta : IMetaClient
     /// <summary>A campaign's days, by its id.</summary>
     public Dictionary<string, List<MetaAdDay>> AdDays { get; } = [];
 
+    /// <summary>A campaign's days split one way, by "campaignId/breakdowns".</summary>
+    public Dictionary<string, List<MetaAdPart>> AdParts { get; } = [];
+
     public List<MetaLeadForm> LeadForms { get; } = [];
 
     /// <summary>The leads of each form, by its id.</summary>
@@ -100,6 +119,10 @@ public sealed class FakeMeta : IMetaClient
         Quota = new(0, 50);
         ContainerStatus = "FINISHED";
         FiguresOf.Clear();
+        PartsOf.Clear();
+        RefusedMetrics.Clear();
+        EmptyMetrics.Clear();
+        MetricsAsked.Clear();
         PostFigures = new(120, 300, 14, 3, 2, 5);
         PageFigures = new(1500, 800, null);
         InstagramFigures = new(2400, 1900, null);
@@ -118,6 +141,7 @@ public sealed class FakeMeta : IMetaClient
         AdRequests.Clear();
         AdStatusChanges.Clear();
         AdDays.Clear();
+        AdParts.Clear();
         LeadForms.Clear();
         Leads.Clear();
         Targeting.Clear();
@@ -213,10 +237,10 @@ public sealed class FakeMeta : IMetaClient
     public Task<string?> GetInstagramMediaLinkAsync(string mediaId, CancellationToken cancellationToken = default)
         => Do<string?>(nameof(GetInstagramMediaLinkAsync), () => $"https://instagram.test/p/{mediaId}");
 
-    public Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, CancellationToken cancellationToken = default)
+    public Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, SocialItemFormat format, CancellationToken cancellationToken = default)
         => Do(nameof(GetPagePostFiguresAsync), () => FiguresOf.GetValueOrDefault(postId, PostFigures));
 
-    public Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, bool story, CancellationToken cancellationToken = default)
+    public Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, SocialItemFormat format, CancellationToken cancellationToken = default)
         => Do(nameof(GetInstagramMediaFiguresAsync), () => FiguresOf.GetValueOrDefault(mediaId, PostFigures));
 
     public Task<MetaAccountFigures> GetPageFiguresAsync(string pageToken, CancellationToken cancellationToken = default)
@@ -224,6 +248,21 @@ public sealed class FakeMeta : IMetaClient
 
     public Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default)
         => Do(nameof(GetInstagramAccountFiguresAsync), () => InstagramFigures);
+
+    public Task<IReadOnlyList<MetaPart>> GetInstagramPartsAsync(
+        string instagramAccountId, string metric, string breakdown, string query, CancellationToken cancellationToken = default)
+        => Do(nameof(GetInstagramPartsAsync), () => PartsOf.GetValueOrDefault($"{metric}/{breakdown}", []));
+
+    public Task<IReadOnlyList<MetaPart>> GetPagePartsAsync(string pageToken, string metric, CancellationToken cancellationToken = default)
+        => Do(nameof(GetPagePartsAsync), () => PartsOf.GetValueOrDefault(metric, []));
+
+    public Task<SocialMetricAnswer> AskMetricAsync(string objectId, SocialMetricProbe probe, string? pageToken = null, CancellationToken cancellationToken = default)
+        => Do(nameof(AskMetricAsync), () =>
+        {
+            MetricsAsked.Add((objectId, probe, pageToken is not null));
+            return RefusedMetrics.TryGetValue(probe.Metric, out var reason) ? new SocialMetricAnswer(SocialMetricStatus.Refused, reason)
+                : new SocialMetricAnswer(EmptyMetrics.Contains(probe.Metric) ? SocialMetricStatus.Empty : SocialMetricStatus.Answers);
+        });
 
     public Task<MetaAdAccount> GetAdAccountAsync(string accountPath, CancellationToken cancellationToken = default)
         => Do(nameof(GetAdAccountAsync), () => AdAccount);
@@ -233,6 +272,10 @@ public sealed class FakeMeta : IMetaClient
 
     public Task<IReadOnlyList<MetaAdDay>> GetAdCampaignDaysAsync(string campaignId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
         => Do<IReadOnlyList<MetaAdDay>>(nameof(GetAdCampaignDaysAsync), () => AdDays.GetValueOrDefault(campaignId) ?? []);
+
+    public Task<IReadOnlyList<MetaAdPart>> GetAdCampaignPartsAsync(
+        string campaignId, string breakdowns, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+        => Do<IReadOnlyList<MetaAdPart>>(nameof(GetAdCampaignPartsAsync), () => AdParts.GetValueOrDefault($"{campaignId}/{breakdowns}") ?? []);
 
     public Task<string> CreateAdCampaignAsync(string accountPath, MetaCampaignRequest request, CancellationToken cancellationToken = default)
         => Do(nameof(CreateAdCampaignAsync), () =>
