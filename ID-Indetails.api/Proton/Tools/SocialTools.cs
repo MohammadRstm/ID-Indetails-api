@@ -728,6 +728,53 @@ public sealed class GetSocialCampaignResultsTool(ISocialAnalyticsWorkspaceServic
     }
 }
 
+/// <param name="Link">The campaign's name, "bio link", or "total".</param>
+/// <param name="AgreedRevenueUsd">Null when the person asking may not see money.</param>
+public sealed record SocialOutcomeLine(
+    long? CampaignId, string Link, int PostsOut, long? PostReachAddedUp, int? WebsiteVisits, int? Visitors, int? ContactFormSendsByGoogle,
+    int EnquiriesKept, int Clients, decimal? AgreedRevenueUsd);
+
+public sealed record SocialOutcomesReport(
+    DateOnly From, DateOnly To, string? VisitsLastRead, bool RevenueShown, IReadOnlyList<SocialOutcomeLine> Links, SocialOutcomeLine Total,
+    int EnquiriesFromUnknownLinks, int ClientsFromUnknownLinks);
+
+/// <summary>What social media led to outside the platforms: visits, enquiries, clients and revenue per tagged link.</summary>
+public sealed class GetSocialOutcomesTool(ISocialOutcomesService outcomes, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_outcomes";
+
+    public override string Description =>
+        "What social media led to over a span of days (the last 30 by default), for each content campaign with a tagged link, " +
+        "the bio link, and in total: posts out and their reach added up (someone who saw two posts counts twice), the website " +
+        "visits its links brought as Google Analytics counts them (a floor: only visitors who accepted analytics; null when the " +
+        "visits were never read), how often Google saw the contact form sent in those visits, the enquiries the app kept that " +
+        "arrived by its links, the clients those became, and those clients' agreed revenue in USD net of TVA across all their " +
+        "projects (only for someone who may see money). Each step is counted by a different system in its own way: give them " +
+        "side by side and never work out a conversion rate from one step to the next. Enquiries from unknown links arrived by a " +
+        "link the app didn't tag: unknown, never \"not from social media\". The app's own boosts send people to a chat or a " +
+        "form, not the website, so they bring no visits here.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Outcomes));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await outcomes.GetAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialOutcomesReport(
+                report.From, report.To, report.VisitsReadAt is { } read ? clock.Local(read) : null, report.SeesRevenue,
+                report.Lines.Select(l => Line(l, l.BioLink ? "bio link" : l.Name ?? "a removed campaign")).ToList(), Line(report.Total, "total"),
+                report.UntracedEnquiries, report.UntracedClients),
+            []);
+    }
+
+    private static SocialOutcomeLine Line(SocialOutcomeLineResponse l, string link)
+        => new(l.CampaignId, link, l.PostsOut, l.PostReach, l.Sessions, l.Visitors, l.ContactSends, l.Enquiries, l.Clients, l.AgreedRevenue);
+}
+
 /// <param name="Kind">trend, strategy, underperformance, boost or schedule.</param>
 /// <param name="Sample">The posts behind it; null when it stands on the account's days.</param>
 public sealed record SocialFindingLine(

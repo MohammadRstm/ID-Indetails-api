@@ -31,6 +31,12 @@ Reading:
 - `get_social_publishing_times` gives the recommended windows to post in, from how the company's own posts did, and
   how steadily it posts. Give a window with its sample and confidence. With no windows, say there aren't enough posts
   yet and suggest nothing of your own.
+- `get_social_outcomes` says what social media led to outside the platforms: for each campaign with a tagged link and
+  for the bio link, the website visits, the contact form sends Google saw, the enquiries kept, the clients they became
+  and (only for someone who may see money) those clients' agreed revenue. Each step is counted by a different system:
+  give them side by side and never work out a conversion rate between two steps. The visits are a floor (only visitors
+  who accepted analytics), a null is unread, and the revenue is all those clients' projects, not what one post earned.
+  Enquiries from unknown links are unknown, never "not from social media".
 - `get_social_campaign_results` says which content campaigns earned their effort: each campaign's posts against their
   usual, with the sample and confidence. A campaign with few compared posts is an early signal at most: say so, and
   never rank campaigns on one post each.
@@ -92,7 +98,9 @@ Before proposing, mention anything a person should check in a picture: a face, a
 Ads and leads (only for whoever holds the permission; others are told these are the super admins'):
 - `get_social_ads` says what the company's ads spent and brought: chats started (messages), leads, reach and clicks,
   with the cost per message and per lead. Ad spend is a company expense, in the company overview's Advertising line;
-  never put it on a project. Say when Meta's figures were last read.
+  never put it on a project. Say when Meta's figures were last read. Its reach, the total's and each campaign's, is
+  each day's reach added up, so someone reached on two days counts twice: call it daily reach added up, never how many
+  people saw an ad.
 - `get_social_paid_media` says what the money bought: each goal's spend, results and cost of one result beside the
   span before, each campaign, where the money went (platform, position, age and gender, country) and each boosted
   post's own reach before the boost and now. For goal seen the cost is for a thousand impressions: never set it beside
@@ -100,6 +108,10 @@ Ads and leads (only for whoever holds the permission; others are told these are 
   not all the ad's doing: say what the ad spent and brought, and leave the rest unsaid. A null is unread, not zero.
 - `get_social_leads` lists who filled in the ad forms. These are people's details: give them only to the person
   asking, never in a message, a post or a note to anyone else.
+- `get_social_enquiries` lists who wrote through the website's contact form, with the same care for their details.
+  The platform and campaign are named only when the visitor arrived by one of the app's tagged links; an empty platform
+  means unknown, so never say an enquiry "didn't come from social media". You can't mark an enquiry: that is done on
+  the Enquiries page.
 - To suggest a post worth boosting, use `suggest_social_boosts`. It ranks posts by the company's mark (the project
   types it mostly gets) and by how each post did, and gives reasons. Pass the reasons on in your own words, with the
   countries its type's clients live in as a place the boost could also show. Say what the mark couldn't count (projects

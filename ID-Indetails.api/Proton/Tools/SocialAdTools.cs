@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Social;
@@ -19,6 +20,7 @@ public sealed record SocialAdsInput
 }
 
 /// <param name="Spend">In <c>Currency</c>, the ad account's.</param>
+/// <param name="Reach">Each day's reach added up, so someone reached on two days counts twice.</param>
 public sealed record SocialAdLine(
     long Id, string Name, string Goal, string Status, bool FromHourline, long? PostId, string? Where,
     decimal Spend, long Reach, long Clicks, long Messages, long Leads, string? Starts, string? Ends);
@@ -38,7 +40,9 @@ public sealed class GetSocialAdsTool(ISocialAdsService ads, IClock clock) : Prot
         "What the company's Facebook and Instagram ads spent and brought over a span of days (the last 30 by default): the " +
         "spend, reach, clicks, chats started (messages) and leads, the cost per message and per lead, the spending caps and this " +
         "month's spend, and each campaign (boosts made in Hourline and campaigns made in Ads Manager) with its goal, status and " +
-        "results. Ad spend is a company expense, never a project's. The figures are Meta's own, read once a day; say when.";
+        "results. Ad spend is a company expense, never a project's. The figures are Meta's own, read once a day; say when. " +
+        "Reach, the total's and each campaign's, is each day's reach added up, so someone reached on two days counts twice: " +
+        "call it daily reach added up, never how many people saw an ad.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAdsController>(nameof(SocialAdsController.Get));
 
@@ -73,7 +77,9 @@ public sealed record SocialLeadsInput
     public string? Search { get; init; }
 }
 
-public sealed record SocialLeadLine(long Id, string? Name, string? Phone, string? Email, string? Form, string? Campaign, string Sent, string Status, bool BecameClient);
+public sealed record SocialLeadLine(
+    long Id, string? Name, string? Phone, string? Email, string? Form, string? Campaign, string Sent, string Status, bool BecameClient,
+    IReadOnlyList<SocialLeadAnswer> Answers);
 
 public sealed record SocialLeadsReport(int Total, int New, IReadOnlyList<SocialLeadLine> Latest);
 
@@ -86,7 +92,7 @@ public sealed class GetSocialLeadsTool(ISocialLeadsService leads, IClock clock) 
 
     public override string Description =>
         "The people who filled in the company's Facebook and Instagram ad forms (leads), newest first: name, phone, email, the form " +
-        "and campaign they came from, when, and whether someone contacted them, they became a client or weren't interested. " +
+        "and campaign they came from, what they answered on the form (the kind of project, budget, when to start...), when, and whether someone contacted them, they became a client or weren't interested. " +
         "Personal details: give them only to the person asking, never in a message to anyone else.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialLeadsController>(nameof(SocialLeadsController.List));
@@ -103,7 +109,57 @@ public sealed class GetSocialLeadsTool(ISocialLeadsService leads, IClock clock) 
                 page.TotalCount,
                 page.NewCount,
                 page.Items.Select(l => new SocialLeadLine(
-                    l.Id, l.FullName, l.Phone, l.Email, l.FormName, l.CampaignName, clock.Local(l.SentAt), SocialWords.Of(l.Status), l.ClientId is not null)).ToList()),
+                    l.Id, l.FullName, l.Phone, l.Email, l.FormName, l.CampaignName, clock.Local(l.SentAt), SocialWords.Of(l.Status), l.ClientId is not null, l.Answers)).ToList()),
+            []);
+    }
+}
+
+public sealed record SocialEnquiriesInput
+{
+    [Description("Only enquiries in this state: new, contacted, became_client or not_interested. Leave out for all.")]
+    public SocialLeadStatus? Status { get; init; }
+
+    [Description("Words in an enquiry's name, email, phone or message.")]
+    public string? Search { get; init; }
+}
+
+/// <param name="Platform">facebook or instagram when the visitor arrived by one of the app's tagged links; null otherwise.</param>
+public sealed record SocialEnquiryLine(
+    long Id, string Name, string Email, string? Phone, string Message, string? Platform, bool Paid, string? Campaign, string? Source,
+    string Received, string Status, bool BecameClient);
+
+public sealed record SocialEnquiriesReport(int Total, int New, IReadOnlyList<SocialEnquiryLine> Latest);
+
+/// <summary>The messages sent through the website's contact form, newest first. Personal data, for holders of social_enquiries:view.</summary>
+public sealed class GetSocialEnquiriesTool(ISocialEnquiriesService enquiries, IClock clock) : ProtonTool<SocialEnquiriesInput>
+{
+    private const int Max = 30;
+
+    public override string Name => "get_social_enquiries";
+
+    public override string Description =>
+        "The messages people sent through the company website's contact form (enquiries), newest first: name, email, phone, the " +
+        "start of the message, when, and whether someone contacted them, they became a client or weren't interested. When the " +
+        "visitor arrived by one of the app's tagged links, it also says the platform, whether it was a paid ad and the campaign; " +
+        "otherwise the platform is empty, which means unknown, never that social media had no part. An enquiry no client came of " +
+        "is deleted 12 months after it arrived. Personal details: give them only to the person asking, never in a message to anyone else.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialEnquiriesController>(nameof(SocialEnquiriesController.List));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialEnquiriesInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialEnquiriesQuery { Status = input.Status, Search = input.Search, PageSize = Max };
+        await context.ValidateAsync(query, cancellationToken);
+        var page = await enquiries.ListAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialEnquiriesReport(
+                page.TotalCount,
+                page.NewCount,
+                page.Items.Select(e => new SocialEnquiryLine(
+                    e.Id, e.Name, e.Email, e.Phone, e.MessageStart, e.Platform is { } platform ? SocialWords.Of(platform) : null, e.Paid,
+                    e.CampaignName, e.Source, clock.Local(e.ReceivedAt), SocialWords.Of(e.Status), e.ClientId is not null)).ToList()),
             []);
     }
 }

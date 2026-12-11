@@ -369,6 +369,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialLinksService, SocialLinksService>();
         services.AddScoped<ISocialLinkVisitsReader, SocialLinkVisitsReader>();
         services.AddHostedService<SocialLinkVisitsJob>();
+        services.AddScoped<ISocialEnquiriesService, SocialEnquiriesService>();
+        services.AddScoped<ISocialOutcomesService, SocialOutcomesService>();
+        services.AddHostedService<SocialEnquiryCleanupJob>();
         services.AddScoped<ISocialCampaignService, SocialCampaignService>();
         services.AddScoped<ISocialProjectPicturesService, SocialProjectPicturesService>();
         services.AddSingleton<SocialPublishSignal>();
