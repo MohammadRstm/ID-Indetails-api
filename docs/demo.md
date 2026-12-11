@@ -44,7 +44,7 @@ The demo server's `.env` starts from `deploy/.env.demo.example`. `COMPOSE_FILE` 
 Anyone with the demo's link could otherwise sign in as a super admin and spend on Proton, so nothing answers until the
 browser has entered the access code (`DemoAccessMiddleware`): every request gets `401 demo_access_required`. Open without
 it: `/health`, `/api/health`, `GET /api/demo`, the code's own endpoints, the company's name and logo
-(`/api/company/branding`, `/api/company/logo`) for the access page, and the lead's website (`/api/public/website/`).
+(`/api/company/branding`, `/logo`, `/sign-in-picture`, `/background-mark`) for the access page, and the lead's website (`/api/public/website/`).
 
 - `POST /api/demo/access` `{ "code" }` (the `auth` rate limit): right, it sets the `idi_demo_access` cookie (HttpOnly,
   Secure, SameSite=Strict, the whole site) for `Demo:AccessDays` (30); wrong, `401 demo_access_code_wrong`. Case, spaces

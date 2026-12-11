@@ -10,7 +10,7 @@ namespace ID_Indetails.api.Middlewares;
 /// <summary>
 /// The demo server only (Program adds it with Demo:Enabled): nothing answers until the browser has entered the access code,
 /// so a link that gets around can't sign in as a super admin and spend on Proton. Open without it: the health checks, what
-/// the access page itself needs (the demo's status and the code's own endpoints, the company's name and logo) and the
+/// the access page itself needs (the demo's status and the code's own endpoints, the company's name, logo and pictures) and the
 /// lead's public website.
 /// </summary>
 public sealed class DemoAccessMiddleware(RequestDelegate next)
@@ -22,6 +22,9 @@ public sealed class DemoAccessMiddleware(RequestDelegate next)
         "/api/demo",
         "/api/company/branding",
         "/api/company/logo",
+        // the access page's own look, once branding has its pictures (company settings)
+        "/api/company/sign-in-picture",
+        "/api/company/background-mark",
         PublicWebsitePaths.Prefix,
     ];
 
