@@ -104,8 +104,8 @@ public static class SocialPlanRules
         return $"Plan the social media campaign \"{campaignName}\" (campaign_id {campaignId}) for the period from {Day(from)} to {Day(to)}, "
             + "following your instructions for planning a span of posts. First read the campaign (get_social_campaign), its project's "
             + "website material and pictures (get_social_material), the project's files if you can read them, and the posts and "
-            + "analytics of the last two months. Then schedule the campaign's posts across that period, on days inside it only, with "
+            + "analytics of the last two months, starting with the findings (get_social_findings) if you can read them. Then schedule the campaign's posts across that period, on days inside it only, with "
             + $"schedule_social_campaign and campaign_id {campaignId}. Nobody is reading along: don't ask questions or offer options. "
-            + "Then summarise in a few lines what you scheduled.";
+            + "Then summarise in a few lines what you scheduled, and which finding each choice rests on when one did.";
     }
 }

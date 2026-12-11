@@ -132,6 +132,13 @@ public sealed record WebsiteContactMessageRequest
 
     public string Message { get; init; } = string.Empty;
 
+    /// <summary>The <c>utm_source</c>, <c>utm_medium</c> and <c>utm_campaign</c> of the address the visitor arrived at, when it had them.</summary>
+    public string? Source { get; init; }
+
+    public string? Medium { get; init; }
+
+    public string? Campaign { get; init; }
+
     public string? Website { get; init; }
 }
 

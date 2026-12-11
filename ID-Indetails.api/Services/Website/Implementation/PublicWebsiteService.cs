@@ -15,6 +15,7 @@ using ID_Indetails.api.Services.Email.Implementation;
 using ID_Indetails.api.Services.Files.Abstraction;
 using ID_Indetails.api.Services.Files.Implementation;
 using ID_Indetails.api.Services.Geocoding.Abstraction;
+using ID_Indetails.api.Services.Social.Abstraction;
 using ID_Indetails.api.Services.Website.Abstraction;
 using Microsoft.Extensions.Options;
 
@@ -30,6 +31,7 @@ public sealed class PublicWebsiteService(
     IFileRepository files,
     IPictureSizes sizes,
     IEmailSender emailSender,
+    ISocialEnquiriesService enquiries,
     IPlaceDirectory directory,
     IOptions<EmailOptions> emailOptions,
     IOptions<WebsiteContactOptions> contactOptions,
@@ -104,6 +106,16 @@ public sealed class PublicWebsiteService(
             logger.LogError(exception, "A website contact message couldn't be emailed.");
             throw new ServiceUnavailableException(
                 ErrorCodes.EmailDeliveryFailed, "Your message couldn't be sent right now. Please try again in a few minutes.", exception);
+        }
+
+        // kept only once it was sent, and never at the visitor's cost: the company already has the email
+        try
+        {
+            await enquiries.KeepAsync(message, request.Source, request.Medium, request.Campaign, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogError(exception, "A website contact message was emailed but couldn't be kept as an enquiry.");
         }
     }
 
