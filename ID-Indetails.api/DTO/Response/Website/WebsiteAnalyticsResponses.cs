@@ -21,7 +21,14 @@ public sealed record WebsiteAnalyticsResponse(
     IReadOnlyList<WebsiteAnalyticsCountry> Countries,
     IReadOnlyList<WebsiteAnalyticsShare> Devices,
     IReadOnlyList<WebsiteAnalyticsShare> VisitorTypes,
-    IReadOnlyList<WebsiteAnalyticsEvent> Events);
+    IReadOnlyList<WebsiteAnalyticsEvent> Events,
+    WebsiteAnalyticsProjectRegions? ProjectRegions = null);
+
+/// <summary>Each project page's views by the visitor's region. Google doesn't give it; only the demo server fills it in.</summary>
+public sealed record WebsiteAnalyticsProjectRegions(IReadOnlyList<string> Regions, IReadOnlyList<WebsiteAnalyticsProjectRegionRow> Rows);
+
+/// <param name="Views">One figure per region, in the order of <see cref="WebsiteAnalyticsProjectRegions.Regions"/>.</param>
+public sealed record WebsiteAnalyticsProjectRegionRow(string Title, string Path, IReadOnlyList<long> Views, long Total);
 
 /// <summary>The period, and the one of the same length just before it when compared.</summary>
 public sealed record WebsiteAnalyticsPeriod(DateOnly From, DateOnly To, DateOnly? PreviousFrom, DateOnly? PreviousTo);

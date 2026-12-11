@@ -13,9 +13,9 @@ builder.Services.AddAuth(builder.Configuration);
 // Before the application services: they end by wrapping the content store with Proton's guards.
 builder.Services.AddContentStore(builder.Configuration, builder.Environment);
 builder.Services.AddApplicationServices();
-// Signing in as any account without its password, for the sign-in page's account picker: Development only. Anywhere
-// else (production runs as Production) its controller isn't part of the app and its services aren't registered.
-builder.Services.AddDevSignIn(builder.Environment.IsDevelopment());
+// Signing in as any account without its password, for the sign-in page's account picker: Development and the demo server
+// only (behind its access code). Anywhere else its controller isn't part of the app and its services aren't registered.
+builder.Services.AddDevSignIn(builder.Environment.IsDevelopment() || builder.Configuration.DemoEnabled());
 // The public demo server's switch (docs/demo.md): off unless Demo:Enabled is set, which only the demo server's .env does.
 builder.Services.AddDemo(builder.Configuration);
 builder.Services.AddHosting(builder.Configuration, builder.Environment);
@@ -40,6 +40,12 @@ app.UseMiddleware<RequestCostMiddleware>();
 app.UseMiddleware<ApiResponseHeadersMiddleware>();
 
 app.UseExceptionHandler();
+
+// The demo server only: nothing answers until the browser has entered the access code (docs/demo.md).
+if (app.Configuration.DemoEnabled())
+{
+    app.UseMiddleware<DemoAccessMiddleware>();
+}
 
 if (app.Environment.IsDevelopment())
 {

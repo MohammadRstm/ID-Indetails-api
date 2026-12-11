@@ -356,6 +356,9 @@ public static class ProtonCoverage
         Elsewhere("Setup.CreateSuperAdmin", "the first super admin, made with the setup key before anyone can sign in"),
         Elsewhere("DevSignIn.SignIn", "the development sign-in, from the sign-in page before there is a session (Development only)"),
         Elsewhere("DevSignIn.PortalSignIn", "the development sign-in to the client portal, from the sign-in page (Development only)"),
+        Elsewhere("Demo.Access", "the demo server's access code, typed on its access page before there is a session (demo server only)"),
+        Elsewhere("Demo.Forgot", "the demo server's \"Forgot the code\", from its access page (demo server only)"),
+        Elsewhere("Demo.Reset", "the demo server's Reset demo button, on its sign-in page (demo server only)"),
         // the phone app: its sign-in, its device for pushes, and the person's push settings
         Elsewhere("MobileAuth.Login", "the phone app's own sign-in"),
         Elsewhere("MobileAuth.Refresh", "the phone app rotating its own sign-in token"),

@@ -317,19 +317,26 @@ public static class ApplicationServiceCollectionExtensions
             .Validate(o => !o.Enabled || GoogleAnalyticsClient.KeyJson(o.ServiceAccountKeyBase64) is not null,
                 "GoogleAnalytics:ServiceAccountKeyBase64 must be a service account's JSON key, base64-encoded, when Google Analytics is enabled.")
             .ValidateOnStart();
-        services.AddSingleton<IGoogleAnalyticsClient, GoogleAnalyticsClient>();
+        // the demo server answers with made-up visitors instead of Google (docs/demo.md)
+        services.AddSingleton<IGoogleAnalyticsClient>(sp => sp.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled
+            ? ActivatorUtilities.CreateInstance<DemoGoogleAnalyticsClient>(sp)
+            : ActivatorUtilities.CreateInstance<GoogleAnalyticsClient>(sp));
         services.AddOptions<MetaOptions>().BindConfiguration(MetaOptions.SectionName)
             .ValidateDataAnnotations()
             .Validate(o => o.Problem() is null, "Social:Meta needs its app ID, app secret, access token and Page ID when it is enabled.")
             .ValidateOnStart();
         // nothing about its requests is logged by the client factory: one of them carries the access token in its address
-        services.AddHttpClient<IMetaClient, MetaGraphClient>((provider, client) =>
+        services.AddHttpClient<MetaGraphClient>((provider, client) =>
             {
                 // the client's own limit only has to outlast the longest call: each call is held to its own (MetaGraphClient.SendAsync)
                 var meta = provider.GetRequiredService<IOptions<MetaOptions>>().Value;
                 client.Timeout = TimeSpan.FromSeconds(Math.Max(meta.TimeoutSeconds, meta.UploadTimeoutSeconds) + 5);
             })
             .RemoveAllLoggers();
+        // the demo server answers as a connected Page, Instagram account and ad account without calling Meta (docs/demo.md)
+        services.AddTransient<IMetaClient>(sp => sp.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled
+            ? ActivatorUtilities.CreateInstance<DemoMetaClient>(sp)
+            : sp.GetRequiredService<MetaGraphClient>());
         services.AddScoped<ISocialSettingsService, SocialSettingsService>();
         services.AddScoped<ISocialConnectionService, SocialConnectionService>();
         services.AddScoped<ISocialPermissionLetterService, SocialPermissionLetterService>();
