@@ -16,6 +16,8 @@ builder.Services.AddApplicationServices();
 // Signing in as any account without its password, for the sign-in page's account picker: Development only. Anywhere
 // else (production runs as Production) its controller isn't part of the app and its services aren't registered.
 builder.Services.AddDevSignIn(builder.Environment.IsDevelopment());
+// The public demo server's switch (docs/demo.md): off unless Demo:Enabled is set, which only the demo server's .env does.
+builder.Services.AddDemo(builder.Configuration);
 builder.Services.AddHosting(builder.Configuration, builder.Environment);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
