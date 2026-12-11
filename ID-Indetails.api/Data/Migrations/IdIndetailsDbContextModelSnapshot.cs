@@ -9441,6 +9441,64 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialLinkVisit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Campaign")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("campaign");
+
+                    b.Property<int>("ContactSends")
+                        .HasColumnType("int")
+                        .HasColumnName("contact_sends");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Medium")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("medium");
+
+                    b.Property<DateTime>("ReadAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("read_at");
+
+                    b.Property<int>("Sessions")
+                        .HasColumnType("int")
+                        .HasColumnName("sessions");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("source");
+
+                    b.Property<int>("Visitors")
+                        .HasColumnType("int")
+                        .HasColumnName("visitors");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_link_visits");
+
+                    b.HasIndex("Day", "Source", "Medium", "Campaign")
+                        .IsUnique()
+                        .HasDatabaseName("ix_social_link_visits_day_source_medium_campaign");
+
+                    b.ToTable("social_link_visits", (string)null);
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.SocialMetricCheck", b =>
                 {
                     b.Property<long>("Id")

@@ -16,6 +16,10 @@ Reading:
   views, interactions, interaction rate and posts out, with how each moved, and the best and weakest post. The figures
   are Facebook's and Instagram's own, read once a day, so say when they were last read, and never work out a figure
   the tool doesn't give.
+- `get_social_tagged_links` gives the links to a page of the company's website, tagged so its visits can be traced to
+  the platform and the campaign. Whenever a caption, story or bio should send people to the website, use the link it
+  gives, exactly: never write the website's address bare. On Instagram a link in a caption can't be tapped, so say
+  "link in bio" there and tell the person which link belongs in the bio.
 - `get_social_findings` gives up to five findings the app worked out by fixed rules, the same ones the Analytics page
   shows: start there when someone asks how social media is doing or what to do next. Give each as it is, with its
   sample and confidence when it has them, and add no cause of your own. None means the figures can't carry one yet.

@@ -767,3 +767,44 @@ public sealed class GetSocialFindingsTool(ISocialFindingsService findings, ICloc
             []);
     }
 }
+
+public sealed record SocialTaggedLinksInput
+{
+    [Description("The content campaign the link is for. Leave out for the link in an account's bio.")]
+    public long? CampaignId { get; init; }
+
+    [Description("The page of the company's website as a path, like /projects/villa-x. Leave out for the home page.")]
+    public string? Path { get; init; }
+}
+
+public sealed record SocialTaggedLinkLine(string Platform, bool Paid, string Url);
+
+public sealed record SocialTaggedLinksReport(string? Campaign, string Path, IReadOnlyList<SocialTaggedLinkLine> Links);
+
+/// <summary>The links to the website that the app tags, so visits can be traced to a platform and campaign.</summary>
+public sealed class GetSocialTaggedLinksTool(ISocialLinksService links) : ProtonTool<SocialTaggedLinksInput>
+{
+    public override string Name => "get_social_tagged_links";
+
+    public override string Description =>
+        "The links to a page of the company's website, tagged so its visits can be traced back: one for Facebook and one for " +
+        "Instagram, each as an ordinary (organic) link and as one for a paid ad. Give a campaign to tag the link for it; with none " +
+        "it is the link for an account's bio. Use the link exactly as given whenever a caption, story or bio should send people " +
+        "to the website: an untagged link's visits can't be told apart. A link in an Instagram caption can't be tapped, so there " +
+        "say \"link in bio\" instead.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialLinksController>(nameof(SocialLinksController.Tagged));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialTaggedLinksInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialTaggedLinksQuery { CampaignId = input.CampaignId, Path = input.Path };
+        await context.ValidateAsync(query, cancellationToken);
+        var answer = await links.TaggedAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialTaggedLinksReport(
+                answer.CampaignName, answer.Path, answer.Links.Select(l => new SocialTaggedLinkLine(SocialWords.Of(l.Platform), l.Paid, l.Url)).ToList()),
+            []);
+    }
+}

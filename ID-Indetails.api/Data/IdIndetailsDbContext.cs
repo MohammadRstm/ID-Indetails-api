@@ -63,6 +63,7 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<SocialAdCampaign> SocialAdCampaigns => Set<SocialAdCampaign>();
     public DbSet<SocialAdMetric> SocialAdMetrics => Set<SocialAdMetric>();
     public DbSet<SocialAdBreakdown> SocialAdBreakdowns => Set<SocialAdBreakdown>();
+    public DbSet<SocialLinkVisit> SocialLinkVisits => Set<SocialLinkVisit>();
     public DbSet<SocialLead> SocialLeads => Set<SocialLead>();
     public DbSet<SocialPlanRun> SocialPlanRuns => Set<SocialPlanRun>();
     public DbSet<SocialPlanRunCampaign> SocialPlanRunCampaigns => Set<SocialPlanRunCampaign>();

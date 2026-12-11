@@ -1028,6 +1028,47 @@ check:
 | `Enabled` | `true` | The daily reading. The integration tests switch it off and read by hand |
 | `ReadDays` | `90` | How long after it went out a post's figures are still read (7 to 366) |
 
+## Business outcomes
+
+Reach and likes stop at the platform. This part follows a post further: to the company's website, to an enquiry and
+to a client. It is built in steps; this section grows with them.
+
+### Tagged links
+
+A link to the company's website carries three tags, written by `Business/Social/SocialLinkRules.cs` and nowhere else:
+
+| Tag | Value |
+|---|---|
+| `utm_source` | `instagram` or `facebook` |
+| `utm_medium` | `social` for an ordinary link, `paid_social` for an ad |
+| `utm_campaign` | `hl-c{id}` for a content campaign, `hl-bio` for an account's bio and anything outside a campaign |
+
+- `GET /api/social/links?campaignId=&path=` (`social:view`) gives the four links to one page: each platform, ordinary
+  and paid. No campaign means the bio's link; no path means the home page. An unknown campaign is `404`.
+- **The link can only point at the company's website.** The address comes from `Website:PublicUrl`, and `path` must be
+  a plain path: one leading slash, no query, fragment, host, backslash or space, at most 200 characters (`400
+  validation_failed` otherwise).
+- Hourline **doesn't put the link anywhere**: the page copies it, and a person pastes it into the bio, a story's link
+  or a Facebook caption. A link in an Instagram caption can't be tapped, so most Instagram visits arrive under
+  `hl-bio`, never under a post.
+- Hourline's own boosts send people to a chat or a lead form, never the website, so they need no link.
+
+### The visits those links brought
+
+`SocialLinkVisitsJob` asks Google Analytics once a day (25 minutes after the API starts, then every 24 hours) for the
+visits whose campaign tag starts with `hl-`, and `SocialLinkVisitsReader` keeps them in `social_link_visits`: one row
+per day, source, medium and tag, with `sessions`, `visitors` (Google's active users) and `contact_sends` (the
+`generate_lead` events of those visits).
+
+- **Each reading covers the last 7 days** and puts what Google holds now in place of what was kept for them, since
+  Google still adds to recent days. Older days are never touched.
+- **Only Hourline's own tags are kept:** `hl-bio` and `hl-c{id}`, on `instagram` or `facebook`. Any other spelling of
+  the medium counts as an ordinary visit.
+- **Nothing is read while Google Analytics is off** (`GoogleAnalytics:Enabled`), and a failed reading waits for the
+  next day: Google counts errors against a small quota ([website.md](website.md), "Analytics").
+- **It undercounts.** Google Analytics only sees visitors who accepted the website's cookie question, so these are a
+  floor, never the whole number. Totals only: nothing about one visitor is read or kept.
+
 ## Ads
 
 The company's Facebook and Instagram ads, decided by the owner on 8 December 2026: the goal is being seen, getting
