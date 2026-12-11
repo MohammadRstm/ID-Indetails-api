@@ -618,4 +618,13 @@ public static class ErrorCodes
 
     /// <summary>422. One email address has sent as many applications today as it may.</summary>
     public const string ApplicationLimit = "application_limit";
+
+    /// <summary>401. The demo server asks for its access code first (docs/demo.md).</summary>
+    public const string DemoAccessRequired = "demo_access_required";
+
+    /// <summary>401. The demo server's access code was wrong.</summary>
+    public const string DemoAccessCodeWrong = "demo_access_code_wrong";
+
+    /// <summary>503. The demo server has no mail account to send a new access code with.</summary>
+    public const string DemoAccessMailUnavailable = "demo_access_mail_unavailable";
 }

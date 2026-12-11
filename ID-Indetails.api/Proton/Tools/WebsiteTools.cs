@@ -175,6 +175,8 @@ public sealed class GetWebsiteAnalyticsTool(IWebsiteAnalyticsService analytics) 
             report.Devices,
             report.VisitorTypes,
             events = report.Events.Take(Top),
+            // the demo server only: each project page's views by the visitor's region
+            project_regions = report.ProjectRegions,
         }, [], new DayRange(report.Period.From, report.Period.To));
     }
 }
