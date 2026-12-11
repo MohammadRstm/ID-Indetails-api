@@ -178,7 +178,7 @@ public class EffectivePermissionsTests
 
         // they see how their own posts do, too, and they ask Proton, which drafts and schedules them
         access.Permissions.ShouldBe(
-            [PermissionCodes.SocialManage, PermissionCodes.SocialView, PermissionCodes.SocialAnalyticsView, PermissionCodes.ProtonUse], ignoreOrder: true);
+            [PermissionCodes.SocialManage, PermissionCodes.SocialView, PermissionCodes.SocialAnalyticsView, PermissionCodes.SocialEnquiriesView, PermissionCodes.ProtonUse], ignoreOrder: true);
         // holding Proton opens no business to them
         access.VisibleDomains.ShouldBe([DomainCodes.Social]);
         access.VisibleBusinesses.ShouldBeEmpty();

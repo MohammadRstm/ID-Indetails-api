@@ -53,6 +53,15 @@ public sealed class GoogleAnalyticsClient(IOptions<GoogleAnalyticsOptions> optio
         return GoogleAnalyticsReports.ReadRealtime(answers);
     }
 
+    public async Task<IReadOnlyList<AnalyticsTaggedVisits>> TaggedVisitsAsync(
+        DateOnly from, DateOnly to, string campaignPrefix, CancellationToken cancellationToken = default)
+    {
+        var answer = await CallAsync(
+            () => _service.Value.Properties.BatchRunReports(GoogleAnalyticsReports.Tagged(from, to, campaignPrefix), Property).ExecuteAsync(cancellationToken),
+            cancellationToken);
+        return GoogleAnalyticsReports.ReadTagged(answer);
+    }
+
     /// <summary>The service account's JSON key from its base64 form, or null when it isn't a service account's key.</summary>
     public static string? KeyJson(string base64)
     {
