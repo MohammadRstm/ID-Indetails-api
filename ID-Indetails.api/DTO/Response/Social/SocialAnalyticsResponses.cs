@@ -207,3 +207,73 @@ public sealed record SocialFiguresDetailResponse(
 /// <summary>Where a post stood at an age, beside what posts like it had reached by then.</summary>
 /// <param name="Reach">Null when it wasn't read at that age, or hasn't reached it.</param>
 public sealed record SocialCurvePointResponse(int AgeDays, long? Reach, long? Interactions, long? UsualReach, int UsualSample);
+
+/// <summary>One part of an audience (a country code, a city, a kind of content) with its share of the parts listed.</summary>
+/// <param name="Share">In hundredths, of the parts the platform listed: its top places, never everyone.</param>
+public sealed record SocialShareResponse(string Key, long Value, decimal Share);
+
+public sealed record SocialAgeBandResponse(string Band, long Women, long Men, long Unknown, decimal Share);
+
+/// <summary>One audience (followers, the people reached, the people who engaged) as of the snapshot.</summary>
+public sealed record SocialAudienceGroupResponse(
+    SocialAudience Audience,
+    IReadOnlyList<SocialShareResponse> Countries,
+    IReadOnlyList<SocialShareResponse> Cities,
+    IReadOnlyList<SocialAgeBandResponse> Ages);
+
+public sealed record SocialFollowSplitResponse(long? Followers, long? NonFollowers, decimal? NonFollowerShare);
+
+public sealed record SocialDiscoveryDayResponse(DateOnly Day, long? ReachFollowers, long? ReachNonFollowers, long? ViewsFollowers, long? ViewsNonFollowers);
+
+/// <summary>Followers against everyone else over the span.</summary>
+/// <param name="Reach">The average day: reach is never added up.</param>
+/// <param name="Views">Added up over the days read.</param>
+/// <param name="ViewsByType">Views by kind of content (the platform's own names), added up.</param>
+public sealed record SocialDiscoveryResponse(
+    int DaysRead,
+    SocialFollowSplitResponse Reach,
+    SocialFollowSplitResponse Views,
+    IReadOnlyList<SocialShareResponse> ViewsByType,
+    IReadOnlyList<SocialDiscoveryDayResponse> Days);
+
+/// <param name="FollowersNeeded">The platforms describe an audience only from this many followers.</param>
+/// <param name="SnapshotDay">The day the audience shown was read; null before the first snapshot.</param>
+/// <param name="Discovery">Null where the platform splits nothing by followers (Facebook) or nothing was read in the span.</param>
+public sealed record SocialAccountAudienceResponse(
+    long AccountId,
+    SocialPlatform Platform,
+    string Name,
+    long? Followers,
+    int FollowersNeeded,
+    DateOnly? SnapshotDay,
+    DateOnly? NextSnapshotDay,
+    IReadOnlyList<SocialAudienceGroupResponse> Groups,
+    SocialDiscoveryResponse? Discovery);
+
+/// <summary>Who the accounts reach: the latest weekly snapshot of each, and followers against non-followers over the span.</summary>
+public sealed record SocialAudienceResponse(
+    DateOnly From, DateOnly To, bool Configured, DateTime? LastReadAt, bool Stale, IReadOnlyList<SocialAccountAudienceResponse> Accounts);
+
+/// <summary>A block of hours on a weekday, company time, and how the posts that went out in it did against their usual.</summary>
+public sealed record SocialSlotResponse(DayOfWeek Weekday, int Hour, int Posts, int Sample, decimal? MedianAgainstUsual, SocialConfidence Confidence);
+
+/// <param name="NetFollowers">How followers moved over the week; null when they weren't read on both sides of it.</param>
+public sealed record SocialWeekResponse(DateOnly WeekStart, int Posts, long? NetFollowers);
+
+public sealed record SocialConsistencyResponse(int Posts, decimal PostsPerWeek, int? LongestGapDays, IReadOnlyList<SocialWeekResponse> Weeks);
+
+/// <param name="Compared">How many of the year's posts could be set against their usual.</param>
+/// <param name="Windows">The blocks worth recommending, best first; empty while too few posts stand behind any.</param>
+public sealed record SocialAccountPublishingResponse(
+    long AccountId,
+    SocialPlatform Platform,
+    string Name,
+    int Compared,
+    IReadOnlyList<SocialSlotResponse> Slots,
+    IReadOnlyList<SocialSlotResponse> Windows,
+    SocialConsistencyResponse Consistency);
+
+/// <summary>When and how often to post. The blocks stand on a year of posts; the consistency on the span asked for.</summary>
+public sealed record SocialPublishingResponse(
+    DateOnly From, DateOnly To, DateOnly SlotsFrom, int SlotHours, bool Configured, DateTime? LastReadAt, bool Stale,
+    IReadOnlyList<SocialAccountPublishingResponse> Accounts);

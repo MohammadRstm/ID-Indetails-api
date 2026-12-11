@@ -862,6 +862,8 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
 | `GET ?from=&to=` | A span of company days, both included (the last 30 when left out, 366 at most): `accounts` (followers at the end, how they moved, the span's reach, a point for each day read), `totals` by platform (posts, reach, views, interactions), `posts` (each place that went out, with its latest figures) and `top` (the 5 people did most with). With `configured` and `lastReadAt` |
 | `GET /overview?from=&to=&platform=` | The Overview tab: each account over the span beside the span of the same length before it (followers, reach with its `reachKind`, views, interactions, interaction rate with its sample and confidence, posts out, each as `{ value, previous, change, changePercent }`), a row for each day (`followers`, `netFollowers`, `reach`, `views`, `posts`), and the `best` and `weakest` post. With `stale` when the figures were read more than two days ago |
 | `GET /content?from=&to=&platform=` | The Content tab: `formats` and `pillars` compared platform by platform (posts, median reach, median views, interaction rate, `sample`, `confidence`), and `posts`: each place that went out as a card with its format, age, figures, interaction rate, `standing` and `againstUsual` |
+| `GET /audience?from=&to=&platform=` | The Audience tab: each account's latest weekly snapshot (countries, cities, ages by gender for followers, reached and engaged) and, over the span, followers against non-followers ("Audience and publishing times") |
+| `GET /publishing?from=&to=&platform=` | The Publishing tab: the blocks of hours the year's posts went out in with how they did against their usual, the recommended `windows`, and the span's consistency ("Audience and publishing times") |
 | `GET /posts/{postId}` | One post's places that went out: where each stands now and each day's reading, and for each its format, age, standing, what its kind adds (`detail`: reposts, profile visits, watch time, a story's moves, ...) and its `curve` at days 1, 3, 7 and 28 beside the usual of its format |
 | `POST /refresh` | Reads the figures now and answers `{ read, lastReadAt }`. Refused (`422 social_figures_just_read`) when they were read in the last five minutes: the platforms' own figures don't move faster, and their limits are shared with publishing |
 
@@ -897,6 +899,37 @@ rules (`Business/Social/SocialInsightRules.cs`). The client and Proton show thes
   latest, so an older span's posts have had longer to gather them: the page shows the change, Proton is told not to
   read a cause into it.
 
+### Audience and publishing times
+
+The Audience and Publishing tabs answer from `SocialAudienceService`, by the pure rules in
+`Business/Social/SocialAudienceRules.cs` and `SocialPublishingRules.cs`.
+
+- **Audience** (`GET /api/social/analytics/audience`): each account's **latest weekly snapshot** taken on or before
+  the span's last day, for followers, the people reached and the people who engaged (Facebook gives followers by
+  country and city only).
+  - Countries and cities are the ten largest, each with its **share of the parts the platform listed**. The platforms
+    list their top places, never everyone, so a share is not a share of all followers, and the page says so.
+  - Ages come as bands split into women, men and unknown, from the platform's `age.gender` parts.
+  - The platforms describe an audience only from **100 followers** (`followersNeeded`). Before the first snapshot
+    `snapshotDay` is null and `groups` is empty; `nextSnapshotDay` is seven days after the last.
+- **Discovery** (Instagram): followers against non-followers over the span, from the daily splits. Reach is the
+  **average day** of each (never a total); views are added up; `nonFollowerShare` is the non-followers' part of the
+  two. Views by kind of content use Instagram's own names (`REEL`, `POST`, `STORY`, ...). Null when nothing was read.
+- **Publishing** (`GET /api/social/analytics/publishing`):
+  - **Blocks.** Everything that went out in the 365 days to the span's end is put in its weekday and its block of
+    3 hours, company time (an hour each would leave almost every cell too thin). A block's figure is the **median
+    `againstUsual`** of its posts: reach against the usual for the format at the same age, so a block isn't praised
+    for the formats that happened to go out in it. Boosted posts and posts out under 2 days count in `posts`, not
+    in `sample`.
+  - **Windows** are up to three blocks with at least an early signal (5 posts compared) whose middle post did no
+    worse than usual, best first. None means not enough posts yet; nothing is recommended in their place.
+  - **Consistency** covers the span asked for: posts, posts a week (posts × 7 ÷ days), the longest gap between two
+    posting days, and each Monday-to-Sunday week's posts beside how followers moved (null unless they were read
+    before and during the week). The two are set side by side; neither the page nor Proton reads one as the cause
+    of the other.
+- **Not there yet:** when followers are online. Instagram's hourly figure isn't read until the time zone of its hours
+  can be checked against the real account, so the Publishing tab stands on the company's own posts alone.
+
 ### What the platforms give
 
 Meta's documentation lists what can be read; what the company's own accounts and token are actually given is learnt
@@ -925,6 +958,8 @@ check:
 - **Interactions** are likes, comments, shares and saves added up (`SocialAnalyticsRules`). Hourline adds nothing else
   to what the platforms report: no score, no rate of its own.
 - A post's figures are its **latest reading**, whenever that was; a span's totals add up the posts that went out in it.
+- **Proton** reads the Audience tab with `get_social_audience` and the Publishing tab with
+  `get_social_publishing_times`; its planning prompt puts posts inside the recommended windows and says which.
 - **Proton** reads the Overview with `get_social_analytics` and the Content tab with `get_social_content_performance`,
   from the same service as the page, and opens the page (`social_analytics`). Its prompt tells it never to add reach
   up, to say the sample and confidence with every comparison, and to say "not enough yet" for `not_enough`.

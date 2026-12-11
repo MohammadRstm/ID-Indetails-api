@@ -18,6 +18,16 @@ public interface ISocialAnalyticsService
     Task<SocialAnalyticsRefreshResponse> RefreshAsync(CancellationToken cancellationToken = default);
 }
 
+/// <summary>The Audience and Publishing tabs of the Analytics workspace, worked out from the stored figures.</summary>
+public interface ISocialAudienceService
+{
+    /// <summary>Who each account reaches: its latest snapshot, and followers against non-followers over the span.</summary>
+    Task<SocialAudienceResponse> GetAudienceAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>When the company's posts did well and how steadily it posts.</summary>
+    Task<SocialPublishingResponse> GetPublishingAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default);
+}
+
 /// <summary>
 /// The Analytics workspace's tabs, worked out from the stored figures (docs/social-media.md, "Reading the figures").
 /// Nothing here asks a platform.

@@ -15,7 +15,8 @@ namespace ID_Indetails.api.Controllers;
 [Route("api/social/analytics")]
 [HasPermission(PermissionCodes.SocialAnalyticsView)]
 public sealed class SocialAnalyticsController(
-    ISocialAnalyticsService analytics, ISocialAnalyticsWorkspaceService workspace, ISocialMetricCheckService checks) : ControllerBase
+    ISocialAnalyticsService analytics, ISocialAnalyticsWorkspaceService workspace, ISocialAudienceService audience,
+    ISocialMetricCheckService checks) : ControllerBase
 {
     [HttpGet]
     public Task<SocialAnalyticsResponse> Get([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
@@ -30,6 +31,16 @@ public sealed class SocialAnalyticsController(
     [HttpGet("content")]
     public Task<SocialContentResponse> ContentPerformance([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
         => workspace.GetContentAsync(query, cancellationToken);
+
+    /// <summary>Who the accounts reach: where they are, their age and gender, and followers against non-followers.</summary>
+    [HttpGet("audience")]
+    public Task<SocialAudienceResponse> Audience([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => audience.GetAudienceAsync(query, cancellationToken);
+
+    /// <summary>When the company's posts did well, the windows worth using, and how steadily it posts.</summary>
+    [HttpGet("publishing")]
+    public Task<SocialPublishingResponse> Publishing([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => audience.GetPublishingAsync(query, cancellationToken);
 
     /// <summary>One post's places that went out, with each day's reading.</summary>
     [HttpGet("posts/{postId:long}")]

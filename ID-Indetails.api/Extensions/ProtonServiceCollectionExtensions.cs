@@ -173,6 +173,8 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, LookAtSocialPicturesTool>();
         services.AddScoped<IProtonTool, GetSocialAnalyticsTool>();
         services.AddScoped<IProtonTool, GetSocialContentPerformanceTool>();
+        services.AddScoped<IProtonTool, GetSocialAudienceTool>();
+        services.AddScoped<IProtonTool, GetSocialPublishingTimesTool>();
         services.AddScoped<IProtonTool, GetSocialAdsTool>();
         services.AddScoped<IProtonTool, SuggestSocialBoostsTool>();
         services.AddScoped<IProtonTool, GetSocialLeadsTool>();

@@ -568,3 +568,123 @@ public sealed class GetSocialContentPerformanceTool(ISocialAnalyticsWorkspaceSer
             []);
     }
 }
+
+/// <param name="Share">Its share, in hundredths, of the parts the platform listed (its top places, never everyone).</param>
+public sealed record SocialAudiencePart(string Key, long People, decimal Share);
+
+public sealed record SocialAudienceAges(string Band, long Women, long Men, long Unknown, decimal Share);
+
+/// <param name="Audience">followers, engaged (people who interacted) or reached.</param>
+/// <param name="Countries">Two-letter country codes, largest first.</param>
+public sealed record SocialAudienceGroup(
+    string Audience, IReadOnlyList<SocialAudiencePart> Countries, IReadOnlyList<SocialAudiencePart> Cities, IReadOnlyList<SocialAudienceAges> Ages);
+
+/// <param name="AverageDailyReach">Followers and non-followers reached on the average day; never a total.</param>
+/// <param name="NonFollowerShare">The share that were not followers, in hundredths.</param>
+public sealed record SocialFollowerSplit(long? Followers, long? NonFollowers, decimal? NonFollowerShare);
+
+/// <param name="SnapshotDay">The day the audience was read (once a week); null when none was taken yet.</param>
+/// <param name="FollowersNeeded">The platform describes an audience only from this many followers.</param>
+/// <param name="AverageDailyReach">Null where the platform doesn't split by followers (Facebook) or nothing was read.</param>
+public sealed record SocialAccountAudience(
+    string Platform, string Name, long? Followers, int FollowersNeeded, DateOnly? SnapshotDay, IReadOnlyList<SocialAudienceGroup> Groups,
+    int? DaysRead, SocialFollowerSplit? AverageDailyReach, SocialFollowerSplit? Views, IReadOnlyList<SocialAudiencePart>? ViewsByKind);
+
+public sealed record SocialAudienceReport(DateOnly From, DateOnly To, string? LastRead, bool Stale, IReadOnlyList<SocialAccountAudience> Accounts);
+
+/// <summary>Who the company's accounts reach.</summary>
+public sealed class GetSocialAudienceTool(ISocialAudienceService audience, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_audience";
+
+    public override string Description =>
+        "Who the company's Facebook and Instagram accounts reach: for followers, the people reached and the people who engaged, the top " +
+        "countries and cities and the ages by gender, as of the latest weekly snapshot; and, over a span of days (the last 30 by " +
+        "default), followers against non-followers in reach and views, and views by kind of content. Shares are of the places the " +
+        "platform listed, not of everyone. An account with no groups has no snapshot yet: say so, with its followers and the number needed.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Audience));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await audience.GetAudienceAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialAudienceReport(
+                report.From, report.To, report.LastReadAt is { } read ? clock.Local(read) : null, report.Stale,
+                report.Accounts.Select(a => new SocialAccountAudience(
+                    SocialWords.Of(a.Platform), a.Name, a.Followers, a.FollowersNeeded, a.SnapshotDay,
+                    a.Groups.Select(g => new SocialAudienceGroup(
+                        SocialWords.Of(g.Audience), g.Countries.Select(Part).ToList(), g.Cities.Select(Part).ToList(),
+                        g.Ages.Select(b => new SocialAudienceAges(b.Band, b.Women, b.Men, b.Unknown, b.Share)).ToList())).ToList(),
+                    a.Discovery?.DaysRead,
+                    a.Discovery is { } reach ? Split(reach.Reach) : null,
+                    a.Discovery is { } views ? Split(views.Views) : null,
+                    a.Discovery?.ViewsByType.Select(Part).ToList())).ToList()),
+            []);
+    }
+
+    private static SocialAudiencePart Part(SocialShareResponse share) => new(share.Key, share.Value, share.Share);
+
+    private static SocialFollowerSplit Split(SocialFollowSplitResponse split) => new(split.Followers, split.NonFollowers, split.NonFollowerShare);
+}
+
+/// <param name="Hours">The block of hours, company time: "18:00-21:00".</param>
+/// <param name="Posts">Everything that went out in the block over the year.</param>
+/// <param name="Sample">How many of them could be compared.</param>
+/// <param name="AgainstUsual">The middle post's reach as a multiple of the usual for its format at its age; 1 is usual.</param>
+/// <param name="Confidence">not_enough (under 5: not a finding), early_signal, or reliable.</param>
+public sealed record SocialPostingSlot(string Weekday, string Hours, int Posts, int Sample, decimal? AgainstUsual, string Confidence);
+
+/// <param name="NetFollowers">How followers moved that week; null when they weren't read on both sides of it.</param>
+public sealed record SocialPostingWeek(DateOnly WeekStart, int Posts, long? NetFollowers);
+
+/// <param name="Windows">The blocks worth recommending, best first. Empty: not enough posts yet to recommend any.</param>
+/// <param name="OtherSlots">Every other block something went out in, for context only.</param>
+/// <param name="LongestGapDays">The most days between one posting day and the next in the span.</param>
+public sealed record SocialAccountPublishing(
+    string Platform, string Name, int PostsCompared, IReadOnlyList<SocialPostingSlot> Windows, IReadOnlyList<SocialPostingSlot> OtherSlots,
+    int PostsInSpan, decimal PostsPerWeek, int? LongestGapDays, IReadOnlyList<SocialPostingWeek> Weeks);
+
+/// <param name="SlotsFrom">The blocks stand on the posts from this day to <paramref name="To"/>.</param>
+public sealed record SocialPublishingReport(
+    DateOnly From, DateOnly To, DateOnly SlotsFrom, string? LastRead, bool Stale, IReadOnlyList<SocialAccountPublishing> Accounts);
+
+/// <summary>When the company's posts did well and how steadily it posts.</summary>
+public sealed class GetSocialPublishingTimesTool(ISocialAudienceService audience, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_publishing_times";
+
+    public override string Description =>
+        "When to post and how steadily the company posts, for each account: the recommended windows (blocks of hours on a weekday, " +
+        "company time, where the company's own posts of the last year did at least as well as usual for their format at their age, " +
+        "best first, each with its sample and confidence), every other block something went out in, and over a span of days (the last " +
+        "30 by default) the posts a week, the longest gap and each week's posts beside how followers moved. With no windows there " +
+        "aren't enough posts yet to recommend a time: say so. A week's posts and followers are set side by side, not cause and effect.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Publishing));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await audience.GetPublishingAsync(query, cancellationToken);
+        SocialPostingSlot Slot(SocialSlotResponse s) => new(
+            s.Weekday.ToString(), $"{s.Hour:00}:00-{s.Hour + report.SlotHours:00}:00", s.Posts, s.Sample, s.MedianAgainstUsual, SocialWords.Of(s.Confidence));
+        return new ProtonToolOutput(
+            new SocialPublishingReport(
+                report.From, report.To, report.SlotsFrom, report.LastReadAt is { } read ? clock.Local(read) : null, report.Stale,
+                report.Accounts.Select(a => new SocialAccountPublishing(
+                    SocialWords.Of(a.Platform), a.Name, a.Compared,
+                    a.Windows.Select(Slot).ToList(),
+                    a.Slots.Where(s => !a.Windows.Contains(s)).Select(Slot).ToList(),
+                    a.Consistency.Posts, a.Consistency.PostsPerWeek, a.Consistency.LongestGapDays,
+                    a.Consistency.Weeks.Select(w => new SocialPostingWeek(w.WeekStart, w.Posts, w.NetFollowers)).ToList())).ToList()),
+            []);
+    }
+}

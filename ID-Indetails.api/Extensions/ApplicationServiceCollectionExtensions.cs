@@ -352,6 +352,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialInsightsReader, SocialInsightsReader>();
         services.AddScoped<ISocialAnalyticsService, SocialAnalyticsService>();
         services.AddScoped<ISocialAnalyticsWorkspaceService, SocialAnalyticsWorkspaceService>();
+        services.AddScoped<ISocialAudienceService, SocialAudienceService>();
         services.AddScoped<ISocialMetricCheckService, SocialMetricCheckService>();
         services.AddHostedService<SocialInsightsJob>();
         services.AddOptions<SocialAdsOptions>().BindConfiguration(SocialAdsOptions.SectionName).ValidateDataAnnotations()

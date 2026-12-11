@@ -262,6 +262,12 @@ public interface ISocialAnalyticsRepository
 
     void Add(SocialAudienceSnapshot snapshot);
 
+    /// <summary>Each account's latest audience snapshot taken on or before a day.</summary>
+    Task<IReadOnlyList<SocialAudienceSnapshot>> LatestAudienceAsync(DateOnly upTo, CancellationToken cancellationToken = default);
+
+    /// <summary>The accounts' daily splits over a span of days.</summary>
+    Task<IReadOnlyList<SocialAccountBreakdown>> BreakdownsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
     /// <summary>Posts with a place that went out in the span, latest first, as a list shows them. Untracked.</summary>
     Task<IReadOnlyList<SocialPost>> PublishedPostsAsync(DateTime fromUtc, DateTime toUtc, int take, CancellationToken cancellationToken = default);
 
