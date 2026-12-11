@@ -39,6 +39,14 @@ Proton (with web search on, `PROTON_WEB_ENABLED`), OpenAI for Proton's voice, Ex
 The demo server's `.env` starts from `deploy/.env.demo.example`. `COMPOSE_FILE` names both compose files, and
 `WEBSITE_IMAGE` runs the lead's own website instead of the company's.
 
+## Deploying
+
+Actions → **Deploy** with `target` `demo` (or `both`): the same images as production, through the `demo` GitHub
+environment (its own `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_PATH`). The
+workflow copies the demo's own files too, and `deploy.sh` sees the demo by its `.env` (`COMPOSE_FILE`): it puts the
+lead's clean copy back, migrates it, saves it again, and starts Mailpit and the reset container. The lead's website is
+published by its own repository's workflow (`bad-website`), into `WEBSITE_TAG`.
+
 ## Access code
 
 Anyone with the demo's link could otherwise sign in as a super admin and spend on Proton, so nothing answers until the
