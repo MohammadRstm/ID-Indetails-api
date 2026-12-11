@@ -97,3 +97,23 @@ public enum SocialPaidResult
     Messages,
     Leads,
 }
+
+/// <summary>What a finding of the Overview is about.</summary>
+public enum SocialFindingKind
+{
+    Trend,
+    Strategy,
+    Underperformance,
+    Boost,
+    Schedule,
+}
+
+/// <summary>Where a finding sends its reader.</summary>
+public enum SocialFindingAction
+{
+    OpenContent,
+    OpenPublishing,
+    PlanPosts,
+    OpenPost,
+    BoostPost,
+}

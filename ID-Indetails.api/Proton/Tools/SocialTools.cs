@@ -727,3 +727,131 @@ public sealed class GetSocialCampaignResultsTool(ISocialAnalyticsWorkspaceServic
             []);
     }
 }
+
+/// <param name="Link">The campaign's name, "bio link", or "total".</param>
+/// <param name="AgreedRevenueUsd">Null when the person asking may not see money.</param>
+public sealed record SocialOutcomeLine(
+    long? CampaignId, string Link, int PostsOut, long? PostReachAddedUp, int? WebsiteVisits, int? Visitors, int? ContactFormSendsByGoogle,
+    int EnquiriesKept, int Clients, decimal? AgreedRevenueUsd);
+
+public sealed record SocialOutcomesReport(
+    DateOnly From, DateOnly To, string? VisitsLastRead, bool RevenueShown, IReadOnlyList<SocialOutcomeLine> Links, SocialOutcomeLine Total,
+    int EnquiriesFromUnknownLinks, int ClientsFromUnknownLinks);
+
+/// <summary>What social media led to outside the platforms: visits, enquiries, clients and revenue per tagged link.</summary>
+public sealed class GetSocialOutcomesTool(ISocialOutcomesService outcomes, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_outcomes";
+
+    public override string Description =>
+        "What social media led to over a span of days (the last 30 by default), for each content campaign with a tagged link, " +
+        "the bio link, and in total: posts out and their reach added up (someone who saw two posts counts twice), the website " +
+        "visits its links brought as Google Analytics counts them (a floor: only visitors who accepted analytics; null when the " +
+        "visits were never read), how often Google saw the contact form sent in those visits, the enquiries the app kept that " +
+        "arrived by its links, the clients those became, and those clients' agreed revenue in USD net of TVA across all their " +
+        "projects (only for someone who may see money). Each step is counted by a different system in its own way: give them " +
+        "side by side and never work out a conversion rate from one step to the next. Enquiries from unknown links arrived by a " +
+        "link the app didn't tag: unknown, never \"not from social media\". The app's own boosts send people to a chat or a " +
+        "form, not the website, so they bring no visits here.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Outcomes));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await outcomes.GetAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialOutcomesReport(
+                report.From, report.To, report.VisitsReadAt is { } read ? clock.Local(read) : null, report.SeesRevenue,
+                report.Lines.Select(l => Line(l, l.BioLink ? "bio link" : l.Name ?? "a removed campaign")).ToList(), Line(report.Total, "total"),
+                report.UntracedEnquiries, report.UntracedClients),
+            []);
+    }
+
+    private static SocialOutcomeLine Line(SocialOutcomeLineResponse l, string link)
+        => new(l.CampaignId, link, l.PostsOut, l.PostReach, l.Sessions, l.Visitors, l.ContactSends, l.Enquiries, l.Clients, l.AgreedRevenue);
+}
+
+/// <param name="Kind">trend, strategy, underperformance, boost or schedule.</param>
+/// <param name="Sample">The posts behind it; null when it stands on the account's days.</param>
+public sealed record SocialFindingLine(
+    string Kind, string Code, string Platform, string What, string Why, string Do, IReadOnlyList<SocialFindingFigureResponse> Figures, int? Sample,
+    string? Confidence, long? PostId);
+
+public sealed record SocialFindingsReport(DateOnly From, DateOnly To, string? LastRead, bool Stale, IReadOnlyList<SocialFindingLine> Findings);
+
+/// <summary>The Overview's findings, the same ones the page shows.</summary>
+public sealed class GetSocialFindingsTool(ISocialFindingsService findings, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_findings";
+
+    public override string Description =>
+        "Up to five findings about the company's social media over a span of days (the last 30 by default), the same ones the " +
+        "Analytics page shows: a reach that moved against the span before, a format that reaches further than another, the post " +
+        "furthest under its usual, a post worth boosting, and the best window to post in or a long gap. Each says what happened, " +
+        "why it matters and what to do, with the figures it stands on, the posts behind it (sample) and its confidence. They are " +
+        "worked out by fixed rules, so give them as they are: add no cause and no figure of your own. An empty list means the " +
+        "figures can't carry a finding yet: say so.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Findings));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await findings.GetAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialFindingsReport(
+                report.From, report.To, report.LastReadAt is { } read ? clock.Local(read) : null, report.Stale,
+                report.Findings.Select(f => new SocialFindingLine(
+                    SocialWords.Of(f.Kind), f.Code, SocialWords.Of(f.Platform), f.What, f.Why, f.Do, f.Figures, f.Sample,
+                    f.Confidence is { } confidence ? SocialWords.Of(confidence) : null, f.PostId)).ToList()),
+            []);
+    }
+}
+
+public sealed record SocialTaggedLinksInput
+{
+    [Description("The content campaign the link is for. Leave out for the link in an account's bio.")]
+    public long? CampaignId { get; init; }
+
+    [Description("The page of the company's website as a path, like /projects/villa-x. Leave out for the home page.")]
+    public string? Path { get; init; }
+}
+
+public sealed record SocialTaggedLinkLine(string Platform, bool Paid, string Url);
+
+public sealed record SocialTaggedLinksReport(string? Campaign, string Path, IReadOnlyList<SocialTaggedLinkLine> Links);
+
+/// <summary>The links to the website that the app tags, so visits can be traced to a platform and campaign.</summary>
+public sealed class GetSocialTaggedLinksTool(ISocialLinksService links) : ProtonTool<SocialTaggedLinksInput>
+{
+    public override string Name => "get_social_tagged_links";
+
+    public override string Description =>
+        "The links to a page of the company's website, tagged so its visits can be traced back: one for Facebook and one for " +
+        "Instagram, each as an ordinary (organic) link and as one for a paid ad. Give a campaign to tag the link for it; with none " +
+        "it is the link for an account's bio. Use the link exactly as given whenever a caption, story or bio should send people " +
+        "to the website: an untagged link's visits can't be told apart. A link in an Instagram caption can't be tapped, so there " +
+        "say \"link in bio\" instead.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialLinksController>(nameof(SocialLinksController.Tagged));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialTaggedLinksInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialTaggedLinksQuery { CampaignId = input.CampaignId, Path = input.Path };
+        await context.ValidateAsync(query, cancellationToken);
+        var answer = await links.TaggedAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialTaggedLinksReport(
+                answer.CampaignName, answer.Path, answer.Links.Select(l => new SocialTaggedLinkLine(SocialWords.Of(l.Platform), l.Paid, l.Url)).ToList()),
+            []);
+    }
+}

@@ -9,7 +9,7 @@ architecture. Write for them: plain, specific and calm, never salesy.
 Before writing a word, gather what you may say:
 1. The campaign (`get_social_campaign`) and the posts that went out or are planned in the last two months
    (`get_social_posts` with `from` and `to`), so you know what was shown. If you have them, read
-   `get_social_content_performance` (which formats and pillars did well, and the weakest posts) and
+   `get_social_findings` first (what the app found worth acting on), then `get_social_content_performance` (which formats and pillars did well, and the weakest posts) and
    `get_social_publishing_times` (the recommended windows) too.
 2. The project's own material (`get_social_material`), and its files if you can read them: drawings, renders, site
    photos, notes. Look at the pictures you can.

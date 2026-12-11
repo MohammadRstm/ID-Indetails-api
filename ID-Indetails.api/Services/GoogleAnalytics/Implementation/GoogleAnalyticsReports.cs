@@ -53,6 +53,72 @@ public static class GoogleAnalyticsReports
         };
     }
 
+    /// <summary>The event the website sends when its contact form is sent.</summary>
+    public const string ContactEvent = "generate_lead";
+
+    private const long TaggedRows = 10000;
+
+    private static readonly string[] TagColumns = ["date", "sessionSource", "sessionMedium", "sessionCampaignName"];
+
+    /// <summary>
+    /// The visits whose campaign tag starts with a prefix, by day and tag, and beside them how often those visits sent
+    /// the contact form.
+    /// </summary>
+    public static BatchRunReportsRequest Tagged(DateOnly from, DateOnly to, string campaignPrefix)
+    {
+        List<DateRange> range = [Range(from, to, Current)];
+        var tagged = new FilterExpression
+        {
+            Filter = new Filter { FieldName = "sessionCampaignName", StringFilter = new StringFilter { MatchType = "BEGINS_WITH", Value = campaignPrefix } },
+        };
+        var visits = Report(range, TagColumns, ["sessions", "activeUsers"], orderBy: "sessions", limit: TaggedRows);
+        visits.DimensionFilter = tagged;
+        var sends = Report(range, [.. TagColumns, "eventName"], ["eventCount"], orderBy: "eventCount", limit: TaggedRows);
+        sends.DimensionFilter = new FilterExpression
+        {
+            AndGroup = new FilterExpressionList
+            {
+                Expressions =
+                [
+                    tagged,
+                    new FilterExpression { Filter = new Filter { FieldName = "eventName", StringFilter = new StringFilter { MatchType = "EXACT", Value = ContactEvent } } },
+                ],
+            },
+        };
+        return new BatchRunReportsRequest { Requests = [visits, sends] };
+    }
+
+    /// <summary>Reads the answer to <see cref="Tagged"/>. A tag that only sent the form, with no visit counted, is kept too.</summary>
+    public static IReadOnlyList<AnalyticsTaggedVisits> ReadTagged(BatchRunReportsResponse answer)
+    {
+        var reports = answer.Reports ?? [];
+        var rows = new Dictionary<(DateOnly, string, string, string), AnalyticsTaggedVisits>();
+        if (reports.Count > 0)
+        {
+            foreach (var r in new Table(reports[0]).Rows())
+            {
+                var key = Key(r);
+                rows[key] = new AnalyticsTaggedVisits(key.Item1, key.Item2, key.Item3, key.Item4, r.Long("sessions"), r.Long("activeUsers"), 0);
+            }
+        }
+
+        if (reports.Count > 1)
+        {
+            foreach (var r in new Table(reports[1]).Rows())
+            {
+                var key = Key(r);
+                var kept = rows.GetValueOrDefault(key) ?? new AnalyticsTaggedVisits(key.Item1, key.Item2, key.Item3, key.Item4, 0, 0, 0);
+                rows[key] = kept with { ContactSends = kept.ContactSends + r.Long("eventCount") };
+            }
+        }
+
+        return rows.Values.ToList();
+
+        static (DateOnly, string, string, string) Key(TableRow r) => (
+            DateOnly.ParseExact(r.Text("date"), "yyyyMMdd", CultureInfo.InvariantCulture),
+            r.Text("sessionSource"), r.Text("sessionMedium"), r.Text("sessionCampaignName"));
+    }
+
     /// <summary>Reads the answers to <see cref="Traffic"/> and <see cref="Audience"/>, in the order they were asked.</summary>
     public static GoogleAnalyticsReport Read(AnalyticsPeriod period, BatchRunReportsResponse traffic, BatchRunReportsResponse audience)
     {
