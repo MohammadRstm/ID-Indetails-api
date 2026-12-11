@@ -217,6 +217,92 @@ public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
     }
 
     [Fact]
+    public async Task The_overview_and_content_set_each_account_beside_the_span_before_and_each_post_against_its_usual()
+    {
+        var s = await ReadyAsync();
+        var post = await PublishedAsync(s, "A courtyard in the afternoon.");
+        var onInstagram = post.Targets.Single(t => t.Platform == SocialPlatform.Instagram);
+        var onFacebook = post.Targets.Single(t => t.Platform == SocialPlatform.Facebook);
+        _api.Meta.FiguresOf[await ExternalIdAsync(onInstagram.Id)] = new MetaPostFigures(400, 900, 60, 9, 7, 4) { Reposts = 3, ProfileVisits = 21 };
+        _api.Meta.FiguresOf[await ExternalIdAsync(onFacebook.Id)] = new MetaPostFigures(null, 300, 10, 1, 0, null) { Clicks = 12 };
+        _api.Meta.InstagramFigures = new MetaAccountFigures(2400, 1900, 5200);
+        await ReadFiguresAsync();
+
+        // out today: its figures are still moving, so it is shown and never judged
+        var content = await OkAsync<SocialContentResponse>(Client.GetAsync($"{Analytics}/content", s.Staff.AccessToken));
+        var card = content.Posts.Single(p => p.TargetId == onInstagram.Id);
+        (card.Format, card.AgeDays, card.Standing, card.AgainstUsual).ShouldBe((SocialItemFormat.Picture, 0, SocialStanding.Settling, null));
+        (card.Figures, card.InteractionRate).ShouldBe((new SocialFiguresResponse(400, 900, 60, 9, 7, 4, 80), 20m));
+        (card.Caption, card.Pillar, card.Boosted).ShouldBe(("A courtyard in the afternoon.", "Projects", false));
+        card.ThumbnailUrl.ShouldNotBeNull();
+        // no reach, no rate: what Facebook didn't give is unknown, never zero
+        var facebookCard = content.Posts.Single(p => p.TargetId == onFacebook.Id);
+        (facebookCard.Figures!.Reach, facebookCard.InteractionRate, facebookCard.Standing).ShouldBe((null, null, SocialStanding.Settling));
+
+        // five days on it is set against the posts like it, when enough of them say what usual is
+        await using (var db = _api.Database.CreateContext())
+        {
+            var item = await db.SocialPublishedItems.SingleAsync(i => i.TargetId == onInstagram.Id);
+            var wentOut = DateTime.UtcNow.AddDays(-5);
+            await db.SocialPublishedItems.Where(i => i.Id == item.Id).ExecuteUpdateAsync(set => set.SetProperty(i => i.PublishedAt, wentOut));
+            await db.SocialPostTargets.Where(t => t.Id == onInstagram.Id).ExecuteUpdateAsync(set => set.SetProperty(t => t.PublishedAt, wentOut));
+            await db.SocialPostMetrics.Where(m => m.ItemId == item.Id).ExecuteUpdateAsync(set => set.SetProperty(m => m.AgeDays, 5));
+        }
+
+        content = await OkAsync<SocialContentResponse>(Client.GetAsync($"{Analytics}/content?platform=instagram", s.Staff.AccessToken));
+        content.Posts.ShouldAllBe(p => p.Platform == SocialPlatform.Instagram);
+        card = content.Posts.Single(p => p.TargetId == onInstagram.Id);
+        card.AgeDays.ShouldBe(5);
+        if (card.UsualSample >= SocialInsightRules.EarlySignalFrom && card.UsualReach > 0)
+        {
+            card.AgainstUsual.ShouldBe(Math.Round(400m / card.UsualReach!.Value, 2));
+            card.Standing.ShouldBeOneOf(SocialStanding.Above, SocialStanding.Usual, SocialStanding.Below);
+        }
+        else
+        {
+            (card.AgainstUsual, card.Standing).ShouldBe((null, SocialStanding.Unknown));
+        }
+
+        // formats and pillars are compared platform by platform, each with the posts behind it
+        var pictures = content.Formats.Single(f => f.Format == SocialItemFormat.Picture);
+        pictures.Posts.ShouldBeGreaterThanOrEqualTo(1);
+        pictures.Sample.ShouldBeInRange(1, pictures.Posts);
+        pictures.Confidence.ShouldBe(SocialInsightRules.Confidence(pictures.Sample));
+        pictures.MedianReach.ShouldNotBeNull();
+        content.Pillars.ShouldContain(p => p.Pillar == "Projects" && p.Posts >= 1);
+        content.Formats.ShouldAllBe(f => f.Platform == SocialPlatform.Instagram);
+
+        // the overview: each account on its own, beside the span of the same length before it
+        var overview = await OkAsync<SocialOverviewResponse>(Client.GetAsync($"{Analytics}/overview", s.Staff.AccessToken));
+        (overview.To.DayNumber - overview.From.DayNumber, overview.PreviousTo, overview.Stale).ShouldBe((29, overview.From.AddDays(-1), false));
+        overview.PreviousTo.DayNumber.ShouldBe(overview.PreviousFrom.DayNumber + 29);
+        overview.Platforms.Select(p => p.Platform).ShouldBe([SocialPlatform.Facebook, SocialPlatform.Instagram]);
+        var instagram = overview.Platforms.Single(p => p.AccountId == s.Instagram);
+        (instagram.Followers.Value, instagram.ReachKind).ShouldBe((2400, SocialReachKind.DailyAverage));
+        instagram.Posts.Value!.Value.ShouldBeGreaterThanOrEqualTo(1);
+        instagram.Interactions.Value!.Value.ShouldBeGreaterThanOrEqualTo(80);
+        instagram.RateSample.ShouldBeGreaterThanOrEqualTo(1);
+        instagram.Days.Count.ShouldBe(30);
+        instagram.Days.Sum(d => d.Posts).ShouldBe((int)instagram.Posts.Value.Value);
+        // a day nothing was read on has no figure: never a zero
+        instagram.Days[0].Followers.ShouldBeNull();
+        instagram.Days[^1].Followers.ShouldBe(2400);
+        overview.Best.ShouldNotBeNull();
+
+        // one post opened: what its kind adds, and its curve beside the usual
+        var detail = await OkAsync<SocialPostAnalyticsResponse>(Client.GetAsync($"{Analytics}/posts/{post.Id}", s.Staff.AccessToken));
+        var place = detail.Targets.Single(t => t.TargetId == onInstagram.Id);
+        (place.Format, place.AgeDays, place.InteractionRate, place.Boosted).ShouldBe((SocialItemFormat.Picture, 5, 20m, false));
+        (place.Detail!.Reposts, place.Detail.ProfileVisits, place.Detail.Plays).ShouldBe((3, 21, null));
+        place.Curve!.Select(c => c.AgeDays).ShouldBe([1, 3, 7, 28]);
+        // read at day 5 only: it says where it stood by then, and nothing of days it hasn't lived
+        place.Curve!.Select(c => c.Reach).ShouldBe([null, null, null, null]);
+        detail.Targets.Single(t => t.TargetId == onFacebook.Id).Detail!.Clicks.ShouldBe(12);
+
+        await (await Client.GetAsync($"{Analytics}/overview?from=2026-12-10&to=2026-12-01", s.Staff.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+    }
+
+    [Fact]
     public async Task A_post_the_platform_no_longer_answers_for_is_passed_over_and_an_unreachable_platform_stops_the_reading()
     {
         var s = await ReadyAsync();
@@ -310,6 +396,8 @@ public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
 
         await (await Client.GetAsync(Analytics)).ShouldFailWithAsync(401, ErrorCodes.Unauthenticated);
         await (await Client.GetAsync(Analytics, designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.GetAsync($"{Analytics}/overview", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.GetAsync($"{Analytics}/content", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
         // seeing the area isn't seeing its figures
         var grant = await Client.PutJsonAsync(
             $"/api/users/{designAdmin.User.Id}/permissions",

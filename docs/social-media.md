@@ -860,8 +860,42 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
 | Endpoint (under `/api/social/analytics`) | What |
 |---|---|
 | `GET ?from=&to=` | A span of company days, both included (the last 30 when left out, 366 at most): `accounts` (followers at the end, how they moved, the span's reach, a point for each day read), `totals` by platform (posts, reach, views, interactions), `posts` (each place that went out, with its latest figures) and `top` (the 5 people did most with). With `configured` and `lastReadAt` |
-| `GET /posts/{postId}` | One post's places that went out: where each stands now and each day's reading |
+| `GET /overview?from=&to=&platform=` | The Overview tab: each account over the span beside the span of the same length before it (followers, reach with its `reachKind`, views, interactions, interaction rate with its sample and confidence, posts out, each as `{ value, previous, change, changePercent }`), a row for each day (`followers`, `netFollowers`, `reach`, `views`, `posts`), and the `best` and `weakest` post. With `stale` when the figures were read more than two days ago |
+| `GET /content?from=&to=&platform=` | The Content tab: `formats` and `pillars` compared platform by platform (posts, median reach, median views, interaction rate, `sample`, `confidence`), and `posts`: each place that went out as a card with its format, age, figures, interaction rate, `standing` and `againstUsual` |
+| `GET /posts/{postId}` | One post's places that went out: where each stands now and each day's reading, and for each its format, age, standing, what its kind adds (`detail`: reposts, profile visits, watch time, a story's moves, ...) and its `curve` at days 1, 3, 7 and 28 beside the usual of its format |
 | `POST /refresh` | Reads the figures now and answers `{ read, lastReadAt }`. Refused (`422 social_figures_just_read`) when they were read in the last five minutes: the platforms' own figures don't move faster, and their limits are shared with publishing |
+
+### Reading the figures
+
+The Overview and Content tabs and Proton's tools answer from one service (`SocialAnalyticsWorkspaceService`), by pure
+rules (`Business/Social/SocialInsightRules.cs`). The client and Proton show these figures and work none out.
+
+- **Missing is not zero.** A figure a platform didn't give, or a day nothing was read on, is null all the way to the
+  page. Medians and sums skip nulls; a sum of nothing is null.
+- **Reach is never added up.** It counts people, who overlap between posts, days and platforms.
+  - An account's reach over a span is the platform's own count when it gives one for exactly that length (the Page's
+    7 and 28 days, `reachKind: period`); otherwise the average of the days read (`daily_average`), and the page says so.
+    The span before is read the same way.
+  - Across posts it is the **median** reach, never a sum. Views and interactions are counts of events and are added.
+  - Facebook and Instagram are never added together: every figure is by account.
+- **Interactions** are likes (Facebook's reactions), comments, shares and saves. The **interaction rate** is
+  interactions for every hundred people reached, post by post: Hourline's own figure. A post with no reach has none.
+- **Posts are compared at the same age.** A post's reach is set against the median reach of posts like it (the same
+  account and format, out in the last 365 days, never boosted, never itself) **at its age**: each of them as it stood
+  on its last reading at or before that age. One that hasn't lived that long says nothing, except that a settled post
+  (28 days) is old enough for any age. `againstUsual` is the ratio (1.8 is 1.8 times the usual).
+- **Standing:** `settling` under 2 days (never ranked or compared); `unknown` with fewer than 5 posts like it or no
+  reach; `above` from 1.25 times the usual, `below` to 0.8, `usual` between.
+- **Sample sizes.** Every comparison carries how many posts stand behind it: fewer than 5 is `not_enough` (not a
+  finding), 5 to 14 `early_signal`, 15 or more `reliable`. Format and pillar medians stand on posts that were read,
+  are at least 2 days out and were never boosted.
+- **Boosted posts** (ones a campaign on the ad account ran) carry `boosted`: their reach includes paid, so they are
+  left out of every median and have no standing.
+- **Best and weakest** are the posts furthest above and below their usual. While too few posts say what usual is,
+  the interaction rate decides instead.
+- **The span before** is the same number of days ending the day before the span. Its posts' figures are their
+  latest, so an older span's posts have had longer to gather them: the page shows the change, Proton is told not to
+  read a cause into it.
 
 ### What the platforms give
 
@@ -891,7 +925,9 @@ check:
 - **Interactions** are likes, comments, shares and saves added up (`SocialAnalyticsRules`). Hourline adds nothing else
   to what the platforms report: no score, no rate of its own.
 - A post's figures are its **latest reading**, whenever that was; a span's totals add up the posts that went out in it.
-- **Proton** reads the same report with `get_social_analytics`, and opens the page (`social_analytics`).
+- **Proton** reads the Overview with `get_social_analytics` and the Content tab with `get_social_content_performance`,
+  from the same service as the page, and opens the page (`social_analytics`). Its prompt tells it never to add reach
+  up, to say the sample and confidence with every comparison, and to say "not enough yet" for `not_enough`.
 
 ### Configuration (`Social:Analytics`)
 

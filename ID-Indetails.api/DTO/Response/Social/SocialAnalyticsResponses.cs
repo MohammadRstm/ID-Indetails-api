@@ -60,6 +60,8 @@ public sealed record SocialAnalyticsResponse(
 public sealed record SocialFiguresDayResponse(DateOnly Day, SocialFiguresResponse Figures);
 
 /// <summary>One place of a post: where it stands now, and each day's reading since it went out.</summary>
+/// <param name="Detail">What its kind adds, from the latest reading.</param>
+/// <param name="Curve">Its reach at days 1, 3, 7 and 28 beside the usual of its format.</param>
 public sealed record SocialTargetAnalyticsResponse(
     long TargetId,
     SocialPlatform Platform,
@@ -67,7 +69,15 @@ public sealed record SocialTargetAnalyticsResponse(
     string? Permalink,
     DateTime? PublishedAt,
     SocialFiguresResponse? Latest,
-    IReadOnlyList<SocialFiguresDayResponse> History);
+    IReadOnlyList<SocialFiguresDayResponse> History,
+    SocialItemFormat? Format = null,
+    bool Boosted = false,
+    int? AgeDays = null,
+    decimal? InteractionRate = null,
+    SocialStanding Standing = SocialStanding.Unknown,
+    decimal? AgainstUsual = null,
+    SocialFiguresDetailResponse? Detail = null,
+    IReadOnlyList<SocialCurvePointResponse>? Curve = null);
 
 public sealed record SocialPostAnalyticsResponse(long PostId, IReadOnlyList<SocialTargetAnalyticsResponse> Targets, DateTime? LastReadAt);
 
@@ -82,3 +92,118 @@ public sealed record SocialMetricCheckResponse(SocialMetricLevel Level, SocialPl
 /// <summary>What the platforms give Hourline, figure by figure.</summary>
 /// <param name="CheckedAt">When the platforms were last asked; null before the first check.</param>
 public sealed record SocialMetricChecksResponse(bool Configured, DateTime? CheckedAt, IReadOnlyList<SocialMetricCheckResponse> Metrics);
+
+/// <summary>A figure over the span, beside the span of the same length before it.</summary>
+/// <param name="Change">The figure less the one before; null when either is unknown.</param>
+/// <param name="ChangePercent">The change in hundredths of the one before.</param>
+public sealed record SocialKpiResponse(decimal? Value, decimal? Previous, decimal? Change, decimal? ChangePercent);
+
+/// <summary>One company day of an account. A figure not read that day is null, never zero.</summary>
+/// <param name="NetFollowers">Followers that day less the reading before it.</param>
+/// <param name="Posts">How many of its posts went out that day.</param>
+public sealed record SocialOverviewDayResponse(DateOnly Day, long? Followers, long? NetFollowers, long? Reach, long? Views, int Posts);
+
+/// <summary>One account over the span. Platforms are never added together: their people overlap.</summary>
+/// <param name="Reach">See <paramref name="ReachKind"/>: the platform's own count for the span, or the average day.</param>
+/// <param name="Interactions">What people did with the posts that went out in the span.</param>
+/// <param name="InteractionRate">The median, over those posts, of interactions for every hundred reached.</param>
+/// <param name="RateSample">How many posts the rate stands on.</param>
+public sealed record SocialPlatformOverviewResponse(
+    long AccountId,
+    SocialPlatform Platform,
+    string Name,
+    SocialKpiResponse Followers,
+    SocialKpiResponse Reach,
+    SocialReachKind ReachKind,
+    SocialKpiResponse Views,
+    SocialKpiResponse Interactions,
+    SocialKpiResponse InteractionRate,
+    int RateSample,
+    SocialConfidence RateConfidence,
+    SocialKpiResponse Posts,
+    IReadOnlyList<SocialOverviewDayResponse> Days);
+
+/// <summary>Something that went out, with where it stands and how that compares with posts like it at its age.</summary>
+/// <param name="AgeDays">Whole company days since it went out.</param>
+/// <param name="Figures">Null until the figures have been read once.</param>
+/// <param name="InteractionRate">Interactions for every hundred reached; null without a reach.</param>
+/// <param name="AgainstUsual">Its reach as a multiple of the usual reach; null when too few posts say what usual is.</param>
+/// <param name="UsualReach">What posts of its format on its account reached at its age (the median).</param>
+/// <param name="UsualSample">How many posts that is taken from.</param>
+/// <param name="Boosted">It ran as an ad: its reach includes paid, and it is left out of every comparison.</param>
+public sealed record SocialPostCardResponse(
+    long PostId,
+    long TargetId,
+    SocialPlatform Platform,
+    SocialPlacement Placement,
+    SocialItemFormat Format,
+    DateTime PublishedAt,
+    DateOnly Day,
+    int AgeDays,
+    string Caption,
+    string? Pillar,
+    long? CampaignId,
+    string? CampaignName,
+    string? ThumbnailUrl,
+    string? Permalink,
+    bool Boosted,
+    SocialFiguresResponse? Figures,
+    decimal? InteractionRate,
+    SocialStanding Standing,
+    decimal? AgainstUsual,
+    long? UsualReach,
+    int UsualSample);
+
+/// <summary>The Overview of a span of company days, beside the span before it.</summary>
+/// <param name="Stale">The figures were last read more than two days ago.</param>
+/// <param name="Best">The post that did best against its usual; null when none can be compared yet.</param>
+public sealed record SocialOverviewResponse(
+    DateOnly From,
+    DateOnly To,
+    DateOnly PreviousFrom,
+    DateOnly PreviousTo,
+    bool Configured,
+    DateTime? LastReadAt,
+    bool Stale,
+    IReadOnlyList<SocialPlatformOverviewResponse> Platforms,
+    SocialPostCardResponse? Best,
+    SocialPostCardResponse? Weakest,
+    DateTime LinksExpireAt);
+
+/// <summary>How one kind of post did on one platform over the span. Boosted posts are left out.</summary>
+/// <param name="Posts">How many went out, boosted or not.</param>
+/// <param name="MedianReach">The middle reach of those compared; never a sum.</param>
+/// <param name="InteractionRate">The middle interaction rate of those compared.</param>
+/// <param name="Sample">How many posts the medians stand on.</param>
+public sealed record SocialFormatPerformanceResponse(
+    SocialPlatform Platform, SocialItemFormat Format, int Posts, long? MedianReach, long? MedianViews, decimal? InteractionRate, int Sample,
+    SocialConfidence Confidence);
+
+/// <param name="Pillar">Null for posts given no pillar.</param>
+public sealed record SocialPillarPerformanceResponse(
+    SocialPlatform Platform, string? Pillar, int Posts, long? MedianReach, long? MedianViews, decimal? InteractionRate, int Sample,
+    SocialConfidence Confidence);
+
+/// <summary>What kind of content works: formats and pillars compared, and each post against its usual.</summary>
+public sealed record SocialContentResponse(
+    DateOnly From,
+    DateOnly To,
+    bool Configured,
+    DateTime? LastReadAt,
+    bool Stale,
+    IReadOnlyList<SocialFormatPerformanceResponse> Formats,
+    IReadOnlyList<SocialPillarPerformanceResponse> Pillars,
+    IReadOnlyList<SocialPostCardResponse> Posts,
+    DateTime LinksExpireAt);
+
+/// <summary>What a post's kind adds to its figures. Each is null where the platform doesn't give it.</summary>
+/// <param name="WatchMsAvg">A video's average watch time, in milliseconds.</param>
+/// <param name="SkipRate">The share of a reel's plays skipped in its first seconds, in hundredths.</param>
+public sealed record SocialFiguresDetailResponse(
+    long? Reposts, long? ProfileVisits, long? Follows, long? LinkClicks, long? Clicks, long? Replies,
+    long? NavForward, long? NavBack, long? NavExit, long? NavNext,
+    long? WatchMsAvg, long? WatchMsTotal, decimal? SkipRate, long? Plays);
+
+/// <summary>Where a post stood at an age, beside what posts like it had reached by then.</summary>
+/// <param name="Reach">Null when it wasn't read at that age, or hasn't reached it.</param>
+public sealed record SocialCurvePointResponse(int AgeDays, long? Reach, long? Interactions, long? UsualReach, int UsualSample);

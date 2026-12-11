@@ -14,11 +14,22 @@ namespace ID_Indetails.api.Controllers;
 [ApiController]
 [Route("api/social/analytics")]
 [HasPermission(PermissionCodes.SocialAnalyticsView)]
-public sealed class SocialAnalyticsController(ISocialAnalyticsService analytics, ISocialMetricCheckService checks) : ControllerBase
+public sealed class SocialAnalyticsController(
+    ISocialAnalyticsService analytics, ISocialAnalyticsWorkspaceService workspace, ISocialMetricCheckService checks) : ControllerBase
 {
     [HttpGet]
     public Task<SocialAnalyticsResponse> Get([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
         => analytics.GetAsync(query, cancellationToken);
+
+    /// <summary>How each account did over a span beside the span before it, and the posts that did best and worst.</summary>
+    [HttpGet("overview")]
+    public Task<SocialOverviewResponse> Overview([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => workspace.GetOverviewAsync(query, cancellationToken);
+
+    /// <summary>What kind of content works: formats and pillars compared, and each post against its usual.</summary>
+    [HttpGet("content")]
+    public Task<SocialContentResponse> ContentPerformance([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => workspace.GetContentAsync(query, cancellationToken);
 
     /// <summary>One post's places that went out, with each day's reading.</summary>
     [HttpGet("posts/{postId:long}")]

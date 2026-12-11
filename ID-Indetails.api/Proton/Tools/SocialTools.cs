@@ -436,58 +436,135 @@ public sealed record SocialAnalyticsInput
 
     [Description("The last day, at most 366 days after the first.")]
     public DateOnly? To { get; init; }
+
+    [Description("One platform only: facebook or instagram. Leave out for both, side by side.")]
+    public SocialPlatform? Platform { get; init; }
 }
 
-/// <param name="FollowersChange">How its followers moved over the span; null with fewer than two readings.</param>
-public sealed record SocialAccountFigures(string Platform, string Name, long? Followers, long? FollowersChange, long? Reach);
+/// <summary>A figure over the span beside the span of the same length before it.</summary>
+/// <param name="ChangePercent">How it moved against the span before, in hundredths; null with nothing to compare.</param>
+public sealed record SocialFigureMoved(decimal? Value, decimal? Before, decimal? Change, decimal? ChangePercent);
 
-public sealed record SocialPlatformFigures(string Platform, int Posts, long Reach, long Views, long Interactions);
+/// <param name="ReachIs">"period": the platform's own count of people over the span. "daily_average": the average day; people overlap, so days are never added up.</param>
+/// <param name="InteractionRate">The median, over the span's posts, of interactions for every hundred people reached.</param>
+/// <param name="RateSample">How many posts the rate stands on.</param>
+/// <param name="RateConfidence">not_enough (under 5 posts: say there isn't enough yet), early_signal, or reliable.</param>
+public sealed record SocialPlatformOverview(
+    string Platform, string Name, SocialFigureMoved Followers, SocialFigureMoved Reach, string ReachIs, SocialFigureMoved Views,
+    SocialFigureMoved Interactions, SocialFigureMoved InteractionRate, int RateSample, string RateConfidence, SocialFigureMoved PostsOut);
 
-/// <param name="Interactions">Likes, comments, shares and saves together.</param>
-public sealed record SocialPostFigures(
-    long PostId, string Where, DateOnly WentOut, string Text, long? Reach, long? Views, long? Likes, long? Comments, long? Shares, long? Saves, long Interactions);
+/// <param name="Standing">settling (out under 2 days), unknown (too few posts like it), below, usual or above.</param>
+/// <param name="AgainstUsual">Its reach as a multiple of what posts of its format reached at its age.</param>
+/// <param name="UsualSample">How many posts say what usual is.</param>
+/// <param name="Boosted">It ran as an ad: its reach includes paid, and it is left out of comparisons.</param>
+public sealed record SocialPostStanding(
+    long PostId, string Where, string Format, DateOnly WentOut, int AgeDays, string Text, string? Pillar, string? Campaign, bool Boosted,
+    long? Reach, long? Views, long? Interactions, decimal? InteractionRate, string Standing, decimal? AgainstUsual, long? UsualReach, int UsualSample);
 
 /// <param name="LastRead">When the figures were last read from the platforms, company time; null before the first reading.</param>
-/// <param name="Top">The posts people did most with, best first.</param>
-public sealed record SocialFiguresReport(
-    DateOnly From, DateOnly To, string? LastRead, IReadOnlyList<SocialAccountFigures> Accounts, IReadOnlyList<SocialPlatformFigures> Platforms,
-    int PostsOut, IReadOnlyList<SocialPostFigures> Top, IReadOnlyList<SocialPostFigures> Latest);
+/// <param name="Stale">They were last read more than two days ago: say so.</param>
+public sealed record SocialOverviewReport(
+    DateOnly From, DateOnly To, DateOnly BeforeFrom, DateOnly BeforeTo, string? LastRead, bool Stale,
+    IReadOnlyList<SocialPlatformOverview> Platforms, SocialPostStanding? Best, SocialPostStanding? Weakest);
 
-/// <summary>How the company's social media did over a span, from the figures Hourline reads from the platforms each day.</summary>
-public sealed class GetSocialAnalyticsTool(ISocialAnalyticsService analytics, IClock clock) : ProtonTool<SocialAnalyticsInput>
+/// <summary>How the company's social media did over a span, beside the span before it.</summary>
+public sealed class GetSocialAnalyticsTool(ISocialAnalyticsWorkspaceService workspace, IClock clock) : ProtonTool<SocialAnalyticsInput>
 {
-    private const int Max = 20;
-
     public override string Name => "get_social_analytics";
 
     public override string Description =>
-        "How the company's social media did over a span of days (the last 30 by default): each account's followers and how they " +
-        "moved, each platform's posts with their reach, views and interactions added up, the posts people did most with, and the " +
-        "latest posts with their figures. The figures are Facebook's and Instagram's own, read once a day; say when they were last read.";
+        "How the company's social media did over a span of days (the last 30 by default) beside the span of the same length before it, " +
+        "for each platform: followers, reach, views, interactions, interaction rate and posts out, each with how it moved; and the post " +
+        "that did best and the one that did worst against what is usual for their kind. Platforms are never added together. The " +
+        "figures are Facebook's and Instagram's own, read once a day: say when they were last read. For formats, pillars and single " +
+        "posts use get_social_content_performance.";
 
-    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Get));
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Overview));
 
     public override string? OnlyInDomain => DomainCodes.Social;
 
     protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
-        var query = new SocialAnalyticsQuery { From = input.From, To = input.To };
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
         await context.ValidateAsync(query, cancellationToken);
-        var report = await analytics.GetAsync(query, cancellationToken);
+        var report = await workspace.GetOverviewAsync(query, cancellationToken);
         return new ProtonToolOutput(
-            new SocialFiguresReport(
-                report.From,
-                report.To,
+            new SocialOverviewReport(
+                report.From, report.To, report.PreviousFrom, report.PreviousTo,
                 report.LastReadAt is { } read ? clock.Local(read) : null,
-                report.Accounts.Select(a => new SocialAccountFigures(SocialWords.Of(a.Platform), a.Name, a.Followers, a.FollowersChange, a.Reach)).ToList(),
-                report.Totals.Select(t => new SocialPlatformFigures(SocialWords.Of(t.Platform), t.Posts, t.Reach, t.Views, t.Interactions)).ToList(),
-                report.Posts.Select(p => p.PostId).Distinct().Count(),
-                report.Top.Select(Row).ToList(),
-                report.Posts.Take(Max).Select(Row).ToList()),
+                report.Stale,
+                report.Platforms.Select(p => new SocialPlatformOverview(
+                    SocialWords.Of(p.Platform), p.Name, Moved(p.Followers), Moved(p.Reach), SocialWords.Of(p.ReachKind), Moved(p.Views),
+                    Moved(p.Interactions), Moved(p.InteractionRate), p.RateSample, SocialWords.Of(p.RateConfidence), Moved(p.Posts))).ToList(),
+                report.Best is null ? null : SocialStandings.Of(report.Best),
+                report.Weakest is null ? null : SocialStandings.Of(report.Weakest)),
             []);
     }
 
-    private static SocialPostFigures Row(SocialPostAnalyticsRowResponse p)
-        => new(p.PostId, SocialPostRules.Where(p.Platform, p.Placement), p.Day, SocialWords.Start(p.Caption, 100),
-            p.Figures?.Reach, p.Figures?.Views, p.Figures?.Likes, p.Figures?.Comments, p.Figures?.Shares, p.Figures?.Saves, p.Figures?.Interactions ?? 0);
+    private static SocialFigureMoved Moved(SocialKpiResponse kpi) => new(kpi.Value, kpi.Previous, kpi.Change, kpi.ChangePercent);
+}
+
+internal static class SocialStandings
+{
+    public static SocialPostStanding Of(SocialPostCardResponse p)
+        => new(p.PostId, SocialPostRules.Where(p.Platform, p.Placement), SocialWords.Of(p.Format), p.Day, p.AgeDays, SocialWords.Start(p.Caption, 100),
+            p.Pillar, p.CampaignName, p.Boosted, p.Figures?.Reach, p.Figures?.Views, p.Figures?.Interactions, p.InteractionRate,
+            SocialWords.Of(p.Standing), p.AgainstUsual, p.UsualReach, p.UsualSample);
+}
+
+/// <param name="Posts">How many went out, boosted or not.</param>
+/// <param name="MedianReach">The middle reach of the posts compared; never a sum.</param>
+/// <param name="Sample">How many posts the medians stand on (boosted ones and those out under 2 days are left out).</param>
+/// <param name="Confidence">not_enough (under 5: not a finding yet), early_signal, or reliable.</param>
+public sealed record SocialKindPerformance(
+    string Platform, string Kind, int Posts, long? MedianReach, long? MedianViews, decimal? InteractionRate, int Sample, string Confidence);
+
+/// <param name="Strongest">The posts furthest above their usual, best first.</param>
+/// <param name="Weakest">The posts furthest below their usual, worst first.</param>
+/// <param name="NotCompared">Posts with no standing yet: still settling, boosted, or too few posts like them.</param>
+public sealed record SocialContentReport(
+    DateOnly From, DateOnly To, string? LastRead, bool Stale, int PostsOut,
+    IReadOnlyList<SocialKindPerformance> Formats, IReadOnlyList<SocialKindPerformance> Pillars,
+    IReadOnlyList<SocialPostStanding> Strongest, IReadOnlyList<SocialPostStanding> Weakest, int NotCompared);
+
+/// <summary>What kind of content works: formats and pillars compared, and the posts furthest from their usual.</summary>
+public sealed class GetSocialContentPerformanceTool(ISocialAnalyticsWorkspaceService workspace, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    private const int Max = 5;
+
+    public override string Name => "get_social_content_performance";
+
+    public override string Description =>
+        "What kind of content works over a span of days (the last 30 by default): each format and each pillar on each platform with " +
+        "its median reach, median views and interaction rate, the number of posts behind it and how far that can be trusted; and the " +
+        "posts furthest above and below what posts of their format usually reached at the same age. Say the sample and the confidence " +
+        "with every comparison, and say there isn't enough yet when the confidence is not_enough.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.ContentPerformance));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await workspace.GetContentAsync(query, cancellationToken);
+        var ranked = report.Posts.Where(p => p.AgainstUsual is not null).OrderByDescending(p => p.AgainstUsual).ToList();
+        return new ProtonToolOutput(
+            new SocialContentReport(
+                report.From, report.To,
+                report.LastReadAt is { } read ? clock.Local(read) : null,
+                report.Stale,
+                report.Posts.Count,
+                report.Formats.Select(f => new SocialKindPerformance(
+                    SocialWords.Of(f.Platform), SocialWords.Of(f.Format), f.Posts, f.MedianReach, f.MedianViews, f.InteractionRate, f.Sample,
+                    SocialWords.Of(f.Confidence))).ToList(),
+                report.Pillars.Select(p => new SocialKindPerformance(
+                    SocialWords.Of(p.Platform), p.Pillar ?? "(no pillar)", p.Posts, p.MedianReach, p.MedianViews, p.InteractionRate, p.Sample,
+                    SocialWords.Of(p.Confidence))).ToList(),
+                ranked.Where(p => p.Standing == SocialStanding.Above).Take(Max).Select(SocialStandings.Of).ToList(),
+                ranked.Where(p => p.Standing == SocialStanding.Below).Reverse().Take(Max).Select(SocialStandings.Of).ToList(),
+                report.Posts.Count - ranked.Count),
+            []);
+    }
 }

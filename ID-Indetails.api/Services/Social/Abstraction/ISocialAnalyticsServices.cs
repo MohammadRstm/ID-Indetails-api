@@ -1,5 +1,7 @@
 using ID_Indetails.api.DTO.Request.Social;
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.DTO.Response.Social;
+using ID_Indetails.api.Repositories.Social.Abstraction;
 
 namespace ID_Indetails.api.Services.Social.Abstraction;
 
@@ -14,6 +16,25 @@ public interface ISocialAnalyticsService
 
     /// <summary>Reads the figures from the platforms now, unless they were read a few minutes ago.</summary>
     Task<SocialAnalyticsRefreshResponse> RefreshAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// The Analytics workspace's tabs, worked out from the stored figures (docs/social-media.md, "Reading the figures").
+/// Nothing here asks a platform.
+/// </summary>
+public interface ISocialAnalyticsWorkspaceService
+{
+    /// <summary>How each account did over a span beside the span before it, and the posts that did best and worst.</summary>
+    Task<SocialOverviewResponse> GetOverviewAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>What kind of content works: formats and pillars compared, and each post against its usual.</summary>
+    Task<SocialContentResponse> GetContentAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The posts others are compared with, as of now, and each item of the places asked for (by place), so a single
+    /// post can be set against its usual.
+    /// </summary>
+    Task<(SocialPeers Peers, IReadOnlyDictionary<long, SocialItemHistory> ByTarget)> PeersAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>Reads the platforms' figures into Hourline. Run by <c>SocialInsightsJob</c> once a day, and by a refresh.</summary>

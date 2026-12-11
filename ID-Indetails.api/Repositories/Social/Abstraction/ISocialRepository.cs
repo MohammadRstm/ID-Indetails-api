@@ -223,9 +223,17 @@ public sealed record SocialTargetWithoutItem(
 /// <summary>Something that went out, whose figures the platform can be asked for.</summary>
 public sealed record SocialItemToRead(long Id, SocialPlatform Platform, SocialItemFormat Format, string ExternalId, DateTime PublishedAt);
 
+/// <summary>Something that went out, with every reading of it, oldest first.</summary>
+/// <param name="Boosted">It ran as an ad at some time.</param>
+public sealed record SocialItemHistory(
+    long ItemId, long? TargetId, long AccountId, SocialItemFormat Format, bool Boosted, DateTime PublishedAt, IReadOnlyList<SocialPostMetric> Readings);
+
 /// <summary>The figures read from the platforms: one reading a day for each account and each place of a post.</summary>
 public interface ISocialAnalyticsRepository
 {
+    /// <summary>What went out in a span of time, each with its readings.</summary>
+    Task<IReadOnlyList<SocialItemHistory>> ItemHistoriesAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
+
     /// <summary>The places that went out since <paramref name="publishedSince"/> and that the platform gave an id for, newest first.</summary>
     Task<IReadOnlyList<SocialTargetToRead>> TargetsToReadAsync(DateTime publishedSince, CancellationToken cancellationToken = default);
 

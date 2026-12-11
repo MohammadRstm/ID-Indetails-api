@@ -83,6 +83,26 @@ public sealed class SocialAnalyticsRepository(IdIndetailsDbContext db) : ISocial
                 .ToListAsync(cancellationToken))
             .ToLookup(x => x.TargetId, x => x.Metric);
 
+    public async Task<IReadOnlyList<SocialItemHistory>> ItemHistoriesAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default)
+    {
+        var items = await db.SocialPublishedItems.AsNoTracking()
+            .Where(i => i.PublishedAt >= fromUtc && i.PublishedAt < toUtc)
+            .Select(i => new
+            {
+                i.Id, i.TargetId, i.AccountId, i.Format, i.PublishedAt,
+                Boosted = i.Boosted || db.SocialAdCampaigns.Any(c => c.ItemId == i.Id || (i.TargetId != null && c.TargetId == i.TargetId)),
+            })
+            .ToListAsync(cancellationToken);
+        var readings = (await db.SocialPostMetrics.AsNoTracking()
+                .Where(m => db.SocialPublishedItems.Any(i => i.Id == m.ItemId && i.PublishedAt >= fromUtc && i.PublishedAt < toUtc))
+                .OrderBy(m => m.Day)
+                .ToListAsync(cancellationToken))
+            .ToLookup(m => m.ItemId);
+        return items
+            .Select(i => new SocialItemHistory(i.Id, i.TargetId, i.AccountId, i.Format, i.Boosted, i.PublishedAt, readings[i.Id].ToList()))
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<SocialAccountMetric>> AccountMetricsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
         => await db.SocialAccountMetrics.AsNoTracking()
             .Where(m => m.Day >= from && m.Day <= to)
