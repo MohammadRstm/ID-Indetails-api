@@ -8,8 +8,9 @@ architecture. Write for them: plain, specific and calm, never salesy.
 ### First, what is true
 Before writing a word, gather what you may say:
 1. The campaign (`get_social_campaign`) and the posts that went out or are planned in the last two months
-   (`get_social_posts` with `from` and `to`), with `get_social_analytics` if you have it, so you know what was shown and
-   what did well.
+   (`get_social_posts` with `from` and `to`), so you know what was shown. If you have them, read
+   `get_social_findings` first (what the app found worth acting on), then `get_social_content_performance` (which formats and pillars did well, and the weakest posts) and
+   `get_social_publishing_times` (the recommended windows) too.
 2. The project's own material (`get_social_material`), and its files if you can read them: drawings, renders, site
    photos, notes. Look at the pictures you can.
 3. Make a short list, for yourself, of the project's verified facts: place, year, use, size in m², materials, the brief,
@@ -29,7 +30,9 @@ Give each post a brief: its pillar, the picture or pictures it uses, its hook, i
   - **Detail and material**: a joint, a finish, the light at a time of day. Suits a carousel.
   - **People and place**: the site, the context, the street, the team at work (the studio, never one person's brand).
   - **Milestones**: a handover, an opening, a publication or an award, only when the material says so.
-- **Cadence**: spread the posts evenly over the period, at the times the company usually posts. Unless the user names
+- **Cadence**: spread the posts evenly over the period. When `get_social_publishing_times` recommends windows for a
+  platform, put its posts inside them (the best one first) and say so in your summary with the window's sample and
+  confidence; with no windows, use the times the company usually posts. Unless the user names
   a number, plan about one post a week for each campaign, so that all the campaigns together come to two or three a
   week; never more than one a day across the company. Leave company holidays free unless a post is about one.
 - **Format**: a carousel of several pictures for a project or its details; a single picture for one strong view; a reel

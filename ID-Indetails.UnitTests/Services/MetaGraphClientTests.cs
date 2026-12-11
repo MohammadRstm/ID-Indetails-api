@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using ID_Indetails.api.Business.Social;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Exceptions.Base;
@@ -23,6 +24,9 @@ public class MetaGraphClientTests
     /// <summary>Answers every request with one status and body, and keeps what was asked.</summary>
     private sealed class Meta(HttpStatusCode status, string body) : HttpMessageHandler
     {
+        /// <summary>Another answer for the requests whose address holds a text.</summary>
+        public List<(string Holds, HttpStatusCode Status, string Body)> Otherwise { get; } = [];
+
         public List<HttpRequestMessage> Asked { get; } = [];
 
         /// <summary>Each request's form, read as it is sent: the client disposes it afterwards.</summary>
@@ -34,9 +38,15 @@ public class MetaGraphClientTests
         {
             Asked.Add(request);
             Forms.Add(request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken));
-            return Unreachable
-                ? throw new HttpRequestException("No route to host.")
-                : new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            if (Unreachable)
+            {
+                throw new HttpRequestException("No route to host.");
+            }
+
+            var address = request.RequestUri!.PathAndQuery;
+            var other = Otherwise.Where(o => address.Contains(o.Holds)).ToList();
+            var (itsStatus, itsBody) = other.Count == 0 ? (status, body) : (other[0].Status, other[0].Body);
+            return new HttpResponseMessage(itsStatus) { Content = new StringContent(itsBody, Encoding.UTF8, "application/json") };
         }
     }
 
@@ -336,15 +346,98 @@ public class MetaGraphClientTests
               {"name":"shares","values":[{"value":2}]}]}
             """);
 
-        var figures = await Client(meta).GetInstagramMediaFiguresAsync("17900", story: false);
+        var figures = await Client(meta).GetInstagramMediaFiguresAsync("17900", SocialItemFormat.Picture);
 
         figures.ShouldBe(new MetaPostFigures(120, 300, 14, 3, 2, 5));
         meta.Asked[0].RequestUri!.PathAndQuery.ShouldStartWith("/v27.0/17900?fields=like_count,comments_count&appsecret_proof=");
-        meta.Asked[1].RequestUri!.PathAndQuery.ShouldStartWith("/v27.0/17900/insights?metric=reach,views,saved,shares&appsecret_proof=");
-        // a story has no saves or shares to ask for
-        var story = new Meta(HttpStatusCode.OK, "{}");
-        (await Client(story).GetInstagramMediaFiguresAsync("17901", story: true)).ShouldBe(new MetaPostFigures(null, null, null, null, null, null));
-        story.Asked[1].RequestUri!.PathAndQuery.ShouldContain("/insights?metric=reach,views&");
+        meta.Asked[1].RequestUri!.PathAndQuery.ShouldStartWith(
+            "/v27.0/17900/insights?metric=reach,views,saved,shares,reposts,profile_visits,follows&appsecret_proof=");
+        meta.Asked.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_story_s_figures_include_how_people_moved_through_it()
+    {
+        var story = new Meta(HttpStatusCode.OK, """
+            {"data":[{"name":"reach","values":[{"value":80}]},{"name":"replies","values":[{"value":2}]},{"name":"link_clicks","values":[{"value":6}]}]}
+            """);
+        story.Otherwise.Add(("metric=navigation", HttpStatusCode.OK, """
+            {"data":[{"name":"navigation","total_value":{"value":30,"breakdowns":[{"dimension_keys":["story_navigation_action_type"],"results":[
+              {"dimension_values":["tap_forward"],"value":18},{"dimension_values":["tap_back"],"value":3},
+              {"dimension_values":["tap_exit"],"value":5},{"dimension_values":["swipe_forward"],"value":4}]}]}}]}
+            """));
+
+        var figures = await Client(story).GetInstagramMediaFiguresAsync("17901", SocialItemFormat.Story);
+
+        // a story has no saves to ask for; what Instagram didn't say stays unknown
+        figures.ShouldBe(new MetaPostFigures(80, null, null, null, null, null)
+        {
+            Replies = 2, LinkClicks = 6, NavForward = 18, NavBack = 3, NavExit = 5, NavNext = 4,
+        });
+        story.Asked[1].RequestUri!.PathAndQuery.ShouldContain("/insights?metric=reach,views,shares,replies,profile_visits,follows,link_clicks&");
+        story.Asked[2].RequestUri!.PathAndQuery.ShouldContain("/insights?metric=navigation&breakdown=story_navigation_action_type&");
+
+        // a story Instagram says nothing of has no moves either, and a refused split costs nothing else
+        var silent = new Meta(HttpStatusCode.OK, "{}");
+        silent.Otherwise.Add(("metric=navigation", HttpStatusCode.BadRequest, """{"error":{"message":"(#100) Unknown breakdown","code":100}}"""));
+        (await Client(silent).GetInstagramMediaFiguresAsync("17901", SocialItemFormat.Story)).ShouldBe(new MetaPostFigures(null, null, null, null, null, null));
+    }
+
+    [Fact]
+    public async Task A_reel_s_figures_include_its_watch_time_and_how_often_it_was_skipped()
+    {
+        var reel = new Meta(HttpStatusCode.OK, """
+            {"like_count":40,"comments_count":4,"data":[
+              {"name":"views","values":[{"value":2100}]},{"name":"reposts","values":[{"value":3}]},
+              {"name":"ig_reels_avg_watch_time","values":[{"value":6400}]},{"name":"ig_reels_video_view_total_time","values":[{"value":9100000}]},
+              {"name":"reels_skip_rate","values":[{"value":41.5}]}]}
+            """);
+
+        var figures = await Client(reel).GetInstagramMediaFiguresAsync("17902", SocialItemFormat.Reel);
+
+        figures.ShouldBe(new MetaPostFigures(null, 2100, 40, 4, null, null) { Reposts = 3, WatchMsAvg = 6400, WatchMsTotal = 9100000, SkipRate = 41.5m });
+        reel.Asked[1].RequestUri!.PathAndQuery.ShouldContain(
+            "/insights?metric=reach,views,saved,shares,reposts,ig_reels_avg_watch_time,ig_reels_video_view_total_time,reels_skip_rate&");
+
+        // a Page reel's plays and watch time are asked on the video's own edge
+        var onPage = new Meta(HttpStatusCode.OK, """{"reactions":{"summary":{"total_count":9}},"data":[{"name":"post_clicks","values":[{"value":12}]}]}""");
+        onPage.Otherwise.Add(("/video_insights", HttpStatusCode.OK, """
+            {"data":[{"name":"fb_reels_total_plays","values":[{"value":700}]},{"name":"post_video_avg_time_watched","values":[{"value":5200}]}]}
+            """));
+        (await Client(onPage).GetPagePostFiguresAsync("page-token", "111_951", SocialItemFormat.Reel)).ShouldBe(
+            new MetaPostFigures(null, null, 9, null, null, null) { Clicks = 12, Plays = 700, WatchMsAvg = 5200 });
+        onPage.Asked[2].RequestUri!.PathAndQuery.ShouldStartWith(
+            "/v27.0/111_951/video_insights?metric=fb_reels_total_plays,post_video_avg_time_watched,post_video_view_time&appsecret_proof=");
+    }
+
+    [Fact]
+    public async Task An_account_s_figure_is_read_in_its_parts()
+    {
+        var instagram = new Meta(HttpStatusCode.OK, """
+            {"data":[{"name":"follower_demographics","total_value":{"breakdowns":[{"dimension_keys":["age","gender"],"results":[
+              {"dimension_values":["25-34","F"],"value":410},{"dimension_values":["35-44","M"],"value":120}]}]}}]}
+            """);
+        (await Client(instagram).GetInstagramPartsAsync("222", "follower_demographics", "age,gender", "period=lifetime&metric_type=total_value"))
+            .ShouldBe([new MetaPart("25-34.F", 410), new MetaPart("35-44.M", 120)]);
+        instagram.Asked[0].RequestUri!.PathAndQuery.ShouldStartWith(
+            $"/v27.0/222/insights?metric=follower_demographics&period=lifetime&metric_type=total_value&breakdown=age,gender&appsecret_proof={Proof()}");
+
+        // nothing given, or the figure refused, is no parts: never a failure of the reading
+        (await Client(new Meta(HttpStatusCode.OK, """{"data":[]}""")).GetInstagramPartsAsync("222", "reach", "follow_type", "period=day")).ShouldBeEmpty();
+        var refused = new Meta(HttpStatusCode.BadRequest, """{"error":{"message":"(#10) Not enough permission","code":10}}""");
+        (await Client(refused).GetInstagramPartsAsync("222", "reach", "follow_type", "period=day")).ShouldBeEmpty();
+        (await Client(refused).GetPagePartsAsync("page-token", "page_follows_country")).ShouldBeEmpty();
+
+        // the Page's followers by place come already split, and the latest day is the one kept
+        var page = new Meta(HttpStatusCode.OK, """
+            {"data":[{"name":"page_follows_country","values":[{"value":{"LB":900,"AE":80}},{"value":{"LB":905,"AE":82}}]}]}
+            """);
+        (await Client(page).GetPagePartsAsync("page-token", "page_follows_country")).ShouldBe([new MetaPart("LB", 905), new MetaPart("AE", 82)]);
+        page.Asked[0].Headers.Authorization!.Parameter.ShouldBe("page-token");
+        page.Asked[0].RequestUri!.PathAndQuery.ShouldStartWith(
+            $"/v27.0/111/insights?metric=page_follows_country&period=day&appsecret_proof={ProofOf("page-token")}");
+        await Should.ThrowAsync<ServiceUnavailableException>(
+            () => Client(new Meta(HttpStatusCode.OK, "{}") { Unreachable = true }).GetPagePartsAsync("page-token", "page_follows_city"));
     }
 
     [Fact]
@@ -352,25 +445,102 @@ public class MetaGraphClientTests
     {
         var meta = new Meta(HttpStatusCode.OK, """
             {"shares":{"count":4},"comments":{"summary":{"total_count":6}},"reactions":{"summary":{"total_count":31}},
-             "data":[{"name":"post_impressions_unique","values":[{"value":410}]}]}
+             "data":[{"name":"post_total_media_view_unique","values":[{"value":410}]}]}
             """);
 
-        var figures = await Client(meta).GetPagePostFiguresAsync("page-token", "111_950");
+        var figures = await Client(meta).GetPagePostFiguresAsync("page-token", "111_950", SocialItemFormat.Picture);
 
         // what Meta doesn't give stays unknown, never zero
         figures.ShouldBe(new MetaPostFigures(410, null, 31, 6, 4, null));
         meta.Asked.ShouldAllBe(r => r.Headers.Authorization!.Parameter == "page-token");
         meta.Asked[0].RequestUri!.Query.ShouldContain($"appsecret_proof={ProofOf("page-token")}");
+        // Facebook's "impressions" names were retired in 2025: its viewers and views are asked for instead
+        meta.Asked[1].RequestUri!.PathAndQuery.ShouldStartWith("/v27.0/111_950/insights?metric=post_total_media_view_unique,post_media_view,post_clicks&appsecret_proof=");
+        meta.Asked.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task One_figure_meta_no_longer_knows_never_costs_the_others()
+    {
+        const string unknown = """{"error":{"message":"(#100) The value must be a valid insights metric","type":"OAuthException","code":100}}""";
+        var meta = new Meta(HttpStatusCode.OK, """{"like_count":14,"comments_count":3,"data":[{"name":"reach","values":[{"value":120}]}]}""");
+        meta.Otherwise.Add(("metric=reach,views,saved,shares", HttpStatusCode.BadRequest, unknown));
+        meta.Otherwise.Add(("metric=views&", HttpStatusCode.BadRequest, unknown));
+
+        var figures = await Client(meta).GetInstagramMediaFiguresAsync("17900", SocialItemFormat.Picture);
+
+        // asked together and refused, then each alone: what Meta still has is kept
+        figures.Reach.ShouldBe(120);
+        figures.Views.ShouldBeNull();
+        meta.Asked.Count.ShouldBe(9);
+
+        // a refusal that isn't about a figure's name (a missing permission) is not asked again four times
+        var noPermission = new Meta(HttpStatusCode.OK, """{"like_count":14,"comments_count":3}""");
+        noPermission.Otherwise.Add(("/insights", HttpStatusCode.Forbidden, """{"error":{"message":"(#10) Not enough permission","code":10}}"""));
+        (await Client(noPermission).GetInstagramMediaFiguresAsync("17900", SocialItemFormat.Picture)).ShouldBe(new MetaPostFigures(null, null, 14, 3, null, null));
+        noPermission.Asked.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Asking_whether_meta_gives_a_figure_tells_an_answer_from_nothing_and_from_a_refusal()
+    {
+        var probe = new SocialMetricProbe(SocialMetricLevel.InstagramAccount, "reach", "period=day&metric_type=total_value");
+        var gives = new Meta(HttpStatusCode.OK, """{"data":[{"name":"reach","total_value":{"value":90}}]}""");
+        (await Client(gives).AskMetricAsync("222", probe)).ShouldBe(new SocialMetricAnswer(SocialMetricStatus.Answers));
+        gives.Asked[0].RequestUri!.PathAndQuery.ShouldStartWith($"/v27.0/222/insights?metric=reach&period=day&metric_type=total_value&appsecret_proof={Proof()}");
+
+        (await Client(new Meta(HttpStatusCode.OK, """{"data":[]}""")).AskMetricAsync("222", probe)).Status.ShouldBe(SocialMetricStatus.Empty);
+
+        var refuses = new Meta(HttpStatusCode.BadRequest, """{"error":{"message":"(#10) Application does not have permission for this action","code":10}}""");
+        var reel = new SocialMetricProbe(SocialMetricLevel.FacebookReel, "fb_reels_total_plays", Edge: "video_insights");
+        (await Client(refuses).AskMetricAsync("950", reel, "page-token")).ShouldBe(
+            new SocialMetricAnswer(SocialMetricStatus.Refused, "(#10) Application does not have permission for this action (Meta's code 10)"));
+        // the Page's own figures are asked with the Page's own token
+        refuses.Asked[0].Headers.Authorization!.Parameter.ShouldBe("page-token");
+        refuses.Asked[0].RequestUri!.PathAndQuery.ShouldStartWith($"/v27.0/950/video_insights?metric=fb_reels_total_plays&appsecret_proof={ProofOf("page-token")}");
+
+        // a Meta that can't be reached is no answer at all
+        await Should.ThrowAsync<ServiceUnavailableException>(() => Client(new Meta(HttpStatusCode.OK, "{}") { Unreachable = true }).AskMetricAsync("222", probe));
     }
 
     [Fact]
     public async Task An_account_s_followers_and_reach_are_read()
     {
-        var page = new Meta(HttpStatusCode.OK, """{"followers_count":1500,"fan_count":1400,"data":[{"name":"page_impressions_unique","values":[{"value":700},{"value":800}]}]}""");
-        (await Client(page).GetPageFiguresAsync("page-token")).ShouldBe(new MetaAccountFigures(1500, 800, null));
+        var page = new Meta(HttpStatusCode.OK, """
+            {"followers_count":1500,"fan_count":1400,"data":[
+            {"name":"page_total_media_view_unique","values":[{"value":700},{"value":800}]},{"name":"page_media_view","values":[{"value":2100}]}]}
+            """);
+        page.Otherwise.Add(("period=week", HttpStatusCode.OK, """{"data":[{"name":"page_total_media_view_unique","values":[{"value":3100}]}]}"""));
+        page.Otherwise.Add(("period=days_28", HttpStatusCode.OK, """{"data":[]}"""));
+        page.Otherwise.Add(("period=day&", HttpStatusCode.OK, """
+            {"data":[{"name":"page_total_media_view_unique","values":[{"value":700},{"value":800}]},{"name":"page_media_view","values":[{"value":2100}]},
+            {"name":"page_post_engagements","values":[{"value":64}]},{"name":"page_daily_follows_unique","values":[{"value":7}]},
+            {"name":"page_daily_unfollows_unique","values":[{"value":1}]},{"name":"page_views_total","values":[{"value":55}]}]}
+            """));
+        // the week's viewers are Meta's own count of people, never the days added up
+        (await Client(page).GetPageFiguresAsync("page-token")).ShouldBe(new MetaAccountFigures(1500, 800, 2100)
+        {
+            Interactions = 64, FollowsGained = 7, Unfollows = 1, PageViews = 55, Reach7d = 3100,
+        });
+        page.Asked[1].RequestUri!.PathAndQuery.ShouldStartWith(
+            "/v27.0/111/insights?metric=page_total_media_view_unique,page_media_view,page_post_engagements,page_daily_follows_unique,"
+            + "page_daily_unfollows_unique,page_views_total,page_video_views&period=day&appsecret_proof=");
 
-        var instagram = new Meta(HttpStatusCode.OK, """{"followers_count":2400,"data":[{"name":"reach","values":[{"value":1900}]}]}""");
-        (await Client(instagram).GetInstagramAccountFiguresAsync("222")).ShouldBe(new MetaAccountFigures(2400, 1900, null));
+        var instagram = new Meta(HttpStatusCode.OK, """
+            {"followers_count":2400,"data":[{"name":"reach","total_value":{"value":1900}},{"name":"views","total_value":{"value":5200}},
+            {"name":"accounts_engaged","total_value":{"value":210}},{"name":"total_interactions","total_value":{"value":340}}]}
+            """);
+        instagram.Otherwise.Add(("metric=follows_and_unfollows", HttpStatusCode.OK, """
+            {"data":[{"name":"follows_and_unfollows","total_value":{"breakdowns":[{"dimension_keys":["follow_type"],"results":[
+              {"dimension_values":["FOLLOWER"],"value":12},{"dimension_values":["NON_FOLLOWER"],"value":4}]}]}}]}
+            """));
+        (await Client(instagram).GetInstagramAccountFiguresAsync("222")).ShouldBe(new MetaAccountFigures(2400, 1900, 5200)
+        {
+            AccountsEngaged = 210, Interactions = 340, FollowsGained = 12, Unfollows = 4,
+        });
+        instagram.Asked[1].RequestUri!.PathAndQuery.ShouldStartWith(
+            "/v27.0/222/insights?metric=reach,views,accounts_engaged,total_interactions,profile_links_taps&period=day&metric_type=total_value&appsecret_proof=");
+        instagram.Asked[2].RequestUri!.PathAndQuery.ShouldContain("metric=follows_and_unfollows&period=day&metric_type=total_value&breakdown=follow_type&");
         instagram.Asked[0].RequestUri!.PathAndQuery.ShouldStartWith("/v27.0/222?fields=followers_count&appsecret_proof=");
     }
 
@@ -379,6 +549,6 @@ public class MetaGraphClientTests
     {
         var gone = new Meta(HttpStatusCode.BadRequest, """{"error":{"message":"Object does not exist","type":"GraphMethodException","code":100}}""");
 
-        await Should.ThrowAsync<MetaRefusedException>(() => Client(gone).GetInstagramMediaFiguresAsync("17900", story: false));
+        await Should.ThrowAsync<MetaRefusedException>(() => Client(gone).GetInstagramMediaFiguresAsync("17900", SocialItemFormat.Picture));
     }
 }
