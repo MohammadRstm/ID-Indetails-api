@@ -480,8 +480,8 @@ public class FileTests(ApiFactory api) : IClassFixture<ApiFactory>
             (await image.Content.ReadAsByteArrayAsync()).ShouldBe(Png);
         }
 
-        // and saving the other settings keeps it
-        (await OkAsync<CompanySettingsResponse>(Client.PutJsonAsync("/api/company/settings", new { name = "BAD.", defaultCurrency = "USD" }, superAdmin.AccessToken)))
+        // the settings carry it too (the name is left alone: these tests share the company's settings)
+        (await OkAsync<CompanySettingsResponse>(Client.GetAsync("/api/company/settings", superAdmin.AccessToken)))
             .Branding.Theme.ShouldBe(BrandTheme.Monochrome);
 
         // only who manages the company settings sets it, and only known values
