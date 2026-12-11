@@ -260,6 +260,10 @@ public static class AuthServiceCollectionExtensions
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.SetupPermitsPerHour, Window = TimeSpan.FromHours(1) }));
 
+            options.AddPolicy(RateLimitPolicies.Demo, context => RateLimitPartition.GetFixedWindowLimiter(
+                "demo:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.DemoPermitsPerHour, Window = TimeSpan.FromHours(1) }));
+
             options.OnRejected = (context, cancellationToken) =>
             {
                 var http = context.HttpContext;

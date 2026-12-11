@@ -1,16 +1,23 @@
-# Deploys the API and the client to production. Started by hand only (Actions → Deploy → Run workflow), and the
-# production environment asks a reviewer to approve before anything reaches the server.
+# Deploys the API and the client to production, the public demo server, or both. Started by hand only (Actions →
+# Deploy → Run workflow), and each server's environment (production, demo) can ask a reviewer to approve before anything
+# reaches it.
 #
-# - Normal: give the API and client refs (branch, tag or commit). Both are built, tagged with their commit
-#   (sha-<7>) and pushed to GHCR, then deployed.
+# - Normal: give the API and client refs (branch, tag or commit). Both are built once, tagged with their commit
+#   (sha-<7>) and pushed to GHCR, then deployed to each chosen server.
 # - Rollback: give api_tag and/or client_tag of images published earlier; those are deployed without building.
 #
-# The server runs deploy/docker-compose.prod.yml with its own .env; see docs/deployment.md.
+# Each server runs deploy/docker-compose.prod.yml with its own .env; the demo's .env adds docker-compose.demo.yml (see
+# docs/deployment.md and docs/demo.md).
 name: Deploy
 
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: Where to deploy
+        type: choice
+        options: [production, demo, both]
+        default: production
       api_ref:
         description: API branch, tag or commit to build
         default: master
@@ -26,10 +33,8 @@ on:
         description: "Rollback: deploy this published client tag instead of building"
         required: false
 
-# One deployment at a time; a second one waits instead of interrupting the first.
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
+# One deployment per server at a time (the deploy job's own concurrency): a second one waits instead of interrupting the
+# first. Two runs to different servers go side by side.
 
 permissions:
   contents: read
@@ -134,17 +139,27 @@ jobs:
             org.opencontainers.image.version=${{ steps.tag.outputs.tag }}
 
   deploy:
-    name: Deploy to production
+    name: Deploy to ${{ matrix.target }}
     needs: [publish-api, publish-client]
     # runs when each publish either succeeded or was skipped for a rollback tag
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: production
+    timeout-minutes: 30
+    strategy:
+      # the same images to each chosen server; one failing leaves the other's deployment to finish
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.target == 'both' && '["production","demo"]' || format('["{0}"]', inputs.target)) }}
+    # each server's own secrets and approval (DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, DEPLOY_PATH)
+    environment: ${{ matrix.target }}
+    concurrency:
+      group: deploy-${{ matrix.target }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: read
     env:
+      TARGET: ${{ matrix.target }}
       API_TAG: ${{ inputs.api_tag || needs.publish-api.outputs.tag }}
       CLIENT_TAG: ${{ inputs.client_tag || needs.publish-client.outputs.tag }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -164,7 +179,7 @@ jobs:
           missing=""
           for v in DEPLOY_HOST DEPLOY_USER SSH_KEY KNOWN_HOSTS API_TAG CLIENT_TAG; do [ -n "${!v}" ] || missing="$missing $v"; done
           if [ -n "$missing" ]; then
-            echo "::error::Not configured:$missing. Set the production environment's secrets (docs/deployment.md). A rollback needs both api_tag and client_tag."
+            echo "::error::Not configured:$missing. Set the $TARGET environment's secrets (docs/deployment.md, docs/demo.md). A rollback needs both api_tag and client_tag."
             exit 1
           fi
           # the tags go into a command on the server: image-tag characters only
@@ -189,6 +204,12 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           scp deploy/docker-compose.prod.yml deploy/deploy.sh deploy/backup.sh deploy/api-db-user.sh deploy/Caddyfile "target:$DEPLOY_PATH/"
+          if [ "$TARGET" = demo ]; then
+            # the demo's own stack on top (docs/demo.md): its compose file, the reset container's script, loading a lead,
+            # and Caddy's /mail behind the access code
+            scp -r deploy/docker-compose.demo.yml deploy/demo-reset.sh deploy/demo-load.sh deploy/caddy-demo "target:$DEPLOY_PATH/"
+            ssh target "chmod +x '$DEPLOY_PATH/demo-reset.sh' '$DEPLOY_PATH/demo-load.sh'"
+          fi
           # the registry token lives only as long as this job; it is passed on stdin and removed afterwards
           ssh target "cd '$DEPLOY_PATH' && docker login ghcr.io -u '${{ github.actor }}' --password-stdin" <<< "$REGISTRY_TOKEN"
           status=0
@@ -200,7 +221,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "### Deploy: ${{ job.status }}"
+            echo "### Deploy to $TARGET: ${{ job.status }}"
             echo "| | Image |"
             echo "|---|---|"
             echo "| API | \`$REGISTRY/id-indetails-api:$API_TAG\` |"
