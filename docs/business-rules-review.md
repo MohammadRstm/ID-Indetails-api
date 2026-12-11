@@ -201,6 +201,7 @@ The company asked for one place to plan and publish its posts. The full rules ar
 | S17 | **Boost suggestions rank by the company's mark** (9 Dec 2026): the project types the company mostly gets (half by number of client projects of the last 3 years, half by agreed revenue), their usual size, and how a post did against the same platform's posts. A suggestion only; never a budget. |
 | S18 | **Project types are a list super admins edit** in Settings (seeded: Villa, Apartment building, Apartment, Commercial, Hospitality, Interior, Landscape, Renovation, Other), with an optional area in m² on each project. |
 | S19 | **Clients keep where they live and how they found us**, not their nationality or a bio: Meta targets ads by country, never by nationality, and a bio can't be counted. A client a lead is linked to gets the source `lead_ad`. |
+| S20 | **Website enquiries are kept** (decided 11 Dec 2026): each contact-form message is stored beside its email, with the tags of the link its visitor arrived by, so a campaign can be followed to an enquiry and a client. Social media's admins and super admins see them (`social_enquiries:view`). One no client came of is deleted after 12 months; the website's privacy page says so. |
 
 ## Open questions
 

@@ -47,6 +47,9 @@ public sealed record MetaAdCampaign(
 /// <summary>What a campaign spent and brought on one day.</summary>
 public sealed record MetaAdDay(DateOnly Day, decimal Spend, long? Reach, long? Impressions, long? Clicks, long? Messages, long? Leads);
 
+/// <summary>One part of a campaign's day, split one way. The key joins the platform's values with a dot ("instagram.feed", "25-34.female").</summary>
+public sealed record MetaAdPart(DateOnly Day, string Key, decimal Spend, long? Reach, long? Impressions, long? Clicks, long? Messages, long? Leads);
+
 public sealed record MetaCampaignRequest(string Name, string Objective, bool Housing);
 
 /// <summary>An ad set: the budget (in the account's currency), the dates and who sees it (Meta's targeting, as JSON).</summary>
