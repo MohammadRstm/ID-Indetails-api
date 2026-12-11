@@ -18,6 +18,20 @@ public interface ISocialAnalyticsService
     Task<SocialAnalyticsRefreshResponse> RefreshAsync(CancellationToken cancellationToken = default);
 }
 
+/// <summary>The Overview's findings, read by the page and by Proton alike.</summary>
+public interface ISocialFindingsService
+{
+    /// <summary>Up to five findings over a span, by the rules in <c>SocialFindingRules</c>.</summary>
+    Task<SocialFindingsResponse> GetAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default);
+}
+
+/// <summary>The Paid media tab of the Analytics workspace, from the ad account's stored days.</summary>
+public interface ISocialPaidMediaService
+{
+    /// <summary>What the ad money bought over a span, beside the span before.</summary>
+    Task<SocialPaidResponse> GetAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default);
+}
+
 /// <summary>The Audience and Publishing tabs of the Analytics workspace, worked out from the stored figures.</summary>
 public interface ISocialAudienceService
 {
@@ -39,6 +53,9 @@ public interface ISocialAnalyticsWorkspaceService
 
     /// <summary>What kind of content works: formats and pillars compared, and each post against its usual.</summary>
     Task<SocialContentResponse> GetContentAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Which campaigns earned their effort: each campaign's posts of the span, compared the same way.</summary>
+    Task<SocialCampaignAnalyticsResponse> GetCampaignsAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The posts others are compared with, as of now, and each item of the places asked for (by place), so a single

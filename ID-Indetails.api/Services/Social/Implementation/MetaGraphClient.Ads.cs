@@ -64,6 +64,35 @@ public sealed partial class MetaGraphClient
         return days;
     }
 
+    public async Task<IReadOnlyList<MetaAdPart>> GetAdCampaignPartsAsync(
+        string campaignId, string breakdowns, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        var range = Uri.EscapeDataString(JsonSerializer.Serialize(new { since = from.ToString("yyyy-MM-dd"), until = to.ToString("yyyy-MM-dd") }));
+        using var json = await GetAsync(
+            $"{Uri.EscapeDataString(campaignId)}/insights?fields=spend,reach,impressions,clicks,actions&time_increment=1&time_range={range}"
+            + $"&breakdowns={Uri.EscapeDataString(breakdowns)}&limit=500&appsecret_proof={Proof()}",
+            Settings.AccessToken,
+            cancellationToken);
+        var names = breakdowns.Split(',');
+        var parts = new List<MetaAdPart>();
+        foreach (var row in Items(json.RootElement))
+        {
+            var key = string.Join('.', names.Select(n => Text(row, n)).Where(v => !string.IsNullOrWhiteSpace(v)));
+            if (key.Length == 0
+                || !DateOnly.TryParseExact(Text(row, "date_start"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            {
+                continue;
+            }
+
+            parts.Add(new MetaAdPart(
+                day, key, Decimal(row, "spend") ?? 0, Whole(row, "reach"), Whole(row, "impressions"), Whole(row, "clicks"),
+                Action(row, "onsite_conversion.messaging_conversation_started_7d"),
+                Action(row, "lead") ?? Action(row, "onsite_conversion.lead_grouped")));
+        }
+
+        return parts;
+    }
+
     public async Task<string> CreateAdCampaignAsync(string accountPath, MetaCampaignRequest request, CancellationToken cancellationToken = default)
     {
         using var json = await PostAsync(

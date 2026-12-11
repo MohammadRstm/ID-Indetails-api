@@ -24,6 +24,9 @@ public sealed class FakeGoogleAnalytics : IGoogleAnalyticsClient
 
     public int RealtimeCalls { get; private set; }
 
+    /// <summary>What Google holds under the tagged links, whatever days are asked for.</summary>
+    public List<AnalyticsTaggedVisits> Tagged { get; } = [];
+
     public void Reset()
     {
         Report = NothingRecorded;
@@ -31,6 +34,7 @@ public sealed class FakeGoogleAnalytics : IGoogleAnalyticsClient
         Down = false;
         Periods.Clear();
         RealtimeCalls = 0;
+        Tagged.Clear();
     }
 
     public Task<GoogleAnalyticsReport> ReportAsync(AnalyticsPeriod period, CancellationToken cancellationToken = default)
@@ -44,6 +48,13 @@ public sealed class FakeGoogleAnalytics : IGoogleAnalyticsClient
         RealtimeCalls++;
         return Down ? throw Unavailable() : Task.FromResult(Realtime);
     }
+
+    public Task<IReadOnlyList<AnalyticsTaggedVisits>> TaggedVisitsAsync(
+        DateOnly from, DateOnly to, string campaignPrefix, CancellationToken cancellationToken = default)
+        => Down
+            ? throw Unavailable()
+            : Task.FromResult<IReadOnlyList<AnalyticsTaggedVisits>>(
+                Tagged.Where(v => v.Campaign.StartsWith(campaignPrefix, StringComparison.OrdinalIgnoreCase)).ToList());
 
     private static ServiceUnavailableException Unavailable()
         => new(ErrorCodes.WebsiteAnalyticsUnavailable, WebsiteAnalyticsRules.UnavailableMessage);
