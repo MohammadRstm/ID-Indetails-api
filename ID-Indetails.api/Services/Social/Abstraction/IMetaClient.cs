@@ -96,6 +96,10 @@ public interface IMetaClient
     /// <summary>A campaign's spend and results, day by day, from <paramref name="from"/> to <paramref name="to"/>.</summary>
     Task<IReadOnlyList<MetaAdDay>> GetAdCampaignDaysAsync(string campaignId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
 
+    /// <summary>A campaign's days split one way: <paramref name="breakdowns"/> are Meta's own names, comma separated.</summary>
+    Task<IReadOnlyList<MetaAdPart>> GetAdCampaignPartsAsync(
+        string campaignId, string breakdowns, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
     /// <summary>Makes a campaign, paused. Returns its id.</summary>
     Task<string> CreateAdCampaignAsync(string accountPath, MetaCampaignRequest request, CancellationToken cancellationToken = default);
 

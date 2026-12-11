@@ -207,3 +207,154 @@ public sealed record SocialFiguresDetailResponse(
 /// <summary>Where a post stood at an age, beside what posts like it had reached by then.</summary>
 /// <param name="Reach">Null when it wasn't read at that age, or hasn't reached it.</param>
 public sealed record SocialCurvePointResponse(int AgeDays, long? Reach, long? Interactions, long? UsualReach, int UsualSample);
+
+/// <summary>One part of an audience (a country code, a city, a kind of content) with its share of the parts listed.</summary>
+/// <param name="Share">In hundredths, of the parts the platform listed: its top places, never everyone.</param>
+public sealed record SocialShareResponse(string Key, long Value, decimal Share);
+
+public sealed record SocialAgeBandResponse(string Band, long Women, long Men, long Unknown, decimal Share);
+
+/// <summary>One audience (followers, the people reached, the people who engaged) as of the snapshot.</summary>
+public sealed record SocialAudienceGroupResponse(
+    SocialAudience Audience,
+    IReadOnlyList<SocialShareResponse> Countries,
+    IReadOnlyList<SocialShareResponse> Cities,
+    IReadOnlyList<SocialAgeBandResponse> Ages);
+
+public sealed record SocialFollowSplitResponse(long? Followers, long? NonFollowers, decimal? NonFollowerShare);
+
+public sealed record SocialDiscoveryDayResponse(DateOnly Day, long? ReachFollowers, long? ReachNonFollowers, long? ViewsFollowers, long? ViewsNonFollowers);
+
+/// <summary>Followers against everyone else over the span.</summary>
+/// <param name="Reach">The average day: reach is never added up.</param>
+/// <param name="Views">Added up over the days read.</param>
+/// <param name="ViewsByType">Views by kind of content (the platform's own names), added up.</param>
+public sealed record SocialDiscoveryResponse(
+    int DaysRead,
+    SocialFollowSplitResponse Reach,
+    SocialFollowSplitResponse Views,
+    IReadOnlyList<SocialShareResponse> ViewsByType,
+    IReadOnlyList<SocialDiscoveryDayResponse> Days);
+
+/// <param name="FollowersNeeded">The platforms describe an audience only from this many followers.</param>
+/// <param name="SnapshotDay">The day the audience shown was read; null before the first snapshot.</param>
+/// <param name="Discovery">Null where the platform splits nothing by followers (Facebook) or nothing was read in the span.</param>
+public sealed record SocialAccountAudienceResponse(
+    long AccountId,
+    SocialPlatform Platform,
+    string Name,
+    long? Followers,
+    int FollowersNeeded,
+    DateOnly? SnapshotDay,
+    DateOnly? NextSnapshotDay,
+    IReadOnlyList<SocialAudienceGroupResponse> Groups,
+    SocialDiscoveryResponse? Discovery);
+
+/// <summary>Who the accounts reach: the latest weekly snapshot of each, and followers against non-followers over the span.</summary>
+public sealed record SocialAudienceResponse(
+    DateOnly From, DateOnly To, bool Configured, DateTime? LastReadAt, bool Stale, IReadOnlyList<SocialAccountAudienceResponse> Accounts);
+
+/// <summary>A block of hours on a weekday, company time, and how the posts that went out in it did against their usual.</summary>
+public sealed record SocialSlotResponse(DayOfWeek Weekday, int Hour, int Posts, int Sample, decimal? MedianAgainstUsual, SocialConfidence Confidence);
+
+/// <param name="NetFollowers">How followers moved over the week; null when they weren't read on both sides of it.</param>
+public sealed record SocialWeekResponse(DateOnly WeekStart, int Posts, long? NetFollowers);
+
+public sealed record SocialConsistencyResponse(int Posts, decimal PostsPerWeek, int? LongestGapDays, IReadOnlyList<SocialWeekResponse> Weeks);
+
+/// <param name="Compared">How many of the year's posts could be set against their usual.</param>
+/// <param name="Windows">The blocks worth recommending, best first; empty while too few posts stand behind any.</param>
+public sealed record SocialAccountPublishingResponse(
+    long AccountId,
+    SocialPlatform Platform,
+    string Name,
+    int Compared,
+    IReadOnlyList<SocialSlotResponse> Slots,
+    IReadOnlyList<SocialSlotResponse> Windows,
+    SocialConsistencyResponse Consistency);
+
+/// <summary>When and how often to post. The blocks stand on a year of posts; the consistency on the span asked for.</summary>
+public sealed record SocialPublishingResponse(
+    DateOnly From, DateOnly To, DateOnly SlotsFrom, int SlotHours, bool Configured, DateTime? LastReadAt, bool Stale,
+    IReadOnlyList<SocialAccountPublishingResponse> Accounts);
+
+/// <summary>How one content campaign's posts did over the span. <c>CampaignId</c> null gathers the posts in no campaign.</summary>
+/// <param name="Boosted">How many of its posts ran as ads; they are left out of the medians.</param>
+/// <param name="Interactions">Added up over the posts read; null when none was.</param>
+/// <param name="MedianAgainstUsual">The middle post's reach as a multiple of its usual; 1 is usual.</param>
+/// <param name="Sample">The posts the medians stand on.</param>
+public sealed record SocialCampaignPerformanceResponse(
+    long? CampaignId,
+    string? Name,
+    int PostsOut,
+    int Boosted,
+    DateOnly? FirstDay,
+    DateOnly? LastDay,
+    long? MedianReach,
+    long? Interactions,
+    decimal? InteractionRate,
+    decimal? MedianAgainstUsual,
+    int Sample,
+    SocialConfidence Confidence,
+    SocialPostCardResponse? Best,
+    IReadOnlyList<SocialPostCardResponse> Posts);
+
+public sealed record SocialCampaignAnalyticsResponse(
+    DateOnly From, DateOnly To, bool Configured, DateTime? LastReadAt, bool Stale,
+    IReadOnlyList<SocialCampaignPerformanceResponse> Campaigns, DateTime LinksExpireAt);
+
+/// <summary>One goal's campaigns over the span beside the span before.</summary>
+/// <param name="CostPerResult">For a chat or a lead; for a thousand times shown when the result is impressions.</param>
+public sealed record SocialPaidGoalResponse(
+    SocialAdGoal Goal, SocialPaidResult ResultKind, int Campaigns, SocialKpiResponse Spend, SocialKpiResponse Results, SocialKpiResponse CostPerResult);
+
+public sealed record SocialPaidCampaignResponse(
+    long Id, string Name, SocialAdGoal Goal, SocialAdStatus Status, bool FromHourline, decimal Spend, long? Impressions, long? Clicks,
+    SocialPaidResult ResultKind, long? Results, decimal? CostPerResult);
+
+/// <param name="Key">The platform's own value: "instagram", "instagram.feed", "25-34.female", "LB".</param>
+/// <param name="SpendShare">Its share of the split's spend, in hundredths.</param>
+/// <param name="Results">Chats and leads; null for campaigns that count being seen.</param>
+public sealed record SocialPaidPartResponse(string Key, decimal Spend, decimal? SpendShare, long? Impressions, long? Clicks, long? Results);
+
+public sealed record SocialPaidSplitResponse(SocialAdDimension Dimension, IReadOnlyList<SocialPaidPartResponse> Parts);
+
+/// <summary>A post that ran as an ad: where it stood before the boost, where it stands now, and what the ad itself did.</summary>
+/// <param name="ReachBefore">Its last reading before the boost began; null when it wasn't read by then.</param>
+/// <param name="ReachNow">Its latest reading, which includes the people the ad reached.</param>
+public sealed record SocialBoostedPostResponse(
+    long CampaignId, string CampaignName, SocialAdGoal Goal, SocialAdStatus Status, long PostId, long TargetId, SocialPlatform Platform,
+    SocialPlacement Placement, DateOnly? BoostStart, long? ReachBefore, long? InteractionsBefore, long? ReachNow, long? InteractionsNow,
+    decimal Spend, long? PaidImpressions, SocialPaidResult ResultKind, long? Results, decimal? CostPerResult);
+
+/// <summary>What the ad money bought over a span, beside the span before. Money is in the ad account's currency.</summary>
+/// <param name="CapPerMonth">The company's own monthly limit; null when none is set.</param>
+public sealed record SocialPaidResponse(
+    DateOnly From,
+    DateOnly To,
+    DateOnly PreviousFrom,
+    DateOnly PreviousTo,
+    bool Connected,
+    DateTime? LastReadAt,
+    string? Currency,
+    SocialKpiResponse Spend,
+    SocialKpiResponse Impressions,
+    SocialKpiResponse Clicks,
+    decimal? CapPerMonth,
+    decimal SpentThisMonth,
+    IReadOnlyList<SocialPaidGoalResponse> Goals,
+    IReadOnlyList<SocialPaidCampaignResponse> Campaigns,
+    IReadOnlyList<SocialPaidSplitResponse> Splits,
+    IReadOnlyList<SocialBoostedPostResponse> Boosted);
+
+public sealed record SocialFindingFigureResponse(string Label, string Value);
+
+/// <summary>One finding: what happened, why it matters and what to do, in the server's words, with what it stands on.</summary>
+/// <param name="Sample">The posts behind it; null when it stands on the account's days, not on posts.</param>
+public sealed record SocialFindingResponse(
+    SocialFindingKind Kind, string Code, SocialPlatform Platform, string What, string Why, string Do,
+    IReadOnlyList<SocialFindingFigureResponse> Figures, int? Sample, SocialConfidence? Confidence, SocialFindingAction Action, long? PostId, long? TargetId);
+
+/// <summary>Up to five findings over a span, worked out by rules from the figures the other tabs show.</summary>
+public sealed record SocialFindingsResponse(
+    DateOnly From, DateOnly To, bool Configured, DateTime? LastReadAt, bool Stale, IReadOnlyList<SocialFindingResponse> Findings);

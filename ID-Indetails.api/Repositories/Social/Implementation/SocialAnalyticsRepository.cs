@@ -59,6 +59,17 @@ public sealed class SocialAnalyticsRepository(IdIndetailsDbContext db) : ISocial
 
     public void Add(SocialAudienceSnapshot snapshot) => db.SocialAudienceSnapshots.Add(snapshot);
 
+    public async Task<IReadOnlyList<SocialAudienceSnapshot>> LatestAudienceAsync(DateOnly upTo, CancellationToken cancellationToken = default)
+        => await db.SocialAudienceSnapshots.AsNoTracking()
+            .Where(s => s.Day == db.SocialAudienceSnapshots.Where(o => o.AccountId == s.AccountId && o.Day <= upTo).Max(o => (DateOnly?)o.Day))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<SocialAccountBreakdown>> BreakdownsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+        => await db.SocialAccountBreakdowns.AsNoTracking()
+            .Where(b => b.Day >= from && b.Day <= to)
+            .OrderBy(b => b.Day)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<SocialPost>> PublishedPostsAsync(DateTime fromUtc, DateTime toUtc, int take, CancellationToken cancellationToken = default)
         => await db.SocialPosts.AsNoTracking()
             .Where(p => p.DeletedAt == null

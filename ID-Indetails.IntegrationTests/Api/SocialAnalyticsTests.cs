@@ -191,6 +191,29 @@ public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
             ], ignoreOrder: true);
         }
 
+        // the Audience tab: the snapshot as shares of the parts listed, and followers against everyone else
+        var reached = await OkAsync<SocialAudienceResponse>(Client.GetAsync($"{Analytics}/audience", s.Staff.AccessToken));
+        reached.Accounts.Select(a => a.Platform).ShouldBe([SocialPlatform.Facebook, SocialPlatform.Instagram]);
+        var who = reached.Accounts.Single(a => a.AccountId == s.Instagram);
+        (who.Followers, who.FollowersNeeded, who.SnapshotDay, who.NextSnapshotDay).ShouldBe((2400, 100, today, today.AddDays(7)));
+        var followers = who.Groups.Single(g => g.Audience == SocialAudience.Followers);
+        followers.Countries.ShouldBe([new SocialShareResponse("LB", 1800, 85.7m), new SocialShareResponse("AE", 300, 14.3m)]);
+        (followers.Cities.Count, followers.Ages.Count).ShouldBe((0, 0));
+        who.Groups.Single(g => g.Audience == SocialAudience.Engaged).Ages.ShouldBe([new SocialAgeBandResponse("25-34", 90, 0, 0, 100m)]);
+        who.Groups.ShouldNotContain(g => g.Audience == SocialAudience.Reached);
+        var discovery = who.Discovery.ShouldNotBeNull();
+        // one day read: its average is itself, and reach is never a total
+        (discovery.DaysRead, discovery.Reach).ShouldBe((1, new SocialFollowSplitResponse(700, 1200, 63.2m)));
+        // views weren't split by followers: unknown, never zero
+        discovery.Views.ShouldBe(new SocialFollowSplitResponse(null, null, null));
+        discovery.ViewsByType.ShouldBe([new SocialShareResponse("REEL", 3000, 57.7m), new SocialShareResponse("POST", 2200, 42.3m)]);
+        // the Page: followers by city, and nothing split by followers
+        var page1 = reached.Accounts.Single(a => a.AccountId == s.Facebook);
+        page1.Groups.Single().Cities.ShouldBe([new SocialShareResponse("Beirut, Lebanon", 640, 100m)]);
+        page1.Discovery.ShouldBeNull();
+        (await OkAsync<SocialAudienceResponse>(Client.GetAsync($"{Analytics}/audience?platform=facebook", s.Staff.AccessToken)))
+            .Accounts.ShouldAllBe(a => a.Platform == SocialPlatform.Facebook);
+
         // read again the same day: the day's splits are replaced, and the audience waits for its week
         _api.Meta.PartsOf["reach/follow_type"] = [new MetaPart("FOLLOWER", 750)];
         _api.Meta.PartsOf["follower_demographics/country"] = [new MetaPart("LB", 1900)];
@@ -288,6 +311,40 @@ public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
         instagram.Days[0].Followers.ShouldBeNull();
         instagram.Days[^1].Followers.ShouldBe(2400);
         overview.Best.ShouldNotBeNull();
+
+        // the Publishing tab: the post sits in its weekday and block of hours, and the span's weeks hold it
+        var publishing = await OkAsync<SocialPublishingResponse>(Client.GetAsync($"{Analytics}/publishing?platform=instagram", s.Staff.AccessToken));
+        (publishing.SlotHours, publishing.SlotsFrom, publishing.Accounts.Count).ShouldBe((3, publishing.To.AddDays(-365), 1));
+        var times = publishing.Accounts.Single();
+        times.AccountId.ShouldBe(s.Instagram);
+        times.Slots.Sum(x => x.Posts).ShouldBeGreaterThanOrEqualTo(times.Consistency.Posts);
+        times.Slots.ShouldAllBe(x => x.Hour % 3 == 0 && x.Sample <= x.Posts && x.Confidence == SocialInsightRules.Confidence(x.Sample));
+        times.Slots.Sum(x => x.Sample).ShouldBe(times.Compared);
+        // a window is never recommended on fewer than five compared posts
+        times.Windows.ShouldAllBe(w => w.Sample >= SocialInsightRules.EarlySignalFrom && w.MedianAgainstUsual >= 1);
+        times.Consistency.Posts.ShouldBeGreaterThanOrEqualTo(1);
+        times.Consistency.Weeks.Sum(w => w.Posts).ShouldBe(times.Consistency.Posts);
+        times.Consistency.Weeks.ShouldAllBe(w => w.WeekStart.DayOfWeek == DayOfWeek.Monday);
+        times.Consistency.PostsPerWeek.ShouldBe(SocialPublishingRules.PostsPerWeek(times.Consistency.Posts, 30));
+
+        // by campaign: every post of the span is in exactly one row, the ones in no campaign gathered last
+        var campaigns = await OkAsync<SocialCampaignAnalyticsResponse>(Client.GetAsync($"{Analytics}/campaigns", s.Staff.AccessToken));
+        var all = await OkAsync<SocialContentResponse>(Client.GetAsync($"{Analytics}/content", s.Staff.AccessToken));
+        campaigns.Campaigns.Sum(c => c.PostsOut).ShouldBe(all.Posts.Count);
+        var mine = campaigns.Campaigns.Single(c => c.Posts.Any(p => p.TargetId == onInstagram.Id));
+        mine.Posts.ShouldAllBe(p => p.CampaignId == mine.CampaignId);
+        (mine.Sample <= mine.PostsOut, mine.Confidence).ShouldBe((true, SocialInsightRules.Confidence(mine.Sample)));
+        campaigns.Campaigns.SkipLast(1).ShouldAllBe(c => c.CampaignId != null);
+
+        // the findings stand on those same answers: at most five, each with its three lines and what it stands on
+        var findings = await OkAsync<SocialFindingsResponse>(Client.GetAsync($"{Analytics}/findings", s.Staff.AccessToken));
+        (findings.From, findings.To, findings.Configured).ShouldBe((all.From, all.To, true));
+        findings.Findings.Count.ShouldBeLessThanOrEqualTo(SocialFindingRules.Most);
+        findings.Findings.ShouldAllBe(f => f.What.Length > 0 && f.Why.Length > 0 && f.Do.Length > 0 && f.Figures.Count > 0);
+        findings.Findings.Where(f => f.Action is SocialFindingAction.OpenPost or SocialFindingAction.BoostPost).ShouldAllBe(f => f.PostId != null);
+        // a span nobody posted in still says so, for each account
+        var quiet = await OkAsync<SocialFindingsResponse>(Client.GetAsync($"{Analytics}/findings?from=2020-01-01&to=2020-01-31", s.Staff.AccessToken));
+        quiet.Findings.ShouldAllBe(f => f.Code == "nothing_out" || f.Code == "best_window");
 
         // one post opened: what its kind adds, and its curve beside the usual
         var detail = await OkAsync<SocialPostAnalyticsResponse>(Client.GetAsync($"{Analytics}/posts/{post.Id}", s.Staff.AccessToken));
@@ -398,6 +455,13 @@ public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
         await (await Client.GetAsync(Analytics, designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
         await (await Client.GetAsync($"{Analytics}/overview", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
         await (await Client.GetAsync($"{Analytics}/content", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.GetAsync($"{Analytics}/audience", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.GetAsync($"{Analytics}/publishing", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.GetAsync($"{Analytics}/campaigns", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.GetAsync($"{Analytics}/findings", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.GetAsync($"{Analytics}/paid", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        // the social admin reads the figures but not the money
+        await (await Client.GetAsync($"{Analytics}/paid", s.Staff.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
         // seeing the area isn't seeing its figures
         var grant = await Client.PutJsonAsync(
             $"/api/users/{designAdmin.User.Id}/permissions",

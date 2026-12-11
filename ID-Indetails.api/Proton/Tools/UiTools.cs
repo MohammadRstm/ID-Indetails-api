@@ -297,7 +297,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
     internal static readonly IReadOnlySet<ProtonPage> SocialArea = new HashSet<ProtonPage>
     {
         ProtonPage.SocialCalendar, ProtonPage.SocialPosts, ProtonPage.SocialLibrary, ProtonPage.SocialCampaigns, ProtonPage.SocialAccounts,
-        ProtonPage.SocialAnalytics, ProtonPage.SocialAds, ProtonPage.SocialLeads,
+        ProtonPage.SocialAnalytics, ProtonPage.SocialAds, ProtonPage.SocialLeads, ProtonPage.SocialEnquiries,
     };
 
     /// <summary>The pages of the Leads area (Lead Search): only for those who see it.</summary>
@@ -322,7 +322,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
         "their pay); in the Website area (the company's public " +
         "website) its projects, analytics, services, locations, contact (email and social links), site (favicon, under " +
         "construction, watermark check) and staff; in the Social media area (the company's posts on Facebook and Instagram) its " +
-        "social_calendar, social_posts, social_library, social_campaigns, social_accounts, social_analytics, social_ads (what the ads spent and brought) and social_leads (who filled in the ad forms); in the Leads area " +
+        "social_calendar, social_posts, social_library, social_campaigns, social_accounts, social_analytics, social_ads (what the ads spent and brought) social_leads (who filled in the ad forms) and social_enquiries (who wrote through the website's contact form); in the Leads area " +
         "(Lead Search) lead_search_leads (with lead_id for one lead), lead_search_searches and lead_search_setup; in the Talent area " +
         "(the company's job openings) talent_jobs and talent_applicants, the people who applied, where hiring decisions are made. " +
         "Only these pages exist for Proton; it can't open any address. It never reads what salary or pay pages show.";

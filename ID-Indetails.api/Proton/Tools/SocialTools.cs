@@ -568,3 +568,290 @@ public sealed class GetSocialContentPerformanceTool(ISocialAnalyticsWorkspaceSer
             []);
     }
 }
+
+/// <param name="Share">Its share, in hundredths, of the parts the platform listed (its top places, never everyone).</param>
+public sealed record SocialAudiencePart(string Key, long People, decimal Share);
+
+public sealed record SocialAudienceAges(string Band, long Women, long Men, long Unknown, decimal Share);
+
+/// <param name="Audience">followers, engaged (people who interacted) or reached.</param>
+/// <param name="Countries">Two-letter country codes, largest first.</param>
+public sealed record SocialAudienceGroup(
+    string Audience, IReadOnlyList<SocialAudiencePart> Countries, IReadOnlyList<SocialAudiencePart> Cities, IReadOnlyList<SocialAudienceAges> Ages);
+
+/// <param name="AverageDailyReach">Followers and non-followers reached on the average day; never a total.</param>
+/// <param name="NonFollowerShare">The share that were not followers, in hundredths.</param>
+public sealed record SocialFollowerSplit(long? Followers, long? NonFollowers, decimal? NonFollowerShare);
+
+/// <param name="SnapshotDay">The day the audience was read (once a week); null when none was taken yet.</param>
+/// <param name="FollowersNeeded">The platform describes an audience only from this many followers.</param>
+/// <param name="AverageDailyReach">Null where the platform doesn't split by followers (Facebook) or nothing was read.</param>
+public sealed record SocialAccountAudience(
+    string Platform, string Name, long? Followers, int FollowersNeeded, DateOnly? SnapshotDay, IReadOnlyList<SocialAudienceGroup> Groups,
+    int? DaysRead, SocialFollowerSplit? AverageDailyReach, SocialFollowerSplit? Views, IReadOnlyList<SocialAudiencePart>? ViewsByKind);
+
+public sealed record SocialAudienceReport(DateOnly From, DateOnly To, string? LastRead, bool Stale, IReadOnlyList<SocialAccountAudience> Accounts);
+
+/// <summary>Who the company's accounts reach.</summary>
+public sealed class GetSocialAudienceTool(ISocialAudienceService audience, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_audience";
+
+    public override string Description =>
+        "Who the company's Facebook and Instagram accounts reach: for followers, the people reached and the people who engaged, the top " +
+        "countries and cities and the ages by gender, as of the latest weekly snapshot; and, over a span of days (the last 30 by " +
+        "default), followers against non-followers in reach and views, and views by kind of content. Shares are of the places the " +
+        "platform listed, not of everyone. An account with no groups has no snapshot yet: say so, with its followers and the number needed.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Audience));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await audience.GetAudienceAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialAudienceReport(
+                report.From, report.To, report.LastReadAt is { } read ? clock.Local(read) : null, report.Stale,
+                report.Accounts.Select(a => new SocialAccountAudience(
+                    SocialWords.Of(a.Platform), a.Name, a.Followers, a.FollowersNeeded, a.SnapshotDay,
+                    a.Groups.Select(g => new SocialAudienceGroup(
+                        SocialWords.Of(g.Audience), g.Countries.Select(Part).ToList(), g.Cities.Select(Part).ToList(),
+                        g.Ages.Select(b => new SocialAudienceAges(b.Band, b.Women, b.Men, b.Unknown, b.Share)).ToList())).ToList(),
+                    a.Discovery?.DaysRead,
+                    a.Discovery is { } reach ? Split(reach.Reach) : null,
+                    a.Discovery is { } views ? Split(views.Views) : null,
+                    a.Discovery?.ViewsByType.Select(Part).ToList())).ToList()),
+            []);
+    }
+
+    private static SocialAudiencePart Part(SocialShareResponse share) => new(share.Key, share.Value, share.Share);
+
+    private static SocialFollowerSplit Split(SocialFollowSplitResponse split) => new(split.Followers, split.NonFollowers, split.NonFollowerShare);
+}
+
+/// <param name="Hours">The block of hours, company time: "18:00-21:00".</param>
+/// <param name="Posts">Everything that went out in the block over the year.</param>
+/// <param name="Sample">How many of them could be compared.</param>
+/// <param name="AgainstUsual">The middle post's reach as a multiple of the usual for its format at its age; 1 is usual.</param>
+/// <param name="Confidence">not_enough (under 5: not a finding), early_signal, or reliable.</param>
+public sealed record SocialPostingSlot(string Weekday, string Hours, int Posts, int Sample, decimal? AgainstUsual, string Confidence);
+
+/// <param name="NetFollowers">How followers moved that week; null when they weren't read on both sides of it.</param>
+public sealed record SocialPostingWeek(DateOnly WeekStart, int Posts, long? NetFollowers);
+
+/// <param name="Windows">The blocks worth recommending, best first. Empty: not enough posts yet to recommend any.</param>
+/// <param name="OtherSlots">Every other block something went out in, for context only.</param>
+/// <param name="LongestGapDays">The most days between one posting day and the next in the span.</param>
+public sealed record SocialAccountPublishing(
+    string Platform, string Name, int PostsCompared, IReadOnlyList<SocialPostingSlot> Windows, IReadOnlyList<SocialPostingSlot> OtherSlots,
+    int PostsInSpan, decimal PostsPerWeek, int? LongestGapDays, IReadOnlyList<SocialPostingWeek> Weeks);
+
+/// <param name="SlotsFrom">The blocks stand on the posts from this day to <paramref name="To"/>.</param>
+public sealed record SocialPublishingReport(
+    DateOnly From, DateOnly To, DateOnly SlotsFrom, string? LastRead, bool Stale, IReadOnlyList<SocialAccountPublishing> Accounts);
+
+/// <summary>When the company's posts did well and how steadily it posts.</summary>
+public sealed class GetSocialPublishingTimesTool(ISocialAudienceService audience, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_publishing_times";
+
+    public override string Description =>
+        "When to post and how steadily the company posts, for each account: the recommended windows (blocks of hours on a weekday, " +
+        "company time, where the company's own posts of the last year did at least as well as usual for their format at their age, " +
+        "best first, each with its sample and confidence), every other block something went out in, and over a span of days (the last " +
+        "30 by default) the posts a week, the longest gap and each week's posts beside how followers moved. With no windows there " +
+        "aren't enough posts yet to recommend a time: say so. A week's posts and followers are set side by side, not cause and effect.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Publishing));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await audience.GetPublishingAsync(query, cancellationToken);
+        SocialPostingSlot Slot(SocialSlotResponse s) => new(
+            s.Weekday.ToString(), $"{s.Hour:00}:00-{s.Hour + report.SlotHours:00}:00", s.Posts, s.Sample, s.MedianAgainstUsual, SocialWords.Of(s.Confidence));
+        return new ProtonToolOutput(
+            new SocialPublishingReport(
+                report.From, report.To, report.SlotsFrom, report.LastReadAt is { } read ? clock.Local(read) : null, report.Stale,
+                report.Accounts.Select(a => new SocialAccountPublishing(
+                    SocialWords.Of(a.Platform), a.Name, a.Compared,
+                    a.Windows.Select(Slot).ToList(),
+                    a.Slots.Where(s => !a.Windows.Contains(s)).Select(Slot).ToList(),
+                    a.Consistency.Posts, a.Consistency.PostsPerWeek, a.Consistency.LongestGapDays,
+                    a.Consistency.Weeks.Select(w => new SocialPostingWeek(w.WeekStart, w.Posts, w.NetFollowers)).ToList())).ToList()),
+            []);
+    }
+}
+
+/// <param name="Name">Null for the posts that are in no campaign.</param>
+/// <param name="MedianAgainstUsual">The middle post's reach as a multiple of the usual for its format at its age; 1 is usual.</param>
+public sealed record SocialCampaignResultLine(
+    long? CampaignId, string? Name, int PostsOut, int Boosted, DateOnly? FirstDay, DateOnly? LastDay, long? MedianReach, long? Interactions,
+    decimal? InteractionRatePercent, decimal? MedianAgainstUsual, int Sample, string Confidence, long? BestPostId);
+
+public sealed record SocialCampaignResultsReport(DateOnly From, DateOnly To, string? LastRead, bool Stale, IReadOnlyList<SocialCampaignResultLine> Campaigns);
+
+/// <summary>Which content campaigns earned their effort.</summary>
+public sealed class GetSocialCampaignResultsTool(ISocialAnalyticsWorkspaceService workspace, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_campaign_results";
+
+    public override string Description =>
+        "How each content campaign's posts did over a span of days (the last 30 by default): posts out, how many ran as ads, the " +
+        "middle post's reach, interactions added up, the interaction rate, and the middle post's reach against the usual for its " +
+        "format at its age (1 is usual), with the sample that stands on and its confidence, and the best post's id. The last row " +
+        "with no name gathers the posts in no campaign. Boosted posts and posts out under 2 days are left out of the medians. " +
+        "These are organic figures: what the ads spent is get_social_paid_media's.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Campaigns));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await workspace.GetCampaignsAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialCampaignResultsReport(
+                report.From, report.To, report.LastReadAt is { } read ? clock.Local(read) : null, report.Stale,
+                report.Campaigns.Select(c => new SocialCampaignResultLine(
+                    c.CampaignId, c.Name, c.PostsOut, c.Boosted, c.FirstDay, c.LastDay, c.MedianReach, c.Interactions, c.InteractionRate,
+                    c.MedianAgainstUsual, c.Sample, SocialWords.Of(c.Confidence), c.Best?.PostId)).ToList()),
+            []);
+    }
+}
+
+/// <param name="Link">The campaign's name, "bio link", or "total".</param>
+/// <param name="AgreedRevenueUsd">Null when the person asking may not see money.</param>
+public sealed record SocialOutcomeLine(
+    long? CampaignId, string Link, int PostsOut, long? PostReachAddedUp, int? WebsiteVisits, int? Visitors, int? ContactFormSendsByGoogle,
+    int EnquiriesKept, int Clients, decimal? AgreedRevenueUsd);
+
+public sealed record SocialOutcomesReport(
+    DateOnly From, DateOnly To, string? VisitsLastRead, bool RevenueShown, IReadOnlyList<SocialOutcomeLine> Links, SocialOutcomeLine Total,
+    int EnquiriesFromUnknownLinks, int ClientsFromUnknownLinks);
+
+/// <summary>What social media led to outside the platforms: visits, enquiries, clients and revenue per tagged link.</summary>
+public sealed class GetSocialOutcomesTool(ISocialOutcomesService outcomes, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_outcomes";
+
+    public override string Description =>
+        "What social media led to over a span of days (the last 30 by default), for each content campaign with a tagged link, " +
+        "the bio link, and in total: posts out and their reach added up (someone who saw two posts counts twice), the website " +
+        "visits its links brought as Google Analytics counts them (a floor: only visitors who accepted analytics; null when the " +
+        "visits were never read), how often Google saw the contact form sent in those visits, the enquiries the app kept that " +
+        "arrived by its links, the clients those became, and those clients' agreed revenue in USD net of TVA across all their " +
+        "projects (only for someone who may see money). Each step is counted by a different system in its own way: give them " +
+        "side by side and never work out a conversion rate from one step to the next. Enquiries from unknown links arrived by a " +
+        "link the app didn't tag: unknown, never \"not from social media\". The app's own boosts send people to a chat or a " +
+        "form, not the website, so they bring no visits here.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Outcomes));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await outcomes.GetAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialOutcomesReport(
+                report.From, report.To, report.VisitsReadAt is { } read ? clock.Local(read) : null, report.SeesRevenue,
+                report.Lines.Select(l => Line(l, l.BioLink ? "bio link" : l.Name ?? "a removed campaign")).ToList(), Line(report.Total, "total"),
+                report.UntracedEnquiries, report.UntracedClients),
+            []);
+    }
+
+    private static SocialOutcomeLine Line(SocialOutcomeLineResponse l, string link)
+        => new(l.CampaignId, link, l.PostsOut, l.PostReach, l.Sessions, l.Visitors, l.ContactSends, l.Enquiries, l.Clients, l.AgreedRevenue);
+}
+
+/// <param name="Kind">trend, strategy, underperformance, boost or schedule.</param>
+/// <param name="Sample">The posts behind it; null when it stands on the account's days.</param>
+public sealed record SocialFindingLine(
+    string Kind, string Code, string Platform, string What, string Why, string Do, IReadOnlyList<SocialFindingFigureResponse> Figures, int? Sample,
+    string? Confidence, long? PostId);
+
+public sealed record SocialFindingsReport(DateOnly From, DateOnly To, string? LastRead, bool Stale, IReadOnlyList<SocialFindingLine> Findings);
+
+/// <summary>The Overview's findings, the same ones the page shows.</summary>
+public sealed class GetSocialFindingsTool(ISocialFindingsService findings, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_findings";
+
+    public override string Description =>
+        "Up to five findings about the company's social media over a span of days (the last 30 by default), the same ones the " +
+        "Analytics page shows: a reach that moved against the span before, a format that reaches further than another, the post " +
+        "furthest under its usual, a post worth boosting, and the best window to post in or a long gap. Each says what happened, " +
+        "why it matters and what to do, with the figures it stands on, the posts behind it (sample) and its confidence. They are " +
+        "worked out by fixed rules, so give them as they are: add no cause and no figure of your own. An empty list means the " +
+        "figures can't carry a finding yet: say so.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Findings));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await findings.GetAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialFindingsReport(
+                report.From, report.To, report.LastReadAt is { } read ? clock.Local(read) : null, report.Stale,
+                report.Findings.Select(f => new SocialFindingLine(
+                    SocialWords.Of(f.Kind), f.Code, SocialWords.Of(f.Platform), f.What, f.Why, f.Do, f.Figures, f.Sample,
+                    f.Confidence is { } confidence ? SocialWords.Of(confidence) : null, f.PostId)).ToList()),
+            []);
+    }
+}
+
+public sealed record SocialTaggedLinksInput
+{
+    [Description("The content campaign the link is for. Leave out for the link in an account's bio.")]
+    public long? CampaignId { get; init; }
+
+    [Description("The page of the company's website as a path, like /projects/villa-x. Leave out for the home page.")]
+    public string? Path { get; init; }
+}
+
+public sealed record SocialTaggedLinkLine(string Platform, bool Paid, string Url);
+
+public sealed record SocialTaggedLinksReport(string? Campaign, string Path, IReadOnlyList<SocialTaggedLinkLine> Links);
+
+/// <summary>The links to the website that the app tags, so visits can be traced to a platform and campaign.</summary>
+public sealed class GetSocialTaggedLinksTool(ISocialLinksService links) : ProtonTool<SocialTaggedLinksInput>
+{
+    public override string Name => "get_social_tagged_links";
+
+    public override string Description =>
+        "The links to a page of the company's website, tagged so its visits can be traced back: one for Facebook and one for " +
+        "Instagram, each as an ordinary (organic) link and as one for a paid ad. Give a campaign to tag the link for it; with none " +
+        "it is the link for an account's bio. Use the link exactly as given whenever a caption, story or bio should send people " +
+        "to the website: an untagged link's visits can't be told apart. A link in an Instagram caption can't be tapped, so there " +
+        "say \"link in bio\" instead.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialLinksController>(nameof(SocialLinksController.Tagged));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialTaggedLinksInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialTaggedLinksQuery { CampaignId = input.CampaignId, Path = input.Path };
+        await context.ValidateAsync(query, cancellationToken);
+        var answer = await links.TaggedAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialTaggedLinksReport(
+                answer.CampaignName, answer.Path, answer.Links.Select(l => new SocialTaggedLinkLine(SocialWords.Of(l.Platform), l.Paid, l.Url)).ToList()),
+            []);
+    }
+}

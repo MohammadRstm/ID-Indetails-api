@@ -15,7 +15,8 @@ namespace ID_Indetails.api.Controllers;
 [Route("api/social/analytics")]
 [HasPermission(PermissionCodes.SocialAnalyticsView)]
 public sealed class SocialAnalyticsController(
-    ISocialAnalyticsService analytics, ISocialAnalyticsWorkspaceService workspace, ISocialMetricCheckService checks) : ControllerBase
+    ISocialAnalyticsService analytics, ISocialAnalyticsWorkspaceService workspace, ISocialAudienceService audience,
+    ISocialPaidMediaService paid, ISocialFindingsService findings, ISocialMetricCheckService checks, ISocialOutcomesService outcomes) : ControllerBase
 {
     [HttpGet]
     public Task<SocialAnalyticsResponse> Get([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
@@ -30,6 +31,37 @@ public sealed class SocialAnalyticsController(
     [HttpGet("content")]
     public Task<SocialContentResponse> ContentPerformance([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
         => workspace.GetContentAsync(query, cancellationToken);
+
+    /// <summary>What it led to: each tagged link's posts, website visits, enquiries, clients and (with financial:view) their agreed revenue.</summary>
+    [HttpGet("outcomes")]
+    public Task<SocialOutcomesResponse> Outcomes([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => outcomes.GetAsync(query, cancellationToken);
+
+    /// <summary>Who the accounts reach: where they are, their age and gender, and followers against non-followers.</summary>
+    [HttpGet("audience")]
+    public Task<SocialAudienceResponse> Audience([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => audience.GetAudienceAsync(query, cancellationToken);
+
+    /// <summary>When the company's posts did well, the windows worth using, and how steadily it posts.</summary>
+    [HttpGet("publishing")]
+    public Task<SocialPublishingResponse> Publishing([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => audience.GetPublishingAsync(query, cancellationToken);
+
+    /// <summary>Up to five findings over the span, worked out by rules: what happened, why it matters and what to do.</summary>
+    [HttpGet("findings")]
+    public Task<SocialFindingsResponse> Findings([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => findings.GetAsync(query, cancellationToken);
+
+    /// <summary>Which campaigns earned their effort: each content campaign's posts of the span, compared the same way.</summary>
+    [HttpGet("campaigns")]
+    public Task<SocialCampaignAnalyticsResponse> Campaigns([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => workspace.GetCampaignsAsync(query, cancellationToken);
+
+    /// <summary>What the ad money bought. Money is for those who run the ads: it also needs <c>social_ads:manage</c>.</summary>
+    [HttpGet("paid")]
+    [HasPermission(PermissionCodes.SocialAdsManage)]
+    public Task<SocialPaidResponse> Paid([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => paid.GetAsync(query, cancellationToken);
 
     /// <summary>One post's places that went out, with each day's reading.</summary>
     [HttpGet("posts/{postId:long}")]
