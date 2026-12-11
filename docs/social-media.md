@@ -930,6 +930,31 @@ The Audience and Publishing tabs answer from `SocialAudienceService`, by the pur
 - **Not there yet:** when followers are online. Instagram's hourly figure isn't read until the time zone of its hours
   can be checked against the real account, so the Publishing tab stands on the company's own posts alone.
 
+### Findings
+
+`GET /api/social/analytics/findings` gives up to five findings over a span, by the pure rules in
+`Business/Social/SocialFindingRules.cs`. `SocialFindingsService` hands the rules the Overview, Content and Publishing
+answers of the same span, so a finding can't disagree with the tab it points at, and no model is called. Each finding
+has a kind, a code, the platform, three lines written on the server (what happened, why it matters, what to do), the
+figures it stands on already in words, the posts behind it with their confidence (null when it stands on the
+account's days), and an action (`open_content`, `open_publishing`, `plan_posts`, `open_post`, `boost_post`, the last
+two with the post).
+
+| Kind | Code | Speaks when |
+|---|---|---|
+| Trend | `reach_up`, `reach_down` | An account's reach was read in both spans and moved 20% or more |
+| Strategy | `format_leads` | Two formats on a platform each have at least an early signal (5 posts compared) and the middle post of one reaches 1.25 times the other's or more. It carries the weaker confidence of the two |
+| Underperformance | `post_below` | The span's weakest post reached 0.8 of its usual or less |
+| Boost | `worth_boosting` | The span's best post reached 1.25 times its usual or more, went out in the last 30 days, isn't a story and hasn't been boosted |
+| Schedule | `best_window`, `nothing_out`, `long_gap` | The account has a recommended window; failing that, nothing went out in the span, or 10 days or more passed between posts |
+
+- One finding of each kind comes before a second of any, so two platforms' trends don't crowd out the rest.
+- No rule names a cause. With figures never read there are no findings, and an empty list is a valid answer.
+- **Proton** reads them with `get_social_findings` and starts there when asked how social media is doing. Its
+  planning prompt and the request the server writes for Plan with Proton tell it to read the findings first and to
+  say in its summary which finding a choice rests on.
+- **Not there yet:** findings on followers, on pillars and on paid results; a finding's wording isn't translated.
+
 ### Campaigns and paid media
 
 - **Campaigns** (`GET /api/social/analytics/campaigns`, `SocialAnalyticsWorkspaceService`) groups the Content tab's

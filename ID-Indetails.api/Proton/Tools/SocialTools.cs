@@ -727,3 +727,43 @@ public sealed class GetSocialCampaignResultsTool(ISocialAnalyticsWorkspaceServic
             []);
     }
 }
+
+/// <param name="Kind">trend, strategy, underperformance, boost or schedule.</param>
+/// <param name="Sample">The posts behind it; null when it stands on the account's days.</param>
+public sealed record SocialFindingLine(
+    string Kind, string Code, string Platform, string What, string Why, string Do, IReadOnlyList<SocialFindingFigureResponse> Figures, int? Sample,
+    string? Confidence, long? PostId);
+
+public sealed record SocialFindingsReport(DateOnly From, DateOnly To, string? LastRead, bool Stale, IReadOnlyList<SocialFindingLine> Findings);
+
+/// <summary>The Overview's findings, the same ones the page shows.</summary>
+public sealed class GetSocialFindingsTool(ISocialFindingsService findings, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_findings";
+
+    public override string Description =>
+        "Up to five findings about the company's social media over a span of days (the last 30 by default), the same ones the " +
+        "Analytics page shows: a reach that moved against the span before, a format that reaches further than another, the post " +
+        "furthest under its usual, a post worth boosting, and the best window to post in or a long gap. Each says what happened, " +
+        "why it matters and what to do, with the figures it stands on, the posts behind it (sample) and its confidence. They are " +
+        "worked out by fixed rules, so give them as they are: add no cause and no figure of your own. An empty list means the " +
+        "figures can't carry a finding yet: say so.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Findings));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await findings.GetAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialFindingsReport(
+                report.From, report.To, report.LastReadAt is { } read ? clock.Local(read) : null, report.Stale,
+                report.Findings.Select(f => new SocialFindingLine(
+                    SocialWords.Of(f.Kind), f.Code, SocialWords.Of(f.Platform), f.What, f.Why, f.Do, f.Figures, f.Sample,
+                    f.Confidence is { } confidence ? SocialWords.Of(confidence) : null, f.PostId)).ToList()),
+            []);
+    }
+}

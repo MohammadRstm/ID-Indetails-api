@@ -16,7 +16,7 @@ namespace ID_Indetails.api.Controllers;
 [HasPermission(PermissionCodes.SocialAnalyticsView)]
 public sealed class SocialAnalyticsController(
     ISocialAnalyticsService analytics, ISocialAnalyticsWorkspaceService workspace, ISocialAudienceService audience,
-    ISocialPaidMediaService paid, ISocialMetricCheckService checks) : ControllerBase
+    ISocialPaidMediaService paid, ISocialFindingsService findings, ISocialMetricCheckService checks) : ControllerBase
 {
     [HttpGet]
     public Task<SocialAnalyticsResponse> Get([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
@@ -41,6 +41,11 @@ public sealed class SocialAnalyticsController(
     [HttpGet("publishing")]
     public Task<SocialPublishingResponse> Publishing([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
         => audience.GetPublishingAsync(query, cancellationToken);
+
+    /// <summary>Up to five findings over the span, worked out by rules: what happened, why it matters and what to do.</summary>
+    [HttpGet("findings")]
+    public Task<SocialFindingsResponse> Findings([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => findings.GetAsync(query, cancellationToken);
 
     /// <summary>Which campaigns earned their effort: each content campaign's posts of the span, compared the same way.</summary>
     [HttpGet("campaigns")]

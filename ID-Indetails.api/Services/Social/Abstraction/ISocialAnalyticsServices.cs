@@ -18,6 +18,13 @@ public interface ISocialAnalyticsService
     Task<SocialAnalyticsRefreshResponse> RefreshAsync(CancellationToken cancellationToken = default);
 }
 
+/// <summary>The Overview's findings, read by the page and by Proton alike.</summary>
+public interface ISocialFindingsService
+{
+    /// <summary>Up to five findings over a span, by the rules in <c>SocialFindingRules</c>.</summary>
+    Task<SocialFindingsResponse> GetAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default);
+}
+
 /// <summary>The Paid media tab of the Analytics workspace, from the ad account's stored days.</summary>
 public interface ISocialPaidMediaService
 {
