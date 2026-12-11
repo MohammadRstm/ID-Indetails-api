@@ -108,6 +108,7 @@ public static class PermissionCodes
     public const string SocialAnalyticsView = "social_analytics:view";
     public const string SocialAdsManage = "social_ads:manage";
     public const string SocialLeadsView = "social_leads:view";
+    public const string SocialEnquiriesView = "social_enquiries:view";
 
     // Lead Search: business opportunities found on the web
     public const string LeadSearchView = "lead_search:view";

@@ -105,6 +105,7 @@ public static class PermissionCatalog
         new(P.SocialAnalyticsView, "See how the company's social media posts and accounts perform", DomainCodes.Social),
         new(P.SocialAdsManage, "See the company's Facebook and Instagram ads and what they spend, boost posts, stop ads and set the spending caps", DomainCodes.Social, Sensitivity: Money),
         new(P.SocialLeadsView, "See the people who filled in the company's ad forms (leads) and mark how each was handled", DomainCodes.Social),
+        new(P.SocialEnquiriesView, "See the messages sent through the website's contact form (enquiries) and mark how each was handled", DomainCodes.Social),
 
         // Lead Search's own: super admins only by default, given to anyone else by hand
         new(P.LeadSearchView, "See the leads Lead Search found, their quotes, the searches and what they cost", DomainCodes.Leads),
