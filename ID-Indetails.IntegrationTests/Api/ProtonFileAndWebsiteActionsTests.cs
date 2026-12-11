@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Files;
 using ID_Indetails.api.DTO.Response.Portal;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.Website;
@@ -165,7 +166,10 @@ public class ProtonFileAndWebsiteActionsTests(ProtonWebsiteApiFactory api) : ICl
         // with no photo and no picture chosen among its files, there is nothing to show
         (await ProposeAsync(superAdmin, ProposeWebsiteFromDesignTool.ToolName, Input())).Result["message"]!.GetValue<string>().ShouldContain("has no photo");
 
-        var photo = await FileTests.UploadPngAsync(Client, superAdmin.AccessToken, "pine.png");
+        // a real picture: the website refuses what it can't show
+        var upload = await FileTests.UploadAsync(Client, FileTests.Photo, "pine.png", superAdmin.AccessToken);
+        ((int)upload.StatusCode).ShouldBe(201, await upload.Content.ReadAsStringAsync());
+        var photo = await upload.ReadAsync<FileResponse>();
         (await Client.PutJsonAsync($"/api/projects/{project.Id}/photo", new { fileId = photo.Id }, superAdmin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
         var (card, _) = await ProposeAsync(superAdmin, ProposeWebsiteFromDesignTool.ToolName, Input());
         (card.PendingAction!.Preview.Confirm, card.PendingAction.Preview.Phrase, card.PendingAction.Preview.Area).ShouldBe((ProtonConfirm.Typed, title, DomainCodes.Website));
