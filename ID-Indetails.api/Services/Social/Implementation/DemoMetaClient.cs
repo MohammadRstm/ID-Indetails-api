@@ -285,7 +285,7 @@ public sealed class DemoMetaClient(IdIndetailsDbContext db, IOptions<MetaOptions
     private async Task<MetaPostFigures> PostFiguresAsync(string externalId, bool instagram, CancellationToken cancellationToken)
     {
         var last = await db.SocialPostMetrics.AsNoTracking()
-            .Where(m => db.SocialPostTargets.Any(t => t.Id == m.TargetId && t.ExternalId == externalId))
+            .Where(m => db.SocialPublishedItems.Any(i => i.Id == m.ItemId && i.ExternalId == externalId))
             .OrderByDescending(m => m.Day)
             .FirstOrDefaultAsync(cancellationToken);
         var seed = Seed(externalId);
