@@ -196,6 +196,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, RefreshPageTool>();
         services.AddScoped<IProtonTool, PresentDataTool>();
         services.AddScoped<IProtonTool, AddUpTool>();
+        services.AddScoped<IProtonTool, CalculateTool>(); // any other arithmetic
 
         // Action tools: they only propose; the user's confirmation carries a proposal out (ProtonActionService).
         services.AddScoped<IProtonTool, ProposeAddRequirementTool>();
@@ -298,6 +299,7 @@ public static class ProtonServiceCollectionExtensions
 
         // The company's public website: all strong, typed turns only, in the Website family (off by default).
         services.AddScoped<IProtonTool, ProposeWebsiteProjectTool>();
+        services.AddScoped<IProtonTool, ProposeWebsiteFromDesignTool>(); // a project onto the website in one card, from its presentation file
         services.AddScoped<IProtonTool, ProposeUnderConstructionTool>();
         services.AddScoped<IProtonTool, ProposeWebsiteServiceTool>();
         services.AddScoped<IProtonTool, ProposeWebsiteLocationTool>();

@@ -21,6 +21,9 @@ public sealed record ProtonTokenPrices(decimal Input, decimal Output, decimal Ca
     public int LongPromptAbove { get; init; }
 
     public ProtonTokenPrices? LongPrompt { get; init; }
+
+    /// <summary>USD for each web search the provider runs (Proton:Web), on top of the tokens its results add.</summary>
+    public decimal WebSearch { get; init; }
 }
 
 /// <summary>A month's allowance (budget in USD, or questions) against what was used. Never below zero remaining.</summary>
