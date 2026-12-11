@@ -61,6 +61,15 @@ public static class SocialRules
     /// <summary>What publishing to the linked Instagram account needs on top.</summary>
     public static readonly IReadOnlyList<string> InstagramPermissions = ["instagram_basic", "instagram_content_publish"];
 
+    /// <summary>What reading the Page's figures needs on top of publishing.</summary>
+    public const string FacebookInsightsPermission = "read_insights";
+
+    /// <summary>What reading the Instagram account's figures needs on top of publishing.</summary>
+    public const string InstagramInsightsPermission = "instagram_manage_insights";
+
+    /// <summary>Meta's error code when it has shut the app, or the token's user, out of its API.</summary>
+    public const int AccessBlockedCode = 200;
+
     public const string NotConfiguredMessage =
         "Social media isn't connected yet. Meta's app, access token and Page are set on the server.";
 
@@ -70,6 +79,9 @@ public static class SocialRules
         "Meta no longer accepts Hourline's access token. A new one has to be generated and set on the server.";
 
     public const string AppRefusedMessage = "Meta refused the app ID or app secret set on the server.";
+
+    public const string AppBlockedMessage =
+        "Meta has blocked the app's access to its API, so nothing can be published or read. Look at the app's alerts and required actions at developers.facebook.com.";
 
     public const string PageRefusedMessage =
         "Meta couldn't open the Facebook Page set on the server. Check the Page ID, and that the token's system user was given the Page.";
@@ -118,7 +130,25 @@ public static class SocialRules
             accounts.Add(Finding(SocialPlatform.Instagram, page.Instagram.Id, name, page.Instagram.Username, note));
         }
 
+        if (Figures(token, page.Instagram is not null) is { } figures)
+        {
+            problems.Add(figures);
+        }
+
         return new ConnectionFindings(problems, accounts);
+    }
+
+    /// <summary>What to show when Meta refuses the app's own question about the token.</summary>
+    public static string AppRefused(int? metaCode) => metaCode == AccessBlockedCode ? AppBlockedMessage : AppRefusedMessage;
+
+    /// <summary>What stops the figures being read, though publishing works; null when nothing does.</summary>
+    private static string? Figures(MetaToken token, bool instagram)
+    {
+        var needed = instagram ? new[] { FacebookInsightsPermission, InstagramInsightsPermission } : [FacebookInsightsPermission];
+        var missing = needed.Except(token.Scopes, StringComparer.Ordinal).ToList();
+        return missing.Count == 0
+            ? null
+            : $"Posts can go out, but the figures can't be read: the access token is missing {(missing.Count == 1 ? "the permission" : "the permissions")} {string.Join(" and ", missing)}.";
     }
 
     private static AccountFinding Finding(SocialPlatform platform, string id, string name, string? username, string? note)

@@ -444,6 +444,7 @@ public static class ProtonCoverage
         // sending it out stay with a person who publishes, on the page: they reach the public and can't be taken back
         Open("Social.UpdateSettings", "the Social media area's settings are changed on its Settings page"),
         Open("SocialAnalytics.Refresh", "the figures are read again from the Social media area's Analytics page"),
+        Open("SocialAnalytics.RunMetricChecks", "which figures the platforms give is checked from the Social media area's Accounts page"),
         ReadOnly("Social.PermissionLetter", "the permission letter's PDF, made on the Social media area's page and saved nowhere"),
         Open("Social.SendPermissionLetter", "it emails someone outside the company about their own project: a person writes and sends it from the page", externalSend: true),
         Open("Social.UpdateBranding", "the logo and the closing line of captions are set on the Social media area's Settings page"),
@@ -490,6 +491,7 @@ public static class ProtonCoverage
         Open("SocialAds.Stop", "an ad is stopped for good from its page, after a confirmation there"),
         Open("SocialAds.UpdateCaps", "the spending caps are set on the Ads page"),
         Open("SocialLeads.Update", "a lead is marked, or linked to the client made from it, on the Leads page"),
+        Open("SocialEnquiries.Update", "an enquiry is marked, or linked to the client made from it, on the Enquiries page"),
         Action("ProjectPortalContent.AddHero", "propose_portal_heroes", T2, ProtonFamily.Access),
         Action("ProjectPortalContent.RemoveHero", "propose_portal_heroes", T2, ProtonFamily.Access),
         Action("ProjectPortalContent.OrderHeroes", "propose_portal_heroes", T2, ProtonFamily.Access),

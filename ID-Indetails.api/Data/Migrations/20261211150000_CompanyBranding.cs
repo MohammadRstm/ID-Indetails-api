@@ -12,7 +12,7 @@ namespace ID_Indetails.api.Data.Migrations
     /// nothing changes until someone sets them.
     /// </summary>
     [DbContext(typeof(IdIndetailsDbContext))]
-    [Migration("20261211120000_CompanyBranding")]
+    [Migration("20261211150000_CompanyBranding")]
     public partial class CompanyBranding : Migration
     {
         /// <inheritdoc />

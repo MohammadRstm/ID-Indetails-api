@@ -34,6 +34,35 @@ public sealed class SocialAdsRepository(IdIndetailsDbContext db) : ISocialAdsRep
             .OrderBy(m => m.Day)
             .ToListAsync(cancellationToken);
 
+    public async Task ReplaceBreakdownsAsync(
+        long campaignId, SocialAdDimension dimension, DateOnly from, IReadOnlyList<SocialAdBreakdown> rows, CancellationToken cancellationToken = default)
+    {
+        // a part read again keeps its row: removing and adding the same day and key in one save trips the unique index
+        // the platform decides which days it answers with, so the days it gave are replaced even when earlier than asked
+        var first = rows.Count > 0 && rows.Min(r => r.Day) < from ? rows.Min(r => r.Day) : from;
+        var kept = await db.SocialAdBreakdowns
+            .Where(b => b.CampaignId == campaignId && b.Dimension == dimension && b.Day >= first)
+            .ToListAsync(cancellationToken);
+        var byPart = kept.ToDictionary(b => (b.Day, Key: b.Key.ToLowerInvariant()));
+        foreach (var row in rows)
+        {
+            if (byPart.Remove((row.Day, row.Key.ToLowerInvariant()), out var existing))
+            {
+                (existing.Spend, existing.Reach, existing.Impressions, existing.Clicks, existing.Results)
+                    = (row.Spend, row.Reach, row.Impressions, row.Clicks, row.Results);
+            }
+            else
+            {
+                db.SocialAdBreakdowns.Add(row);
+            }
+        }
+
+        db.SocialAdBreakdowns.RemoveRange(byPart.Values);
+    }
+
+    public async Task<IReadOnlyList<SocialAdBreakdown>> BreakdownsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+        => await db.SocialAdBreakdowns.AsNoTracking().Where(b => b.Day >= from && b.Day <= to).ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<SocialAdSpend>> SpendAsync(DateOnly first, DateOnly last, CancellationToken cancellationToken = default)
         => await (from metric in db.SocialAdMetrics.AsNoTracking()
                   join campaign in db.SocialAdCampaigns.AsNoTracking() on metric.CampaignId equals campaign.Id
