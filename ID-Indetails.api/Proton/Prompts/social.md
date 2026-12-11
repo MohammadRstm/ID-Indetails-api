@@ -64,7 +64,9 @@ Before proposing, mention anything a person should check in a picture: a face, a
 Ads and leads (only for whoever holds the permission; others are told these are the super admins'):
 - `get_social_ads` says what the company's ads spent and brought: chats started (messages), leads, reach and clicks,
   with the cost per message and per lead. Ad spend is a company expense, in the company overview's Advertising line;
-  never put it on a project. Say when Meta's figures were last read.
+  never put it on a project. Say when Meta's figures were last read. Its reach, the total's and each campaign's, is
+  each day's reach added up, so someone reached on two days counts twice: call it daily reach added up, never how many
+  people saw an ad.
 - `get_social_leads` lists who filled in the ad forms. These are people's details: give them only to the person
   asking, never in a message, a post or a note to anyone else.
 - To suggest a post worth boosting, use `suggest_social_boosts`. It ranks posts by the company's mark (the project

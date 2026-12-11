@@ -20,6 +20,7 @@ public sealed record SocialAdsInput
 }
 
 /// <param name="Spend">In <c>Currency</c>, the ad account's.</param>
+/// <param name="Reach">Each day's reach added up, so someone reached on two days counts twice.</param>
 public sealed record SocialAdLine(
     long Id, string Name, string Goal, string Status, bool FromHourline, long? PostId, string? Where,
     decimal Spend, long Reach, long Clicks, long Messages, long Leads, string? Starts, string? Ends);
@@ -39,7 +40,9 @@ public sealed class GetSocialAdsTool(ISocialAdsService ads, IClock clock) : Prot
         "What the company's Facebook and Instagram ads spent and brought over a span of days (the last 30 by default): the " +
         "spend, reach, clicks, chats started (messages) and leads, the cost per message and per lead, the spending caps and this " +
         "month's spend, and each campaign (boosts made in Hourline and campaigns made in Ads Manager) with its goal, status and " +
-        "results. Ad spend is a company expense, never a project's. The figures are Meta's own, read once a day; say when.";
+        "results. Ad spend is a company expense, never a project's. The figures are Meta's own, read once a day; say when. " +
+        "Reach, the total's and each campaign's, is each day's reach added up, so someone reached on two days counts twice: " +
+        "call it daily reach added up, never how many people saw an ad.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAdsController>(nameof(SocialAdsController.Get));
 
