@@ -34,7 +34,8 @@ public sealed class SocialLeadsService(
             new SocialLeadFilter(query.Status, query.CampaignId, query.Search, (query.Page - 1) * query.PageSize, query.PageSize), cancellationToken);
         return new SocialLeadsResponse(
             leads.Select(l => new SocialLeadRowResponse(
-                l.Id, l.FullName, l.Phone, l.Email, l.FormName, l.CampaignId, l.Campaign?.Name, l.SentAt, l.Status, l.ClientId, !string.IsNullOrEmpty(l.Note)))
+                l.Id, l.FullName, l.Phone, l.Email, l.FormName, l.CampaignId, l.Campaign?.Name, l.SentAt, l.Status, l.ClientId, !string.IsNullOrEmpty(l.Note),
+                AnswersOf(l)))
                 .ToList(),
             query.Page,
             query.PageSize,
@@ -75,5 +76,8 @@ public sealed class SocialLeadsService(
             lead.HandledById is { } by ? await ads.PersonNameAsync(by, cancellationToken) : null,
             lead.HandledAt,
             lead.ClientId,
-            lead.Answers is null ? [] : JsonSerializer.Deserialize<List<SocialLeadAnswer>>(lead.Answers, SocialAdRules.Json) ?? []);
+            AnswersOf(lead));
+
+    private static IReadOnlyList<SocialLeadAnswer> AnswersOf(SocialLead lead)
+        => lead.Answers is null ? [] : JsonSerializer.Deserialize<List<SocialLeadAnswer>>(lead.Answers, SocialAdRules.Json) ?? [];
 }
