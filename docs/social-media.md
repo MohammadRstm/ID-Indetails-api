@@ -1069,6 +1069,35 @@ per day, source, medium and tag, with `sessions`, `visitors` (Google's active us
 - **It undercounts.** Google Analytics only sees visitors who accepted the website's cookie question, so these are a
   floor, never the whole number. Totals only: nothing about one visitor is read or kept.
 
+### Enquiries
+
+Every message the public website's contact form sends is still emailed to the company, and since 11 December 2026 it
+is also kept in `website_enquiries`, with the tags of the address its visitor arrived at (`source`, `medium`,
+`campaign`: the website sends them with the form, [website.md](website.md), "The contact form").
+
+- **Kept after the email, never instead of it.** A message is stored only once its email was sent, and a failure to
+  store it is logged and costs the visitor nothing. A robot's message is kept nowhere.
+- **The tags are the visitor's own address bar**, so they are untrusted: each is trimmed and lower-cased, and kept only
+  when it is letters, digits, dot, dash and underscore within its length (`SocialEnquiryRules.Tag`). A bad tag is
+  dropped; the message is kept without it.
+- **The platform is named only for Hourline's own links** (`hl-bio`, `hl-c{id}` with `instagram` or `facebook`). Any
+  other enquiry shows its `source` as text and no platform: unknown, never "not from social media". Most visitors
+  arrive untagged.
+- **Following it up** works as for leads: new, contacted, became a client or not interested, a note, who handled it and
+  when. **Became a client** needs the client (`clientId`), and a client with no source yet gets one: Instagram or
+  Facebook when the enquiry's link said so, otherwise Website.
+- **Personal data.** Only holders of `social_enquiries:view` see them: social media's admins and the super admins by
+  default. An enquiry that no client came of is **deleted 12 months after it arrived** (`SocialEnquiryCleanupJob`, once
+  a day); one linked to a client stays. `deletedOn` says the day.
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/social/enquiries?status&search&page&pageSize` | A page of enquiries, newest first, with how many are new |
+| `GET /api/social/enquiries/{id}` | One enquiry with its whole message |
+| `PATCH /api/social/enquiries/{id}` | Its status, a note, and the client it became |
+
+Proton reads them with `get_social_enquiries` and changes nothing: an enquiry is marked on its page.
+
 ## Ads
 
 The company's Facebook and Instagram ads, decided by the owner on 8 December 2026: the goal is being seen, getting

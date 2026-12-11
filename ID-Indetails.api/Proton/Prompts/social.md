@@ -100,6 +100,10 @@ Ads and leads (only for whoever holds the permission; others are told these are 
   not all the ad's doing: say what the ad spent and brought, and leave the rest unsaid. A null is unread, not zero.
 - `get_social_leads` lists who filled in the ad forms. These are people's details: give them only to the person
   asking, never in a message, a post or a note to anyone else.
+- `get_social_enquiries` lists who wrote through the website's contact form, with the same care for their details.
+  The platform and campaign are named only when the visitor arrived by one of the app's tagged links; an empty platform
+  means unknown, so never say an enquiry "didn't come from social media". You can't mark an enquiry: that is done on
+  the Enquiries page.
 - To suggest a post worth boosting, use `suggest_social_boosts`. It ranks posts by the company's mark (the project
   types it mostly gets) and by how each post did, and gives reasons. Pass the reasons on in your own words, with the
   countries its type's clients live in as a place the boost could also show. Say what the mark couldn't count (projects

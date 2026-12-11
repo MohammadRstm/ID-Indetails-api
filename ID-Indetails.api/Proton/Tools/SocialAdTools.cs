@@ -108,6 +108,56 @@ public sealed class GetSocialLeadsTool(ISocialLeadsService leads, IClock clock) 
     }
 }
 
+public sealed record SocialEnquiriesInput
+{
+    [Description("Only enquiries in this state: new, contacted, became_client or not_interested. Leave out for all.")]
+    public SocialLeadStatus? Status { get; init; }
+
+    [Description("Words in an enquiry's name, email, phone or message.")]
+    public string? Search { get; init; }
+}
+
+/// <param name="Platform">facebook or instagram when the visitor arrived by one of the app's tagged links; null otherwise.</param>
+public sealed record SocialEnquiryLine(
+    long Id, string Name, string Email, string? Phone, string Message, string? Platform, bool Paid, string? Campaign, string? Source,
+    string Received, string Status, bool BecameClient);
+
+public sealed record SocialEnquiriesReport(int Total, int New, IReadOnlyList<SocialEnquiryLine> Latest);
+
+/// <summary>The messages sent through the website's contact form, newest first. Personal data, for holders of social_enquiries:view.</summary>
+public sealed class GetSocialEnquiriesTool(ISocialEnquiriesService enquiries, IClock clock) : ProtonTool<SocialEnquiriesInput>
+{
+    private const int Max = 30;
+
+    public override string Name => "get_social_enquiries";
+
+    public override string Description =>
+        "The messages people sent through the company website's contact form (enquiries), newest first: name, email, phone, the " +
+        "start of the message, when, and whether someone contacted them, they became a client or weren't interested. When the " +
+        "visitor arrived by one of the app's tagged links, it also says the platform, whether it was a paid ad and the campaign; " +
+        "otherwise the platform is empty, which means unknown, never that social media had no part. An enquiry no client came of " +
+        "is deleted 12 months after it arrived. Personal details: give them only to the person asking, never in a message to anyone else.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialEnquiriesController>(nameof(SocialEnquiriesController.List));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialEnquiriesInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialEnquiriesQuery { Status = input.Status, Search = input.Search, PageSize = Max };
+        await context.ValidateAsync(query, cancellationToken);
+        var page = await enquiries.ListAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialEnquiriesReport(
+                page.TotalCount,
+                page.NewCount,
+                page.Items.Select(e => new SocialEnquiryLine(
+                    e.Id, e.Name, e.Email, e.Phone, e.MessageStart, e.Platform is { } platform ? SocialWords.Of(platform) : null, e.Paid,
+                    e.CampaignName, e.Source, clock.Local(e.ReceivedAt), SocialWords.Of(e.Status), e.ClientId is not null)).ToList()),
+            []);
+    }
+}
+
 /// <param name="Share">Its share of the company's work, 0 to 1: half by number of client projects, half by agreed revenue.</param>
 /// <param name="UsualArea">The middle half of its projects' areas, e.g. "300 to 500 m²"; null with fewer than three areas.</param>
 public sealed record SocialMarkLine(string Type, int Projects, decimal Share, string? UsualArea, IReadOnlyList<string> ClientsLiveIn, bool InMark);

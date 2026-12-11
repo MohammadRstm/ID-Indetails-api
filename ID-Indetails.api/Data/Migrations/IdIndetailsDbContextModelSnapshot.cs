@@ -4360,6 +4360,12 @@ namespace ID_Indetails.api.Data.Migrations
                         },
                         new
                         {
+                            Code = "social_enquiries:view",
+                            Description = "See the messages sent through the website's contact form (enquiries) and mark how each was handled",
+                            DomainCode = "social"
+                        },
+                        new
+                        {
                             Code = "lead_search:view",
                             Description = "See the leads Lead Search found, their quotes, the searches and what they cost",
                             DomainCode = "leads"
@@ -7882,6 +7888,11 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             RoleCode = "super_admin",
+                            PermissionCode = "social_enquiries:view"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
                             PermissionCode = "lead_search:view"
                         },
                         new
@@ -8078,6 +8089,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             RoleCode = "admin",
                             PermissionCode = "social_analytics:view"
+                        },
+                        new
+                        {
+                            RoleCode = "admin",
+                            PermissionCode = "social_enquiries:view"
                         },
                         new
                         {
@@ -11212,6 +11228,103 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.WebsiteEnquiry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Campaign")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("campaign");
+
+                    b.Property<long?>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("client_id");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)")
+                        .HasColumnName("email");
+
+                    b.Property<DateTime?>("HandledAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("handled_at");
+
+                    b.Property<long?>("HandledById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("handled_by_id");
+
+                    b.Property<string>("Medium")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("medium");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)")
+                        .HasColumnName("message");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
+                        .HasColumnName("phone");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_website_enquiries");
+
+                    b.HasIndex("ClientId")
+                        .HasDatabaseName("ix_website_enquiries_client_id");
+
+                    b.HasIndex("HandledById")
+                        .HasDatabaseName("ix_website_enquiries_handled_by_id");
+
+                    b.HasIndex("Campaign", "ReceivedAt")
+                        .HasDatabaseName("ix_website_enquiries_campaign_received_at");
+
+                    b.HasIndex("Status", "ReceivedAt")
+                        .HasDatabaseName("ix_website_enquiries_status_received_at");
+
+                    b.ToTable("website_enquiries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_website_enquiries_status", "`status` IN ('new', 'contacted', 'became_client', 'not_interested')");
+                        });
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.WebsiteLocation", b =>
                 {
                     b.Property<long>("Id")
@@ -14304,6 +14417,21 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasConstraintName("fk_user_schedule_days_user_schedules_schedule_id");
 
                     b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.WebsiteEnquiry", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_website_enquiries_clients_client_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("HandledById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_website_enquiries_users_handled_by_id");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.WebsiteProject", b =>
