@@ -41,7 +41,7 @@ public static class HostingServiceCollectionExtensions
 
         if (environment.IsProduction())
         {
-            RequireProductionSettings(services);
+            RequireProductionSettings(services, configuration.DemoEnabled());
         }
 
         return services;
@@ -53,16 +53,21 @@ public static class HostingServiceCollectionExtensions
 
     // Each of these would work locally and fail quietly in production: emailed links to localhost, mail to a mail
     // catcher, a browser on the developer's machine allowed to call the API, every visitor counted as the proxy.
-    private static void RequireProductionSettings(IServiceCollection services)
+    private static void RequireProductionSettings(IServiceCollection services, bool demo)
     {
         services.AddOptions<FrontendOptions>()
             .Validate(o => IsPublicHttps(o.BaseUrl), "Frontend:BaseUrl must be the public https address of the client.")
             .ValidateOnStart();
-        services.AddOptions<EmailOptions>()
-            .Validate(o => !IsLocal(o.Host), "Email:Host must be the production SMTP server.")
-            .Validate(o => o.UseStartTls, "Email:UseStartTls must be on, so mail and the SMTP password travel encrypted.")
-            .Validate(o => !o.FromAddress.EndsWith(".local", StringComparison.OrdinalIgnoreCase), "Email:FromAddress must be a real address.")
-            .ValidateOnStart();
+        // the demo server sends no real mail: its mail catcher (Mailpit) keeps it, to be shown in a pitch (docs/demo.md)
+        if (!demo)
+        {
+            services.AddOptions<EmailOptions>()
+                .Validate(o => !IsLocal(o.Host), "Email:Host must be the production SMTP server.")
+                .Validate(o => o.UseStartTls, "Email:UseStartTls must be on, so mail and the SMTP password travel encrypted.")
+                .Validate(o => !o.FromAddress.EndsWith(".local", StringComparison.OrdinalIgnoreCase), "Email:FromAddress must be a real address.")
+                .ValidateOnStart();
+        }
+
         services.AddOptions<SetupOptions>().BindConfiguration(SetupOptions.SectionName)
             .Validate(o => o.SuperAdminKey.Length is 0 or >= 32, "Setup:SuperAdminKey must be empty or at least 32 characters.")
             .ValidateOnStart();

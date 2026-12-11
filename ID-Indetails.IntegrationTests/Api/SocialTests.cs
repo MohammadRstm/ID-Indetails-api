@@ -98,7 +98,7 @@ public class SocialTests : IClassFixture<SocialApiFactory>
         me.VisibleDomains.ShouldBe([DomainCodes.Social]);
         // their own area's three, and Proton, which drafts and schedules their posts
         me.Permissions.ShouldBe(
-            [PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialAnalyticsView, PermissionCodes.ProtonUse], ignoreOrder: true);
+            [PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialAnalyticsView, PermissionCodes.SocialEnquiriesView, PermissionCodes.ProtonUse], ignoreOrder: true);
 
         (await Client.GetAsync(Settings, staff.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
         (await Client.GetAsync(Connection, staff.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();

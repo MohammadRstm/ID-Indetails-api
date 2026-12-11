@@ -9,7 +9,8 @@ public class SocialRulesTests
 {
     private static readonly DateTime Now = new(2026, 12, 3, 9, 0, 0, DateTimeKind.Utc);
 
-    private static readonly string[] Everything = ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish"];
+    private static readonly string[] Everything = ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish",
+        "read_insights", "instagram_manage_insights"];
 
     private static MetaToken Token(params string[] scopes) => new(true, scopes, null);
 
@@ -67,6 +68,26 @@ public class SocialRulesTests
         findings.Accounts[1].Note.ShouldBe(
             "The access token is missing the permissions instagram_basic, instagram_content_publish. Generate a new token with them.");
     }
+
+    [Fact]
+    public void A_token_that_cannot_read_figures_still_publishes_and_says_so()
+    {
+        var findings = SocialRules.Check(Token("pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish"), Page(), Now);
+
+        findings.Accounts.ShouldAllBe(a => a.Status == SocialAccountStatus.Ok);
+        findings.Problems.ShouldBe(
+            ["Posts can go out, but the figures can't be read: the access token is missing the permissions read_insights and instagram_manage_insights."]);
+        // with no Instagram account linked, only the Page's permission is missed
+        SocialRules.Check(Token("pages_manage_posts", "pages_read_engagement"), Page(instagram: false), Now).Problems
+            .ShouldContain("Posts can go out, but the figures can't be read: the access token is missing the permission read_insights.");
+    }
+
+    [Theory]
+    [InlineData(200, SocialRules.AppBlockedMessage)]
+    [InlineData(190, SocialRules.AppRefusedMessage)]
+    [InlineData(null, SocialRules.AppRefusedMessage)]
+    public void A_blocked_app_is_told_apart_from_a_wrong_app_id_or_secret(int? metaCode, string said)
+        => SocialRules.AppRefused(metaCode).ShouldBe(said);
 
     [Fact]
     public void A_token_that_cannot_get_the_page_s_own_token_cannot_publish()

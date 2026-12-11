@@ -27,8 +27,9 @@ public static class ContentStoreServiceCollectionExtensions
             .RequireForR2("SecretAccessKey", r2 => r2.SecretAccessKey)
             .Validate(o => o.Provider != ContentStoreProvider.R2 || string.IsNullOrWhiteSpace(o.R2.Endpoint) || IsHttps(o.R2.Endpoint),
                 "ContentStore:R2:Endpoint must be an https URL, or empty to use https://{AccountId}.r2.cloudflarestorage.com.")
-            .Validate(o => o.Provider != ContentStoreProvider.Local || LocalEnvironments.Contains(environment.EnvironmentName),
-                "ContentStore:Provider can be Local only in Development, Testing and Seeding: a folder on disk is for development and tests only. Use R2 (docs/content-storage.md).")
+            // the demo server keeps its files on its own disk too: there is nothing real in them (docs/demo.md)
+            .Validate(o => o.Provider != ContentStoreProvider.Local || LocalEnvironments.Contains(environment.EnvironmentName) || configuration.DemoEnabled(),
+                "ContentStore:Provider can be Local only in Development, Testing and Seeding, or on the demo server: a folder on disk is for development and tests only. Use R2 (docs/content-storage.md).")
             .Validate(o => o.Provider != ContentStoreProvider.Local || !string.IsNullOrWhiteSpace(o.Local.RootPath), "ContentStore:Local:RootPath can't be empty.")
             .ValidateOnStart();
 

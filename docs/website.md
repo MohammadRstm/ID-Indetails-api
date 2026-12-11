@@ -262,7 +262,9 @@ The website's form sends its fields to `POST /contact-messages`. The rules are c
 
 - **Validation errors** come back as `400 validation_failed`, keyed `name`, `email`, `phone` and `message`.
 - **`website`** is a field visitors never see. Anything in it means a robot filled the form: the answer is still `202`, and nothing is sent.
-- **The email** goes to the company's contact email. Replying answers the visitor, because the email's reply-to is their address. Everything they wrote is HTML-encoded, and nothing is stored or echoed back.
+- **The email** goes to the company's contact email. Replying answers the visitor, because the email's reply-to is their address. Everything they wrote is HTML-encoded, and nothing is echoed back.
+- **It is also kept** (since 11 December 2026) as an enquiry for social media's Enquiries page, once the email was sent: [social-media.md](social-media.md), "Enquiries". An enquiry no client came of is deleted after 12 months. **The website's privacy page must say so.**
+- **`source`, `medium` and `campaign`** are optional: the `utm_source`, `utm_medium` and `utm_campaign` of the address the visitor arrived at. They are never validated into a refusal: a tag that isn't plain letters, digits, dot, dash and underscore is dropped and the message goes through.
 - **Until a contact email is set**, it goes to `WebsiteContact:FallbackAddress` instead (`WEBSITE_CONTACT_FALLBACK_TO` in the server's `.env`; the developer's address by default). That address is never shown on the website: `GET /contact` stays `null`.
 - **Failures:**
   - With neither set, the answer is `503 website_contact_unavailable`.
