@@ -97,7 +97,8 @@ public sealed record SocialLeadRowResponse(
     DateTime SentAt,
     SocialLeadStatus Status,
     long? ClientId,
-    bool HasNote);
+    bool HasNote,
+    IReadOnlyList<SocialLeadAnswer> Answers);
 
 public sealed record SocialLeadsResponse(IReadOnlyList<SocialLeadRowResponse> Items, int Page, int PageSize, int TotalCount, int NewCount);
 

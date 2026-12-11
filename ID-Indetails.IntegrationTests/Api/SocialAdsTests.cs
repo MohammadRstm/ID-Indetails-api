@@ -301,6 +301,8 @@ public class SocialAdsTests : IClassFixture<SocialAdsApiFactory>
         var page = await OkAsync<SocialLeadsResponse>(Client.GetAsync($"{Leads}?search={first}", s.SuperAdmin.AccessToken));
         var row = page.Items.ShouldHaveSingleItem();
         (row.Phone, row.Email, row.FormName, row.Status).ShouldBe(("+961 70 000 001", "one@example.test", "Villa enquiries", SocialLeadStatus.New));
+        // the list carries what they answered, so the page and Proton can show what each one wants
+        row.Answers.ShouldBe([new SocialLeadAnswer("what_kind_of_project", "A villa")]);
         var lead = await OkAsync<SocialLeadResponse>(Client.GetAsync($"{Leads}/{row.Id}", s.SuperAdmin.AccessToken));
         lead.Answers.ShouldBe([new SocialLeadAnswer("what_kind_of_project", "A villa")]);
 
