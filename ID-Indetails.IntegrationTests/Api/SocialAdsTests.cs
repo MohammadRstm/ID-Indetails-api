@@ -281,6 +281,82 @@ public class SocialAdsTests : IClassFixture<SocialAdsApiFactory>
     }
 
     [Fact]
+    public async Task Paid_media_sets_each_goal_s_spend_against_its_results_and_says_where_the_money_went()
+    {
+        var s = await ReadyAsync();
+        var id = FakeMeta.NewAdId();
+        _api.Meta.AdCampaigns[id] = new MetaAdCampaign(id, $"Autumn leads {id}", "OUTCOME_LEADS", "ACTIVE", 12m, null, new DateTime(2004, 5, 1, 0, 0, 0, DateTimeKind.Utc), null);
+        _api.Meta.AdDays[id] =
+        [
+            new MetaAdDay(new DateOnly(2004, 5, 10), 12.5m, 900, 1400, 30, 0, 2),
+            new MetaAdDay(new DateOnly(2004, 5, 11), 7.5m, 600, 800, 20, 0, 2),
+        ];
+        _api.Meta.AdParts[$"{id}/publisher_platform"] =
+        [
+            new MetaAdPart(new DateOnly(2004, 5, 10), "instagram", 9m, 700, 1000, 22, 0, 2),
+            new MetaAdPart(new DateOnly(2004, 5, 10), "facebook", 3.5m, 200, 400, 8, 0, 0),
+        ];
+        _api.Meta.AdParts[$"{id}/age,gender"] = [new MetaAdPart(new DateOnly(2004, 5, 11), "25-34.female", 7.5m, 600, 800, 20, 0, 2)];
+        await ReadAdsAsync();
+        // read again: a day's parts are replaced, never added twice
+        await ReadAdsAsync();
+
+        const string span = "from=2004-05-01&to=2004-05-31";
+        var paid = await OkAsync<SocialPaidResponse>(Client.GetAsync($"/api/social/analytics/paid?{span}", s.SuperAdmin.AccessToken));
+        var row = paid.Campaigns.Single(c => c.Name.EndsWith(id));
+        (row.Goal, row.ResultKind, row.Spend, row.Impressions, row.Clicks, row.Results, row.CostPerResult)
+            .ShouldBe((SocialAdGoal.Leads, SocialPaidResult.Leads, 20m, 2200, 50, 4, 5m));
+        (paid.Connected, paid.Currency, paid.PreviousFrom, paid.PreviousTo).ShouldBe((true, "USD", new DateOnly(2004, 3, 31), new DateOnly(2004, 4, 30)));
+        var leads = paid.Goals.Single(g => g.Goal == SocialAdGoal.Leads);
+        leads.ResultKind.ShouldBe(SocialPaidResult.Leads);
+        leads.Spend.Value!.Value.ShouldBeGreaterThanOrEqualTo(20m);
+        leads.Results.Value!.Value.ShouldBeGreaterThanOrEqualTo(4m);
+        paid.Spend.Value!.Value.ShouldBeGreaterThanOrEqualTo(20m);
+        paid.Campaigns.Select(c => c.Spend).ShouldBe(paid.Campaigns.Select(c => c.Spend).OrderByDescending(x => x));
+
+        var byPlatform = paid.Splits.Single(x => x.Dimension == SocialAdDimension.Platform).Parts;
+        byPlatform.Single(p => p.Key == "instagram").Spend.ShouldBeGreaterThanOrEqualTo(9m);
+        byPlatform.Sum(p => p.SpendShare ?? 0).ShouldBeInRange(99.5m, 100.5m);
+        paid.Splits.Single(x => x.Dimension == SocialAdDimension.AgeGender).Parts.Single(p => p.Key == "25-34.female").Results!.Value.ShouldBeGreaterThanOrEqualTo(2);
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IdIndetailsDbContext>();
+            (await db.SocialAdBreakdowns.CountAsync(b => b.CampaignId == row.Id)).ShouldBe(3);
+        }
+
+        // the span before had no ads: unknown, never zero
+        var before = await OkAsync<SocialPaidResponse>(Client.GetAsync("/api/social/analytics/paid?from=1999-01-01&to=1999-01-31", s.SuperAdmin.AccessToken));
+        (before.Spend.Value, before.Campaigns.Count, before.Splits.Count, before.Goals.Count).ShouldBe((null, 0, 0, 0));
+
+        // money is for those who run the ads
+        await (await Client.GetAsync($"/api/social/analytics/paid?{span}", s.Staff.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.GetAsync($"/api/social/analytics/paid?{span}")).ShouldFailWithAsync(401, ErrorCodes.Unauthenticated);
+    }
+
+    [Fact]
+    public async Task A_boosted_post_is_shown_beside_its_ad_and_a_split_meta_refuses_is_passed_over()
+    {
+        var s = await ReadyAsync();
+        var post = await PublishedAsync(s);
+        var facebook = post.Targets.Single(t => t.Platform == SocialPlatform.Facebook);
+        var boost = await OkAsync<SocialAdResponse>(Client.PostJsonAsync($"{Ads}/boosts", Boost(facebook.Id), s.SuperAdmin.AccessToken));
+        var external = _api.Meta.AdCampaigns.Keys.Single();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        _api.Meta.AdDays[external] = [new MetaAdDay(today, 10m, 500, 800, 12, 4, 0)];
+        _api.Meta.Refuses.Add(nameof(IMetaClient.GetAdCampaignPartsAsync));
+
+        // the days are kept though every split was refused
+        (await ReadAdsAsync()).ShouldBe(1);
+
+        var paid = await OkAsync<SocialPaidResponse>(Client.GetAsync($"/api/social/analytics/paid?from={today.AddDays(-1):yyyy-MM-dd}&to={today.AddDays(1):yyyy-MM-dd}", s.SuperAdmin.AccessToken));
+        var boosted = paid.Boosted.Single(b => b.CampaignId == boost.Campaign.Id);
+        (boosted.PostId, boosted.TargetId, boosted.Platform, boosted.Spend, boosted.PaidImpressions, boosted.ResultKind, boosted.Results, boosted.CostPerResult)
+            .ShouldBe((post.Id, facebook.Id, SocialPlatform.Facebook, 10m, 800, SocialPaidResult.Messages, 4, 2.5m));
+        // never read before the boost began: unknown, not zero
+        (boosted.ReachBefore, boosted.InteractionsBefore).ShouldBe((null, null));
+    }
+
+    [Fact]
     public async Task New_leads_arrive_once_and_are_marked_and_linked_to_the_client_they_became()
     {
         var s = await ReadyAsync();

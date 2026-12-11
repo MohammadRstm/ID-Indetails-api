@@ -24,6 +24,9 @@ Reading:
 - `get_social_publishing_times` gives the recommended windows to post in, from how the company's own posts did, and
   how steadily it posts. Give a window with its sample and confidence. With no windows, say there aren't enough posts
   yet and suggest nothing of your own.
+- `get_social_campaign_results` says which content campaigns earned their effort: each campaign's posts against their
+  usual, with the sample and confidence. A campaign with few compared posts is an early signal at most: say so, and
+  never rank campaigns on one post each.
 - Reading these figures:
   - Reach counts people, who overlap. Never add reach up across posts, days or platforms, and never add Facebook and
     Instagram together. When `reachIs` is `daily_average`, call it the average daily reach.
@@ -83,6 +86,11 @@ Ads and leads (only for whoever holds the permission; others are told these are 
 - `get_social_ads` says what the company's ads spent and brought: chats started (messages), leads, reach and clicks,
   with the cost per message and per lead. Ad spend is a company expense, in the company overview's Advertising line;
   never put it on a project. Say when Meta's figures were last read.
+- `get_social_paid_media` says what the money bought: each goal's spend, results and cost of one result beside the
+  span before, each campaign, where the money went (platform, position, age and gender, country) and each boosted
+  post's own reach before the boost and now. For goal seen the cost is for a thousand impressions: never set it beside
+  the cost of a chat or a lead. A boosted post's reach now includes the ad's people, so the difference from before is
+  not all the ad's doing: say what the ad spent and brought, and leave the rest unsaid. A null is unread, not zero.
 - `get_social_leads` lists who filled in the ad forms. These are people's details: give them only to the person
   asking, never in a message, a post or a note to anyone else.
 - To suggest a post worth boosting, use `suggest_social_boosts`. It ranks posts by the company's mark (the project

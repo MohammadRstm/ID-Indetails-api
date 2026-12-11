@@ -930,6 +930,38 @@ The Audience and Publishing tabs answer from `SocialAudienceService`, by the pur
 - **Not there yet:** when followers are online. Instagram's hourly figure isn't read until the time zone of its hours
   can be checked against the real account, so the Publishing tab stands on the company's own posts alone.
 
+### Campaigns and paid media
+
+- **Campaigns** (`GET /api/social/analytics/campaigns`, `SocialAnalyticsWorkspaceService`) groups the Content tab's
+  posts by their content campaign: posts out, how many were boosted, the first and last day, the median reach, the
+  interactions added up, the interaction rate, the median `againstUsual`, the sample those stand on with its
+  confidence, the best post and the posts themselves. Boosted posts and posts out under 2 days are counted, never
+  compared. The posts in no campaign are one last row with no name. These are organic figures.
+- **Paid media** (`GET /api/social/analytics/paid`, `SocialPaidMediaService`, rules in
+  `Business/Social/SocialPaidRules.cs`) needs `social_ads:manage` as well as `social_analytics:view`: money is for
+  those who run the ads. It answers from the ad account's stored days only.
+  - **A campaign's result is what its goal asks for:** chats for Messages, leads for Leads, impressions for Seen.
+    **Cost per result** is spend ÷ results, and for Seen spend per thousand impressions. No result is no cost
+    (null), never a cost of zero.
+  - **Totals** are spend, impressions and clicks beside the span before (the same number of days ending the day
+    before `from`). Reach is left out: Meta's reach is per day, and adding days counts people twice.
+  - **By goal** and **by campaign** (most spent first). A goal with no days in either span isn't listed, and a span
+    nobody read is null, not zero.
+  - **Where and who.** `SocialAdsReader` reads each campaign's days split four ways (`social_ad_breakdowns`:
+    platform, platform and position, age and gender, country), replacing the read window's rows each time. The tab
+    shows a split's top 10 parts by spend, each with its share of the split's spend. A part's `results` are chats or
+    leads; a Seen campaign's parts have none. A split Meta refuses is logged and skipped, and the days themselves
+    are still kept.
+  - **Boosted posts.** Each boost with days in the span: the post's own reach and interactions as last read before
+    the boost began (null when it wasn't read by then) and as last read now, beside what the ad spent and brought.
+    The reading now includes the people the ad reached; Hourline doesn't subtract one from the other or call the
+    difference the ad's doing.
+  - The monthly cap and this month's spend come with it. Figures follow Meta's default attribution, and a day keeps
+    settling for up to 28 days.
+- **Not there yet:** leads and clients by boost (they are on the Leads page), link clicks, video plays and frequency
+  for ads (the columns exist; nothing reads them until the probe confirms the fields), and the split by hour.
+- **Proton** reads them with `get_social_campaign_results` and `get_social_paid_media`.
+
 ### What the platforms give
 
 Meta's documentation lists what can be read; what the company's own accounts and token are actually given is learnt

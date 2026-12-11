@@ -277,3 +277,72 @@ public sealed record SocialAccountPublishingResponse(
 public sealed record SocialPublishingResponse(
     DateOnly From, DateOnly To, DateOnly SlotsFrom, int SlotHours, bool Configured, DateTime? LastReadAt, bool Stale,
     IReadOnlyList<SocialAccountPublishingResponse> Accounts);
+
+/// <summary>How one content campaign's posts did over the span. <c>CampaignId</c> null gathers the posts in no campaign.</summary>
+/// <param name="Boosted">How many of its posts ran as ads; they are left out of the medians.</param>
+/// <param name="Interactions">Added up over the posts read; null when none was.</param>
+/// <param name="MedianAgainstUsual">The middle post's reach as a multiple of its usual; 1 is usual.</param>
+/// <param name="Sample">The posts the medians stand on.</param>
+public sealed record SocialCampaignPerformanceResponse(
+    long? CampaignId,
+    string? Name,
+    int PostsOut,
+    int Boosted,
+    DateOnly? FirstDay,
+    DateOnly? LastDay,
+    long? MedianReach,
+    long? Interactions,
+    decimal? InteractionRate,
+    decimal? MedianAgainstUsual,
+    int Sample,
+    SocialConfidence Confidence,
+    SocialPostCardResponse? Best,
+    IReadOnlyList<SocialPostCardResponse> Posts);
+
+public sealed record SocialCampaignAnalyticsResponse(
+    DateOnly From, DateOnly To, bool Configured, DateTime? LastReadAt, bool Stale,
+    IReadOnlyList<SocialCampaignPerformanceResponse> Campaigns, DateTime LinksExpireAt);
+
+/// <summary>One goal's campaigns over the span beside the span before.</summary>
+/// <param name="CostPerResult">For a chat or a lead; for a thousand times shown when the result is impressions.</param>
+public sealed record SocialPaidGoalResponse(
+    SocialAdGoal Goal, SocialPaidResult ResultKind, int Campaigns, SocialKpiResponse Spend, SocialKpiResponse Results, SocialKpiResponse CostPerResult);
+
+public sealed record SocialPaidCampaignResponse(
+    long Id, string Name, SocialAdGoal Goal, SocialAdStatus Status, bool FromHourline, decimal Spend, long? Impressions, long? Clicks,
+    SocialPaidResult ResultKind, long? Results, decimal? CostPerResult);
+
+/// <param name="Key">The platform's own value: "instagram", "instagram.feed", "25-34.female", "LB".</param>
+/// <param name="SpendShare">Its share of the split's spend, in hundredths.</param>
+/// <param name="Results">Chats and leads; null for campaigns that count being seen.</param>
+public sealed record SocialPaidPartResponse(string Key, decimal Spend, decimal? SpendShare, long? Impressions, long? Clicks, long? Results);
+
+public sealed record SocialPaidSplitResponse(SocialAdDimension Dimension, IReadOnlyList<SocialPaidPartResponse> Parts);
+
+/// <summary>A post that ran as an ad: where it stood before the boost, where it stands now, and what the ad itself did.</summary>
+/// <param name="ReachBefore">Its last reading before the boost began; null when it wasn't read by then.</param>
+/// <param name="ReachNow">Its latest reading, which includes the people the ad reached.</param>
+public sealed record SocialBoostedPostResponse(
+    long CampaignId, string CampaignName, SocialAdGoal Goal, SocialAdStatus Status, long PostId, long TargetId, SocialPlatform Platform,
+    SocialPlacement Placement, DateOnly? BoostStart, long? ReachBefore, long? InteractionsBefore, long? ReachNow, long? InteractionsNow,
+    decimal Spend, long? PaidImpressions, SocialPaidResult ResultKind, long? Results, decimal? CostPerResult);
+
+/// <summary>What the ad money bought over a span, beside the span before. Money is in the ad account's currency.</summary>
+/// <param name="CapPerMonth">The company's own monthly limit; null when none is set.</param>
+public sealed record SocialPaidResponse(
+    DateOnly From,
+    DateOnly To,
+    DateOnly PreviousFrom,
+    DateOnly PreviousTo,
+    bool Connected,
+    DateTime? LastReadAt,
+    string? Currency,
+    SocialKpiResponse Spend,
+    SocialKpiResponse Impressions,
+    SocialKpiResponse Clicks,
+    decimal? CapPerMonth,
+    decimal SpentThisMonth,
+    IReadOnlyList<SocialPaidGoalResponse> Goals,
+    IReadOnlyList<SocialPaidCampaignResponse> Campaigns,
+    IReadOnlyList<SocialPaidSplitResponse> Splits,
+    IReadOnlyList<SocialBoostedPostResponse> Boosted);

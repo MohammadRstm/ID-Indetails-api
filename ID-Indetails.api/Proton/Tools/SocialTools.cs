@@ -688,3 +688,42 @@ public sealed class GetSocialPublishingTimesTool(ISocialAudienceService audience
             []);
     }
 }
+
+/// <param name="Name">Null for the posts that are in no campaign.</param>
+/// <param name="MedianAgainstUsual">The middle post's reach as a multiple of the usual for its format at its age; 1 is usual.</param>
+public sealed record SocialCampaignResultLine(
+    long? CampaignId, string? Name, int PostsOut, int Boosted, DateOnly? FirstDay, DateOnly? LastDay, long? MedianReach, long? Interactions,
+    decimal? InteractionRatePercent, decimal? MedianAgainstUsual, int Sample, string Confidence, long? BestPostId);
+
+public sealed record SocialCampaignResultsReport(DateOnly From, DateOnly To, string? LastRead, bool Stale, IReadOnlyList<SocialCampaignResultLine> Campaigns);
+
+/// <summary>Which content campaigns earned their effort.</summary>
+public sealed class GetSocialCampaignResultsTool(ISocialAnalyticsWorkspaceService workspace, IClock clock) : ProtonTool<SocialAnalyticsInput>
+{
+    public override string Name => "get_social_campaign_results";
+
+    public override string Description =>
+        "How each content campaign's posts did over a span of days (the last 30 by default): posts out, how many ran as ads, the " +
+        "middle post's reach, interactions added up, the interaction rate, and the middle post's reach against the usual for its " +
+        "format at its age (1 is usual), with the sample that stands on and its confidence, and the best post's id. The last row " +
+        "with no name gathers the posts in no campaign. Boosted posts and posts out under 2 days are left out of the medians. " +
+        "These are organic figures: what the ads spent is get_social_paid_media's.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Campaigns));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAnalyticsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To, Platform = input.Platform };
+        await context.ValidateAsync(query, cancellationToken);
+        var report = await workspace.GetCampaignsAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialCampaignResultsReport(
+                report.From, report.To, report.LastReadAt is { } read ? clock.Local(read) : null, report.Stale,
+                report.Campaigns.Select(c => new SocialCampaignResultLine(
+                    c.CampaignId, c.Name, c.PostsOut, c.Boosted, c.FirstDay, c.LastDay, c.MedianReach, c.Interactions, c.InteractionRate,
+                    c.MedianAgainstUsual, c.Sample, SocialWords.Of(c.Confidence), c.Best?.PostId)).ToList()),
+            []);
+    }
+}

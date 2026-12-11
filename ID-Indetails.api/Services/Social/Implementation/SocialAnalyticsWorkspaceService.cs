@@ -101,6 +101,29 @@ public sealed class SocialAnalyticsWorkspaceService(
             cards, expiresAt);
     }
 
+    public async Task<SocialCampaignAnalyticsResponse> GetCampaignsAsync(SocialAnalyticsQuery query, CancellationToken cancellationToken = default)
+    {
+        var content = await GetContentAsync(query, cancellationToken);
+        var rows = content.Posts
+            .GroupBy(c => c.CampaignId)
+            .Select(g =>
+            {
+                var posts = g.ToList();
+                var (reach, _, rate, sample) = Compared(posts);
+                var against = Comparable(posts).Where(c => c.AgainstUsual is not null).Select(c => c.AgainstUsual!.Value).ToList();
+                return new SocialCampaignPerformanceResponse(
+                    g.Key, posts[0].CampaignName, posts.Count, posts.Count(c => c.Boosted), posts.Min(c => c.Day), posts.Max(c => c.Day),
+                    reach,
+                    posts.Any(c => c.Figures is not null) ? posts.Sum(c => c.Figures?.Interactions ?? 0) : null,
+                    rate, SocialInsightRules.Median(against), sample, SocialInsightRules.Confidence(sample),
+                    BestAndWeakest(posts).Best, posts);
+            })
+            // named campaigns first, the one with the most out leading; the posts in no campaign last
+            .OrderBy(r => r.CampaignId is null).ThenByDescending(r => r.PostsOut).ThenBy(r => r.Name)
+            .ToList();
+        return new SocialCampaignAnalyticsResponse(content.From, content.To, content.Configured, content.LastReadAt, content.Stale, rows, content.LinksExpireAt);
+    }
+
     public async Task<(SocialPeers Peers, IReadOnlyDictionary<long, SocialItemHistory> ByTarget)> PeersAsync(CancellationToken cancellationToken = default)
     {
         var histories = await analytics.ItemHistoriesAsync(

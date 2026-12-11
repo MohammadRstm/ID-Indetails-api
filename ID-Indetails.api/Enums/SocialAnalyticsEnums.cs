@@ -88,3 +88,12 @@ public enum SocialReachKind
     /// <summary>The average of the days read: people overlap between days, so they are never added up.</summary>
     DailyAverage,
 }
+
+/// <summary>What an ad campaign's goal counts as its result.</summary>
+public enum SocialPaidResult
+{
+    /// <summary>Times shown; its cost is for a thousand of them.</summary>
+    Impressions,
+    Messages,
+    Leads,
+}

@@ -171,3 +171,69 @@ public sealed class SuggestSocialBoostsTool(ISocialBoostSuggestionService sugges
             []);
     }
 }
+
+/// <param name="Result">What the goal counts: impressions, messages or leads.</param>
+/// <param name="CostPerResult">For one chat or lead; for a thousand impressions when the result is impressions.</param>
+public sealed record SocialPaidGoalLine(
+    string Goal, string Result, int Campaigns, decimal? Spend, decimal? SpendBefore, decimal? Results, decimal? ResultsBefore,
+    decimal? CostPerResult, decimal? CostPerResultBefore);
+
+public sealed record SocialPaidCampaignLine(
+    long Id, string Name, string Goal, string Status, decimal Spend, long? Impressions, long? Clicks, string Result, long? Results, decimal? CostPerResult);
+
+/// <param name="By">platform, position, age_gender or country.</param>
+public sealed record SocialPaidPartLine(string By, string Key, decimal Spend, decimal? SpendSharePercent, long? Impressions, long? Clicks, long? Results);
+
+/// <param name="ReachBefore">The post's own reach as last read before the boost began; null when it wasn't read by then.</param>
+/// <param name="ReachNow">Its latest reading, the ad's people included.</param>
+public sealed record SocialBoostedPostLine(
+    long CampaignId, string Campaign, long PostId, string Where, DateOnly? BoostStart, long? ReachBefore, long? InteractionsBefore,
+    long? ReachNow, long? InteractionsNow, decimal Spend, long? PaidImpressions, string Result, long? Results, decimal? CostPerResult);
+
+public sealed record SocialPaidMediaReport(
+    DateOnly From, DateOnly To, DateOnly PreviousFrom, DateOnly PreviousTo, bool Connected, string? LastRead, string? Currency,
+    decimal? Spend, decimal? SpendBefore, decimal? Impressions, decimal? Clicks, decimal? CapPerMonth, decimal SpentThisMonth,
+    IReadOnlyList<SocialPaidGoalLine> Goals, IReadOnlyList<SocialPaidCampaignLine> Campaigns, IReadOnlyList<SocialPaidPartLine> WhereAndWho,
+    IReadOnlyList<SocialBoostedPostLine> BoostedPosts);
+
+/// <summary>What the ad money bought: by goal against the span before, by campaign, by where and who, and each boosted post.</summary>
+public sealed class GetSocialPaidMediaTool(ISocialPaidMediaService paid, IClock clock) : ProtonTool<SocialAdsInput>
+{
+    public override string Name => "get_social_paid_media";
+
+    public override string Description =>
+        "What the ad money bought over a span of days (the last 30 by default) beside the span before: spend, impressions and " +
+        "clicks; for each goal (seen, messages, leads) its spend, its results and the cost of one result (for goal seen the result " +
+        "is impressions and the cost is for a thousand); each campaign by spend; where the money went by platform, position, age " +
+        "and gender, and country (the top parts, each with its share of the spend); and each boosted post with its own reach " +
+        "before the boost and now beside what the ad spent and brought. A null is a figure nobody read, never zero; a cost is " +
+        "null with no result. Meta's figures follow its default attribution and a day keeps settling for up to 28 days: say so " +
+        "when comparing. For the caps in full and each campaign's dates use get_social_ads.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Paid));
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    protected override async Task<ProtonToolOutput> RunAsync(SocialAdsInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var query = new SocialAnalyticsQuery { From = input.From, To = input.To };
+        await context.ValidateAsync(query, cancellationToken);
+        var r = await paid.GetAsync(query, cancellationToken);
+        return new ProtonToolOutput(
+            new SocialPaidMediaReport(
+                r.From, r.To, r.PreviousFrom, r.PreviousTo, r.Connected, r.LastReadAt is { } read ? clock.Local(read) : null, r.Currency,
+                r.Spend.Value, r.Spend.Previous, r.Impressions.Value, r.Clicks.Value, r.CapPerMonth, r.SpentThisMonth,
+                r.Goals.Select(g => new SocialPaidGoalLine(
+                    SocialWords.Of(g.Goal), SocialWords.Of(g.ResultKind), g.Campaigns, g.Spend.Value, g.Spend.Previous, g.Results.Value,
+                    g.Results.Previous, g.CostPerResult.Value, g.CostPerResult.Previous)).ToList(),
+                r.Campaigns.Select(c => new SocialPaidCampaignLine(
+                    c.Id, c.Name, SocialWords.Of(c.Goal), SocialWords.Of(c.Status), c.Spend, c.Impressions, c.Clicks, SocialWords.Of(c.ResultKind),
+                    c.Results, c.CostPerResult)).ToList(),
+                r.Splits.SelectMany(s => s.Parts.Select(p => new SocialPaidPartLine(
+                    SocialWords.Of(s.Dimension), p.Key, p.Spend, p.SpendShare, p.Impressions, p.Clicks, p.Results))).ToList(),
+                r.Boosted.Select(b => new SocialBoostedPostLine(
+                    b.CampaignId, b.CampaignName, b.PostId, SocialWords.Of(b.Platform), b.BoostStart, b.ReachBefore, b.InteractionsBefore,
+                    b.ReachNow, b.InteractionsNow, b.Spend, b.PaidImpressions, SocialWords.Of(b.ResultKind), b.Results, b.CostPerResult)).ToList()),
+            []);
+    }
+}

@@ -16,7 +16,7 @@ namespace ID_Indetails.api.Controllers;
 [HasPermission(PermissionCodes.SocialAnalyticsView)]
 public sealed class SocialAnalyticsController(
     ISocialAnalyticsService analytics, ISocialAnalyticsWorkspaceService workspace, ISocialAudienceService audience,
-    ISocialMetricCheckService checks) : ControllerBase
+    ISocialPaidMediaService paid, ISocialMetricCheckService checks) : ControllerBase
 {
     [HttpGet]
     public Task<SocialAnalyticsResponse> Get([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
@@ -41,6 +41,17 @@ public sealed class SocialAnalyticsController(
     [HttpGet("publishing")]
     public Task<SocialPublishingResponse> Publishing([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
         => audience.GetPublishingAsync(query, cancellationToken);
+
+    /// <summary>Which campaigns earned their effort: each content campaign's posts of the span, compared the same way.</summary>
+    [HttpGet("campaigns")]
+    public Task<SocialCampaignAnalyticsResponse> Campaigns([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => workspace.GetCampaignsAsync(query, cancellationToken);
+
+    /// <summary>What the ad money bought. Money is for those who run the ads: it also needs <c>social_ads:manage</c>.</summary>
+    [HttpGet("paid")]
+    [HasPermission(PermissionCodes.SocialAdsManage)]
+    public Task<SocialPaidResponse> Paid([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => paid.GetAsync(query, cancellationToken);
 
     /// <summary>One post's places that went out, with each day's reading.</summary>
     [HttpGet("posts/{postId:long}")]
