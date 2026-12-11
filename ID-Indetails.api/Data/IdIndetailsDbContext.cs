@@ -221,6 +221,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
 
         // Enums: readable snake_case strings, limited by a CHECK constraint per column.
         StoreAsSnakeCase<UserStatus>(configurationBuilder);
+        StoreAsSnakeCase<BrandTheme>(configurationBuilder);
+        StoreAsSnakeCase<OrbStyle>(configurationBuilder);
         StoreAsSnakeCase<ProjectStatus>(configurationBuilder);
         StoreAsSnakeCase<PocketEntryKind>(configurationBuilder);
         StoreAsSnakeCase<PocketRequestStatus>(configurationBuilder);
