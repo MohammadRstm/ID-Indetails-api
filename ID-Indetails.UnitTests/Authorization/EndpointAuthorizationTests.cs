@@ -18,7 +18,7 @@ public class EndpointAuthorizationTests
     private static readonly string[] OpenEndpoints =
     [
         "AuthController.Login", "AuthController.Refresh", "AuthController.Logout", "AuthController.ForgotPassword", "AuthController.ResetPassword",
-        "CompanyController.Branding", "CompanyController.Logo",
+        "CompanyController.Branding", "CompanyController.Logo", "CompanyController.SignInPicture", "CompanyController.BackgroundMark",
         // the development sign-in: its controller is part of the app in the Development environment only
         "DevSignInController.Accounts", "DevSignInController.SignIn", "DevSignInController.PortalSignIn",
         "InvitationsController.Validate", "InvitationsController.Accept",

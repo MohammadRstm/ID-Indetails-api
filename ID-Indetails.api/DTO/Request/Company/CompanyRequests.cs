@@ -28,6 +28,14 @@ public sealed record CompanyProtonSwitchRequest
     public bool Enabled { get; init; }
 }
 
+/// <summary>The look of the app: its colours and Proton's orb.</summary>
+public sealed record CompanyBrandingRequest
+{
+    public BrandTheme Theme { get; init; } = BrandTheme.Default;
+
+    public OrbStyle OrbStyle { get; init; } = OrbStyle.Colour;
+}
+
 /// <summary>The company's own email address; empty clears it.</summary>
 public sealed record CompanyContactEmailRequest
 {

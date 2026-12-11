@@ -9,6 +9,7 @@ public sealed record FileView(long Id, string Name, string MimeType, long SizeBy
 public sealed record SiteLogUse(long UserId, string DomainCode);
 
 /// <summary>Everything a file is attached to, which decides who may download it.</summary>
+/// <param name="IsLogo">The company logo, sign-in picture or background mark.</param>
 /// <param name="IsWebsite">A picture or the favicon of the company's public website.</param>
 /// <param name="ProjectDomains">The domains of the projects whose photo it is.</param>
 /// <param name="SiteLogs">The daily logs it is the voice note of.</param>

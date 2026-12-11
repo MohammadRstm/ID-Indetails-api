@@ -1,3 +1,5 @@
+using ID_Indetails.api.Data;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Extensions;
 using ID_Indetails.api.Models;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +16,8 @@ public class CompanySettingsConfiguration : IEntityTypeConfiguration<CompanySett
             // Single-company system: the table can physically hold only one row.
             t.HasCheckConstraint("ck_company_settings_single_row", $"`id` = {CompanySettings.SingletonId}");
             t.HasCheckConstraint("ck_company_settings_week_start", "`week_start` IN (0, 1)");
+            t.HasCheckConstraint("ck_company_settings_brand_theme", SnakeCaseEnum.CheckSql<BrandTheme>("brand_theme"));
+            t.HasCheckConstraint("ck_company_settings_orb_style", SnakeCaseEnum.CheckSql<OrbStyle>("orb_style"));
         });
 
         builder.HasKey(x => x.Id);
@@ -36,6 +40,16 @@ public class CompanySettingsConfiguration : IEntityTypeConfiguration<CompanySett
         builder.HasOne<StoredFile>()
             .WithMany()
             .HasForeignKey(x => x.WebsiteFaviconFileId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<StoredFile>()
+            .WithMany()
+            .HasForeignKey(x => x.SignInPictureFileId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<StoredFile>()
+            .WithMany()
+            .HasForeignKey(x => x.BackgroundMarkFileId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<User>()

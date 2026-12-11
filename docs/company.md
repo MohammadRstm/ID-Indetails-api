@@ -11,7 +11,10 @@ Settings, working time, personal schedules and company overhead. These belong to
 | `PUT /api/company/logo`, `DELETE …` | `company_settings:manage` | `{ fileId }`: the company logo, from the caller's upload, whether or not the rest of the settings were saved ([files.md](files.md)) |
 | `PUT /api/company/contact-email` | `company_settings:manage` or `website:manage` | `{ email }`: the company's own address, which the website shows and its contact form sends to ([website.md](website.md)). Empty clears it; it comes back as `contactEmail` on the settings |
 | `PUT /api/company/proton-files` | `company_settings:manage` | `{ enabled }`: whether Proton may read project files, which sends their content to Anthropic, its model provider. It is off until someone turns it on, and comes back as `protonReadsFiles` on the settings ([proton.md](proton.md)) |
-| `GET /api/company/branding`, `GET /api/company/logo` | Anyone | The name and whether there is a logo, and the logo's image, for the sign-in page; branding also carries the developer's WhatsApp number (`supportWhatsApp`, [me.md](me.md#contact-the-developer)) |
+| `PUT /api/company/branding` | `company_settings:manage` | `{ theme, orbStyle }`: the app's colours (`default`, `monochrome`) and Proton's orb (`colour`, `greyscale`) ([Branding](#branding)) |
+| `PUT /api/company/sign-in-picture`, `DELETE …`; `PUT /api/company/background-mark`, `DELETE …` | `company_settings:manage` | `{ fileId }`: the picture beside the sign-in form, and the mark shown faintly behind the home page, from the caller's upload |
+| `GET /api/company/branding`, `GET /api/company/logo` | Anyone | The name and whether there is a logo, and the logo's image, for the sign-in page; branding also carries the developer's WhatsApp number (`supportWhatsApp`, [me.md](me.md#contact-the-developer)) and the look (`look`: `theme`, `orbStyle`, `signInPictureFileId`, `backgroundMarkFileId`) |
+| `GET /api/company/sign-in-picture`, `GET /api/company/background-mark` | Anyone | The two pictures' images, or `404` |
 | `GET /api/company/working-time` | Signed in | The policy in force today and every dated policy, newest first |
 | `POST /api/company/working-time` | `working_time:manage` | A new working week, break, overtime multiplier and overtime threshold from a date |
 | `GET /api/company/schedules?domain=&search=` | `schedule:manage` | Everyone's week (their own or the company's) and the hours it requires |
@@ -73,6 +76,24 @@ Settings, working time, personal schedules and company overhead. These belong to
 - Until a super admin first saves them, `isSetUp` is false and the other values are defaults. A logo can be set before that; it creates the settings with no name, so they still read as not set up.
 - The time zone comes from configuration (`Company:TimeZone`, default `Asia/Beirut`) and is shown, not edited: every calendar date in the system depends on it.
 - The settings are cached and dropped when saved.
+
+## Branding
+
+The look of the app is a setting, so each company (each lead on the demo server) carries its own in its data, and a
+demo reset brings it back with the rest. The settings return it as `branding`, and `GET /api/company/branding` as
+`look`, before anyone signs in.
+
+- **Name and logo**: the company's name (the client shows it wherever it names the product, falling back to
+  "ID InDetails") and the logo, as above.
+- **Theme**: `default` (the house teal) or `monochrome` (black and white, greys for charts and surfaces).
+- **Orb**: `colour` (violet to pink) or `greyscale`.
+- **Sign-in picture**: shown beside the sign-in form; none keeps the plain sign-in page.
+- **Background mark**: shown faintly behind the home page in place of the company's own mark.
+
+The defaults (`default`, `colour`, no pictures) are the app's own look, so nothing changes until a super admin sets
+them in Settings. The pictures are uploads like the logo ([files.md](files.md)): anyone signed in can read them, and one
+that is replaced or removed goes with the next cleanup. The install icons, favicon and installed app's name are not
+settings: they come with the client's build.
 
 ## Account labels
 

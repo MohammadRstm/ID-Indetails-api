@@ -420,13 +420,13 @@ public class FileTests(ApiFactory api) : IClassFixture<ApiFactory>
         // the developer's WhatsApp number comes with it, for the sign-in pages' Contact the developer
         const string whatsApp = "96171317958";
 
-        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).ShouldBe(new BrandingResponse(null, false, null, whatsApp));
+        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).ShouldBe(new BrandingResponse(null, false, null, whatsApp, BrandLookResponse.Default));
         // the logo needn't wait for the rest of the settings: they still read as not set up
         var logoFile = await UploadPngAsync(Client, superAdmin.AccessToken, "logo.png");
         var first = await OkAsync<CompanySettingsResponse>(Client.PutJsonAsync("/api/company/logo", new { fileId = logoFile.Id }, superAdmin.AccessToken));
         first.LogoFileId.ShouldBe(logoFile.Id);
         first.IsSetUp.ShouldBeFalse();
-        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).ShouldBe(new BrandingResponse(null, true, logoFile.Id, whatsApp));
+        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).ShouldBe(new BrandingResponse(null, true, logoFile.Id, whatsApp, BrandLookResponse.Default));
 
         // saving the settings afterwards keeps it
         var saved = await OkAsync<CompanySettingsResponse>(
@@ -434,7 +434,7 @@ public class FileTests(ApiFactory api) : IClassFixture<ApiFactory>
         saved.IsSetUp.ShouldBeTrue();
         saved.LogoFileId.ShouldBe(logoFile.Id);
 
-        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).ShouldBe(new BrandingResponse("Indetails", true, logoFile.Id, whatsApp));
+        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).ShouldBe(new BrandingResponse("Indetails", true, logoFile.Id, whatsApp, BrandLookResponse.Default));
         var logo = await Client.GetAsync("/api/company/logo");
         logo.StatusCode.ShouldBe(HttpStatusCode.OK);
         logo.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
@@ -444,8 +444,60 @@ public class FileTests(ApiFactory api) : IClassFixture<ApiFactory>
         await (await Client.PutJsonAsync("/api/company/logo", new { fileId = theirs.Id }, admin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
 
         (await OkAsync<CompanySettingsResponse>(Client.DeleteAsync("/api/company/logo", superAdmin.AccessToken))).LogoFileId.ShouldBeNull();
-        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).ShouldBe(new BrandingResponse("Indetails", false, null, whatsApp));
+        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).ShouldBe(new BrandingResponse("Indetails", false, null, whatsApp, BrandLookResponse.Default));
         await (await Client.GetAsync("/api/company/logo")).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+    }
+
+    [Fact]
+    public async Task The_company_look_is_its_own_until_a_super_admin_sets_a_lead_s()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, admin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+
+        // nothing set: the app's own look, and no pictures to show
+        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).Look.ShouldBe(BrandLookResponse.Default);
+        await (await Client.GetAsync("/api/company/sign-in-picture")).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+        await (await Client.GetAsync("/api/company/background-mark")).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+
+        var look = await OkAsync<CompanySettingsResponse>(
+            Client.PutJsonAsync("/api/company/branding", new { theme = "monochrome", orbStyle = "greyscale" }, superAdmin.AccessToken));
+        look.Branding.ShouldBe(new BrandLookResponse(BrandTheme.Monochrome, OrbStyle.Greyscale, null, null));
+
+        var picture = await UploadPngAsync(Client, superAdmin.AccessToken, "sign-in.png");
+        var mark = await UploadPngAsync(Client, superAdmin.AccessToken, "mark.png");
+        await OkAsync<CompanySettingsResponse>(Client.PutJsonAsync("/api/company/sign-in-picture", new { fileId = picture.Id }, superAdmin.AccessToken));
+        (await OkAsync<CompanySettingsResponse>(Client.PutJsonAsync("/api/company/background-mark", new { fileId = mark.Id }, superAdmin.AccessToken)))
+            .Branding.ShouldBe(new BrandLookResponse(BrandTheme.Monochrome, OrbStyle.Greyscale, picture.Id, mark.Id));
+
+        // anyone, signed in or not, sees the look and both pictures
+        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).Look
+            .ShouldBe(new BrandLookResponse(BrandTheme.Monochrome, OrbStyle.Greyscale, picture.Id, mark.Id));
+        foreach (var path in new[] { "/api/company/sign-in-picture", "/api/company/background-mark" })
+        {
+            var image = await Client.GetAsync(path);
+            image.StatusCode.ShouldBe(HttpStatusCode.OK);
+            image.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
+            (await image.Content.ReadAsByteArrayAsync()).ShouldBe(Png);
+        }
+
+        // the settings carry it too (the name is left alone: these tests share the company's settings)
+        (await OkAsync<CompanySettingsResponse>(Client.GetAsync("/api/company/settings", superAdmin.AccessToken)))
+            .Branding.Theme.ShouldBe(BrandTheme.Monochrome);
+
+        // only who manages the company settings sets it, and only known values
+        await (await Client.PutJsonAsync("/api/company/branding", new { theme = "default", orbStyle = "colour" }, admin.AccessToken))
+            .ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        var theirs = await UploadPngAsync(Client, admin.AccessToken);
+        await (await Client.PutJsonAsync("/api/company/sign-in-picture", new { fileId = theirs.Id }, admin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        (await Client.PutJsonAsync("/api/company/branding", new { theme = "neon", orbStyle = "colour" }, superAdmin.AccessToken))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        // removing the pictures and going back to the defaults is the app's own look again
+        await OkAsync<CompanySettingsResponse>(Client.DeleteAsync("/api/company/sign-in-picture", superAdmin.AccessToken));
+        await OkAsync<CompanySettingsResponse>(Client.DeleteAsync("/api/company/background-mark", superAdmin.AccessToken));
+        await OkAsync<CompanySettingsResponse>(Client.PutJsonAsync("/api/company/branding", new { theme = "default", orbStyle = "colour" }, superAdmin.AccessToken));
+        (await OkAsync<BrandingResponse>(Client.GetAsync("/api/company/branding"))).Look.ShouldBe(BrandLookResponse.Default);
+        await (await Client.GetAsync("/api/company/sign-in-picture")).ShouldFailWithAsync(404, ErrorCodes.NotFound);
     }
 
     [Fact]

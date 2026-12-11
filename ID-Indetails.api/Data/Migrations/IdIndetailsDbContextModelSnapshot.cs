@@ -1074,6 +1074,16 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("varchar(300)")
                         .HasColumnName("address");
 
+                    b.Property<long?>("BackgroundMarkFileId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("background_mark_file_id");
+
+                    b.Property<string>("BrandTheme")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("brand_theme");
+
                     b.Property<string>("ContactEmail")
                         .HasMaxLength(254)
                         .HasColumnType("varchar(254)")
@@ -1096,6 +1106,12 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("varchar(150)")
                         .HasColumnName("name");
 
+                    b.Property<string>("OrbStyle")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("orb_style");
+
                     b.Property<bool>("ProtonReadsFiles")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("proton_reads_files");
@@ -1103,6 +1119,10 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Property<bool>("ProtonReplySuggestions")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("proton_reply_suggestions");
+
+                    b.Property<long?>("SignInPictureFileId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sign_in_picture_file_id");
 
                     b.Property<string>("TimeZone")
                         .IsRequired()
@@ -1144,8 +1164,14 @@ namespace ID_Indetails.api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_company_settings");
 
+                    b.HasIndex("BackgroundMarkFileId")
+                        .HasDatabaseName("ix_company_settings_background_mark_file_id");
+
                     b.HasIndex("LogoFileId")
                         .HasDatabaseName("ix_company_settings_logo_file_id");
+
+                    b.HasIndex("SignInPictureFileId")
+                        .HasDatabaseName("ix_company_settings_sign_in_picture_file_id");
 
                     b.HasIndex("UpdatedById")
                         .HasDatabaseName("ix_company_settings_updated_by_id");
@@ -1155,6 +1181,10 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.ToTable("company_settings", null, t =>
                         {
+                            t.HasCheckConstraint("ck_company_settings_brand_theme", "`brand_theme` IN ('default', 'monochrome')");
+
+                            t.HasCheckConstraint("ck_company_settings_orb_style", "`orb_style` IN ('colour', 'greyscale')");
+
                             t.HasCheckConstraint("ck_company_settings_single_row", "`id` = 1");
 
                             t.HasCheckConstraint("ck_company_settings_week_start", "`week_start` IN (0, 1)");
@@ -12103,9 +12133,21 @@ namespace ID_Indetails.api.Data.Migrations
                 {
                     b.HasOne("ID_Indetails.api.Models.StoredFile", null)
                         .WithMany()
+                        .HasForeignKey("BackgroundMarkFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_company_settings_files_background_mark_file_id");
+
+                    b.HasOne("ID_Indetails.api.Models.StoredFile", null)
+                        .WithMany()
                         .HasForeignKey("LogoFileId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_company_settings_files_logo_file_id");
+
+                    b.HasOne("ID_Indetails.api.Models.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("SignInPictureFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_company_settings_files_sign_in_picture_file_id");
 
                     b.HasOne("ID_Indetails.api.Models.User", null)
                         .WithMany()
