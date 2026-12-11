@@ -1,4 +1,5 @@
 using ID_Indetails.api.Business.Website;
+using ID_Indetails.api.Constants;
 using ID_Indetails.api.Data;
 using ID_Indetails.api.Services.GoogleAnalytics.Implementation;
 using ID_Indetails.api.Services.Social.Implementation;
@@ -69,6 +70,21 @@ public class DemoFakesTests(DemoApiFactory api) : IClassFixture<DemoApiFactory>
 
         var now = await google.RealtimeAsync();
         now.VisitorsPerMinute.Count.ShouldBe(30);
+    }
+
+    [Fact]
+    public async Task The_presentation_is_the_lead_s_own_script_from_its_files()
+    {
+        var path = Path.Combine(api.FilesRoot, "demo", "presentation.json");
+        if (File.Exists(path)) File.Delete(path);
+        await (await _steps.Client.GetAsync("/api/demo/presentation")).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """{"steps":[]}""");
+        var response = await _steps.Client.GetAsync("/api/demo/presentation");
+        ((int)response.StatusCode).ShouldBe(200);
+        response.Content.Headers.ContentType!.MediaType.ShouldBe("application/json");
+        (await response.Content.ReadAsStringAsync()).ShouldBe("""{"steps":[]}""");
     }
 
     /// <summary>Names the company, when its settings exist yet; returns the name the fakes should show.</summary>
