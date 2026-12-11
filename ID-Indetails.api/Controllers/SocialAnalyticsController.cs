@@ -16,7 +16,7 @@ namespace ID_Indetails.api.Controllers;
 [HasPermission(PermissionCodes.SocialAnalyticsView)]
 public sealed class SocialAnalyticsController(
     ISocialAnalyticsService analytics, ISocialAnalyticsWorkspaceService workspace, ISocialAudienceService audience,
-    ISocialPaidMediaService paid, ISocialFindingsService findings, ISocialMetricCheckService checks) : ControllerBase
+    ISocialPaidMediaService paid, ISocialFindingsService findings, ISocialMetricCheckService checks, ISocialOutcomesService outcomes) : ControllerBase
 {
     [HttpGet]
     public Task<SocialAnalyticsResponse> Get([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
@@ -31,6 +31,11 @@ public sealed class SocialAnalyticsController(
     [HttpGet("content")]
     public Task<SocialContentResponse> ContentPerformance([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
         => workspace.GetContentAsync(query, cancellationToken);
+
+    /// <summary>What it led to: each tagged link's posts, website visits, enquiries, clients and (with financial:view) their agreed revenue.</summary>
+    [HttpGet("outcomes")]
+    public Task<SocialOutcomesResponse> Outcomes([FromQuery] SocialAnalyticsQuery query, CancellationToken cancellationToken)
+        => outcomes.GetAsync(query, cancellationToken);
 
     /// <summary>Who the accounts reach: where they are, their age and gender, and followers against non-followers.</summary>
     [HttpGet("audience")]

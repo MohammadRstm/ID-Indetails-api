@@ -1098,6 +1098,35 @@ is also kept in `website_enquiries`, with the tags of the address its visitor ar
 
 Proton reads them with `get_social_enquiries` and changes nothing: an enquiry is marked on its page.
 
+### The funnel
+
+`GET /api/social/analytics/outcomes?from&to&platform` (`social_analytics:view`, the last 30 days by default) puts the
+steps side by side for each content campaign that had a post out, a visit or an enquiry in the span, for the bio link,
+and in total (`SocialOutcomeRules`, `SocialOutcomesService`). The Campaigns tab shows it, and Proton reads it with
+`get_social_outcomes`.
+
+| Step | Where it comes from | How it is counted |
+|---|---|---|
+| `postsOut`, `postReach` | The Content tab's posts of the span | The reach of the campaign's posts added up: someone who saw two posts counts twice |
+| `sessions`, `visitors`, `contactSends` | `social_link_visits`, the days of the span | Google Analytics' count, a floor; null when the visits were never read (`visitsReadAt`) |
+| `enquiries` | `website_enquiries` received in the span with the link's tag | Hourline's own count |
+| `clients` | Those enquiries marked **Became a client** | Each client once |
+| `agreedRevenue` | The shared money roll-up (`MoneyRollup.ClientMoney`) | USD net of TVA, every project of those clients the caller can see; null without `financial:view` |
+
+- **No conversion rates.** Each step is counted by a different system over its own population (Meta's reach, Google's
+  consenting visitors, Hourline's stored enquiries), so the API gives no ratio between two steps and nothing divides
+  one by another.
+- **The revenue is the client's, not the post's.** It is the agreed amount of all of that client's projects, whenever
+  agreed: what the relationship is worth, never what one link "earned". A client two links brought counts once in the
+  total.
+- **Untraced enquiries** (`untracedEnquiries`, `untracedClients`) arrived by a link Hourline didn't tag. Where they
+  came from is unknown, never "not from social media": an Instagram caption can't carry a link, so most visitors type
+  the address or use the bio link.
+- **With a platform**, only that platform's visits and enquiries count; untraced enquiries have no platform and are
+  counted whatever it is.
+- **Hourline's own boosts** send people to a chat or an instant form, not to the website, so they add nothing here;
+  their results are the Paid media tab's.
+
 ## Ads
 
 The company's Facebook and Instagram ads, decided by the owner on 8 December 2026: the goal is being seen, getting
@@ -1108,7 +1137,8 @@ project's. Built against the fake Meta: nothing calls Meta's ads API until the a
 shown). A boost makes one of each, with the ad pointing at a post that already went out. One ad has one goal, so each
 boost picks **Seen** (`OUTCOME_AWARENESS`, optimised for reach), **Messages** (`OUTCOME_ENGAGEMENT`, chats on Messenger
 or Instagram Direct) or **Leads** (`OUTCOME_LEADS`, one of the Page's instant forms on the Facebook post). The Ads page
-shows all three results side by side. Meta reviews each ad, and charges the card on the ad account: Hourline never holds
+shows all three results side by side. Its reach is each day's reach added up, so someone reached on two days counts
+twice, and the page calls it "Daily reach, added up"; a Seen campaign's result is that reach, shown once. Meta reviews each ad, and charges the card on the ad account: Hourline never holds
 or enters payment details.
 
 **Permissions.** `social_ads:manage` (Money sensitivity) sees the ads and their spend, boosts, pauses, starts again,
@@ -1157,7 +1187,7 @@ too ([company.md](company.md)). Financials and projects never do.
 
 | Method and path | What it does |
 |---|---|
-| `GET /api/social/ads?from&to&goal&status&search&postId` | The period's totals (spend, reach added up by day, clicks, messages, leads, cost per message and lead), every campaign with what it spent and brought in the period, and the caps |
+| `GET /api/social/ads?from&to&goal&status&search&postId` | The period's totals (spend, reach added up by day, clicks, messages, leads, cost per message and lead), every campaign with what it spent and brought in the period (its reach added up by day too), and the caps |
 | `GET /api/social/ads/suggestions` | The posts most worth boosting, with the company's mark (see "Worth boosting") |
 | `GET /api/social/ads/{id}` | One campaign: its audience, and its days since it started |
 | `POST /api/social/ads/refresh` | Reads the ad account now; refused within five minutes of the last |
@@ -1194,12 +1224,18 @@ phone and email are taken out of Meta's standard questions; every other answer i
 handled it. **Make a client** opens the usual client form filled in, then links the lead to the new client
 (`PATCH /api/social/leads/{id}` with `became_client` and its `clientId`): there is no second way to make clients.
 
+The Leads page shows each lead as a card: what they answered (as chips, the form's keys turned into words), Call,
+WhatsApp and Email buttons, where they came from, and a "waiting" mark on a lead still new after a day. The lead's
+window puts the contact buttons on top, the answers in a grid, and the status as buttons. An ad's own page shows the
+same cards for the leads that ad brought (`GET /api/social/leads?campaignId=`), for a Leads ad or any ad that brought
+some, to holders of `social_leads:view`.
+
 Leads are personal data: they show only to holders of `social_leads:view`, never in a log, and a notification says only
 how many arrived and from which campaign (`social_lead_received`).
 
 | Method and path | What it does |
 |---|---|
-| `GET /api/social/leads?status&campaignId&search&page&pageSize` | A page of leads, newest first, with how many are new |
+| `GET /api/social/leads?status&campaignId&search&page&pageSize` | A page of leads, newest first, with how many are new; each row carries its form answers, so the page and Proton's `get_social_leads` show what each one wants |
 | `GET /api/social/leads/{id}` | One lead with its answers |
 | `PATCH /api/social/leads/{id}` | Its status, a note, and the client it became |
 
