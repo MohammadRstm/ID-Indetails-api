@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Anthropic.Models.Messages;
 
 namespace ID_Indetails.api.Proton.Agent;
@@ -55,6 +56,15 @@ internal static class ProtonEcho
             else if (block.TryPickToolSearchToolResult(out var search))
             {
                 assistant.Add(new ToolSearchToolResultBlockParam { ToolUseID = search.ToolUseID, Content = ContentOf(search.Content) });
+            }
+            // the provider's web search and fetch results, repeated as they came (same shape as a request block)
+            else if (block.Json.GetProperty("type").GetString() == "web_search_tool_result")
+            {
+                assistant.Add(JsonSerializer.Deserialize<WebSearchToolResultBlockParam>(block.Json.GetRawText())!);
+            }
+            else if (block.Json.GetProperty("type").GetString() == "web_fetch_tool_result")
+            {
+                assistant.Add(JsonSerializer.Deserialize<WebFetchToolResultBlockParam>(block.Json.GetRawText())!);
             }
             else
             {

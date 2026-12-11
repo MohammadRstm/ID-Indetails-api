@@ -163,6 +163,8 @@ public class ProtonReadTests(ProtonApiFactory api) : IClassFixture<ProtonApiFact
 
         // changing the website is a family of its own, off until it is switched on
         Status(await CallAsync(superAdmin, "propose_website_service", new { step = "add", title = "Gardens", description = "Terraces." })).ShouldBe("refused");
+        Status(await CallAsync(superAdmin, "propose_website_from_design", new { project_id = 1, title = "Gardens", type = "villa", description = "Terraces." }))
+            .ShouldBe("refused");
 
         // the Design admin has no Website area: these tools aren't even offered
         api.Anthropic.Reset();
@@ -170,6 +172,9 @@ public class ProtonReadTests(ProtonApiFactory api) : IClassFixture<ProtonApiFact
         await Client.PostJsonAsync("/api/proton/messages", new { text = "What's on the website?" }, designAdmin.AccessToken);
         api.Anthropic.ToolsOffered(0).ShouldNotContain("get_website_projects");
         api.Anthropic.ToolsOffered(0).ShouldNotContain("get_website_analytics");
+        // looking things up online is off unless Proton:Web is switched on (searches are charged)
+        api.Anthropic.ToolsOffered(0).ShouldNotContain("web_search");
+        api.Anthropic.ToolsOffered(0).ShouldNotContain("web_fetch");
     }
 
     private async Task<ProjectFileResponse> UploadAsync(AuthResponse staff, long projectId, string fileName, byte[] bytes, string section)
