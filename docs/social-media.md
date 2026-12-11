@@ -818,9 +818,23 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
 **Reading** (`SocialInsightsReader`, run by `SocialInsightsJob` once a day, the first twenty minutes after start-up):
 - **Each connected account**: its followers, and its reach and views of the last day where the platform gives them
   (`social_account_metrics`). Facebook's reach is its "viewers" (`page_total_media_view_unique`) and its views
-  `page_media_view`; Instagram's are `reach` and `views`.
+  `page_media_view`; Instagram's are `reach` and `views`. With them, where given: interactions, follows gained and
+  unfollows of the day; on Instagram the accounts engaged and taps on the profile's links; on the Page its page views,
+  video views, and its viewers of the last 7 and 28 days (`reach_7d`, `reach_28d`), which are Meta's own count of
+  people and never the days added up.
+- **How Instagram splits the account's day** (`social_account_breakdowns`): views and reach by kind of content
+  (`media_product_type`) and by followers or not (`follow_type`), and interactions by kind of content. Keys are
+  Instagram's own. Reading again the same day replaces the day's rows. The Page's day isn't split.
+- **Who the audience is, once a week** (`social_audience_snapshots`): Instagram's followers, the people who engaged
+  and the people reached, each by country, city and age with gender (keyed `25-34.F`); the Page's followers by country
+  and city. The platforms describe the month so far and keep no history, so each snapshot is kept, and the next is
+  taken 7 days after the last (`SocialAnalyticsRules.AudienceDue`). When a platform gives nothing (under 100 followers,
+  or the permission missing) nothing is kept and the next reading asks again.
 - **Each item that went out in the last `Social:Analytics:ReadDays` (90)** (`social_post_metrics`): reach, views,
-  likes (Facebook's reactions), comments, shares and saves. An **item** (`social_published_items`) is something that
+  likes (Facebook's reactions), comments, shares and saves, and what its kind adds: an Instagram post's reposts,
+  profile visits and follows; a reel's average and total watch time (milliseconds) and skip rate; a story's replies,
+  link clicks and how people moved through it (forward, back, exit, next story); a Page post's clicks and a Page
+  reel's plays and watch time. An **item** (`social_published_items`) is something that
   went out on an account. Every place of a Hourline post the platform gave an id for becomes one at the next reading;
   the table can also hold what was published outside Hourline, which nothing adds yet.
 - **Each reading knows its post's age** (`age_days`, whole company days since it went out), so posts can be compared
@@ -834,6 +848,11 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
   several figures asked together because it doesn't know one of them (its error 100), each is asked alone, so one
   retired name never costs the others. Facebook's "impressions" names were retired in 2025: a Page post's reach is
   asked as `post_total_media_view_unique` and its views as `post_media_view`.
+- **Read, not shown yet.** The wider figures, the splits and the audience are stored for the Analytics workspace to
+  come; the endpoints below still answer with reach, views and interactions only.
+- **Not read yet:** followers online by hour (`social_follower_hours`), stories every hour (a story's figures last a
+  day, so most of a story's are still lost between daily readings), paid and follower splits of a post, and items
+  published outside Hourline.
 - **Reading figures needs two permissions publishing doesn't:** `read_insights` for the Page and
   `instagram_manage_insights` for Instagram. Without them only likes and comments come back; the connection check
   says so ([The connection](#the-connection)).

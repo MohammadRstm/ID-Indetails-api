@@ -246,6 +246,14 @@ public interface ISocialAnalyticsRepository
 
     void Add(SocialAccountMetric metric);
 
+    /// <summary>Puts an account's split figures of a day in place of what that day already holds.</summary>
+    Task ReplaceBreakdownsAsync(long accountId, DateOnly day, IReadOnlyList<SocialAccountBreakdown> rows, CancellationToken cancellationToken = default);
+
+    /// <summary>The day of an account's latest audience snapshot; null when it has none.</summary>
+    Task<DateOnly?> LatestAudienceDayAsync(long accountId, CancellationToken cancellationToken = default);
+
+    void Add(SocialAudienceSnapshot snapshot);
+
     /// <summary>Posts with a place that went out in the span, latest first, as a list shows them. Untracked.</summary>
     Task<IReadOnlyList<SocialPost>> PublishedPostsAsync(DateTime fromUtc, DateTime toUtc, int take, CancellationToken cancellationToken = default);
 

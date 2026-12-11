@@ -139,6 +139,84 @@ public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
     }
 
     [Fact]
+    public async Task The_reading_keeps_the_wider_figures_the_day_s_splits_and_a_weekly_picture_of_the_audience()
+    {
+        var s = await ReadyAsync();
+        var post = await PublishedAsync(s, "Stone, light and a long table.");
+        var onInstagram = post.Targets.Single(t => t.Platform == SocialPlatform.Instagram);
+        await using (var db = _api.Database.CreateContext())
+        {
+            await db.SocialAudienceSnapshots.Where(a => a.AccountId == s.Facebook || a.AccountId == s.Instagram).ExecuteDeleteAsync();
+        }
+
+        _api.Meta.FiguresOf[await ExternalIdAsync(onInstagram.Id)] = new MetaPostFigures(500, 900, 60, 9, 7, 11) { Reposts = 4, ProfileVisits = 31, Follows = 2 };
+        _api.Meta.InstagramFigures = new MetaAccountFigures(2400, 1900, 5200) { Interactions = 340, AccountsEngaged = 210, FollowsGained = 12, Unfollows = 4 };
+        _api.Meta.PageFigures = new MetaAccountFigures(1500, 800, 2100) { PageViews = 55, Reach7d = 3100 };
+        _api.Meta.PartsOf["reach/follow_type"] = [new MetaPart("FOLLOWER", 700), new MetaPart("NON_FOLLOWER", 1200)];
+        _api.Meta.PartsOf["views/media_product_type"] = [new MetaPart("REEL", 3000), new MetaPart("POST", 2200)];
+        _api.Meta.PartsOf["follower_demographics/country"] = [new MetaPart("LB", 1800), new MetaPart("AE", 300)];
+        _api.Meta.PartsOf["engaged_audience_demographics/age,gender"] = [new MetaPart("25-34.F", 90)];
+        _api.Meta.PartsOf["page_follows_city"] = [new MetaPart("Beirut, Lebanon", 640)];
+        await ReadFiguresAsync();
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await using (var db = _api.Database.CreateContext())
+        {
+            var item = await db.SocialPublishedItems.SingleAsync(i => i.TargetId == onInstagram.Id);
+            var reading = await db.SocialPostMetrics.SingleAsync(m => m.ItemId == item.Id);
+            (reading.Reposts, reading.ProfileVisits, reading.Follows, reading.Plays).ShouldBe((4, 31, 2, null));
+            var instagram = await db.SocialAccountMetrics.Where(m => m.AccountId == s.Instagram).OrderByDescending(m => m.Day).FirstAsync();
+            (instagram.Views, instagram.Interactions, instagram.AccountsEngaged, instagram.FollowsGained, instagram.Unfollows).ShouldBe((5200, 340, 210, 12, 4));
+            var page = await db.SocialAccountMetrics.Where(m => m.AccountId == s.Facebook).OrderByDescending(m => m.Day).FirstAsync();
+            (page.PageViews, page.Reach7d, page.Reach28d).ShouldBe((55, 3100, null));
+
+            var splits = await db.SocialAccountBreakdowns.Where(b => b.AccountId == s.Instagram && b.Day == instagram.Day).ToListAsync();
+            splits.Select(b => (b.Metric, b.Dimension, b.Key, b.Value)).ShouldBe(
+            [
+                (SocialBreakdownMetric.Reach, SocialBreakdownDimension.FollowType, "FOLLOWER", 700),
+                (SocialBreakdownMetric.Reach, SocialBreakdownDimension.FollowType, "NON_FOLLOWER", 1200),
+                (SocialBreakdownMetric.Views, SocialBreakdownDimension.ContentType, "REEL", 3000),
+                (SocialBreakdownMetric.Views, SocialBreakdownDimension.ContentType, "POST", 2200),
+            ], ignoreOrder: true);
+            // the Page's day isn't split, and what a platform didn't give has no row: never a zero
+            (await db.SocialAccountBreakdowns.AnyAsync(b => b.AccountId == s.Facebook)).ShouldBeFalse();
+
+            var audience = await db.SocialAudienceSnapshots.Where(a => a.AccountId == s.Facebook || a.AccountId == s.Instagram).ToListAsync();
+            audience.Select(a => (a.AccountId, a.Audience, a.Dimension, a.Key, a.Value)).ShouldBe(
+            [
+                (s.Instagram, SocialAudience.Followers, SocialAudienceDimension.Country, "LB", 1800),
+                (s.Instagram, SocialAudience.Followers, SocialAudienceDimension.Country, "AE", 300),
+                (s.Instagram, SocialAudience.Engaged, SocialAudienceDimension.AgeGender, "25-34.F", 90),
+                (s.Facebook, SocialAudience.Followers, SocialAudienceDimension.City, "Beirut, Lebanon", 640),
+            ], ignoreOrder: true);
+        }
+
+        // read again the same day: the day's splits are replaced, and the audience waits for its week
+        _api.Meta.PartsOf["reach/follow_type"] = [new MetaPart("FOLLOWER", 750)];
+        _api.Meta.PartsOf["follower_demographics/country"] = [new MetaPart("LB", 1900)];
+        await ReadFiguresAsync();
+        await using (var db = _api.Database.CreateContext())
+        {
+            var day = await db.SocialAccountBreakdowns.Where(b => b.AccountId == s.Instagram).MaxAsync(b => b.Day);
+            (await db.SocialAccountBreakdowns.Where(b => b.AccountId == s.Instagram && b.Day == day && b.Metric == SocialBreakdownMetric.Reach).ToListAsync())
+                .Select(b => (b.Key, b.Value)).ShouldBe([("FOLLOWER", 750L)]);
+            (await db.SocialAudienceSnapshots.CountAsync(a => a.AccountId == s.Instagram)).ShouldBe(3);
+
+            // a week on, the audience is read again and both pictures are kept
+            await db.SocialAudienceSnapshots.Where(a => a.AccountId == s.Instagram)
+                .ExecuteUpdateAsync(set => set.SetProperty(a => a.Day, today.AddDays(-8)));
+        }
+
+        await ReadFiguresAsync();
+        await using (var db = _api.Database.CreateContext())
+        {
+            var country = await db.SocialAudienceSnapshots
+                .Where(a => a.AccountId == s.Instagram && a.Dimension == SocialAudienceDimension.Country && a.Key == "LB").ToListAsync();
+            country.Select(a => a.Value).ShouldBe([1800, 1900], ignoreOrder: true);
+        }
+    }
+
+    [Fact]
     public async Task A_post_the_platform_no_longer_answers_for_is_passed_over_and_an_unreachable_platform_stops_the_reading()
     {
         var s = await ReadyAsync();
