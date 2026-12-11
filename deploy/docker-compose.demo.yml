@@ -2,12 +2,23 @@
 # Its .env names both files (COMPOSE_FILE=docker-compose.prod.yml:docker-compose.demo.yml); production never reads this.
 #
 # Nothing here reaches an outside service but the AI: the client portal's files stay on the server's disk, and all mail
-# stays in Mailpit.
+# stays in Mailpit but the new access codes the owner asks for (Demo__AccessCodeMail).
 services:
   api:
     environment:
       # The switch every demo behaviour checks. The API refuses it unless the database is the demo's (Demo:DatabaseName).
       Demo__Enabled: "true"
+      # The first access code (openssl rand -hex 12); "Forgot the code" emails a new one to DEMO_ACCESS_CODE_EMAIL
+      # through its own SMTP account, the one real email the demo sends.
+      Demo__AccessCode: ${DEMO_ACCESS_CODE:?}
+      Demo__StatePath: /app/App_Data/demo-state
+      Demo__AccessCodeMail__ToAddress: ${DEMO_ACCESS_CODE_EMAIL:-}
+      Demo__AccessCodeMail__Host: ${DEMO_SMTP_HOST:-}
+      Demo__AccessCodeMail__Port: ${DEMO_SMTP_PORT:-587}
+      Demo__AccessCodeMail__UseStartTls: ${DEMO_SMTP_STARTTLS:-true}
+      Demo__AccessCodeMail__Username: ${DEMO_SMTP_USERNAME:-}
+      Demo__AccessCodeMail__Password: ${DEMO_SMTP_PASSWORD:-}
+      Demo__AccessCodeMail__FromAddress: ${DEMO_SMTP_FROM:-}
       ContentStore__Provider: Local
       ContentStore__Local__RootPath: /app/App_Data/portal-content
       # Every email goes to Mailpit, never to anyone's inbox.
@@ -29,6 +40,8 @@ services:
       Social__Ads__AdAccountId: "100000000000003"
     volumes:
       - portal_content:/app/App_Data/portal-content
+      # the access code and the reset's request and progress, apart from the lead's data
+      - demo_state:/app/App_Data/demo-state
     depends_on:
       mailpit:
         condition: service_started
@@ -38,7 +51,39 @@ services:
       # no outside storage: the portal's files come from the API itself
       CONTENT_STORE_ORIGIN: ""
 
-  # Catches the demo's mail. Only the API reaches it; nothing outside does.
+  # Puts back the lead's clean copy (deploy/demo-reset.sh): on "Reset demo", every night, and on each deployment. It
+  # alone holds the schema owner's password; the API only leaves it a request in demo_state.
+  demo-reset:
+    image: mysql:8.4
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+    entrypoint: ["bash", "/demo-reset.sh"]
+    command: ["loop"]
+    cap_drop: [ALL]
+    # to put the files back as the API's own
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: [no-new-privileges:true]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?}
+      RESET_HOUR_UTC: ${DEMO_RESET_HOUR_UTC:-01}
+    volumes:
+      - ./demo-reset.sh:/demo-reset.sh:ro
+      - ./incoming:/incoming:ro
+      - demo_state:/state
+      - demo_clean:/clean
+      - files:/data/files
+      - portal_content:/data/portal-content
+    networks: [data]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Catches the demo's mail. Only the API sends to it; its inbox is at /mail, behind the access code (caddy-demo).
   mailpit:
     image: axllent/mailpit:v1.31.2
     restart: unless-stopped
@@ -52,7 +97,18 @@ services:
     environment:
       # the newest messages only, so the catcher never fills the disk
       MP_MAX_MESSAGES: "1000"
-    networks: [data]
+      MP_WEBROOT: mail
+    networks: [data, proxy]
+
+  caddy:
+    environment:
+      # the demo's own sites in Caddy: Mailpit's inbox at /mail (caddy-demo/*.caddy)
+      ROBOTS_TAG: ${ROBOTS_TAG:-noindex, nofollow}
+    volumes:
+      - ./caddy-demo:/etc/caddy/demo:ro
 
 volumes:
   portal_content:
+  demo_state:
+  # the lead's clean copy (db.sql, files/, portal-content/): what a reset puts back
+  demo_clean:

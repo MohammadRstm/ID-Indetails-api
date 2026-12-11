@@ -72,4 +72,8 @@ public sealed class RateLimitOptions
     /// <summary>Super-admin setup: requests per IP per hour.</summary>
     [Range(1, 10_000)]
     public int SetupPermitsPerHour { get; init; } = 5;
+
+    /// <summary>The demo server's "Forgot the code" (an email to the owner) and Reset demo, per IP per hour.</summary>
+    [Range(1, 10_000)]
+    public int DemoPermitsPerHour { get; init; } = 5;
 }

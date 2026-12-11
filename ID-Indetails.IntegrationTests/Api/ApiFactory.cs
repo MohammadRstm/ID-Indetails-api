@@ -25,6 +25,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string SetupKey = "integration-test-setup-key";
 
+    public const string SigningKey = "integration-tests-signing-key-that-is-long-enough-0123456789";
+
     private readonly MigratedDatabaseFixture _database = new();
 
     public CapturingEmailSender Emails { get; } = new();
@@ -87,7 +89,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", _database.ConnectionString);
-        builder.UseSetting("Jwt:SigningKey", "integration-tests-signing-key-that-is-long-enough-0123456789");
+        builder.UseSetting("Jwt:SigningKey", SigningKey);
         builder.UseSetting("Setup:SuperAdminKey", SetupKey);
         builder.UseSetting("RateLimiting:AuthPermitsPerMinute", AuthPermitsPerMinute.ToString());
         builder.UseSetting("RateLimiting:SetupPermitsPerHour", "10000");
