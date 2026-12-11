@@ -104,11 +104,50 @@ public sealed class DemoMetaClient(IdIndetailsDbContext db, IOptions<MetaOptions
     public Task<string?> GetInstagramMediaLinkAsync(string mediaId, CancellationToken cancellationToken = default)
         => Task.FromResult<string?>($"https://www.instagram.com/p/{ShortCode(mediaId)}/");
 
-    public Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, CancellationToken cancellationToken = default)
+    public Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, SocialItemFormat format, CancellationToken cancellationToken = default)
         => PostFiguresAsync(postId, instagram: false, cancellationToken);
 
-    public Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, bool story, CancellationToken cancellationToken = default)
+    public Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, SocialItemFormat format, CancellationToken cancellationToken = default)
         => PostFiguresAsync(mediaId, instagram: true, cancellationToken);
+
+    /// <summary>The account's day split by kind of content or by followers, and its audience by place and by age and gender.</summary>
+    public Task<IReadOnlyList<MetaPart>> GetInstagramPartsAsync(
+        string instagramAccountId, string metric, string breakdown, string query, CancellationToken cancellationToken = default)
+    {
+        var scale = 1_000 + Seed($"{metric}{DateTime.UtcNow:yyyyMMdd}") % 900;
+        IReadOnlyList<MetaPart> parts = breakdown switch
+        {
+            "media_product_type" => Split(scale, ("REEL", 52), ("FEED", 31), ("STORY", 17)),
+            "follow_type" => Split(scale, ("NON_FOLLOWER", 63), ("FOLLOWER", 37)),
+            "country" => Split(scale, ("LB", 41), ("AE", 17), ("SA", 12), ("FR", 7), ("GB", 6), ("US", 5), ("QA", 4)),
+            "city" => Split(scale, ("Beirut, Lebanon", 33), ("Dubai, United Arab Emirates", 13), ("Riyadh, Saudi Arabia", 9),
+                ("Jounieh, Lebanon", 6), ("Paris, France", 5), ("London, England", 4)),
+            "age,gender" => Split(scale, ("25-34.F", 21), ("25-34.M", 19), ("35-44.F", 14), ("35-44.M", 15), ("18-24.F", 8),
+                ("18-24.M", 7), ("45-54.F", 6), ("45-54.M", 6), ("55-64.F", 2), ("55-64.M", 2)),
+            _ => [],
+        };
+        return Task.FromResult(parts);
+    }
+
+    /// <summary>The Page's followers by country or city.</summary>
+    public Task<IReadOnlyList<MetaPart>> GetPagePartsAsync(string pageToken, string metric, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<MetaPart> parts = metric switch
+        {
+            "page_follows_country" => Split(8_400, ("LB", 48), ("AE", 14), ("SA", 9), ("FR", 6), ("US", 5), ("CA", 4)),
+            "page_follows_city" => Split(8_400, ("Beirut, Lebanon", 37), ("Dubai, United Arab Emirates", 11), ("Jounieh, Lebanon", 7),
+                ("Riyadh, Saudi Arabia", 6), ("Paris, France", 4)),
+            _ => [],
+        };
+        return Task.FromResult(parts);
+    }
+
+    /// <summary>Every figure is given: the demo's accounts are as connected as can be.</summary>
+    public Task<SocialMetricAnswer> AskMetricAsync(string objectId, SocialMetricProbe probe, string? pageToken = null, CancellationToken cancellationToken = default)
+        => Task.FromResult(new SocialMetricAnswer(SocialMetricStatus.Answers));
+
+    private static IReadOnlyList<MetaPart> Split(long total, params (string Key, int Share)[] shares)
+        => shares.Select(s => new MetaPart(s.Key, total * s.Share / 100)).ToList();
 
     public Task<MetaAccountFigures> GetPageFiguresAsync(string pageToken, CancellationToken cancellationToken = default)
         => AccountFiguresAsync(PageId, 8_400, cancellationToken);
@@ -159,6 +198,27 @@ public sealed class DemoMetaClient(IdIndetailsDbContext db, IOptions<MetaOptions
         }
 
         return days;
+    }
+
+    /// <summary>Each made-up day of the campaign split by platform, placement, age and gender, or country, in fixed shares.</summary>
+    public async Task<IReadOnlyList<MetaAdPart>> GetAdCampaignPartsAsync(
+        string campaignId, string breakdowns, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        (string Key, int Share)[] shares = breakdowns switch
+        {
+            "publisher_platform" => [("instagram", 64), ("facebook", 36)],
+            "publisher_platform,platform_position" => [("instagram.feed", 34), ("instagram.instagram_reels", 22), ("instagram.instagram_stories", 8),
+                ("facebook.feed", 27), ("facebook.facebook_reels", 9)],
+            "age,gender" => [("25-34.female", 24), ("25-34.male", 21), ("35-44.female", 17), ("35-44.male", 16), ("45-54.female", 8),
+                ("45-54.male", 8), ("18-24.female", 3), ("18-24.male", 3)],
+            "country" => [("LB", 58), ("AE", 18), ("SA", 12), ("QA", 7), ("KW", 5)],
+            _ => [],
+        };
+        var days = await GetAdCampaignDaysAsync(campaignId, from, to, cancellationToken);
+        return days
+            .SelectMany(d => shares.Select(s => new MetaAdPart(d.Day, s.Key, Math.Round(d.Spend * s.Share / 100m, 2),
+                d.Reach * s.Share / 100, d.Impressions * s.Share / 100, d.Clicks * s.Share / 100, d.Messages * s.Share / 100, d.Leads * s.Share / 100)))
+            .ToList();
     }
 
     public Task<string> CreateAdCampaignAsync(string accountPath, MetaCampaignRequest request, CancellationToken cancellationToken = default)

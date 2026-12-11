@@ -124,6 +124,11 @@ public sealed class DemoGoogleAnalyticsClient(IServiceScopeFactory scopes) : IGo
             channels, sources, pages, countries, devices, visitorTypes, events, Thresholded: false, TimeZone: null, ProjectRegions: regions);
     }
 
+    /// <summary>No tagged visits: the demo's posts carry no campaign tags Google could have counted.</summary>
+    public Task<IReadOnlyList<AnalyticsTaggedVisits>> TaggedVisitsAsync(
+        DateOnly from, DateOnly to, string campaignPrefix, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<AnalyticsTaggedVisits>>([]);
+
     public async Task<GoogleAnalyticsRealtime> RealtimeAsync(CancellationToken cancellationToken = default)
     {
         var (name, projects) = await SiteAsync(cancellationToken);
