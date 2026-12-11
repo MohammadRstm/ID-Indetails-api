@@ -93,6 +93,9 @@ public sealed class FakeMeta : IMetaClient
     /// <summary>A campaign's days, by its id.</summary>
     public Dictionary<string, List<MetaAdDay>> AdDays { get; } = [];
 
+    /// <summary>A campaign's days split one way, by "campaignId/breakdowns".</summary>
+    public Dictionary<string, List<MetaAdPart>> AdParts { get; } = [];
+
     public List<MetaLeadForm> LeadForms { get; } = [];
 
     /// <summary>The leads of each form, by its id.</summary>
@@ -138,6 +141,7 @@ public sealed class FakeMeta : IMetaClient
         AdRequests.Clear();
         AdStatusChanges.Clear();
         AdDays.Clear();
+        AdParts.Clear();
         LeadForms.Clear();
         Leads.Clear();
         Targeting.Clear();
@@ -268,6 +272,10 @@ public sealed class FakeMeta : IMetaClient
 
     public Task<IReadOnlyList<MetaAdDay>> GetAdCampaignDaysAsync(string campaignId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
         => Do<IReadOnlyList<MetaAdDay>>(nameof(GetAdCampaignDaysAsync), () => AdDays.GetValueOrDefault(campaignId) ?? []);
+
+    public Task<IReadOnlyList<MetaAdPart>> GetAdCampaignPartsAsync(
+        string campaignId, string breakdowns, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+        => Do<IReadOnlyList<MetaAdPart>>(nameof(GetAdCampaignPartsAsync), () => AdParts.GetValueOrDefault($"{campaignId}/{breakdowns}") ?? []);
 
     public Task<string> CreateAdCampaignAsync(string accountPath, MetaCampaignRequest request, CancellationToken cancellationToken = default)
         => Do(nameof(CreateAdCampaignAsync), () =>

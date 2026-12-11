@@ -184,4 +184,7 @@ public sealed record SocialAnalyticsQuery
     public DateOnly? From { get; init; }
 
     public DateOnly? To { get; init; }
+
+    /// <summary>One platform only; both when left out. The Overview and Content read it.</summary>
+    public SocialPlatform? Platform { get; init; }
 }

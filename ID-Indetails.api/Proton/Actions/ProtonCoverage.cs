@@ -486,6 +486,7 @@ public static class ProtonCoverage
         Open("SocialAds.Stop", "an ad is stopped for good from its page, after a confirmation there"),
         Open("SocialAds.UpdateCaps", "the spending caps are set on the Ads page"),
         Open("SocialLeads.Update", "a lead is marked, or linked to the client made from it, on the Leads page"),
+        Open("SocialEnquiries.Update", "an enquiry is marked, or linked to the client made from it, on the Enquiries page"),
         Action("ProjectPortalContent.AddHero", "propose_portal_heroes", T2, ProtonFamily.Access),
         Action("ProjectPortalContent.RemoveHero", "propose_portal_heroes", T2, ProtonFamily.Access),
         Action("ProjectPortalContent.OrderHeroes", "propose_portal_heroes", T2, ProtonFamily.Access),

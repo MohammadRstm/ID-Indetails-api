@@ -28,6 +28,13 @@ public interface ISocialAdsRepository
     Task<IReadOnlyList<SocialAdMetric>> MetricsAsync(DateOnly from, DateOnly to, long? campaignId = null, CancellationToken cancellationToken = default);
 
     /// <summary>What was spent each day, by currency: a company expense.</summary>
+    /// <summary>Puts a campaign's parts of one split, from a day on, in place of what was kept for those days.</summary>
+    Task ReplaceBreakdownsAsync(
+        long campaignId, SocialAdDimension dimension, DateOnly from, IReadOnlyList<SocialAdBreakdown> rows, CancellationToken cancellationToken = default);
+
+    /// <summary>Every campaign's parts over a span of days.</summary>
+    Task<IReadOnlyList<SocialAdBreakdown>> BreakdownsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<SocialAdSpend>> SpendAsync(DateOnly first, DateOnly last, CancellationToken cancellationToken = default);
 
     Task<DateTime?> LastReadAtAsync(CancellationToken cancellationToken = default);
