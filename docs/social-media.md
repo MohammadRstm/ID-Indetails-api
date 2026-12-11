@@ -818,9 +818,23 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
 **Reading** (`SocialInsightsReader`, run by `SocialInsightsJob` once a day, the first twenty minutes after start-up):
 - **Each connected account**: its followers, and its reach and views of the last day where the platform gives them
   (`social_account_metrics`). Facebook's reach is its "viewers" (`page_total_media_view_unique`) and its views
-  `page_media_view`; Instagram's are `reach` and `views`.
+  `page_media_view`; Instagram's are `reach` and `views`. With them, where given: interactions, follows gained and
+  unfollows of the day; on Instagram the accounts engaged and taps on the profile's links; on the Page its page views,
+  video views, and its viewers of the last 7 and 28 days (`reach_7d`, `reach_28d`), which are Meta's own count of
+  people and never the days added up.
+- **How Instagram splits the account's day** (`social_account_breakdowns`): views and reach by kind of content
+  (`media_product_type`) and by followers or not (`follow_type`), and interactions by kind of content. Keys are
+  Instagram's own. Reading again the same day replaces the day's rows. The Page's day isn't split.
+- **Who the audience is, once a week** (`social_audience_snapshots`): Instagram's followers, the people who engaged
+  and the people reached, each by country, city and age with gender (keyed `25-34.F`); the Page's followers by country
+  and city. The platforms describe the month so far and keep no history, so each snapshot is kept, and the next is
+  taken 7 days after the last (`SocialAnalyticsRules.AudienceDue`). When a platform gives nothing (under 100 followers,
+  or the permission missing) nothing is kept and the next reading asks again.
 - **Each item that went out in the last `Social:Analytics:ReadDays` (90)** (`social_post_metrics`): reach, views,
-  likes (Facebook's reactions), comments, shares and saves. An **item** (`social_published_items`) is something that
+  likes (Facebook's reactions), comments, shares and saves, and what its kind adds: an Instagram post's reposts,
+  profile visits and follows; a reel's average and total watch time (milliseconds) and skip rate; a story's replies,
+  link clicks and how people moved through it (forward, back, exit, next story); a Page post's clicks and a Page
+  reel's plays and watch time. An **item** (`social_published_items`) is something that
   went out on an account. Every place of a Hourline post the platform gave an id for becomes one at the next reading;
   the table can also hold what was published outside Hourline, which nothing adds yet.
 - **Each reading knows its post's age** (`age_days`, whole company days since it went out), so posts can be compared
@@ -834,6 +848,11 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
   several figures asked together because it doesn't know one of them (its error 100), each is asked alone, so one
   retired name never costs the others. Facebook's "impressions" names were retired in 2025: a Page post's reach is
   asked as `post_total_media_view_unique` and its views as `post_media_view`.
+- **Read, not shown yet.** The wider figures, the splits and the audience are stored for the Analytics workspace to
+  come; the endpoints below still answer with reach, views and interactions only.
+- **Not read yet:** followers online by hour (`social_follower_hours`), stories every hour (a story's figures last a
+  day, so most of a story's are still lost between daily readings), paid and follower splits of a post, and items
+  published outside Hourline.
 - **Reading figures needs two permissions publishing doesn't:** `read_insights` for the Page and
   `instagram_manage_insights` for Instagram. Without them only likes and comments come back; the connection check
   says so ([The connection](#the-connection)).
@@ -841,8 +860,132 @@ needs **`social_analytics:view`**, which social media's own staff and super admi
 | Endpoint (under `/api/social/analytics`) | What |
 |---|---|
 | `GET ?from=&to=` | A span of company days, both included (the last 30 when left out, 366 at most): `accounts` (followers at the end, how they moved, the span's reach, a point for each day read), `totals` by platform (posts, reach, views, interactions), `posts` (each place that went out, with its latest figures) and `top` (the 5 people did most with). With `configured` and `lastReadAt` |
-| `GET /posts/{postId}` | One post's places that went out: where each stands now and each day's reading |
+| `GET /overview?from=&to=&platform=` | The Overview tab: each account over the span beside the span of the same length before it (followers, reach with its `reachKind`, views, interactions, interaction rate with its sample and confidence, posts out, each as `{ value, previous, change, changePercent }`), a row for each day (`followers`, `netFollowers`, `reach`, `views`, `posts`), and the `best` and `weakest` post. With `stale` when the figures were read more than two days ago |
+| `GET /content?from=&to=&platform=` | The Content tab: `formats` and `pillars` compared platform by platform (posts, median reach, median views, interaction rate, `sample`, `confidence`), and `posts`: each place that went out as a card with its format, age, figures, interaction rate, `standing` and `againstUsual` |
+| `GET /audience?from=&to=&platform=` | The Audience tab: each account's latest weekly snapshot (countries, cities, ages by gender for followers, reached and engaged) and, over the span, followers against non-followers ("Audience and publishing times") |
+| `GET /publishing?from=&to=&platform=` | The Publishing tab: the blocks of hours the year's posts went out in with how they did against their usual, the recommended `windows`, and the span's consistency ("Audience and publishing times") |
+| `GET /posts/{postId}` | One post's places that went out: where each stands now and each day's reading, and for each its format, age, standing, what its kind adds (`detail`: reposts, profile visits, watch time, a story's moves, ...) and its `curve` at days 1, 3, 7 and 28 beside the usual of its format |
 | `POST /refresh` | Reads the figures now and answers `{ read, lastReadAt }`. Refused (`422 social_figures_just_read`) when they were read in the last five minutes: the platforms' own figures don't move faster, and their limits are shared with publishing |
+
+### Reading the figures
+
+The Overview and Content tabs and Proton's tools answer from one service (`SocialAnalyticsWorkspaceService`), by pure
+rules (`Business/Social/SocialInsightRules.cs`). The client and Proton show these figures and work none out.
+
+- **Missing is not zero.** A figure a platform didn't give, or a day nothing was read on, is null all the way to the
+  page. Medians and sums skip nulls; a sum of nothing is null.
+- **Reach is never added up.** It counts people, who overlap between posts, days and platforms.
+  - An account's reach over a span is the platform's own count when it gives one for exactly that length (the Page's
+    7 and 28 days, `reachKind: period`); otherwise the average of the days read (`daily_average`), and the page says so.
+    The span before is read the same way.
+  - Across posts it is the **median** reach, never a sum. Views and interactions are counts of events and are added.
+  - Facebook and Instagram are never added together: every figure is by account.
+- **Interactions** are likes (Facebook's reactions), comments, shares and saves. The **interaction rate** is
+  interactions for every hundred people reached, post by post: Hourline's own figure. A post with no reach has none.
+- **Posts are compared at the same age.** A post's reach is set against the median reach of posts like it (the same
+  account and format, out in the last 365 days, never boosted, never itself) **at its age**: each of them as it stood
+  on its last reading at or before that age. One that hasn't lived that long says nothing, except that a settled post
+  (28 days) is old enough for any age. `againstUsual` is the ratio (1.8 is 1.8 times the usual).
+- **Standing:** `settling` under 2 days (never ranked or compared); `unknown` with fewer than 5 posts like it or no
+  reach; `above` from 1.25 times the usual, `below` to 0.8, `usual` between.
+- **Sample sizes.** Every comparison carries how many posts stand behind it: fewer than 5 is `not_enough` (not a
+  finding), 5 to 14 `early_signal`, 15 or more `reliable`. Format and pillar medians stand on posts that were read,
+  are at least 2 days out and were never boosted.
+- **Boosted posts** (ones a campaign on the ad account ran) carry `boosted`: their reach includes paid, so they are
+  left out of every median and have no standing.
+- **Best and weakest** are the posts furthest above and below their usual. While too few posts say what usual is,
+  the interaction rate decides instead.
+- **The span before** is the same number of days ending the day before the span. Its posts' figures are their
+  latest, so an older span's posts have had longer to gather them: the page shows the change, Proton is told not to
+  read a cause into it.
+
+### Audience and publishing times
+
+The Audience and Publishing tabs answer from `SocialAudienceService`, by the pure rules in
+`Business/Social/SocialAudienceRules.cs` and `SocialPublishingRules.cs`.
+
+- **Audience** (`GET /api/social/analytics/audience`): each account's **latest weekly snapshot** taken on or before
+  the span's last day, for followers, the people reached and the people who engaged (Facebook gives followers by
+  country and city only).
+  - Countries and cities are the ten largest, each with its **share of the parts the platform listed**. The platforms
+    list their top places, never everyone, so a share is not a share of all followers, and the page says so.
+  - Ages come as bands split into women, men and unknown, from the platform's `age.gender` parts.
+  - The platforms describe an audience only from **100 followers** (`followersNeeded`). Before the first snapshot
+    `snapshotDay` is null and `groups` is empty; `nextSnapshotDay` is seven days after the last.
+- **Discovery** (Instagram): followers against non-followers over the span, from the daily splits. Reach is the
+  **average day** of each (never a total); views are added up; `nonFollowerShare` is the non-followers' part of the
+  two. Views by kind of content use Instagram's own names (`REEL`, `POST`, `STORY`, ...). Null when nothing was read.
+- **Publishing** (`GET /api/social/analytics/publishing`):
+  - **Blocks.** Everything that went out in the 365 days to the span's end is put in its weekday and its block of
+    3 hours, company time (an hour each would leave almost every cell too thin). A block's figure is the **median
+    `againstUsual`** of its posts: reach against the usual for the format at the same age, so a block isn't praised
+    for the formats that happened to go out in it. Boosted posts and posts out under 2 days count in `posts`, not
+    in `sample`.
+  - **Windows** are up to three blocks with at least an early signal (5 posts compared) whose middle post did no
+    worse than usual, best first. None means not enough posts yet; nothing is recommended in their place.
+  - **Consistency** covers the span asked for: posts, posts a week (posts × 7 ÷ days), the longest gap between two
+    posting days, and each Monday-to-Sunday week's posts beside how followers moved (null unless they were read
+    before and during the week). The two are set side by side; neither the page nor Proton reads one as the cause
+    of the other.
+- **Not there yet:** when followers are online. Instagram's hourly figure isn't read until the time zone of its hours
+  can be checked against the real account, so the Publishing tab stands on the company's own posts alone.
+
+### Findings
+
+`GET /api/social/analytics/findings` gives up to five findings over a span, by the pure rules in
+`Business/Social/SocialFindingRules.cs`. `SocialFindingsService` hands the rules the Overview, Content and Publishing
+answers of the same span, so a finding can't disagree with the tab it points at, and no model is called. Each finding
+has a kind, a code, the platform, three lines written on the server (what happened, why it matters, what to do), the
+figures it stands on already in words, the posts behind it with their confidence (null when it stands on the
+account's days), and an action (`open_content`, `open_publishing`, `plan_posts`, `open_post`, `boost_post`, the last
+two with the post).
+
+| Kind | Code | Speaks when |
+|---|---|---|
+| Trend | `reach_up`, `reach_down` | An account's reach was read in both spans and moved 20% or more |
+| Strategy | `format_leads` | Two formats on a platform each have at least an early signal (5 posts compared) and the middle post of one reaches 1.25 times the other's or more. It carries the weaker confidence of the two |
+| Underperformance | `post_below` | The span's weakest post reached 0.8 of its usual or less |
+| Boost | `worth_boosting` | The span's best post reached 1.25 times its usual or more, went out in the last 30 days, isn't a story and hasn't been boosted |
+| Schedule | `best_window`, `nothing_out`, `long_gap` | The account has a recommended window; failing that, nothing went out in the span, or 10 days or more passed between posts |
+
+- One finding of each kind comes before a second of any, so two platforms' trends don't crowd out the rest.
+- No rule names a cause. With figures never read there are no findings, and an empty list is a valid answer.
+- **Proton** reads them with `get_social_findings` and starts there when asked how social media is doing. Its
+  planning prompt and the request the server writes for Plan with Proton tell it to read the findings first and to
+  say in its summary which finding a choice rests on.
+- **Not there yet:** findings on followers, on pillars and on paid results; a finding's wording isn't translated.
+
+### Campaigns and paid media
+
+- **Campaigns** (`GET /api/social/analytics/campaigns`, `SocialAnalyticsWorkspaceService`) groups the Content tab's
+  posts by their content campaign: posts out, how many were boosted, the first and last day, the median reach, the
+  interactions added up, the interaction rate, the median `againstUsual`, the sample those stand on with its
+  confidence, the best post and the posts themselves. Boosted posts and posts out under 2 days are counted, never
+  compared. The posts in no campaign are one last row with no name. These are organic figures.
+- **Paid media** (`GET /api/social/analytics/paid`, `SocialPaidMediaService`, rules in
+  `Business/Social/SocialPaidRules.cs`) needs `social_ads:manage` as well as `social_analytics:view`: money is for
+  those who run the ads. It answers from the ad account's stored days only.
+  - **A campaign's result is what its goal asks for:** chats for Messages, leads for Leads, impressions for Seen.
+    **Cost per result** is spend ÷ results, and for Seen spend per thousand impressions. No result is no cost
+    (null), never a cost of zero.
+  - **Totals** are spend, impressions and clicks beside the span before (the same number of days ending the day
+    before `from`). Reach is left out: Meta's reach is per day, and adding days counts people twice.
+  - **By goal** and **by campaign** (most spent first). A goal with no days in either span isn't listed, and a span
+    nobody read is null, not zero.
+  - **Where and who.** `SocialAdsReader` reads each campaign's days split four ways (`social_ad_breakdowns`:
+    platform, platform and position, age and gender, country), replacing the read window's rows each time. The tab
+    shows a split's top 10 parts by spend, each with its share of the split's spend. A part's `results` are chats or
+    leads; a Seen campaign's parts have none. A split Meta refuses is logged and skipped, and the days themselves
+    are still kept.
+  - **Boosted posts.** Each boost with days in the span: the post's own reach and interactions as last read before
+    the boost began (null when it wasn't read by then) and as last read now, beside what the ad spent and brought.
+    The reading now includes the people the ad reached; Hourline doesn't subtract one from the other or call the
+    difference the ad's doing.
+  - The monthly cap and this month's spend come with it. Figures follow Meta's default attribution, and a day keeps
+    settling for up to 28 days.
+- **Not there yet:** leads and clients by boost (they are on the Leads page), link clicks, video plays and frequency
+  for ads (the columns exist; nothing reads them until the probe confirms the fields), and the split by hour.
+- **Proton** reads them with `get_social_campaign_results` and `get_social_paid_media`.
 
 ### What the platforms give
 
@@ -872,7 +1015,11 @@ check:
 - **Interactions** are likes, comments, shares and saves added up (`SocialAnalyticsRules`). Hourline adds nothing else
   to what the platforms report: no score, no rate of its own.
 - A post's figures are its **latest reading**, whenever that was; a span's totals add up the posts that went out in it.
-- **Proton** reads the same report with `get_social_analytics`, and opens the page (`social_analytics`).
+- **Proton** reads the Audience tab with `get_social_audience` and the Publishing tab with
+  `get_social_publishing_times`; its planning prompt puts posts inside the recommended windows and says which.
+- **Proton** reads the Overview with `get_social_analytics` and the Content tab with `get_social_content_performance`,
+  from the same service as the page, and opens the page (`social_analytics`). Its prompt tells it never to add reach
+  up, to say the sample and confidence with every comparison, and to say "not enough yet" for `not_enough`.
 
 ### Configuration (`Social:Analytics`)
 
@@ -880,6 +1027,105 @@ check:
 |---|---|---|
 | `Enabled` | `true` | The daily reading. The integration tests switch it off and read by hand |
 | `ReadDays` | `90` | How long after it went out a post's figures are still read (7 to 366) |
+
+## Business outcomes
+
+Reach and likes stop at the platform. This part follows a post further: to the company's website, to an enquiry and
+to a client. It is built in steps; this section grows with them.
+
+### Tagged links
+
+A link to the company's website carries three tags, written by `Business/Social/SocialLinkRules.cs` and nowhere else:
+
+| Tag | Value |
+|---|---|
+| `utm_source` | `instagram` or `facebook` |
+| `utm_medium` | `social` for an ordinary link, `paid_social` for an ad |
+| `utm_campaign` | `hl-c{id}` for a content campaign, `hl-bio` for an account's bio and anything outside a campaign |
+
+- `GET /api/social/links?campaignId=&path=` (`social:view`) gives the four links to one page: each platform, ordinary
+  and paid. No campaign means the bio's link; no path means the home page. An unknown campaign is `404`.
+- **The link can only point at the company's website.** The address comes from `Website:PublicUrl`, and `path` must be
+  a plain path: one leading slash, no query, fragment, host, backslash or space, at most 200 characters (`400
+  validation_failed` otherwise).
+- Hourline **doesn't put the link anywhere**: the page copies it, and a person pastes it into the bio, a story's link
+  or a Facebook caption. A link in an Instagram caption can't be tapped, so most Instagram visits arrive under
+  `hl-bio`, never under a post.
+- Hourline's own boosts send people to a chat or a lead form, never the website, so they need no link.
+
+### The visits those links brought
+
+`SocialLinkVisitsJob` asks Google Analytics once a day (25 minutes after the API starts, then every 24 hours) for the
+visits whose campaign tag starts with `hl-`, and `SocialLinkVisitsReader` keeps them in `social_link_visits`: one row
+per day, source, medium and tag, with `sessions`, `visitors` (Google's active users) and `contact_sends` (the
+`generate_lead` events of those visits).
+
+- **Each reading covers the last 7 days** and puts what Google holds now in place of what was kept for them, since
+  Google still adds to recent days. Older days are never touched.
+- **Only Hourline's own tags are kept:** `hl-bio` and `hl-c{id}`, on `instagram` or `facebook`. Any other spelling of
+  the medium counts as an ordinary visit.
+- **Nothing is read while Google Analytics is off** (`GoogleAnalytics:Enabled`), and a failed reading waits for the
+  next day: Google counts errors against a small quota ([website.md](website.md), "Analytics").
+- **It undercounts.** Google Analytics only sees visitors who accepted the website's cookie question, so these are a
+  floor, never the whole number. Totals only: nothing about one visitor is read or kept.
+
+### Enquiries
+
+Every message the public website's contact form sends is still emailed to the company, and since 11 December 2026 it
+is also kept in `website_enquiries`, with the tags of the address its visitor arrived at (`source`, `medium`,
+`campaign`: the website sends them with the form, [website.md](website.md), "The contact form").
+
+- **Kept after the email, never instead of it.** A message is stored only once its email was sent, and a failure to
+  store it is logged and costs the visitor nothing. A robot's message is kept nowhere.
+- **The tags are the visitor's own address bar**, so they are untrusted: each is trimmed and lower-cased, and kept only
+  when it is letters, digits, dot, dash and underscore within its length (`SocialEnquiryRules.Tag`). A bad tag is
+  dropped; the message is kept without it.
+- **The platform is named only for Hourline's own links** (`hl-bio`, `hl-c{id}` with `instagram` or `facebook`). Any
+  other enquiry shows its `source` as text and no platform: unknown, never "not from social media". Most visitors
+  arrive untagged.
+- **Following it up** works as for leads: new, contacted, became a client or not interested, a note, who handled it and
+  when. **Became a client** needs the client (`clientId`), and a client with no source yet gets one: Instagram or
+  Facebook when the enquiry's link said so, otherwise Website.
+- **Personal data.** Only holders of `social_enquiries:view` see them: social media's admins and the super admins by
+  default. An enquiry that no client came of is **deleted 12 months after it arrived** (`SocialEnquiryCleanupJob`, once
+  a day); one linked to a client stays. `deletedOn` says the day.
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/social/enquiries?status&search&page&pageSize` | A page of enquiries, newest first, with how many are new |
+| `GET /api/social/enquiries/{id}` | One enquiry with its whole message |
+| `PATCH /api/social/enquiries/{id}` | Its status, a note, and the client it became |
+
+Proton reads them with `get_social_enquiries` and changes nothing: an enquiry is marked on its page.
+
+### The funnel
+
+`GET /api/social/analytics/outcomes?from&to&platform` (`social_analytics:view`, the last 30 days by default) puts the
+steps side by side for each content campaign that had a post out, a visit or an enquiry in the span, for the bio link,
+and in total (`SocialOutcomeRules`, `SocialOutcomesService`). The Campaigns tab shows it, and Proton reads it with
+`get_social_outcomes`.
+
+| Step | Where it comes from | How it is counted |
+|---|---|---|
+| `postsOut`, `postReach` | The Content tab's posts of the span | The reach of the campaign's posts added up: someone who saw two posts counts twice |
+| `sessions`, `visitors`, `contactSends` | `social_link_visits`, the days of the span | Google Analytics' count, a floor; null when the visits were never read (`visitsReadAt`) |
+| `enquiries` | `website_enquiries` received in the span with the link's tag | Hourline's own count |
+| `clients` | Those enquiries marked **Became a client** | Each client once |
+| `agreedRevenue` | The shared money roll-up (`MoneyRollup.ClientMoney`) | USD net of TVA, every project of those clients the caller can see; null without `financial:view` |
+
+- **No conversion rates.** Each step is counted by a different system over its own population (Meta's reach, Google's
+  consenting visitors, Hourline's stored enquiries), so the API gives no ratio between two steps and nothing divides
+  one by another.
+- **The revenue is the client's, not the post's.** It is the agreed amount of all of that client's projects, whenever
+  agreed: what the relationship is worth, never what one link "earned". A client two links brought counts once in the
+  total.
+- **Untraced enquiries** (`untracedEnquiries`, `untracedClients`) arrived by a link Hourline didn't tag. Where they
+  came from is unknown, never "not from social media": an Instagram caption can't carry a link, so most visitors type
+  the address or use the bio link.
+- **With a platform**, only that platform's visits and enquiries count; untraced enquiries have no platform and are
+  counted whatever it is.
+- **Hourline's own boosts** send people to a chat or an instant form, not to the website, so they add nothing here;
+  their results are the Paid media tab's.
 
 ## Ads
 
@@ -891,7 +1137,8 @@ project's. Built against the fake Meta: nothing calls Meta's ads API until the a
 shown). A boost makes one of each, with the ad pointing at a post that already went out. One ad has one goal, so each
 boost picks **Seen** (`OUTCOME_AWARENESS`, optimised for reach), **Messages** (`OUTCOME_ENGAGEMENT`, chats on Messenger
 or Instagram Direct) or **Leads** (`OUTCOME_LEADS`, one of the Page's instant forms on the Facebook post). The Ads page
-shows all three results side by side. Meta reviews each ad, and charges the card on the ad account: Hourline never holds
+shows all three results side by side. Its reach is each day's reach added up, so someone reached on two days counts
+twice, and the page calls it "Daily reach, added up"; a Seen campaign's result is that reach, shown once. Meta reviews each ad, and charges the card on the ad account: Hourline never holds
 or enters payment details.
 
 **Permissions.** `social_ads:manage` (Money sensitivity) sees the ads and their spend, boosts, pauses, starts again,
@@ -940,7 +1187,7 @@ too ([company.md](company.md)). Financials and projects never do.
 
 | Method and path | What it does |
 |---|---|
-| `GET /api/social/ads?from&to&goal&status&search&postId` | The period's totals (spend, reach added up by day, clicks, messages, leads, cost per message and lead), every campaign with what it spent and brought in the period, and the caps |
+| `GET /api/social/ads?from&to&goal&status&search&postId` | The period's totals (spend, reach added up by day, clicks, messages, leads, cost per message and lead), every campaign with what it spent and brought in the period (its reach added up by day too), and the caps |
 | `GET /api/social/ads/suggestions` | The posts most worth boosting, with the company's mark (see "Worth boosting") |
 | `GET /api/social/ads/{id}` | One campaign: its audience, and its days since it started |
 | `POST /api/social/ads/refresh` | Reads the ad account now; refused within five minutes of the last |
@@ -977,12 +1224,18 @@ phone and email are taken out of Meta's standard questions; every other answer i
 handled it. **Make a client** opens the usual client form filled in, then links the lead to the new client
 (`PATCH /api/social/leads/{id}` with `became_client` and its `clientId`): there is no second way to make clients.
 
+The Leads page shows each lead as a card: what they answered (as chips, the form's keys turned into words), Call,
+WhatsApp and Email buttons, where they came from, and a "waiting" mark on a lead still new after a day. The lead's
+window puts the contact buttons on top, the answers in a grid, and the status as buttons. An ad's own page shows the
+same cards for the leads that ad brought (`GET /api/social/leads?campaignId=`), for a Leads ad or any ad that brought
+some, to holders of `social_leads:view`.
+
 Leads are personal data: they show only to holders of `social_leads:view`, never in a log, and a notification says only
 how many arrived and from which campaign (`social_lead_received`).
 
 | Method and path | What it does |
 |---|---|
-| `GET /api/social/leads?status&campaignId&search&page&pageSize` | A page of leads, newest first, with how many are new |
+| `GET /api/social/leads?status&campaignId&search&page&pageSize` | A page of leads, newest first, with how many are new; each row carries its form answers, so the page and Proton's `get_social_leads` show what each one wants |
 | `GET /api/social/leads/{id}` | One lead with its answers |
 | `PATCH /api/social/leads/{id}` | Its status, a note, and the client it became |
 

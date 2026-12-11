@@ -62,4 +62,34 @@ public class SocialAnalyticsRulesTests
     [InlineData(SocialPlacement.Feed, 1, false, SocialItemFormat.Picture)]
     public void A_place_s_format_comes_from_where_it_went_and_what_it_carries(SocialPlacement placement, int media, bool video, SocialItemFormat format)
         => SocialAnalyticsRules.FormatOf(placement, media, video).ShouldBe(format);
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("2026-12-04", true)]
+    [InlineData("2026-12-05", false)]
+    [InlineData("2026-12-11", false)]
+    public void An_audience_is_read_again_a_week_after_its_last_snapshot(string? last, bool due)
+        => SocialAnalyticsRules.AudienceDue(last is null ? null : DateOnly.Parse(last), new DateOnly(2026, 12, 11)).ShouldBe(due);
+
+    [Fact]
+    public void A_platform_s_parts_are_kept_one_to_a_key_and_fit_the_column()
+    {
+        var parts = SocialAnalyticsRules.Parts(
+        [
+            new MetaPart(" LB ", 900), new MetaPart("lb", 950), new MetaPart("", 4), new MetaPart(new string('x', 120), 7),
+        ]);
+
+        parts.Count.ShouldBe(2);
+        parts[0].ShouldBe(new MetaPart("LB", 950));
+        (parts[1].Key.Length, parts[1].Value).ShouldBe((SocialAnalyticsRules.PartKeyLength, 7));
+    }
+
+    [Fact]
+    public void Every_split_and_audience_is_asked_once()
+    {
+        SocialAnalyticsRules.InstagramBreakdowns.Select(b => (b.Metric, b.Dimension)).ShouldBeUnique();
+        SocialAnalyticsRules.InstagramAudiences.Select(a => a.Audience).ShouldBeUnique();
+        SocialAnalyticsRules.AudienceSplits.Select(a => a.Dimension).ShouldBeUnique();
+        SocialAnalyticsRules.PageAudiences.Select(a => a.Dimension).ShouldBeUnique();
+    }
 }

@@ -1,4 +1,5 @@
 using ID_Indetails.api.Business.Social;
+using ID_Indetails.api.Enums;
 
 namespace ID_Indetails.api.Services.Social.Abstraction;
 
@@ -57,16 +58,26 @@ public interface IMetaClient
     Task<string?> GetInstagramMediaLinkAsync(string mediaId, CancellationToken cancellationToken = default);
 
     /// <summary>How a Page post is doing: its reactions, comments and shares, and its reach and views where Meta still gives them.</summary>
-    Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, CancellationToken cancellationToken = default);
+    Task<MetaPostFigures> GetPagePostFiguresAsync(string pageToken, string postId, SocialItemFormat format, CancellationToken cancellationToken = default);
 
-    /// <summary>How an Instagram post or story is doing. A story's figures last a day.</summary>
-    Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, bool story, CancellationToken cancellationToken = default);
+    /// <summary>How an Instagram post, reel or story is doing: each kind has its own figures. A story's last a day.</summary>
+    Task<MetaPostFigures> GetInstagramMediaFiguresAsync(string mediaId, SocialItemFormat format, CancellationToken cancellationToken = default);
 
     /// <summary>The Page's followers, and its viewers (its reach) and views of the last day where Meta gives them.</summary>
     Task<MetaAccountFigures> GetPageFiguresAsync(string pageToken, CancellationToken cancellationToken = default);
 
     /// <summary>The Instagram account's followers, and its reach and views of the last day where Meta gives them.</summary>
     Task<MetaAccountFigures> GetInstagramAccountFiguresAsync(string instagramAccountId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// One of the Instagram account's figures split one way (<paramref name="breakdown"/>), each part under Instagram's
+    /// own key. <paramref name="query"/> says the period. Empty when Instagram gives nothing or refuses the figure.
+    /// </summary>
+    Task<IReadOnlyList<MetaPart>> GetInstagramPartsAsync(
+        string instagramAccountId, string metric, string breakdown, string query, CancellationToken cancellationToken = default);
+
+    /// <summary>One of the Page's figures that Meta gives already split (its followers by country or city). Empty when it gives nothing.</summary>
+    Task<IReadOnlyList<MetaPart>> GetPagePartsAsync(string pageToken, string metric, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Asks for one figure of an account or a post, to learn whether Meta gives it. A refusal is an answer here, with
@@ -84,6 +95,10 @@ public interface IMetaClient
 
     /// <summary>A campaign's spend and results, day by day, from <paramref name="from"/> to <paramref name="to"/>.</summary>
     Task<IReadOnlyList<MetaAdDay>> GetAdCampaignDaysAsync(string campaignId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
+    /// <summary>A campaign's days split one way: <paramref name="breakdowns"/> are Meta's own names, comma separated.</summary>
+    Task<IReadOnlyList<MetaAdPart>> GetAdCampaignPartsAsync(
+        string campaignId, string breakdowns, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
 
     /// <summary>Makes a campaign, paused. Returns its id.</summary>
     Task<string> CreateAdCampaignAsync(string accountPath, MetaCampaignRequest request, CancellationToken cancellationToken = default);
