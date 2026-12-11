@@ -32,7 +32,8 @@ public sealed record GoogleAnalyticsReport(
     IReadOnlyList<WebsiteAnalyticsShare> VisitorTypes,
     IReadOnlyList<WebsiteAnalyticsEvent> Events,
     bool Thresholded,
-    string? TimeZone);
+    string? TimeZone,
+    WebsiteAnalyticsProjectRegions? ProjectRegions = null);
 
 /// <summary>The last 30 minutes. <paramref name="VisitorsPerMinute"/> has 30 values, oldest first.</summary>
 public sealed record GoogleAnalyticsRealtime(
