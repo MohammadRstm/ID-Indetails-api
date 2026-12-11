@@ -219,6 +219,67 @@ public class SocialOutcomesTests : IClassFixture<SocialPublishingApiFactory>
         }
     }
 
+    [Fact]
+    public async Task The_funnel_sets_a_campaigns_visits_enquiries_and_clients_side_by_side_and_gives_revenue_only_to_those_who_see_money()
+    {
+        const string Outcomes = "/api/social/analytics/outcomes";
+        var (superAdmin, staff) = await _social.PeopleAsync();
+        var campaign = await CampaignAsync(staff.AccessToken);
+        var tag = SocialLinkRules.CampaignTag(campaign.Id);
+        var client = await OkAsync<ID_Indetails.api.DTO.Response.Clients.ClientResponse>(Client.PostJsonAsync("/api/clients", new
+        {
+            name = $"Funnel {Guid.NewGuid():N}"[..20],
+            domainCode = DomainCodes.Design,
+            label = "Client",
+            contacts = new[] { new { kind = "email", value = AuthTestSteps.NewEmail("funnel"), isWhatsapp = false } },
+        }, superAdmin.AccessToken));
+        (await Client.PostJsonAsync("/api/projects", new
+        {
+            title = "Project " + Guid.NewGuid().ToString("N")[..8], domainCode = DomainCodes.Design, clientId = client.Id, revenue = 5000m,
+        }, superAdmin.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        using (var scope = _api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IdIndetailsDbContext>();
+            var today = scope.ServiceProvider.GetRequiredService<IClock>().CompanyToday;
+            ID_Indetails.api.Models.SocialLinkVisit Visit(string source, int sessions, int sends, int daysAgo = 1) => new()
+            {
+                Day = today.AddDays(-daysAgo), Source = source, Medium = "social", Campaign = tag, Sessions = sessions, Visitors = sessions - 1, ContactSends = sends, ReadAt = DateTime.UtcNow,
+            };
+            ID_Indetails.api.Models.WebsiteEnquiry Enquiry(string source, long? clientId, int daysAgo = 1) => new()
+            {
+                Name = "Funnel", Email = "funnel@example.com", Message = "A villa above the sea.", Source = source, Medium = "social", Campaign = tag,
+                ReceivedAt = DateTime.UtcNow.AddDays(-daysAgo), Status = clientId is null ? SocialLeadStatus.New : SocialLeadStatus.BecameClient, ClientId = clientId,
+            };
+            // the last of each is outside the span asked for
+            db.SocialLinkVisits.AddRange(Visit("instagram", 40, 2), Visit("facebook", 10, 1), Visit("instagram", 500, 50, daysAgo: 200));
+            db.WebsiteEnquiries.AddRange(Enquiry("instagram", client.Id), Enquiry("instagram", null), Enquiry("facebook", null), Enquiry("instagram", null, daysAgo: 200));
+            await db.SaveChangesAsync();
+        }
+
+        var seen = await OkAsync<SocialOutcomesResponse>(Client.GetAsync(Outcomes, superAdmin.AccessToken));
+        seen.SeesRevenue.ShouldBeTrue();
+        seen.VisitsReadAt.ShouldNotBeNull();
+        var line = seen.Lines.Single(l => l.CampaignId == campaign.Id);
+        (line.Name, line.BioLink, line.PostsOut, line.Sessions, line.Visitors, line.ContactSends, line.Enquiries, line.Clients, line.AgreedRevenue)
+            .ShouldBe((campaign.Name, false, 0, 50, 48, 3, 3, 1, 5000m));
+
+        // one platform's visits and enquiries only
+        var facebook = (await OkAsync<SocialOutcomesResponse>(Client.GetAsync($"{Outcomes}?platform=facebook", superAdmin.AccessToken))).Lines.Single(l => l.CampaignId == campaign.Id);
+        (facebook.Sessions, facebook.Enquiries, facebook.Clients, facebook.AgreedRevenue).ShouldBe((10, 1, 0, 0m));
+
+        // social media's staff see the same steps and no money
+        var plain = await OkAsync<SocialOutcomesResponse>(Client.GetAsync(Outcomes, staff.AccessToken));
+        plain.SeesRevenue.ShouldBeFalse();
+        var mine = plain.Lines.Single(l => l.CampaignId == campaign.Id);
+        (mine.Sessions, mine.Enquiries, mine.Clients, mine.AgreedRevenue).ShouldBe((50, 3, 1, null));
+        plain.Total.AgreedRevenue.ShouldBeNull();
+
+        await (await Client.GetAsync(Outcomes)).ShouldFailWithAsync(401, ErrorCodes.Unauthenticated);
+        var (_, _, designAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        (await Client.GetAsync(Outcomes, designAdmin.AccessToken)).StatusCode.ShouldBeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+    }
+
     private async Task ReadAsync()
     {
         using var scope = _api.Services.CreateScope();

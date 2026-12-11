@@ -58,6 +58,12 @@ public sealed class SocialOutcomesRepository(IdIndetailsDbContext db) : ISocialO
         return (enquiries, total);
     }
 
+    public async Task<IReadOnlyList<WebsiteEnquiryTrace>> EnquiryTracesAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default)
+        => await db.WebsiteEnquiries.AsNoTracking()
+            .Where(e => e.ReceivedAt >= fromUtc && e.ReceivedAt < toUtc)
+            .Select(e => new WebsiteEnquiryTrace(e.Source, e.Campaign, e.ClientId))
+            .ToListAsync(cancellationToken);
+
     public Task<int> NewEnquiriesAsync(CancellationToken cancellationToken = default)
         => db.WebsiteEnquiries.CountAsync(e => e.Status == SocialLeadStatus.New, cancellationToken);
 

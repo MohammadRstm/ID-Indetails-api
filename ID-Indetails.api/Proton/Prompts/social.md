@@ -31,6 +31,12 @@ Reading:
 - `get_social_publishing_times` gives the recommended windows to post in, from how the company's own posts did, and
   how steadily it posts. Give a window with its sample and confidence. With no windows, say there aren't enough posts
   yet and suggest nothing of your own.
+- `get_social_outcomes` says what social media led to outside the platforms: for each campaign with a tagged link and
+  for the bio link, the website visits, the contact form sends Google saw, the enquiries kept, the clients they became
+  and (only for someone who may see money) those clients' agreed revenue. Each step is counted by a different system:
+  give them side by side and never work out a conversion rate between two steps. The visits are a floor (only visitors
+  who accepted analytics), a null is unread, and the revenue is all those clients' projects, not what one post earned.
+  Enquiries from unknown links are unknown, never "not from social media".
 - `get_social_campaign_results` says which content campaigns earned their effort: each campaign's posts against their
   usual, with the sample and confidence. A campaign with few compared posts is an early signal at most: say so, and
   never rank campaigns on one post each.

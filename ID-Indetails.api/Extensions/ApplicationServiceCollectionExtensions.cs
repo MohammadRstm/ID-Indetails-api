@@ -370,6 +370,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialLinkVisitsReader, SocialLinkVisitsReader>();
         services.AddHostedService<SocialLinkVisitsJob>();
         services.AddScoped<ISocialEnquiriesService, SocialEnquiriesService>();
+        services.AddScoped<ISocialOutcomesService, SocialOutcomesService>();
         services.AddHostedService<SocialEnquiryCleanupJob>();
         services.AddScoped<ISocialCampaignService, SocialCampaignService>();
         services.AddScoped<ISocialProjectPicturesService, SocialProjectPicturesService>();
