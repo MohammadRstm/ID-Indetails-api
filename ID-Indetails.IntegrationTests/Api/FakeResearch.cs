@@ -32,6 +32,9 @@ public sealed partial class FakeResearch : IExaClient, IResearchClaude
 
     public List<(string Url, string Text)> DeeperLookPages { get; } = [];
 
+    /// <summary>What drafting answers; null for an answer with nothing in it.</summary>
+    public object? Drafts { get; set; }
+
     public decimal CostUsd { get; set; } = 0.001m;
 
     public decimal CheckCostUsd { get; set; } = 0.001m;
@@ -52,6 +55,7 @@ public sealed partial class FakeResearch : IExaClient, IResearchClaude
         Checks.Clear();
         DeeperLook = null;
         DeeperLookPages.Clear();
+        Drafts = null;
         CostUsd = 0.001m;
         CheckCostUsd = 0.001m;
     }
@@ -69,6 +73,10 @@ public sealed partial class FakeResearch : IExaClient, IResearchClaude
     {
         Send(system, user);
         await SpendAsync(budget, ResearchProvider.Anthropic, call.Purpose, call.Model, call.EstimateUsd, CostUsd, cancellationToken);
+        if (call.Purpose == "objective_drafts")
+        {
+            return Drafts is null ? null : Element(Drafts);
+        }
 
         // triage: every result is worth checking
         var count = ResultIndex().Matches(user).Count;

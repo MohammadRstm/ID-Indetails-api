@@ -8,4 +8,7 @@ public enum LeadSearchRunKind
 
     /// <summary>Claude searches around one lead and adds what it finds.</summary>
     DeeperLook,
+
+    /// <summary>Claude drafts objectives from the profile; they are added switched off, for a person to review.</summary>
+    ObjectiveDraft,
 }

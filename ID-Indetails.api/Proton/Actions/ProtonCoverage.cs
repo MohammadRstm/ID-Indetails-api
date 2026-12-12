@@ -520,6 +520,8 @@ public static class ProtonCoverage
         Open("LeadSearchSetup.UpdateSettings", "the profile is changed on Lead Search's setup page: it is sent to the providers"),
         Open("LeadSearchSetup.CreateObjective", "objectives are added on Lead Search's setup page: their queries are sent to the providers"),
         Open("LeadSearchSetup.UpdateObjective", "objectives are changed on Lead Search's setup page: their queries are sent to the providers"),
+        Open("LeadSearchSetup.DraftObjectives", "drafting costs money and sends the profile and objectives to Anthropic: it is asked for on Lead Search's setup page, after its estimate"),
+        Open("LeadSearchSetup.DeleteObjective", "a draft is read, then switched on or discarded, on Lead Search's setup page"),
 
         // Proton itself
         Own("Proton.Ask"),

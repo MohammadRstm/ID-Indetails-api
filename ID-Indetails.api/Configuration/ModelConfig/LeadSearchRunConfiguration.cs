@@ -1,3 +1,4 @@
+using ID_Indetails.api.Business.LeadSearch;
 using ID_Indetails.api.Data;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Models;
@@ -19,6 +20,10 @@ public class LeadSearchRunConfiguration : IEntityTypeConfiguration<LeadSearchRun
             t.HasCheckConstraint(
                 "ck_lead_search_runs_lead_with_deeper_look",
                 "(`kind` = 'deeper_look') = (`lead_id` IS NOT NULL)");
+            // a drafting run may be for one market and language, both or neither; other runs are for none
+            t.HasCheckConstraint(
+                "ck_lead_search_runs_pair_with_draft",
+                "(`market` IS NULL) = (`language` IS NULL) AND (`market` IS NULL OR `kind` = 'objective_draft')");
             t.HasCheckConstraint(
                 "ck_lead_search_runs_amounts_non_negative",
                 "`estimate_usd` >= 0 AND `cap_usd` >= 0 AND `spent_usd` >= 0");
@@ -26,6 +31,8 @@ public class LeadSearchRunConfiguration : IEntityTypeConfiguration<LeadSearchRun
 
         builder.HasKey(x => x.Id);
 
+        builder.Property(x => x.Market).HasMaxLength(2).IsFixedLength();
+        builder.Property(x => x.Language).HasMaxLength(LeadSearchRules.MaxLanguageLength);
         builder.Property(x => x.EstimateUsd).HasPrecision(12, 6);
         builder.Property(x => x.CapUsd).HasPrecision(12, 6);
         builder.Property(x => x.SpentUsd).HasPrecision(12, 6);

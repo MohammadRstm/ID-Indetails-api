@@ -427,6 +427,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<LeadSearchSignal>();
         services.AddScoped<LeadSearchPass>();
         services.AddScoped<LeadDeeperLook>();
+        services.AddScoped<LeadObjectiveDrafting>();
         services.AddScoped<ILeadSearchRunner, LeadSearchRunner>();
         services.AddScoped<LeadSearchViews>();
         services.AddScoped<ILeadService, LeadService>();

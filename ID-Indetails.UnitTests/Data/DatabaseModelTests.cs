@@ -142,6 +142,8 @@ public class DatabaseModelTests
         CheckNames<ResearchSource>().ShouldContain("ck_research_sources_quote_needs_read");
         CheckNames<LeadSearchSettings>().ShouldContain("ck_lead_search_settings_single_row");
         CheckNames<LeadSearchRun>().ShouldContain("ck_lead_search_runs_lead_with_deeper_look");
+        CheckNames<LeadSearchRun>().ShouldContain("ck_lead_search_runs_pair_with_draft");
+        CheckNames<LeadObjective>().ShouldContain("ck_lead_objectives_draft_off");
         CheckNames<Lead>().ShouldContain("ck_leads_private_person_unnamed");
         // a client with matched leads can still be deleted, so its key sets null, and MySQL then allows no check on it
         Entity<Lead>().GetForeignKeys().Single(fk => fk.Properties[0].Name == nameof(Lead.ClientId)).DeleteBehavior

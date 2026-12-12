@@ -16,6 +16,8 @@ public class LeadObjectiveConfiguration : IEntityTypeConfiguration<LeadObjective
         {
             t.HasCheckConstraint("ck_lead_objectives_window", SnakeCaseEnum.CheckSql<LeadObjectiveWindow>("window"));
             t.HasCheckConstraint("ck_lead_objectives_intent", SnakeCaseEnum.CheckSql<LeadIntent>("intent"));
+            // a draft waits switched off until a person switches it on, which makes it an ordinary objective
+            t.HasCheckConstraint("ck_lead_objectives_draft_off", "`drafted_by_run_id` IS NULL OR NOT `active`");
         });
 
         builder.HasKey(x => x.Id);
@@ -29,5 +31,10 @@ public class LeadObjectiveConfiguration : IEntityTypeConfiguration<LeadObjective
         builder.Property(x => x.Queries).IsRequired().IsJson();
 
         builder.HasIndex(x => x.Code).IsUnique();
+
+        builder.HasOne<LeadSearchRun>()
+            .WithMany()
+            .HasForeignKey(x => x.DraftedByRunId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

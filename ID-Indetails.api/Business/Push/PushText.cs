@@ -357,6 +357,19 @@ public static class PushText
                 : new("Deeper look stopped", "A deeper look at a lead didn't finish. Open ID InDetails to see why.");
         }
 
+        if (Text(payload, "kind") == "objective_draft")
+        {
+            if (ended == "cancelled") return new("Drafting cancelled", "Drafting objectives was cancelled. Nothing was added.");
+            if (ended != "completed") return new("Drafting stopped", "Drafting objectives didn't finish, and nothing was added. Open ID InDetails to see why.");
+            var drafted = Int(payload, "drafted") switch
+            {
+                null or 0 => "No new objective was drafted",
+                1 => "1 objective was drafted",
+                var n => $"{n} objectives were drafted",
+            };
+            return new("Objectives drafted", $"{drafted}. Drafts wait switched off on Lead Search's setup page.");
+        }
+
         if (ended == "cancelled") return new("Lead search cancelled", "A lead search was cancelled.");
         if (ended != "completed") return new("Lead search stopped", "A lead search didn't finish. Open ID InDetails to see why.");
         var found = Int(payload, "qualified") switch

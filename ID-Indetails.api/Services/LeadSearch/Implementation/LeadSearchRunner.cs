@@ -20,6 +20,7 @@ public sealed class LeadSearchRunner(
     ILeadSearchRepository leads,
     LeadSearchPass pass,
     LeadDeeperLook deeperLook,
+    LeadObjectiveDrafting drafting,
     IResearchSpending spending,
     INotificationSender notifications,
     IUnitOfWork unitOfWork,
@@ -50,13 +51,17 @@ public sealed class LeadSearchRunner(
         LeadSearchStopReason? reason = null;
         try
         {
-            if (run.Kind == LeadSearchRunKind.Search)
+            switch (run.Kind)
             {
-                await pass.RunAsync(run, cancellationToken);
-            }
-            else
-            {
-                await deeperLook.RunAsync(run, cancellationToken);
+                case LeadSearchRunKind.Search:
+                    await pass.RunAsync(run, cancellationToken);
+                    break;
+                case LeadSearchRunKind.DeeperLook:
+                    await deeperLook.RunAsync(run, cancellationToken);
+                    break;
+                default:
+                    await drafting.RunAsync(run, cancellationToken);
+                    break;
             }
         }
         catch (LeadRunCancelledException)
@@ -103,6 +108,7 @@ public sealed class LeadSearchRunner(
                 status = LeadJson.Name(status),
                 stopReason = reason is { } r ? LeadJson.Name(r) : null,
                 qualified = run.Qualified,
+                drafted = run.Kind == LeadSearchRunKind.ObjectiveDraft ? run.Kept : (int?)null,
                 leadId = run.LeadId,
             }),
             [run.StartedById],
