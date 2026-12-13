@@ -12,7 +12,7 @@ own settings. The steps marked **(server)** are typed on the demo server over SS
 - **A server of its own** (never production's): Ubuntu 24.04, at least **2 vCPU, 4 GB RAM and 40 GB of disk**. The
   demo keeps a second copy of the lead's data for resets, so give it the disk. Or room on a **shared server** whose own
   nginx already serves other sites: about 1.5 GB of RAM and 20 GB of disk free (see [On a shared server](#on-a-shared-server)).
-- **The demo's domain:** an **A record** for it (e.g. `system.handliz.org`) pointing at the server's IP.
+- **The demo's domain:** an **A record** for it (e.g. `system.handiz.org`) pointing at the server's IP.
 - **The lead's website domain** (optional, later): A records for it and its `www.`.
 - **The AI keys, the demo's own:** an Anthropic key for Proton and one for Lead Search, each in its **own Console
   workspace with a monthly spend limit**; an OpenAI project key for Proton's voice (with a limit); an Exa key with
@@ -122,38 +122,38 @@ folder, database and Docker networks; it never touches the other sites. The step
    PC first (cmd), with no passphrase, as GitHub uses it:
 
    ```bat
-   ssh-keygen -t ed25519 -f "%USERPROFILE%\.ssh\handlizSys" -C "handliz system demo deploy"
+   ssh-keygen -t ed25519 -f "%USERPROFILE%\.ssh\handizSys" -C "handiz system demo deploy"
    ```
 
    Then on the server, pasting the `.pub` line:
 
    ```bash
-   adduser --disabled-password --gecos "" handlizsys
-   usermod -aG docker handlizsys
-   install -d -m 700 -o handlizsys -g handlizsys /home/handlizsys/.ssh
-   echo '<handlizSys.pub line>' > /home/handlizsys/.ssh/authorized_keys
-   chown handlizsys:handlizsys /home/handlizsys/.ssh/authorized_keys && chmod 600 /home/handlizsys/.ssh/authorized_keys
-   install -d -o handlizsys -g handlizsys /opt/apps/handliz-system
+   adduser --disabled-password --gecos "" handizsys
+   usermod -aG docker handizsys
+   install -d -m 700 -o handizsys -g handizsys /home/handizsys/.ssh
+   echo '<handizSys.pub line>' > /home/handizsys/.ssh/authorized_keys
+   chown handizsys:handizsys /home/handizsys/.ssh/authorized_keys && chmod 600 /home/handizsys/.ssh/authorized_keys
+   install -d -o handizsys -g handizsys /opt/apps/handiz-system
    ```
 
-   Ubuntu refuses capitals in user names, hence `handlizsys`. Use `/opt/apps/handliz-system` wherever this guide says
-   `/opt/id-indetails`, and `handlizsys` wherever it says `deploy`.
-2. **The settings (step 2, as handlizsys).** In the `.env`, use the example's shared-server lines: the `COMPOSE_FILE` with
+   Ubuntu refuses capitals in user names, hence `handizsys`. Use `/opt/apps/handiz-system` wherever this guide says
+   `/opt/id-indetails`, and `handizsys` wherever it says `deploy`.
+2. **The settings (step 2, as handizsys).** In the `.env`, use the example's shared-server lines: the `COMPOSE_FILE` with
    `docker-compose.host-proxy.yml`, free local ports for `WEB_PORT`, `WEBSITE_PORT` and `MAILPIT_PORT`, and a
    `PROXY_SUBNET` no other Docker network uses (`ip -4 route` lists the ranges in use). Set `WEBSITE_DOMAIN` now: the
    certificate comes from certbot, not from the first deployment.
-3. **DNS:** A records for the system's domain and the website's (e.g. `website.system.handliz.org`) to the server's IP.
+3. **DNS:** A records for the system's domain and the website's (e.g. `website.system.handiz.org`) to the server's IP.
 4. **The nginx sites (server, as root),** once both domains resolve:
 
    ```bash
-   nano /etc/nginx/sites-available/handliz-system   # paste deploy/nginx-demo.conf.example; set the domains and ports
-   ln -s /etc/nginx/sites-available/handliz-system /etc/nginx/sites-enabled/
+   nano /etc/nginx/sites-available/handiz-system   # paste deploy/nginx-demo.conf.example; set the domains and ports
+   ln -s /etc/nginx/sites-available/handiz-system /etc/nginx/sites-enabled/
    nginx -t && systemctl reload nginx
-   certbot --nginx -d system.handliz.org -d website.system.handliz.org
+   certbot --nginx -d system.handiz.org -d website.system.handiz.org
    ```
 
    `nginx -t` checks the file before anything changes; if it fails, nothing is reloaded and the other sites keep running.
-5. **GitHub (step 3):** `DEPLOY_USER` is `handlizsys` and `DEPLOY_SSH_KEY` the `handlizSys` private key; add the
-   environment variable `DEPLOY_PATH` = `/opt/apps/handliz-system`, in the API's `demo` environment and the website's.
+5. **GitHub (step 3):** `DEPLOY_USER` is `handizsys` and `DEPLOY_SSH_KEY` the `handizSys` private key; add the
+   environment variable `DEPLOY_PATH` = `/opt/apps/handiz-system`, in the API's `demo` environment and the website's.
 
 Until the first deployment the two sites answer 502: nothing listens on their ports yet.
