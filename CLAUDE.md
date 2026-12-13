@@ -103,6 +103,7 @@ Feature work usually touches the API and the client together: one `MR-<Topic>` b
 | Proton, the assistant | [proton.md](docs/proton.md). The `proton-stage-*-plan.md` files are history. |
 | Tables, migrations, seed data | [database.md](docs/database.md) |
 | Local setup, deployment, the server | [local-development.md](docs/local-development.md), [deployment.md](docs/deployment.md), [server-setup.md](docs/server-setup.md) |
+| The public demo server (`Demo:Enabled`, access code, reset, leads) | [demo.md](docs/demo.md), [demo-server-setup.md](docs/demo-server-setup.md) |
 | Security | [security-runbook.md](docs/security-runbook.md), [security-audit.md](docs/security-audit.md) |
 | Open questions and past rule decisions | [business-rules-review.md](docs/business-rules-review.md) |
 
