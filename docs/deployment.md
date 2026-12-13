@@ -76,7 +76,12 @@ The API refuses to start in Production with development settings:
 - With `Proton:Voice:Enabled` true, `Proton:Voice:ApiKey` (an OpenAI project key) is required
   (`PROTON_VOICE_ENABLED`, `PROTON_VOICE_API_KEY`). The web server's `Permissions-Policy` must allow the microphone
   on the app's own origin (`microphone=(self)`).
-- `ContentStore:Provider` can't be `Local`, and with `R2` its four settings are required (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` in the server's `.env`; the compose file requires all four). See [content-storage.md](content-storage.md).
+- `ContentStore:Provider` can't be `Local`, and with `R2` its four settings are required (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` in the server's `.env`). See [content-storage.md](content-storage.md).
+- `Demo:Enabled` is off (production's `.env` never sets it). On the public demo server it allows the `Local` store and
+  Mailpit, and it is refused unless the database is the demo's own. See [demo.md](demo.md).
+
+The compose file leaves the SMTP and R2 settings optional, so the demo server can share it: the checks above are what
+require them in production.
 
 The refresh cookie is always `HttpOnly`, `Secure` and `SameSite=Strict`, on `/api/auth` only. `GET /health`
 answers only `Healthy` or `Unhealthy` (whether the database answers). It isn't public, because nginx doesn't proxy it;

@@ -83,12 +83,13 @@ services:
       # Only while creating the first super admin; empty, the setup endpoint doesn't exist (docs/server-setup.md).
       Setup__SuperAdminKey: ${SETUP_SUPER_ADMIN_KEY:-}
       Frontend__BaseUrl: https://${PUBLIC_DOMAIN:?}
-      Email__Host: ${SMTP_HOST:?}
+      # Required by the API's start-up checks (not here, so the demo server, which has no SMTP, shares this file).
+      Email__Host: ${SMTP_HOST:-}
       Email__Port: ${SMTP_PORT:-587}
       Email__UseStartTls: ${SMTP_STARTTLS:-true}
       Email__Username: ${SMTP_USERNAME:-}
       Email__Password: ${SMTP_PASSWORD:-}
-      Email__FromAddress: ${SMTP_FROM:?}
+      Email__FromAddress: ${SMTP_FROM:-}
       BugReports__ToAddress: ${BUG_REPORTS_TO:-mohammadrstm2004@gmail.com}
       BugReports__WhatsAppNumber: ${BUG_REPORTS_WHATSAPP:-96171317958}
       # The website's contact form, until the company sets its contact email in the Website area (docs/website.md).
@@ -126,6 +127,8 @@ services:
       Proton__Actions__Messaging: ${PROTON_ACTIONS_MESSAGING:-false}
       Proton__Actions__Website: ${PROTON_ACTIONS_WEBSITE:-false}
       Proton__Actions__Social: ${PROTON_ACTIONS_SOCIAL:-false}
+      # Looking things up online, run by Anthropic on its side (docs/proton.md): off unless switched on.
+      Proton__Web__Enabled: ${PROTON_WEB_ENABLED:-false}
       Proton__Voice__Enabled: ${PROTON_VOICE_ENABLED:-false}
       Proton__Voice__ApiKey: ${PROTON_VOICE_API_KEY:-}
       # Pushes to the phone app and browsers: off unless switched on; Expo's access token is optional, and browsers get
@@ -134,12 +137,13 @@ services:
       Push__Expo__AccessToken: ${EXPO_ACCESS_TOKEN:-}
       Push__WebPush__PublicKey: ${WEB_PUSH_PUBLIC_KEY:-}
       Push__WebPush__PrivateKey: ${WEB_PUSH_PRIVATE_KEY:-}
-      # Client portal files live in a private Cloudflare R2 bucket (docs/content-storage.md).
+      # Client portal files live in a private Cloudflare R2 bucket (docs/content-storage.md). The API refuses to start
+      # without these; the demo server keeps the files on its disk instead (docker-compose.demo.yml).
       ContentStore__Provider: R2
-      ContentStore__R2__AccountId: ${R2_ACCOUNT_ID:?}
-      ContentStore__R2__Bucket: ${R2_BUCKET:?}
-      ContentStore__R2__AccessKeyId: ${R2_ACCESS_KEY_ID:?}
-      ContentStore__R2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:?}
+      ContentStore__R2__AccountId: ${R2_ACCOUNT_ID:-}
+      ContentStore__R2__Bucket: ${R2_BUCKET:-}
+      ContentStore__R2__AccessKeyId: ${R2_ACCESS_KEY_ID:-}
+      ContentStore__R2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
       # The secret the website pictures' invisible watermark is laid and read with (docs/files.md): set it once, never change it.
       FileStorage__WatermarkKey: ${WATERMARK_KEY:-id-indetails-watermark-default}
       # The client's nginx, and the TLS proxy before it, are trusted for the visitor's address and scheme.
@@ -164,7 +168,7 @@ services:
     environment:
       API_UPSTREAM: http://api:8080
       # Added to the Content-Security-Policy, so the browser may upload to and preview from R2 (docs/content-storage.md).
-      CONTENT_STORE_ORIGIN: https://${R2_ACCOUNT_ID:?}.r2.cloudflarestorage.com
+      CONTENT_STORE_ORIGIN: https://${R2_ACCOUNT_ID:-}.r2.cloudflarestorage.com
     networks: [proxy]
     depends_on:
       # nginx looks the API up once, when it starts: it restarts with the API, so it never keeps a stale address
@@ -174,9 +178,10 @@ services:
 
   # The company's public website (its own repo), on its own domain: nginx serving the static site, passing only
   # /api/public/website/ on to the API (looked up per request, so it needs no depends_on). It is deployed by the website's
-  # own Publish workflow, which sets WEBSITE_TAG here and starts this service alone; deploy.sh leaves it be.
+  # own Publish workflow, which sets WEBSITE_TAG here and starts this service alone; deploy.sh leaves it be. The demo
+  # server runs its lead's own website instead (WEBSITE_IMAGE, docs/demo.md).
   website:
-    image: ghcr.io/mohammadrstm/id-indetails-website:${WEBSITE_TAG:-none}
+    image: ${WEBSITE_IMAGE:-ghcr.io/mohammadrstm/id-indetails-website}:${WEBSITE_TAG:-none}
     restart: unless-stopped
     logging: *logging
     read_only: true
@@ -198,6 +203,8 @@ services:
       # Until the website's domain is set, its site answers only on localhost inside the server (Caddyfile).
       WEBSITE_DOMAIN: ${WEBSITE_DOMAIN:-localhost}
       ACME_EMAIL: ${ACME_EMAIL:?}
+      # "all" lets search engines index the sites; the demo server sets "noindex, nofollow".
+      ROBOTS_TAG: ${ROBOTS_TAG:-all}
     ports:
       - "80:80"
       - "443:443"

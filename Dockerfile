@@ -47,8 +47,9 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=root:root /app/publish .
-# Uploads (FileStorage:RootPath) go on a volume mounted here; the app may write only there.
-RUN mkdir -p /app/App_Data/files && chown -R $APP_UID /app/App_Data
+# Uploads (FileStorage:RootPath) go on a volume mounted here; the app may write only there. The demo server also keeps
+# the client portal's files on a volume, in portal-content (docs/demo.md).
+RUN mkdir -p /app/App_Data/files /app/App_Data/portal-content && chown -R $APP_UID /app/App_Data
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_EnableDiagnostics=0

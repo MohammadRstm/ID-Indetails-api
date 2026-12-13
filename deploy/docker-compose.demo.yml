@@ -1,0 +1,49 @@
+# The public demo server only (docs/demo.md), on top of docker-compose.prod.yml: the same images with a lead's demo data.
+# Its .env names both files (COMPOSE_FILE=docker-compose.prod.yml:docker-compose.demo.yml); production never reads this.
+#
+# Nothing here reaches an outside service but the AI: the client portal's files stay on the server's disk, and all mail
+# stays in Mailpit.
+services:
+  api:
+    environment:
+      # The switch every demo behaviour checks. The API refuses it unless the database is the demo's (Demo:DatabaseName).
+      Demo__Enabled: "true"
+      ContentStore__Provider: Local
+      ContentStore__Local__RootPath: /app/App_Data/portal-content
+      # Every email goes to Mailpit, never to anyone's inbox.
+      Email__Host: mailpit
+      Email__Port: "1025"
+      Email__UseStartTls: "false"
+      Email__Username: ""
+      Email__Password: ""
+      Email__FromAddress: ${DEMO_MAIL_FROM:-no-reply@demo.invalid}
+      Push__Enabled: "false"
+    volumes:
+      - portal_content:/app/App_Data/portal-content
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  web:
+    environment:
+      # no outside storage: the portal's files come from the API itself
+      CONTENT_STORE_ORIGIN: ""
+
+  # Catches the demo's mail. Only the API reaches it; nothing outside does.
+  mailpit:
+    image: axllent/mailpit:v1.31.2
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      # the newest messages only, so the catcher never fills the disk
+      MP_MAX_MESSAGES: "1000"
+    networks: [data]
+
+volumes:
+  portal_content:
