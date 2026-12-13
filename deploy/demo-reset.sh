@@ -39,7 +39,12 @@ restore() {
         return 1
     fi
     log "Restoring the database ${MYSQL_DATABASE}"
-    # the dump drops and recreates every table it has
+    # Empty it first: the dump drops and recreates only its own tables, so a table a newer migration made (a new lead
+    # is older than the running version) would stay and break the migration that creates it again.
+    mysql_db -N -e "SELECT CONCAT('DROP TABLE \`', table_name, '\`;') FROM information_schema.tables
+        WHERE table_schema = '${MYSQL_DATABASE}'" > /tmp/drop-tables.sql
+    { echo "SET FOREIGN_KEY_CHECKS = 0;"; cat /tmp/drop-tables.sql; } | mysql_db "$MYSQL_DATABASE"
+    rm -f /tmp/drop-tables.sql
     mysql_db "$MYSQL_DATABASE" < "$CLEAN/db.sql"
     for folder in "${FOLDERS[@]}"; do
         log "Restoring ${folder}"
