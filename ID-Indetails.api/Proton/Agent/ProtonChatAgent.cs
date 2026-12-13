@@ -386,6 +386,7 @@ public sealed class ProtonChatAgent(
             var deferring = tools.Tools.Count > settings.DeferToolsAbove;
             var definitions = tools.Tools.Select(t => Define(t, deferring && !ProtonToolSearch.Core.Contains(t.Name))).ToList();
             if (deferring) definitions.Add(new ToolSearchToolBm25_20251119 { Type = ToolSearchToolBm25_20251119Type.ToolSearchToolBm25 });
+            definitions.AddRange(WebTools(settings.Web));
             // a breakpoint on the system prompt caches the tools and the prompt for everyone; the automatic one below
             // caches the conversation so far
             var system = new List<TextBlockParam>
@@ -635,6 +636,19 @@ public sealed class ProtonChatAgent(
     private static string Join(string first, string next)
         => first.Length == 0 ? next : next.Length == 0 ? first : $"{first}\n\n{next}";
 
+    /// <summary>
+    /// Looking things up online, run by the provider: none unless Proton:Web is on (searches are charged per 1,000).
+    /// The basic variants are the ones every model takes.
+    /// </summary>
+    public static IReadOnlyList<ToolUnion> WebTools(ProtonWebOptions web)
+    {
+        var tools = new List<ToolUnion>();
+        if (!web.Enabled) return tools;
+        tools.Add(new WebSearchTool20250305 { MaxUses = web.MaxSearchesPerQuestion });
+        if (web.MaxFetchesPerQuestion > 0) tools.Add(new WebFetchTool20250910 { MaxUses = web.MaxFetchesPerQuestion });
+        return tools;
+    }
+
     private static ToolUnion Define(IProtonTool tool, bool deferred)
     {
         var schema = tool.InputSchema;
@@ -727,6 +741,9 @@ internal sealed class ProtonTurn(string model)
     /// <summary>Each model call's tokens: a call's own prompt length picks its rate card.</summary>
     private readonly List<ProtonTokens> _calls = [];
 
+    /// <summary>Web searches the provider ran for the question (Proton:Web), each charged on top of the tokens.</summary>
+    private int _webSearches;
+
     public List<MessageParam> Messages { get; } = [];
 
     public List<ProtonToolResult> ToolCalls { get; } = [];
@@ -755,6 +772,7 @@ internal sealed class ProtonTurn(string model)
             (int)u.InputTokens, (int)u.OutputTokens, (int)(u.CacheReadInputTokens ?? 0), (int)(u.CacheCreationInputTokens ?? 0));
         _calls.Add(call);
         _tokens = _tokens.Add(call);
+        _webSearches += (int)(u.ServerToolUse?.WebSearchRequests ?? 0);
     }
 
     /// <summary>A model call stopped before its reply was whole: the tokens the provider had reported so far.</summary>
@@ -833,7 +851,7 @@ internal sealed class ProtonTurn(string model)
         OutputTokens = _tokens.Output,
         CacheReadTokens = _tokens.CacheRead,
         CacheWriteTokens = _tokens.CacheWrite,
-        CostUsd = _calls.Sum(call => ProtonUsageRules.CostOf(call, prices)),
+        CostUsd = _calls.Sum(call => ProtonUsageRules.CostOf(call, prices)) + _webSearches * prices.WebSearch,
         Question = question,
         Answer = ProtonText.Cut(Answer, MaxAnswerLength),
         Tools = JsonSerializer.Serialize(ToolCalls.Select(t => new { tool = t.Tool, input = ProtonInputSummary.Summarize(t.Input), status = t.Status.ToString(), ms = t.ElapsedMs }), ProtonJson.Options),
