@@ -207,7 +207,7 @@ jobs:
           if [ "$TARGET" = demo ]; then
             # the demo's own stack on top (docs/demo.md): its compose file, the reset container's script, loading a lead,
             # and Caddy's /mail behind the access code
-            scp -r deploy/docker-compose.demo.yml deploy/demo-reset.sh deploy/demo-load.sh deploy/caddy-demo "target:$DEPLOY_PATH/"
+            scp -r deploy/docker-compose.demo.yml deploy/docker-compose.host-proxy.yml deploy/demo-reset.sh deploy/demo-load.sh deploy/caddy-demo "target:$DEPLOY_PATH/"
             ssh target "chmod +x '$DEPLOY_PATH/demo-reset.sh' '$DEPLOY_PATH/demo-load.sh'"
           fi
           # the registry token lives only as long as this job; it is passed on stdin and removed afterwards
