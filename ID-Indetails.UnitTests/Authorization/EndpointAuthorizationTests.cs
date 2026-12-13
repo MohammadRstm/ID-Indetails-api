@@ -18,7 +18,7 @@ public class EndpointAuthorizationTests
     private static readonly string[] OpenEndpoints =
     [
         "AuthController.Login", "AuthController.Refresh", "AuthController.Logout", "AuthController.ForgotPassword", "AuthController.ResetPassword",
-        "CompanyController.Branding", "CompanyController.Logo",
+        "CompanyController.Branding", "CompanyController.Logo", "CompanyController.SignInPicture", "CompanyController.BackgroundMark",
         // the demo server's status: its controller is part of the app on the demo server only (Demo:Enabled)
         "DemoController.Status", "DemoController.Access", "DemoController.Forgot", "DemoController.Check",
         "DemoController.Presentation", "DemoController.ResetStatus", "DemoController.Reset",

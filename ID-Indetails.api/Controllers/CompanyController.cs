@@ -4,6 +4,7 @@ using ID_Indetails.api.DTO.Request.Company;
 using ID_Indetails.api.DTO.Request.Files;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.Services.Company.Abstraction;
+using ID_Indetails.api.Services.Files.Abstraction;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -54,7 +55,35 @@ public sealed class CompanyController(ICompanySettingsService settings, IWorking
     public Task<CompanySettingsResponse> RemoveLogo(CancellationToken cancellationToken)
         => settings.RemoveLogoAsync(cancellationToken);
 
-    /// <summary>The company's name and whether it has a logo, for the sign-in page. No sign-in needed.</summary>
+    /// <summary>The app's colours and Proton's orb (each lead's own look on a demo).</summary>
+    [HttpPut("branding")]
+    [HasPermission(PermissionCodes.CompanySettingsManage)]
+    public Task<CompanySettingsResponse> UpdateBranding(CompanyBrandingRequest request, CancellationToken cancellationToken)
+        => settings.SetBrandingAsync(request, cancellationToken);
+
+    /// <summary>The picture beside the sign-in form, from the caller's upload.</summary>
+    [HttpPut("sign-in-picture")]
+    [HasPermission(PermissionCodes.CompanySettingsManage)]
+    public Task<CompanySettingsResponse> SetSignInPicture(AttachFileRequest request, CancellationToken cancellationToken)
+        => settings.SetSignInPictureAsync(request.FileId, cancellationToken);
+
+    [HttpDelete("sign-in-picture")]
+    [HasPermission(PermissionCodes.CompanySettingsManage)]
+    public Task<CompanySettingsResponse> RemoveSignInPicture(CancellationToken cancellationToken)
+        => settings.SetSignInPictureAsync(null, cancellationToken);
+
+    /// <summary>The mark shown faintly behind the home page, from the caller's upload.</summary>
+    [HttpPut("background-mark")]
+    [HasPermission(PermissionCodes.CompanySettingsManage)]
+    public Task<CompanySettingsResponse> SetBackgroundMark(AttachFileRequest request, CancellationToken cancellationToken)
+        => settings.SetBackgroundMarkAsync(request.FileId, cancellationToken);
+
+    [HttpDelete("background-mark")]
+    [HasPermission(PermissionCodes.CompanySettingsManage)]
+    public Task<CompanySettingsResponse> RemoveBackgroundMark(CancellationToken cancellationToken)
+        => settings.SetBackgroundMarkAsync(null, cancellationToken);
+
+    /// <summary>The company's name, logo and look, for the sign-in page. No sign-in needed.</summary>
     [HttpGet("branding")]
     [AllowAnonymous]
     public Task<BrandingResponse> Branding(CancellationToken cancellationToken) => settings.BrandingAsync(cancellationToken);
@@ -63,10 +92,24 @@ public sealed class CompanyController(ICompanySettingsService settings, IWorking
     [HttpGet("logo")]
     [AllowAnonymous]
     public async Task<IActionResult> Logo(CancellationToken cancellationToken)
+        => Picture(await settings.OpenLogoAsync(cancellationToken));
+
+    /// <summary>The sign-in picture's image, for the sign-in page. No sign-in needed.</summary>
+    [HttpGet("sign-in-picture")]
+    [AllowAnonymous]
+    public async Task<IActionResult> SignInPicture(CancellationToken cancellationToken)
+        => Picture(await settings.OpenSignInPictureAsync(cancellationToken));
+
+    /// <summary>The background mark's image. No sign-in needed, like the logo.</summary>
+    [HttpGet("background-mark")]
+    [AllowAnonymous]
+    public async Task<IActionResult> BackgroundMark(CancellationToken cancellationToken)
+        => Picture(await settings.OpenBackgroundMarkAsync(cancellationToken));
+
+    private FileStreamResult Picture(FileContent picture)
     {
-        var logo = await settings.OpenLogoAsync(cancellationToken);
         Response.Headers.XContentTypeOptions = "nosniff";
-        return File(logo.Content, logo.MimeType);
+        return File(picture.Content, picture.MimeType);
     }
 
     /// <summary>The policy in force today and every dated change.</summary>

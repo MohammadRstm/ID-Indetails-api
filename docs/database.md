@@ -314,6 +314,8 @@ The `SocialPlanRuns` migration (10 Dec 2026) adds the two tables of "Plan with P
 
 The `HolidayStartTimes` migration (10 Dec 2026) adds `company_holiday_days.start_minute` (nullable `smallint`, minutes after midnight on the quarter hour, checked by `ck_company_holiday_days_start_minute`): a holiday day that starts at an hour ([company.md](company.md#company-holidays)). Existing days stay whole days; no row changes. `Down` drops the check and the column.
 
+The `CompanyBranding` migration (11 Dec 2026) adds the company's look to `company_settings` ([company.md](company.md#branding)): `brand_theme` (`varchar(20)`, `default` or `monochrome`, checked by `ck_company_settings_brand_theme`), `orb_style` (`varchar(20)`, `colour` or `greyscale`, checked by `ck_company_settings_orb_style`), and two nullable foreign keys to `files` (RESTRICT, indexed): `sign_in_picture_file_id` and `background_mark_file_id`. The existing row takes `default`, `colour` and no pictures, which is today's look. `Down` drops the keys, indexes, checks and columns.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects
