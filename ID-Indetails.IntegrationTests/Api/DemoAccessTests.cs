@@ -75,6 +75,8 @@ public class DemoAccessTests(DemoApiFactory api) : IClassFixture<DemoApiFactory>
         var client = api.CreateApiClient();
         var request = Path.Combine(api.StateRoot, DemoResetRules.RequestFile);
         var status = Path.Combine(api.StateRoot, DemoResetRules.StatusFile);
+        // the state folder exists once the API has written to it: on a fresh run, not yet
+        Directory.CreateDirectory(api.StateRoot);
         File.Delete(request);
         File.Delete(status);
 

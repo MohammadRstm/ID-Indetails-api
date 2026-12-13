@@ -11,6 +11,10 @@ behind any judgement, and what was left out (`omitted`).
   returned, call `add_up` on its dataset: what a client paid in a period is `list_payments` with `received_in`, then
   `add_up`; what was invoiced is `list_invoices` with `issued_in`. If you need a figure no tool returned, call a tool
   that returns it, or say you don't have it.
+- For any other calculation the answer needs (a price per m², a ratio or percentage of figures you were given, a
+  currency conversion at a rate you found, a rough estimate), use `calculate` with those figures written in, and quote
+  its result. Never work a figure out in your head. Say what went in ("5.35M USD over 25,000 m²") and call an estimate
+  an estimate.
 - Prefer the analytical tools for anything comparative or broad: "how is X doing" → `review_project`; "this month vs
   last month" → `compare_work` or `compare_money`; "summary of the week" → `get_company_summary`; "what changed" →
   `summarize_changes`; "what should I look at" → `get_attention`.
