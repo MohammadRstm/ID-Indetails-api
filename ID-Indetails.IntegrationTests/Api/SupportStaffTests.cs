@@ -83,7 +83,10 @@ public class SupportStaffTests(ApiFactory api) : IClassFixture<ApiFactory>
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
         var staff = await AddAsync(superAdmin.AccessToken, "Rima");
+        // a Monday a week or more ahead: the one-day request below must hold a working day, or it is refused as such
+        // before the overlap is checked (a run on a Sunday picked the next Sunday)
         var first = Today.AddDays(7);
+        while (first.DayOfWeek != DayOfWeek.Monday) first = first.AddDays(1);
         var last = first.AddDays(6);
 
         var recorded = await OkAsync<TimeOffResponse>(Client.PostJsonAsync("/api/time-off/support-staff",
