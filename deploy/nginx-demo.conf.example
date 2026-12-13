@@ -14,7 +14,7 @@ map $http_upgrade $demo_connection_upgrade {
 
 server {
     listen 80;
-    server_name system.handliz.org;
+    server_name system.handiz.org;
     server_tokens off;
     # the client's nginx sets each route's own limit (101 MB at most); this one only has to let them through
     client_max_body_size 101m;
@@ -63,7 +63,7 @@ server {
 # The lead's website: its nginx passes only /api/public/website/ on to the API.
 server {
     listen 80;
-    server_name website.system.handliz.org;
+    server_name website.system.handiz.org;
     server_tokens off;
 
     add_header Strict-Transport-Security "max-age=31536000" always;
