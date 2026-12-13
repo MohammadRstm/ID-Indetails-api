@@ -30,6 +30,15 @@ public sealed class UpdateCompanySettingsRequestValidator : AbstractValidator<Up
             && uri.Host.Contains('.');
 }
 
+public sealed class CompanyBrandingRequestValidator : AbstractValidator<CompanyBrandingRequest>
+{
+    public CompanyBrandingRequestValidator()
+    {
+        RuleFor(x => x.Theme).IsInEnum().WithMessage("The theme must be default or monochrome.");
+        RuleFor(x => x.OrbStyle).IsInEnum().WithMessage("The orb must be colour or greyscale.");
+    }
+}
+
 public sealed class CompanyContactEmailRequestValidator : AbstractValidator<CompanyContactEmailRequest>
 {
     public CompanyContactEmailRequestValidator()

@@ -26,9 +26,24 @@ public interface ICompanySettingsService
 
     Task<CompanySettingsResponse> RemoveLogoAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>The app's colours and Proton's orb.</summary>
+    Task<CompanySettingsResponse> SetBrandingAsync(CompanyBrandingRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>The picture beside the sign-in form, from the caller's upload; null removes it.</summary>
+    Task<CompanySettingsResponse> SetSignInPictureAsync(long? fileId, CancellationToken cancellationToken = default);
+
+    /// <summary>The mark shown faintly behind the home page, from the caller's upload; null removes it.</summary>
+    Task<CompanySettingsResponse> SetBackgroundMarkAsync(long? fileId, CancellationToken cancellationToken = default);
+
     /// <summary>For the sign-in page, before anyone signs in.</summary>
     Task<BrandingResponse> BrandingAsync(CancellationToken cancellationToken = default);
 
     /// <summary>The logo's image, for anyone; not found when there is none.</summary>
     Task<FileContent> OpenLogoAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The sign-in picture, for anyone; not found when there is none.</summary>
+    Task<FileContent> OpenSignInPictureAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The home page's background mark, for anyone; not found when there is none.</summary>
+    Task<FileContent> OpenBackgroundMarkAsync(CancellationToken cancellationToken = default);
 }

@@ -100,12 +100,13 @@ public sealed class CompanySettingsService(
     }
 
     public Task<CompanySettingsResponse> SetProtonFilesAsync(CompanyProtonSwitchRequest request, CancellationToken cancellationToken = default)
-        => SetProtonSwitchAsync(s => s.ProtonReadsFiles = request.Enabled, cancellationToken);
+        => ChangeAsync(s => s.ProtonReadsFiles = request.Enabled, cancellationToken);
 
     public Task<CompanySettingsResponse> SetProtonSuggestionsAsync(CompanyProtonSwitchRequest request, CancellationToken cancellationToken = default)
-        => SetProtonSwitchAsync(s => s.ProtonReplySuggestions = request.Enabled, cancellationToken);
+        => ChangeAsync(s => s.ProtonReplySuggestions = request.Enabled, cancellationToken);
 
-    private async Task<CompanySettingsResponse> SetProtonSwitchAsync(Action<CompanySettings> change, CancellationToken cancellationToken)
+    /// <summary>One small change to the settings row, which is made when there is none yet.</summary>
+    private async Task<CompanySettingsResponse> ChangeAsync(Action<CompanySettings> change, CancellationToken cancellationToken)
     {
         var settings = await company.GetSettingsAsync(forUpdate: true, cancellationToken);
         if (settings is null)
@@ -130,28 +131,52 @@ public sealed class CompanySettingsService(
     }
 
     public Task<CompanySettingsResponse> SetLogoAsync(AttachFileRequest request, CancellationToken cancellationToken = default)
-        => ChangeLogoAsync(request.FileId, cancellationToken);
+        => ChangePictureAsync((s, id) => s.LogoFileId = id, request.FileId, cancellationToken);
 
     /// <summary>The old logo is attached to nothing any more, so the cleanup deletes it.</summary>
     public Task<CompanySettingsResponse> RemoveLogoAsync(CancellationToken cancellationToken = default)
-        => ChangeLogoAsync(null, cancellationToken);
+        => ChangePictureAsync((s, id) => s.LogoFileId = id, null, cancellationToken);
+
+    public Task<CompanySettingsResponse> SetBrandingAsync(CompanyBrandingRequest request, CancellationToken cancellationToken = default)
+        => ChangeAsync(s =>
+        {
+            s.BrandTheme = request.Theme;
+            s.OrbStyle = request.OrbStyle;
+        }, cancellationToken);
+
+    public Task<CompanySettingsResponse> SetSignInPictureAsync(long? fileId, CancellationToken cancellationToken = default)
+        => ChangePictureAsync((s, id) => s.SignInPictureFileId = id, fileId, cancellationToken);
+
+    public Task<CompanySettingsResponse> SetBackgroundMarkAsync(long? fileId, CancellationToken cancellationToken = default)
+        => ChangePictureAsync((s, id) => s.BackgroundMarkFileId = id, fileId, cancellationToken);
 
     public async Task<BrandingResponse> BrandingAsync(CancellationToken cancellationToken = default)
     {
         var settings = await GetAsync(cancellationToken);
         return new BrandingResponse(
-            settings.IsSetUp ? settings.Name : null, settings.LogoFileId is not null, settings.LogoFileId, developer.Value.WhatsAppNumber);
+            settings.IsSetUp ? settings.Name : null, settings.LogoFileId is not null, settings.LogoFileId, developer.Value.WhatsAppNumber,
+            settings.Branding);
     }
 
     public async Task<FileContent> OpenLogoAsync(CancellationToken cancellationToken = default)
+        => await OpenPictureAsync((await GetAsync(cancellationToken)).LogoFileId, "The company has no logo.", cancellationToken);
+
+    public async Task<FileContent> OpenSignInPictureAsync(CancellationToken cancellationToken = default)
+        => await OpenPictureAsync((await GetAsync(cancellationToken)).Branding.SignInPictureFileId, "The company has no sign-in picture.", cancellationToken);
+
+    public async Task<FileContent> OpenBackgroundMarkAsync(CancellationToken cancellationToken = default)
+        => await OpenPictureAsync((await GetAsync(cancellationToken)).Branding.BackgroundMarkFileId, "The company has no background mark.", cancellationToken);
+
+    private async Task<FileContent> OpenPictureAsync(long? fileId, string none, CancellationToken cancellationToken)
     {
-        var file = (await GetAsync(cancellationToken)).LogoFileId is { } id ? await files.GetAsync(id, cancellationToken) : null;
+        var file = fileId is { } id ? await files.GetAsync(id, cancellationToken) : null;
         return file is null
-            ? throw new NotFoundException("The company has no logo.")
+            ? throw new NotFoundException(none)
             : new FileContent(storage.OpenRead(file.StorageKey), file.MimeType, file.OriginalName);
     }
 
-    private async Task<CompanySettingsResponse> ChangeLogoAsync(long? fileId, CancellationToken cancellationToken)
+    /// <summary>The logo, sign-in picture or background mark; the one it replaces is attached to nothing any more, so the cleanup deletes it.</summary>
+    private async Task<CompanySettingsResponse> ChangePictureAsync(Action<CompanySettings, long?> set, long? fileId, CancellationToken cancellationToken)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         var settings = await company.GetSettingsAsync(forUpdate: true, cancellationToken);
@@ -162,7 +187,7 @@ public sealed class CompanySettingsService(
             company.AddSettings(settings);
         }
 
-        settings.LogoFileId = fileId is { } id ? (await fileClaims.ClaimAsync(id, FileKind.Image, cancellationToken)).Id : null;
+        set(settings, fileId is { } id ? (await fileClaims.ClaimAsync(id, FileKind.Image, cancellationToken)).Id : null);
         settings.UpdatedAt = clock.UtcNow;
         settings.UpdatedById = currentUser.Id;
         activity.Add(new ActivityEvent
@@ -185,6 +210,7 @@ public sealed class CompanySettingsService(
         var named = !string.IsNullOrWhiteSpace(s.Name);
         return new CompanySettingsResponse(
             named, named ? s.Name : options.Value.DefaultName, s.Address, s.Website, s.ContactEmail, s.LogoFileId, options.Value.TimeZone, s.WeekStart, s.Use24HourTime, s.DefaultCurrency, s.UpdatedAt,
-            s.ProtonReadsFiles, s.ProtonReplySuggestions);
+            s.ProtonReadsFiles, s.ProtonReplySuggestions,
+            new BrandLookResponse(s.BrandTheme, s.OrbStyle, s.SignInPictureFileId, s.BackgroundMarkFileId));
     }
 }
