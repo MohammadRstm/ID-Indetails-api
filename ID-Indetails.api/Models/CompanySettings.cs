@@ -1,3 +1,5 @@
+using ID_Indetails.api.Enums;
+
 namespace ID_Indetails.api.Models;
 
 /// <summary>
@@ -19,6 +21,21 @@ public class CompanySettings
     public string? Website { get; set; }
 
     public long? LogoFileId { get; set; }
+
+    // The look of the app (docs/company.md, "Branding"): each lead's own, in its data, so a demo carries it.
+    // The defaults are the app's own look.
+
+    /// <summary>The colours the whole app is drawn in.</summary>
+    public BrandTheme BrandTheme { get; set; } = BrandTheme.Default;
+
+    /// <summary>How Proton's orb is coloured.</summary>
+    public OrbStyle OrbStyle { get; set; } = OrbStyle.Colour;
+
+    /// <summary>A picture beside the sign-in form; none keeps the plain sign-in page.</summary>
+    public long? SignInPictureFileId { get; set; }
+
+    /// <summary>A mark shown faintly behind the home page; none keeps the company's own mark.</summary>
+    public long? BackgroundMarkFileId { get; set; }
 
     /// <summary>
     /// The company's own address: the website shows it, and its contact form sends here. Edited in Company settings or
