@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Files;
 using ID_Indetails.api.DTO.Response.Portal;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.Website;
@@ -148,6 +149,46 @@ public class ProtonFileAndWebsiteActionsTests(ProtonWebsiteApiFactory api) : ICl
         delete.PendingAction!.Preview.Irreversible.ShouldBeTrue();
         await ConfirmAsync(superAdmin, delete, title);
         (await Client.GetAsync($"/api/website/projects/{id}", superAdmin.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_project_goes_on_the_website_in_one_card_with_its_title_typed_and_its_photo_copied()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var project = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var title = $"Pine house {Guid.NewGuid().ToString("N")[..6]}";
+        object Input() => new
+        {
+            project_id = project.Id, title, type = "villa", city = "Beirut", country = "Lebanon",
+            description = "A house among the pines, opened to the valley.", concept_description = "Every room faces the trees.",
+        };
+
+        // with no photo and no picture chosen among its files, there is nothing to show
+        (await ProposeAsync(superAdmin, ProposeWebsiteFromDesignTool.ToolName, Input())).Result["message"]!.GetValue<string>().ShouldContain("has no photo");
+
+        // a real picture: the website refuses what it can't show
+        var upload = await FileTests.UploadAsync(Client, FileTests.Photo, "pine.png", superAdmin.AccessToken);
+        ((int)upload.StatusCode).ShouldBe(201, await upload.Content.ReadAsStringAsync());
+        var photo = await upload.ReadAsync<FileResponse>();
+        (await Client.PutJsonAsync($"/api/projects/{project.Id}/photo", new { fileId = photo.Id }, superAdmin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+        var (card, _) = await ProposeAsync(superAdmin, ProposeWebsiteFromDesignTool.ToolName, Input());
+        (card.PendingAction!.Preview.Confirm, card.PendingAction.Preview.Phrase, card.PendingAction.Preview.Area).ShouldBe((ProtonConfirm.Typed, title, DomainCodes.Website));
+        card.PendingAction.Preview.Changes.ShouldContain(c => c.Label == "Page picture" && c.After == "the project's photo");
+        card.PendingAction.Preview.Changes.ShouldContain(c => c.Label == "Year" && c.After == "follows the project");
+
+        await (await TryConfirmAsync(superAdmin, card, "Pine")).ShouldFailWithAsync(422, ErrorCodes.ProtonPhraseMismatch);
+        var done = await ConfirmAsync(superAdmin, card, title);
+        var id = done.Refs.ShouldHaveSingleItem().Id;
+        var shown = await GetAsync<WebsiteProjectResponse>(superAdmin, $"/api/website/projects/{id}");
+        (shown.Title, shown.Published, shown.LinkedProject!.Id, shown.City).ShouldBe((title, true, project.Id, "Beirut"));
+        // the website takes copies of the photo, one for each place, and the project keeps its own
+        shown.HeroFileId.ShouldNotBeNull();
+        shown.ThumbnailFileId.ShouldNotBeNull();
+        new[] { shown.HeroFileId, shown.ThumbnailFileId }.ShouldNotContain(photo.Id);
+        shown.HeroFileId.ShouldNotBe(shown.ThumbnailFileId);
+
+        // once there, it is changed with propose_website_project instead
+        (await ProposeAsync(superAdmin, ProposeWebsiteFromDesignTool.ToolName, Input())).Result["message"]!.GetValue<string>().ShouldContain("already on the website");
     }
 
     [Fact]

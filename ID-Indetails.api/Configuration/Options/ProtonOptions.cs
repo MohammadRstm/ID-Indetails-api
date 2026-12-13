@@ -97,6 +97,9 @@ public sealed class ProtonOptions
 
     public ProtonActionOptions Actions { get; init; } = new();
 
+    /// <summary>Looking things up online with the model provider's own web search and fetch. Off unless switched on.</summary>
+    public ProtonWebOptions Web { get; init; } = new();
+
     public ProtonVoiceOptions Voice { get; init; } = new();
 
     public ProtonHistoryOptions History { get; init; } = new();
@@ -224,6 +227,23 @@ public sealed class ProtonHistoryOptions
 
     /// <summary>Off in tests, so the job doesn't run behind them.</summary>
     public bool CleanupEnabled { get; init; } = true;
+}
+
+/// <summary>
+/// Proton's web search and web fetch, run by the model provider (Anthropic) on its side. Off by default
+/// (<c>Proton__Web__Enabled</c>): searches cost $10 per 1,000 on top of the tokens their results add. A fetch only
+/// reads an address already in the conversation.
+/// </summary>
+public sealed class ProtonWebOptions
+{
+    public bool Enabled { get; init; }
+
+    [Range(1, 20)]
+    public int MaxSearchesPerQuestion { get; init; } = 5;
+
+    /// <summary>0 leaves web fetch out and keeps web search.</summary>
+    [Range(0, 20)]
+    public int MaxFetchesPerQuestion { get; init; } = 3;
 }
 
 /// <summary>
@@ -409,6 +429,10 @@ public sealed class ProtonPrices
 
     [Range(0, 1_000)]
     public decimal CacheWritePerMillion { get; init; } = 0.125m;
+
+    /// <summary>Each web search the provider runs when Proton:Web is on: $10 per 1,000.</summary>
+    [Range(0, 1)]
+    public decimal WebSearchUsd { get; init; } = 0.01m;
 
     /// <summary>A call whose prompt (cached or not) is longer than this many tokens is priced at the Long… rates; 0 for one rate card.</summary>
     [Range(0, 10_000_000)]

@@ -36,6 +36,7 @@ public sealed class ProtonUsageService(
             return new ProtonTokenPrices(prices.InputPerMillion, prices.OutputPerMillion, prices.CacheReadPerMillion, prices.CacheWritePerMillion)
             {
                 LongPromptAbove = prices.LongPromptAboveTokens,
+                WebSearch = prices.WebSearchUsd,
                 LongPrompt = prices.LongPromptAboveTokens > 0
                     ? new ProtonTokenPrices(prices.LongInputPerMillion, prices.LongOutputPerMillion, prices.LongCacheReadPerMillion, prices.LongCacheWritePerMillion)
                     : null,
