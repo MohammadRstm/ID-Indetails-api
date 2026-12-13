@@ -116,14 +116,19 @@ CI's three jobs run side by side.
 
 Actions → **Deploy** → Run workflow:
 
+- `target`: `production` (the default), `demo` (the public demo server, [demo.md](demo.md)) or `both`. The images are
+  built once and the same ones go to each server.
 - `api_ref` and `client_ref` are the branch, tag or commit to build (default `master` and `main`).
-- Approve the run when the `production` environment asks.
+- Approve the run when the `production` (or `demo`) environment asks.
 
 The workflow:
 
 1. Builds the API, the migrations and the client, tags them `sha-<7>` of their commit, and pushes them to GHCR.
-2. Copies `docker-compose.prod.yml`, `Caddyfile`, `deploy.sh`, `backup.sh` and `api-db-user.sh` to the server, and logs in to
-   GHCR with the job's short-lived token, passed on stdin and logged out afterwards.
+2. For each chosen server, with that GitHub environment's own secrets (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`,
+   `DEPLOY_KNOWN_HOSTS`, variable `DEPLOY_PATH`), one deployment per server at a time: copies `docker-compose.prod.yml`,
+   `Caddyfile`, `deploy.sh`, `backup.sh` and `api-db-user.sh` to the server (the demo also gets
+   `docker-compose.demo.yml`, `demo-reset.sh`, `demo-load.sh` and `caddy-demo/`), and logs in to GHCR with the job's
+   short-lived token, passed on stdin and logged out afterwards. One server failing doesn't stop the other's.
 3. Runs `deploy.sh`: pull, start the database, make sure the API's own database user exists (`api-db-user.sh`), migrate,
    replace the API and the client and wait until both are healthy, then start and reload Caddy (so a changed
    `Caddyfile` applies). It records the deployed tags in `deployed.env`.
