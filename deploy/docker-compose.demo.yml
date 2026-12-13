@@ -18,6 +18,15 @@ services:
       Email__Password: ""
       Email__FromAddress: ${DEMO_MAIL_FROM:-no-reply@demo.invalid}
       Push__Enabled: "false"
+      # Social media as if connected: the demo answers for Meta itself (DemoMetaClient) and never calls it. These ids
+      # are made up and only pass the start-up checks; they are not secrets.
+      Social__Meta__Enabled: "true"
+      Social__Meta__AppId: "100000000000001"
+      Social__Meta__AppSecret: demo-not-a-secret
+      Social__Meta__AccessToken: demo-not-a-token
+      Social__Meta__PageId: "100000000000002"
+      Social__Ads__Enabled: "true"
+      Social__Ads__AdAccountId: "100000000000003"
     volumes:
       - portal_content:/app/App_Data/portal-content
     depends_on:

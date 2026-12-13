@@ -1,6 +1,8 @@
 using System.Reflection;
 using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Controllers;
+using ID_Indetails.api.Services.Demo.Abstraction;
+using ID_Indetails.api.Services.Demo.Implementation;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using MySqlConnector;
@@ -29,6 +31,11 @@ public static class DemoServiceCollectionExtensions
             .ValidateOnStart();
 
         var enabled = configuration.DemoEnabled();
+        if (enabled)
+        {
+            services.AddScoped<IDemoService, DemoService>();
+        }
+
         services.AddMvcCore().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new ControllerGate(enabled)));
         return services;
     }

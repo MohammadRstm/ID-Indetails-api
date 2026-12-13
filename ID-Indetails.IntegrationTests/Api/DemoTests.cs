@@ -53,7 +53,7 @@ public class DemoTests(ApiFactory api) : IClassFixture<ApiFactory>
     public async Task The_demo_refuses_to_start_on_any_other_database()
     {
         // the test database isn't named id_indetails_demo
-        var demo = new DemoApiFactory(matchDatabase: false);
+        var demo = new DemoApiFactory { MatchDatabase = false };
         await demo.InitializeAsync();
         try
         {
@@ -81,7 +81,7 @@ public class DemoTests(ApiFactory api) : IClassFixture<ApiFactory>
             settings.Remove(key);
         }
 
-        var demo = new DemoApiFactory(environment: "Production", settings: settings);
+        var demo = new DemoApiFactory { EnvironmentName = "Production", Settings = settings };
         await demo.InitializeAsync();
         try
         {
@@ -104,28 +104,32 @@ public class DemoTests(ApiFactory api) : IClassFixture<ApiFactory>
 
 /// <summary>
 /// The API with Demo:Enabled on. Its database is the test's own, so by default Demo:DatabaseName is set to that name;
-/// with <paramref name="matchDatabase"/> false it keeps the demo's default name.
+/// with <see cref="MatchDatabase"/> false it keeps the demo's default name. One parameterless constructor, as xUnit's class
+/// fixtures need.
 /// </summary>
-public sealed class DemoApiFactory(
-    bool matchDatabase = true,
-    string? environment = null,
-    IReadOnlyDictionary<string, string>? settings = null) : ApiFactory
+public class DemoApiFactory : ApiFactory
 {
+    public bool MatchDatabase { get; init; } = true;
+
+    public string? EnvironmentName { get; init; }
+
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
-        if (environment is not null)
+        if (EnvironmentName is not null)
         {
-            builder.UseEnvironment(environment);
+            builder.UseEnvironment(EnvironmentName);
         }
 
-        foreach (var (key, value) in settings ?? new Dictionary<string, string>())
+        foreach (var (key, value) in Settings)
         {
             builder.UseSetting(key, value);
         }
 
         builder.UseSetting("Demo:Enabled", "true");
-        if (matchDatabase)
+        if (MatchDatabase)
         {
             builder.UseSetting("Demo:DatabaseName", new MySqlConnectionStringBuilder(Database.ConnectionString).Database);
         }

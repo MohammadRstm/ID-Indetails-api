@@ -23,7 +23,8 @@ public sealed class WebsiteAnalyticsService(
     IWebsiteRepository website,
     IMemoryCache cache,
     IClock clock,
-    IOptions<GoogleAnalyticsOptions> options) : IWebsiteAnalyticsService
+    IOptions<GoogleAnalyticsOptions> options,
+    IOptions<DemoOptions> demo) : IWebsiteAnalyticsService
 {
     private const string PausedKey = "website:analytics:paused";
     private const string RealtimeKey = "website:analytics:realtime";
@@ -55,7 +56,8 @@ public sealed class WebsiteAnalyticsService(
 
     private void RequireConnected()
     {
-        if (!options.Value.Enabled)
+        // the demo server's made-up visitors need no Google connection (docs/demo.md)
+        if (!options.Value.Enabled && !demo.Value.Enabled)
         {
             throw new ServiceUnavailableException(ErrorCodes.WebsiteAnalyticsNotConfigured, WebsiteAnalyticsRules.NotConfiguredMessage);
         }
@@ -100,6 +102,7 @@ public sealed class WebsiteAnalyticsService(
             report.Countries,
             report.Devices,
             report.VisitorTypes,
-            report.Events);
+            report.Events,
+            report.ProjectRegions);
     }
 }
