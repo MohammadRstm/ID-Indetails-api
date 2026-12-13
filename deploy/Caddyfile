@@ -19,6 +19,10 @@
 		-Server
 	}
 
+	# The demo server only (docker-compose.demo.yml mounts them): Mailpit's inbox behind the access code. Elsewhere the
+	# folder is empty and this imports nothing.
+	import /etc/caddy/demo/*.caddy
+
 	# X-Forwarded-For and X-Forwarded-Proto go to nginx, which passes them to the API (Proxy:KnownNetworks).
 	reverse_proxy web:8080
 

@@ -15,6 +15,9 @@ public static class RateLimitPolicies
     /// <summary>Requests that email an address the caller chooses (invoices, quotes, BOQs, invitations): per user.</summary>
     public const string Email = "email";
 
+    /// <summary>The demo server's new access code and reset: per IP, per hour.</summary>
+    public const string Demo = "demo";
+
     /// <summary>The developer-only setup endpoint.</summary>
     public const string Setup = "setup";
 

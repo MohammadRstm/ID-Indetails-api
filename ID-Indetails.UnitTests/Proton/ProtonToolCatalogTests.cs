@@ -82,10 +82,10 @@ public class ProtonToolCatalogTests
             PermissionCodes.PaymentRecord, PermissionCodes.PaymentVoid, PermissionCodes.ExpenseManage, PermissionCodes.EmployeePayManage,
             PermissionCodes.ProjectPricingManage, PermissionCodes.BillingSettingsManage, PermissionCodes.ExchangeRateManage,
         ];
-        // the actions that exist are exactly the ones the coverage registry lists as built (see ProtonCoverageTests)
+        // the actions that exist are exactly the ones the coverage registry lists as built, second ways included (see ProtonCoverageTests)
         var actions = Tools.OfType<IProtonActionTool>().ToList();
         actions.Select(a => a.Name).ShouldBe(
-            ProtonCoverage.Entries.Where(e => e.Kind == ProtonCoverageKind.Action).Select(e => e.Tool!).Distinct(), ignoreOrder: true);
+            ProtonCoverage.Entries.Concat(ProtonCoverage.SecondWays).Where(e => e.Kind == ProtonCoverageKind.Action).Select(e => e.Tool!).Distinct(), ignoreOrder: true);
         // a delete or a money write only ever in its own family, which is off until switched on (decisions 4 and 5); the
         // person's own work entry is the exception: it is restored from My work within the edit window; so is signing out one of their own phones, which they sign in on again (Access)
         foreach (var action in actions)
