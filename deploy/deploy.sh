@@ -13,11 +13,16 @@ export API_TAG CLIENT_TAG
 # production's .env names no compose file: the production stack alone
 grep -q '^COMPOSE_FILE=' .env 2>/dev/null || export COMPOSE_FILE=docker-compose.prod.yml
 compose=(docker compose)
+services=$("${compose[@]}" config --services)
 demo=false
-if "${compose[@]}" config --services | grep -qx demo-reset; then demo=true; fi
+if grep -qx demo-reset <<< "$services"; then demo=true; fi
+# no Caddy on a shared server, whose own nginx holds ports 80 and 443 (docker-compose.host-proxy.yml)
+caddy=false
+if grep -qx caddy <<< "$services"; then caddy=true; fi
 
 echo "Deploying API ${API_TAG}, client ${CLIENT_TAG}$($demo && echo " to the demo server")"
-"${compose[@]}" pull db api web caddy
+"${compose[@]}" pull db api web
+if $caddy; then "${compose[@]}" pull caddy; fi
 if $demo; then "${compose[@]}" pull mailpit demo-reset; fi
 "${compose[@]}" --profile migrate pull migrations
 "${compose[@]}" up -d --wait db
@@ -34,10 +39,12 @@ if $demo; then
 fi
 "${compose[@]}" up -d --wait --wait-timeout 180 api web
 if $demo; then "${compose[@]}" up -d mailpit demo-reset; fi
-"${compose[@]}" up -d caddy
-# Caddy reads its file only when it starts: reload it, so a changed Caddyfile applies (restart it if it isn't
-# answering yet because it was just recreated)
-"${compose[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile || "${compose[@]}" restart caddy
+if $caddy; then
+  "${compose[@]}" up -d caddy
+  # Caddy reads its file only when it starts: reload it, so a changed Caddyfile applies (restart it if it isn't
+  # answering yet because it was just recreated)
+  "${compose[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile || "${compose[@]}" restart caddy
+fi
 "${compose[@]}" ps
 # What runs now, for commands run by hand on the server (docs/server-setup.md) and backup.sh.
 printf 'API_TAG=%s

@@ -10,8 +10,9 @@ own settings. The steps marked **(server)** are typed on the demo server over SS
 ## What you need first
 
 - **A server of its own** (never production's): Ubuntu 24.04, at least **2 vCPU, 4 GB RAM and 40 GB of disk**. The
-  demo keeps a second copy of the lead's data for resets, so give it the disk.
-- **The demo's domain:** an **A record** for it (e.g. `system.handliz.com`) pointing at the server's IP.
+  demo keeps a second copy of the lead's data for resets, so give it the disk. Or room on a **shared server** whose own
+  nginx already serves other sites: about 1.5 GB of RAM and 20 GB of disk free (see [On a shared server](#on-a-shared-server)).
+- **The demo's domain:** an **A record** for it (e.g. `system.handliz.org`) pointing at the server's IP.
 - **The lead's website domain** (optional, later): A records for it and its `www.`.
 - **The AI keys, the demo's own:** an Anthropic key for Proton and one for Lead Search, each in its **own Console
   workspace with a monthly spend limit**; an OpenAI project key for Proton's voice (with a limit); an Exa key with
@@ -24,6 +25,8 @@ own settings. The steps marked **(server)** are typed on the demo server over SS
 Follow [server-setup.md](server-setup.md) steps **1 to 3** as they are, on the demo server: secure it, install Docker,
 make the `deploy` user, `/opt/id-indetails`, and a deploy key. Use a new key for the demo
 (`%USERPROFILE%\.ssh\idi_demo_deploy`), so the two servers never share one.
+
+On a shared server, follow [On a shared server](#on-a-shared-server) instead of this step.
 
 ## 2. The demo's settings (server, as deploy)
 
@@ -94,7 +97,8 @@ domain, and load the lead again.
 ## 6. The lead's website (browser)
 
 When its domain resolves: set `WEBSITE_DOMAIN` in the demo's `.env`, run **Deploy** (`demo`) so Caddy gets its
-certificate, then run the website repository's **Publish** workflow, which sets `WEBSITE_TAG` and starts it.
+certificate (on a shared server, certbot already has it), then run the website repository's **Publish** workflow, which
+sets `WEBSITE_TAG` and starts it.
 
 ## Day to day
 
@@ -106,3 +110,50 @@ certificate, then run the website repository's **Publish** workflow, which sets 
   until the new one is used. To go back to `DEMO_ACCESS_CODE`, delete `access.json` from the `demo_state` volume and
   restart the API.
 - **Proton's spend:** the Console workspace's limit, and `PROTON_MONTHLY_BUDGET_USD` in the app.
+
+## On a shared server
+
+When the demo shares a server with other sites, that server's own nginx already holds ports 80 and 443, so the demo
+brings no Caddy: its system, website and Mailpit answer on local ports only (`docker-compose.host-proxy.yml`), and the
+server's nginx gives them their domains and certificates (`deploy/nginx-demo.conf.example`). The demo gets its own user,
+folder, database and Docker networks; it never touches the other sites. The steps replace step 1 and add to step 2.
+
+1. **Its own user (server, as root).** A user for the demo only, allowed to run Docker, with a key of its own. On your
+   PC first (cmd), with no passphrase, as GitHub uses it:
+
+   ```bat
+   ssh-keygen -t ed25519 -f "%USERPROFILE%\.ssh\handlizSys" -C "handliz system demo deploy"
+   ```
+
+   Then on the server, pasting the `.pub` line:
+
+   ```bash
+   adduser --disabled-password --gecos "" handlizsys
+   usermod -aG docker handlizsys
+   install -d -m 700 -o handlizsys -g handlizsys /home/handlizsys/.ssh
+   echo '<handlizSys.pub line>' > /home/handlizsys/.ssh/authorized_keys
+   chown handlizsys:handlizsys /home/handlizsys/.ssh/authorized_keys && chmod 600 /home/handlizsys/.ssh/authorized_keys
+   install -d -o handlizsys -g handlizsys /opt/apps/handliz-system
+   ```
+
+   Ubuntu refuses capitals in user names, hence `handlizsys`. Use `/opt/apps/handliz-system` wherever this guide says
+   `/opt/id-indetails`, and `handlizsys` wherever it says `deploy`.
+2. **The settings (step 2, as handlizsys).** In the `.env`, use the example's shared-server lines: the `COMPOSE_FILE` with
+   `docker-compose.host-proxy.yml`, free local ports for `WEB_PORT`, `WEBSITE_PORT` and `MAILPIT_PORT`, and a
+   `PROXY_SUBNET` no other Docker network uses (`ip -4 route` lists the ranges in use). Set `WEBSITE_DOMAIN` now: the
+   certificate comes from certbot, not from the first deployment.
+3. **DNS:** A records for the system's domain and the website's (e.g. `website.system.handliz.org`) to the server's IP.
+4. **The nginx sites (server, as root),** once both domains resolve:
+
+   ```bash
+   nano /etc/nginx/sites-available/handliz-system   # paste deploy/nginx-demo.conf.example; set the domains and ports
+   ln -s /etc/nginx/sites-available/handliz-system /etc/nginx/sites-enabled/
+   nginx -t && systemctl reload nginx
+   certbot --nginx -d system.handliz.org -d website.system.handliz.org
+   ```
+
+   `nginx -t` checks the file before anything changes; if it fails, nothing is reloaded and the other sites keep running.
+5. **GitHub (step 3):** `DEPLOY_USER` is `handlizsys` and `DEPLOY_SSH_KEY` the `handlizSys` private key; add the
+   environment variable `DEPLOY_PATH` = `/opt/apps/handliz-system`, in the API's `demo` environment and the website's.
+
+Until the first deployment the two sites answer 502: nothing listens on their ports yet.

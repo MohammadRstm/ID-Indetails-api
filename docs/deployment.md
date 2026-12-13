@@ -60,7 +60,7 @@ The API refuses to start in Production with development settings:
   API cross-origin.
 - `Proxy:KnownNetworks` must be set. `X-Forwarded-For` and `X-Forwarded-Proto` are trusted only from those networks,
   so the rate limits and logs see the visitor, not nginx. The compose file sets the proxy network
-  `172.30.0.0/24`.
+  `172.30.0.0/24`, or `PROXY_SUBNET` where another Docker network already uses that range.
 - As in development, the connection string and a JWT signing key of at least 32 characters are required.
 - With `GoogleAnalytics:Enabled` true, a numeric `GoogleAnalytics:PropertyId` and a service account's JSON key in
   `GoogleAnalytics:ServiceAccountKeyBase64` are required (`GA_ENABLED`, `GA_PROPERTY_ID`, `GA_SERVICE_ACCOUNT_KEY_BASE64`;
@@ -127,11 +127,12 @@ The workflow:
 2. For each chosen server, with that GitHub environment's own secrets (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`,
    `DEPLOY_KNOWN_HOSTS`, variable `DEPLOY_PATH`), one deployment per server at a time: copies `docker-compose.prod.yml`,
    `Caddyfile`, `deploy.sh`, `backup.sh` and `api-db-user.sh` to the server (the demo also gets
-   `docker-compose.demo.yml`, `demo-reset.sh`, `demo-load.sh` and `caddy-demo/`), and logs in to GHCR with the job's
+   `docker-compose.demo.yml`, `docker-compose.host-proxy.yml`, `demo-reset.sh`, `demo-load.sh` and `caddy-demo/`), and logs in to GHCR with the job's
    short-lived token, passed on stdin and logged out afterwards. One server failing doesn't stop the other's.
 3. Runs `deploy.sh`: pull, start the database, make sure the API's own database user exists (`api-db-user.sh`), migrate,
    replace the API and the client and wait until both are healthy, then start and reload Caddy (so a changed
-   `Caddyfile` applies). It records the deployed tags in `deployed.env`.
+   `Caddyfile` applies; skipped on a shared server, whose own nginx stands in for it:
+   [demo-server-setup.md](demo-server-setup.md#on-a-shared-server)). It records the deployed tags in `deployed.env`.
 
 **This is an in-place deployment, not blue-green.** There is one API and one client container; Compose stops each
 and starts its replacement under the same name. While the new API starts and passes its health check, `/api` and

@@ -146,8 +146,9 @@ services:
       ContentStore__R2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
       # The secret the website pictures' invisible watermark is laid and read with (docs/files.md): set it once, never change it.
       FileStorage__WatermarkKey: ${WATERMARK_KEY:-id-indetails-watermark-default}
-      # The client's nginx, and the TLS proxy before it, are trusted for the visitor's address and scheme.
-      Proxy__KnownNetworks__0: 172.30.0.0/24
+      # The client's nginx, and the TLS proxy before it, are trusted for the visitor's address and scheme: Caddy, or on
+      # a shared server its own nginx, which reaches the stack through the proxy network's gateway (host-proxy file).
+      Proxy__KnownNetworks__0: ${PROXY_SUBNET:-172.30.0.0/24}
     volumes:
       - files:/app/App_Data/files
     networks: [data, proxy]
@@ -224,7 +225,8 @@ networks:
   proxy:
     ipam:
       config:
-        - subnet: 172.30.0.0/24
+        # PROXY_SUBNET on a server whose other Docker networks already use this range
+        - subnet: ${PROXY_SUBNET:-172.30.0.0/24}
 
 volumes:
   db_data:
