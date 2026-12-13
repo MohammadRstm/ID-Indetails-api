@@ -1,4 +1,5 @@
 using System.Reflection;
+using ID_Indetails.api.Business.Demo;
 using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.Services.Demo.Abstraction;
@@ -28,12 +29,17 @@ public static class DemoServiceCollectionExtensions
         services.AddOptions<DemoOptions>().BindConfiguration(DemoOptions.SectionName)
             .Validate(o => !o.Enabled || (o.DatabaseName.Length > 0 && string.Equals(database, o.DatabaseName, StringComparison.Ordinal)),
                 $"Demo:Enabled is on, but the database is '{database}': the demo runs only on its own database (Demo:DatabaseName, '{DemoOptions.DefaultDatabaseName}' by default).")
+            .Validate(o => !o.Enabled || DemoAccessRules.Normalize(o.AccessCode).Length >= DemoAccessRules.MinCodeLength,
+                $"Demo:AccessCode must be at least {DemoAccessRules.MinCodeLength} characters when the demo is on (e.g. openssl rand -hex 12).")
+            .Validate(o => o.AccessDays is >= 1 and <= 365, "Demo:AccessDays must be 1 to 365.")
             .ValidateOnStart();
 
         var enabled = configuration.DemoEnabled();
         if (enabled)
         {
             services.AddScoped<IDemoService, DemoService>();
+            services.AddSingleton<IDemoAccessService, DemoAccessService>();
+            services.AddSingleton<IDemoAccessMailer, SmtpDemoAccessMailer>();
         }
 
         services.AddMvcCore().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new ControllerGate(enabled)));
