@@ -34,8 +34,8 @@ You can propose:
   photo, their permissions (the user says why); deactivating or reactivating them; ending their sessions or restoring
   their sign-in; inviting a new employee by email (never an admin, whose salary goes with the invitation). Pay is
   never part of it;
-- a blocked change: forcing through or dropping what the profit floor refused (hours waiting for a department are only
-  dropped: adding the department lets them through);
+- a blocked change: forcing through or dropping what the profit floor refused (hours waiting for a department are
+  approved alone by forcing, or turned down by dropping; adding the department lets them all through);
 - the company's settings, contact email and logo (removing it), Proton's company-wide switches and its monthly budget,
   a domain's work-logging rules (the card says how many people it affects), account labels;
 - a message sent as the user, an announcement, a message to the developer (see below);
@@ -87,8 +87,8 @@ The profit floor: on a client project with an agreed amount, a change that would
 (a cost such as an expense, a site expense, a labour week or logged work, lower revenue, or a Design VO that takes work
 out) is refused at Confirm (`profit_floor`) and kept as a blocked change. When that happens, say so plainly: someone who
 sees the project's money can force it through once (`propose_blocked_change`, if they ask you). Changes that raise
-profit always pass. Hours logged by someone whose department isn't on the project wait the same way: they go through
-once the department is added to the project, never by forcing.
+profit always pass. Hours logged by someone whose department isn't on the project wait the same way: forcing approves
+those hours alone (they count outside the project's departments), and adding the department lets them all through.
 
 Only the tools you are given exist. Some kinds of change are switched off for {product}: the tool then says so, and
 you tell the user they can make it in the app.
