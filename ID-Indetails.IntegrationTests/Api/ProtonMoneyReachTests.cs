@@ -7,10 +7,12 @@ using ID_Indetails.api.DTO.Response.Billing;
 using ID_Indetails.api.DTO.Response.Clients;
 using ID_Indetails.api.DTO.Response.Common;
 using ID_Indetails.api.DTO.Response.Company;
+using ID_Indetails.api.DTO.Response.Meetings;
 using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Actions;
+using ID_Indetails.api.Proton.Ui;
 using Shouldly;
 
 namespace ID_Indetails.IntegrationTests.Api;
@@ -600,5 +602,68 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
         var admin = await DesignAdminAsync(superAdmin, PermissionCodes.FinancialView);
         var (_, refused) = await CallAsync(admin, "get_company_cash", new { year = 2027 }, "What does the cash book open with?");
         Status(refused).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task Who_is_invited_to_a_meeting_is_replaced_with_the_people_named_who_see_the_project()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var (_, _, builder) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
+        var project = await DesignProjectAsync(superAdmin);
+        // 11:00 in Beirut, the day after tomorrow
+        var start = DateTime.SpecifyKind(DateTime.UtcNow.Date.AddDays(2).AddHours(8), DateTimeKind.Utc);
+        var meeting = await OkAsync<MeetingResponse>(Client.PostJsonAsync($"/api/projects/{project.Id}/meetings",
+            new { startsAt = start, endsAt = start.AddHours(1), topic = "Kick-off" }, superAdmin.AccessToken));
+        meeting.Attendees.ShouldBeEmpty();
+
+        var (invite, _) = await CallAsync(superAdmin, "propose_update_meeting",
+            new { project_id = project.Id, meeting_id = meeting.Id, invitee_ids = new[] { designer.User.Id } }, "Invite the designer to the kick-off");
+        var card = invite.PendingAction.ShouldNotBeNull().Preview;
+        var row = card.Changes.ShouldHaveSingleItem();
+        (row.Label, row.Before).ShouldBe(("Invited", "nobody"));
+        row.After.ShouldNotBe("nobody");
+        (await OkAsync<List<MeetingResponse>>(Client.GetAsync($"/api/projects/{project.Id}/meetings", superAdmin.AccessToken)))
+            .Single(m => m.Id == meeting.Id).Attendees.ShouldBeEmpty();
+
+        await ConfirmAsync(superAdmin, invite);
+        (await OkAsync<List<MeetingResponse>>(Client.GetAsync($"/api/projects/{project.Id}/meetings", superAdmin.AccessToken)))
+            .Single(m => m.Id == meeting.Id).Attendees.Select(a => a.Id).ShouldBe([designer.User.Id]);
+
+        // someone who doesn't see the project can't be invited
+        var (_, refused) = await CallAsync(superAdmin, "propose_update_meeting",
+            new { project_id = project.Id, meeting_id = meeting.Id, invitee_ids = new[] { builder.User.Id } }, "Invite the builder too");
+        Message(refused).ShouldContain("can see this project");
+    }
+
+    [Fact]
+    public async Task The_client_form_is_filled_with_its_tag_country_source_and_a_WhatsApp_contact()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        api.Anthropic.Reset();
+        api.Anthropic.Reply(
+            FakeAnthropic.ToolUse("open_surface", new { surface = "new_client", domain = "design" }),
+            FakeAnthropic.ToolUse("fill_form", new
+            {
+                form = "client",
+                client = new
+                {
+                    name = "Rami Haddad", label = "Key account", country_code = "LB", source = "referral", phone = "+961 3 123 456",
+                    phone_on_whatsapp = true, contact_label = "Office",
+                },
+            }),
+            FakeAnthropic.Text("I've filled in the client. Check it and save."));
+        var response = await Client.PostJsonAsync("/api/proton/messages",
+            new { text = "Add Rami Haddad, a key account from Lebanon who came by referral, office WhatsApp +961 3 123 456" }, superAdmin.AccessToken);
+        response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
+        var reply = await response.ReadAsync<ProtonReplyResponse>();
+        var fill = reply.UiCommands.Single(c => c.Type == ProtonUiCommandType.FillForm).Fill!.Client!;
+        (fill.Label, fill.CountryCode, fill.Source, fill.PhoneOnWhatsapp, fill.ContactLabel).ShouldBe(("Key account", "LB", ClientSource.Referral, true, "Office"));
+
+        var (_, wrong) = await CallAsync(superAdmin, "fill_form",
+            new { form = "client", client = new { name = "Rami Haddad", country_code = "Lebanon", phone_on_whatsapp = true } }, "Add Rami from Lebanon");
+        Status(wrong).ShouldBe("invalid");
+        Message(wrong).ShouldContain("country_code");
+        Message(wrong).ShouldContain("phone_on_whatsapp");
     }
 }
