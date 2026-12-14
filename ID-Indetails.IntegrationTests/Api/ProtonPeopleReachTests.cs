@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.DTO.Response.Employees;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.TimeOff;
@@ -434,4 +435,129 @@ public class ProtonPeopleReachTests(ProtonAllActionsApiFactory api) : IClassFixt
         data.AsObject().ShouldNotContainKey("made_up_minutes");
         overtime.ToJsonString().ShouldNotContain("1987");
     }
+
+    [Fact]
+    public async Task A_super_admin_keeps_the_project_types_on_cards_and_everyone_reads_them()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var name = "Proton type " + Guid.NewGuid().ToString("N")[..6];
+        var renamed = name + " renamed";
+
+        async Task<JsonNode?> TypeAsync(AuthResponse who, string typeName, bool archived = false)
+            => (await ReadAsync(who, "list_project_types", new { include_archived = archived }))["data"]!.AsArray()
+                .SingleOrDefault(t => t!["name"]!.GetValue<string>() == typeName);
+
+        // only who manages the company settings changes them
+        (await ProposeAsync(employee, "propose_project_type", new { step = "create", name })).Result["message"]!.GetValue<string>()
+            .ShouldContain("isn't available");
+
+        var (add, _) = await ProposeAsync(superAdmin, "propose_project_type", new { step = "create", name });
+        add.PendingAction!.Preview.Confirm.ShouldBe(ProtonConfirm.TwoStep);
+        Change(add, "Project type").ShouldBe(name);
+        (await TypeAsync(superAdmin, name)).ShouldBeNull();
+        (await ConfirmAsync(superAdmin, add)).Status.ShouldBe(ProtonActionStatus.Succeeded);
+        // everyone signed in reads the types
+        (await TypeAsync(employee, name)).ShouldNotBeNull()["in_use"]!.GetValue<bool>().ShouldBeFalse();
+
+        var (taken, refused) = await ProposeAsync(superAdmin, "propose_project_type", new { step = "create", name = name.ToUpperInvariant() });
+        taken.PendingAction.ShouldBeNull();
+        refused["message"]!.GetValue<string>().ShouldContain("already a project type");
+
+        var (rename, _) = await ProposeAsync(superAdmin, "propose_project_type", new { step = "rename", name, new_name = renamed });
+        rename.PendingAction!.Preview.Confirm.ShouldBe(ProtonConfirm.Typed);
+        rename.PendingAction.Preview.Phrase.ShouldBe(name);
+        (await ConfirmAsync(superAdmin, rename, name)).Status.ShouldBe(ProtonActionStatus.Succeeded);
+
+        var (archive, _) = await ProposeAsync(superAdmin, "propose_project_type", new { step = "archive", name = renamed });
+        (await ConfirmAsync(superAdmin, archive, renamed)).Status.ShouldBe(ProtonActionStatus.Succeeded);
+        (await TypeAsync(superAdmin, renamed)).ShouldBeNull();
+        (await TypeAsync(superAdmin, renamed, archived: true)).ShouldNotBeNull()["archived"]!.GetValue<bool>().ShouldBeTrue();
+
+        var (delete, _) = await ProposeAsync(superAdmin, "propose_project_type", new { step = "delete", name = renamed });
+        delete.PendingAction!.Preview.Irreversible.ShouldBeTrue();
+        (await ConfirmAsync(superAdmin, delete, renamed)).Status.ShouldBe(ProtonActionStatus.Succeeded);
+        (await TypeAsync(superAdmin, renamed, archived: true)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_super_admin_reopens_a_closed_month_on_a_card_and_locks_it_again()
+    {
+        // reopened months are company-wide: this month is no other test's, and it is locked again at the end
+        const string month = "2023-11";
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var until = Today.AddDays(5);
+        try
+        {
+            // the day comes from the user: Proton is sent back to ask for it
+            var (unsaid, ask) = await ProposeAsync(superAdmin, "propose_reopen_month", new { step = "reopen", month });
+            unsaid.PendingAction.ShouldBeNull();
+            ask["message"]!.GetValue<string>().ShouldContain("until which day");
+
+            (await ProposeAsync(superAdmin, "propose_reopen_month", new { step = "reopen", month = Today.ToString("yyyy-MM"), open_until = Day(until) }))
+                .Result["message"]!.GetValue<string>().ShouldContain("still open");
+            (await ProposeAsync(employee, "propose_reopen_month", new { step = "reopen", month, open_until = Day(until) }))
+                .Result["message"]!.GetValue<string>().ShouldContain("isn't available");
+
+            var (reopen, _) = await ProposeAsync(superAdmin, "propose_reopen_month", new { step = "reopen", month, open_until = Day(until), note = "Late timesheets" });
+            var card = reopen.PendingAction!;
+            card.Preview.Confirm.ShouldBe(ProtonConfirm.Typed);
+            card.Preview.Phrase.ShouldBe("November 2023");
+            card.Preview.Reach!.ShouldContain("Design");
+            Change(reopen, "Logging").ShouldStartWith("open until");
+            (await ConfirmAsync(superAdmin, reopen, "November 2023")).Status.ShouldBe(ProtonActionStatus.Succeeded);
+
+            // everyone reads which months are open
+            var open = (await ReadAsync(employee, "list_reopened_months", new { }))["data"]!.AsArray().Single(m => m!["month"]!.GetValue<string>() == month)!;
+            open["open_until"]!.GetValue<string>().ShouldBe(Day(until));
+            open["note"]!.GetValue<string>().ShouldBe("Late timesheets");
+
+            var (end, _) = await ProposeAsync(superAdmin, "propose_reopen_month", new { step = "end", month });
+            end.PendingAction!.Preview.Confirm.ShouldBe(ProtonConfirm.TwoStep);
+            (await ConfirmAsync(superAdmin, end)).Status.ShouldBe(ProtonActionStatus.Succeeded);
+            (await ReadAsync(employee, "list_reopened_months", new { }))["data"]!.AsArray().ShouldNotContain(m => m!["month"]!.GetValue<string>() == month);
+        }
+        finally
+        {
+            await Client.DeleteAsync($"/api/reopened-months/{month}", superAdmin.AccessToken);
+        }
+    }
+
+    [Fact]
+    public async Task The_company_week_the_schedules_and_Proton_s_own_record_are_read_only_by_those_allowed()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+
+        // the company week is everyone's to read
+        (await ReadAsync(employee, "get_working_time", new { }))["data"]!["current"]!["hours"]!.GetValue<string>().ShouldContain(":");
+
+        var schedules = await ReadAsync(superAdmin, "list_schedules", new { search = employee.User.Email });
+        schedules["data"]!["company_week"].ShouldNotBeNull();
+        (await ReadAsync(employee, "list_schedules", new { }))["message"]!.GetValue<string>().ShouldContain("isn't available");
+
+        // the look is proposed on a card; it isn't confirmed here, as the look is the whole company's (and another test sets it)
+        var current = (await OkAsync<CompanySettingsResponse>(Client.GetAsync("/api/company/settings", superAdmin.AccessToken))).Branding.Theme;
+        var other = current == BrandTheme.Monochrome ? "default" : "monochrome";
+        var (look, _) = await ProposeAsync(superAdmin, "propose_company_branding", new { step = "look", theme = other });
+        look.PendingAction!.Preview.Confirm.ShouldBe(ProtonConfirm.TwoStep);
+        look.PendingAction.Preview.Changes.ShouldContain(c => c.Label == "Theme");
+        (await ProposeAsync(employee, "propose_company_branding", new { step = "look", theme = "monochrome" }))
+            .Result["message"]!.GetValue<string>().ShouldContain("isn't available");
+
+        // Proton's own budget and record: for who manages its budget, people named with their questions only
+        var budget = (await ReadAsync(superAdmin, "get_proton_budget", new { }))["data"]!;
+        budget["budget_usd"].ShouldNotBeNull();
+        foreach (var row in budget["most_questions"]!.AsArray())
+        {
+            row!.AsObject().Select(p => p.Key).ShouldBe(["name", "questions"], ignoreOrder: true);
+        }
+
+        (await ReadAsync(employee, "get_proton_budget", new { }))["message"]!.GetValue<string>().ShouldContain("isn't available");
+        var record = (await ReadAsync(superAdmin, "list_proton_actions", new { tool = "propose_company_branding", status = "pending" }))["data"]!;
+        record["actions"]!.AsArray().ShouldContain(a => a!["id"]!.GetValue<Guid>() == look.PendingAction.Id);
+        (await ReadAsync(employee, "list_proton_actions", new { }))["message"]!.GetValue<string>().ShouldContain("isn't available");
+    }
 }
+

@@ -922,6 +922,15 @@ any of it: no salary, rate, advance or pay history is read, and where an endpoin
 | `propose_logging_reminder` | Messaging | `POST /api/reports/not-logging/{userId}/reminder`, `/reminders` | one person (their name typed) or everyone on the list not reminded today (two steps); the card names who is reminded and who already was. If that list changed since the card, Confirm is refused |
 | `list_people` | read | `GET /api/employees` (`employee:view`) | 50 a page, filtered by status (deactivated for who left), role (`staff` for support staff), business, department or name; with when they joined or left, whether they are online and when last seen. The list's rows carry no pay, and none is added |
 | `get_person_overtime` | read | `GET /api/employees/{id}/overtime` (`work_entry:view_all`, Design) | a month's overtime minutes day by day; never which of it made up missing hours or is paid |
+| `get_working_time` | read | `GET /api/company/working-time` (anyone signed in) | the company week in force, the changes set for later and the earlier ones: days, hours, break, required hours, how overtime counts and the monthly overtime threshold |
+| `list_schedules` | read | `GET /api/company/schedules` (`schedule:manage`) | each person's week, the company's or their own, and any change set for later; no pay |
+| `list_project_types` | read | `GET /api/project-types` (anyone signed in) | in pick-list order, archived ones for who manages company settings |
+| `propose_project_type` | CompanyRules | `POST`, `PUT`, `DELETE /api/project-types…` | add, rename, archive, restore, reorder or delete (only one no project carries), by name, like `propose_account_label`; renaming, archiving and deleting are typed with the type's name |
+| `list_reopened_months` | read | `GET /api/reopened-months` (anyone signed in) | the closed months open for logging today, until when, why and who reopened them |
+| `propose_reopen_month` | CompanyRules | `PUT`, `DELETE /api/reopened-months/{yyyy-MM}` | reopening needs the last day from the user (it is sent back to ask) and is typed with the month's name; the card says Design staff are told and that the month's salaries and project costs follow the work; locking again is two steps |
+| `propose_company_branding` | CompanyRules | `PUT /api/company/branding`, `DELETE /api/company/sign-in-picture`, `/background-mark` | the theme and orb, or removing either picture (typed with the company's name); pictures and the logo still need an upload |
+| `get_proton_budget` | read | `GET /api/proton/budget` (`proton_budget:manage`) | this month's budget, top-ups, estimated spend and what is left, by business and tool; people are named with their questions only, never their cost |
+| `list_proton_actions` | read | `GET /api/proton/actions/all` (`proton_budget:manage`) | everyone's last 50 cards and what became of them, filtered by state, tool or person |
 
 `list_people_activity` now also says whether each person is online and when they were last seen.
 

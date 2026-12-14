@@ -95,6 +95,10 @@ them in Settings. The pictures are uploads like the logo ([files.md](files.md)):
 that is replaced or removed goes with the next cleanup. The install icons, favicon and installed app's name are not
 settings: they come with the client's build.
 
+**Proton** (15 Dec 2026) changes the theme and orb, or removes the sign-in picture or the background mark, through
+`propose_company_branding` (CompanyRules, strong; removing a picture is typed with the company's name). New pictures and
+the logo need an upload from a device, which Proton doesn't have ([proton.md](proton.md)).
+
 ## Account labels
 
 One company-wide list of labels (`account_labels`: Concrete, Finishing and Permits are seeded) that payments and expenses are filed under. Super admins edit it in Settings; everyone signed in can read it. `Business/Company/AccountLabelRules.cs`:
@@ -116,6 +120,9 @@ the account labels (`Business/Company/ProjectTypeRules.cs`):
   it last.
 - Only a type no project has can be deleted (`422 project_type_in_use`); one in use can only be archived.
 - A new order lists every type that can be picked, once (`422 project_type_order_stale`).
+- **Proton** (15 Dec 2026) reads them (`list_project_types`) and changes them through `propose_project_type`
+  (CompanyRules, strong): types are named, not numbered, and renaming, archiving and deleting need the type's name typed
+  on the card ([proton.md](proton.md)).
 
 A project's type and area say what the company mostly builds. The social media area ranks the posts worth boosting by
 it ([social-media.md](social-media.md#worth-boosting)), and Financial Intelligence will compare projects of the same type
