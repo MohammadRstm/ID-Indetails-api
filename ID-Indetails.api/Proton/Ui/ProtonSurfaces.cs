@@ -35,7 +35,8 @@ public static class ProtonSurfaces
         [ProtonSurface.EditProject] = new("the project's details form", ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.Update)), ProtonRefType.Project),
         [ProtonSurface.EditClient] = new("the client's details form", ProtonEndpoint.OfWrite<ClientsController>(nameof(ClientsController.Update)), ProtonRefType.Client),
         [ProtonSurface.ProjectReport] = new("the project report", ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.Report)), ProtonRefType.Project, DomainCodes.Design),
-        [ProtonSurface.ProjectPaymentTerms] = new("the project's payment", ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.UpdateBilling)), ProtonRefType.Project, DomainCodes.Design),
+        // the customer payment window saves through the payment endpoint (financial:write), not the billing one
+        [ProtonSurface.ProjectPaymentTerms] = new("the project's payment", ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.UpdatePayment)), ProtonRefType.Project, DomainCodes.Design),
         // a site records its costs in its expenses list, so only a Design project has this form
         [ProtonSurface.AddProjectExpense] = new("the add expense form", ProtonEndpoint.OfWrite<ExpensesController>(nameof(ExpensesController.Create)), ProtonRefType.Project, DomainCodes.Design),
         [ProtonSurface.SitePricing] = new("the site's supervision and TVA", ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.UpdatePricing)), ProtonRefType.Project, DomainCodes.Execution),
@@ -46,7 +47,8 @@ public static class ProtonSurfaces
         [ProtonSurface.MessagePerson] = new("a chat", null, ProtonRefType.Person),
         [ProtonSurface.MessageTeam] = new("the department chat", null, ProtonRefType.Team),
         [ProtonSurface.LogWork] = new("the log work form", ProtonEndpoint.OfWrite<WorkEntriesController>(nameof(WorkEntriesController.Create)), OnlyIn: DomainCodes.Design),
-        [ProtonSurface.ReportBug] = new("the Contact the developer form", null, EmailsSomeone: true),
+        // opening it sends nothing; filling it is for a turn the user typed (fill_form's TypedOnly)
+        [ProtonSurface.ReportBug] = new("the Contact the developer form", null),
         [ProtonSurface.SettingsSection] = new("settings", null),
         [ProtonSurface.CompanyOverviewTab] = new("the company overview", ProtonEndpoint.Of<CompanyOverviewController>(nameof(CompanyOverviewController.Get)), Company: true),
         // staff read the holidays on their own Calendar page; the company calendar is where they are set

@@ -59,6 +59,9 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
     private static readonly ProtonEndpoint Meetings = ProtonEndpoint.Of<MeetingsController>(nameof(MeetingsController.List));
     private static readonly ProtonEndpoint Insights = ProtonEndpoint.Of<FinanceInsightsController>(nameof(FinanceInsightsController.Project));
 
+    /// <summary>Every part a tab can open on: a part no tab has would never open.</summary>
+    public static IEnumerable<ProtonProjectPart> KnownParts => PortalParts.Concat(SiteParts).Distinct();
+
     public override string Name => "open_record";
 
     public override string Description =>
@@ -248,6 +251,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
             [ProtonPage.SocialAnalytics] = (ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Get)), null, true, "the social media analytics"),
             [ProtonPage.SocialAds] = (ProtonEndpoint.Of<SocialAdsController>(nameof(SocialAdsController.Get)), null, true, "the social media ads"),
             [ProtonPage.SocialLeads] = (ProtonEndpoint.Of<SocialLeadsController>(nameof(SocialLeadsController.List)), null, true, "the social media leads"),
+            [ProtonPage.SocialEnquiries] = (ProtonEndpoint.Of<SocialEnquiriesController>(nameof(SocialEnquiriesController.List)), null, true, "the website's enquiries"),
             // the Leads area: Lead Search, a service with no business domain either
             [ProtonPage.LeadSearchLeads] = (ProtonEndpoint.Of<LeadsController>(nameof(LeadsController.List)), null, true, "the leads"),
             [ProtonPage.LeadSearchSearches] = (ProtonEndpoint.Of<LeadSearchesController>(nameof(LeadSearchesController.List)), null, true, "the lead searches"),
@@ -256,6 +260,11 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
             [ProtonPage.TalentJobs] = (ProtonEndpoint.Of<TalentController>(nameof(TalentController.Jobs)), null, true, "the job openings"),
             [ProtonPage.TalentApplicants] = (ProtonEndpoint.Of<TalentController>(nameof(TalentController.Applications)), null, true, "the people who applied"),
         };
+
+    /// <summary>Every page this tool can open, and every tab one of them has: a value missing here would throw on a user's question.</summary>
+    public static IEnumerable<ProtonPage> KnownPages => Pages.Keys;
+
+    public static IEnumerable<ProtonPageTab> KnownTabs => Tabs.Values.SelectMany(t => t).Distinct();
 
     private static ProtonEndpoint WebsiteRead => ProtonEndpoint.Of<WebsiteController>(nameof(WebsiteController.Projects));
 
@@ -735,6 +744,11 @@ public sealed class OpenSurfaceTool(
                 return await portal.CanOpenPortalAsync(project!, ProtonProjectPart.Presentation, context, cancellationToken)
                     ? null
                     : throw new Exceptions.Base.NotFoundException("Not found.");
+            case ProtonSurface.ProjectPaymentTerms:
+                // the customer payment window is a Design client project's, as its page offers it
+                return (await projects.GetAsync(project!.Id, cancellationToken)).BillingType == BillingType.Client
+                    ? null
+                    : throw new ProtonToolInputException("The customer payment is only on a Design client project.");
             case ProtonSurface.ProjectDepartments:
                 // the window is on a Design client project still open to changes, as its page offers it
                 var design = await projects.GetAsync(project!.Id, cancellationToken);
