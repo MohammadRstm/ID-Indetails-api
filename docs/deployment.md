@@ -116,8 +116,8 @@ CI's three jobs run side by side.
 
 Actions → **Deploy** → Run workflow:
 
-- `target`: `production` (the default), `demo` (the public demo server, [demo.md](demo.md)) or `both`. The images are
-  built once and the same ones go to each server.
+- `target`: `production`, the only one. The public demo server became the Handiz system on 14 Dec 2026 and is deployed
+  from its own repositories (`handiz-system-api`, `handiz-system-client`), which take ID's changes by merging them in.
 - `api_ref` and `client_ref` are the branch, tag or commit to build (default `master` and `main`).
 - Approve the run when the `production` (or `demo`) environment asks.
 
