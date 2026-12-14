@@ -774,14 +774,15 @@ public sealed record OpenSurfaceInput
                  "project_payment_terms, add_project_expense, site_pricing, new_invoice, record_payment, " +
                  "view_project_file, file_comments, portal_discussion, portal_preview, and on an Execution client site view_boq, " +
                  "to_pocket and ask_pocket, and project_progress, payment_history, project_client, blocked_change, project_about, " +
-                 "view_invoice, send_invoice, auto_invoice and view_receipt; a client for edit_client; a person for " +
+                 "view_invoice, send_invoice, auto_invoice, view_receipt, project_budget, budget_history, new_design_vo, send_design_vo " +
+                 "and supervision_taken; a client for edit_client; a person for " +
                  "message_person; a website project for edit_website_project. Leave out for the others.")]
     public long? Id { get; init; }
 
     [Description("view_project_file and file_comments (required), portal_discussion (optional, to open one file's thread): the project file's item_id, from get_project_files. view_boq (required): the BOQ's id, from list_boqs. " +
                  "view_invoice and send_invoice (required), record_payment (optional, to pay one invoice): the invoice's id. view_receipt: the payment's id. " +
                  "blocked_change: the blocked change's id (from get_my_notifications). message_group: the chat group's id (from find_recipient). " +
-                 "new_social_post (optional): the campaign's id.")]
+                 "new_social_post (optional): the campaign's id. send_design_vo (required): the variation order's id.")]
     public long? ItemId { get; init; }
 
     [Description("new_social_post only (optional): the day the post's time starts on, today or later.")]
@@ -806,9 +807,16 @@ public sealed record OpenSurfaceInput
 public sealed class OpenSurfaceTool(
     ProtonRecords records, ProtonPortalTab portal, IProjectFileCommentService fileComments, IPortalDiscussionService discussion,
     IProjectService projects, IBoqService boqs, IBlockedChangeService blockedChanges, IInvoiceService invoices, IPaymentService payments,
-    IMessagingService messaging, ISocialCampaignService campaigns)
+    IMessagingService messaging, ISocialCampaignService campaigns, IDesignVoService vos)
     : ProtonTool<OpenSurfaceInput>
 {
+    /// <summary>A budget, a variation order and supervision taken are shown only to those who see the money.</summary>
+    private static readonly ProtonEndpoint BudgetRead = ProtonEndpoint.Of<ProjectBudgetsController>(nameof(ProjectBudgetsController.Get));
+
+    private static readonly ProtonEndpoint VoRead = ProtonEndpoint.Of<DesignVosController>(nameof(DesignVosController.List));
+
+    private static readonly ProtonEndpoint SupervisionRead = ProtonEndpoint.Of<SupervisionWithdrawalsController>(nameof(SupervisionWithdrawalsController.List));
+
     /// <summary>The billing windows are shown only to those who see the money (the app's billing windows check financial:view first).</summary>
     private static readonly ProtonEndpoint BillingRead = ProtonEndpoint.Of<InvoicesController>(nameof(InvoicesController.Get));
 
@@ -1056,6 +1064,45 @@ public sealed class OpenSurfaceTool(
             case ProtonSurface.NewSocialPost when input.ItemId is { } campaign:
                 await context.RequireAsync(CampaignRead);
                 return (await campaigns.GetAsync(campaign, cancellationToken)).Id;
+            default:
+                return await MoneyWindowItemAsync(input, project, context, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// A project's money windows, as its page offers them: a budget is set with financial:write on Design and
+    /// project:pricing_manage on a site; variation orders are a Design client project's; supervision a client site's;
+    /// a variation order to send is one of the project's, not cancelled.
+    /// </summary>
+    private async Task<long?> MoneyWindowItemAsync(OpenSurfaceInput input, ProtonRef? project, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        switch (input.Surface)
+        {
+            case ProtonSurface.ProjectBudget:
+                await context.RequireAsync(BudgetRead);
+                var sets = project!.Domain == DomainCodes.Execution ? PermissionCodes.ProjectPricingManage : PermissionCodes.FinancialWrite;
+                return context.Access.Has(sets) ? null : throw new Exceptions.Base.ForbiddenException(ErrorCodes.Forbidden, "This user isn't allowed to see that.");
+            case ProtonSurface.NewDesignVo or ProtonSurface.SendDesignVo:
+                await context.RequireAsync(VoRead);
+                if ((await projects.GetAsync(project!.Id, cancellationToken)).BillingType != BillingType.Client)
+                {
+                    throw new ProtonToolInputException("Variation orders are only on a Design client project.");
+                }
+
+                if (input.Surface == ProtonSurface.NewDesignVo)
+                {
+                    return null;
+                }
+
+                var vo = input.ItemId ?? throw new ProtonToolInputException("Which variation order? Give its id.");
+                return (await vos.ListAsync(project.Id, cancellationToken)).Any(v => v.Id == vo && v.Status != DesignVoStatus.Cancelled)
+                    ? vo
+                    : throw new Exceptions.Base.NotFoundException("Not found.");
+            case ProtonSurface.SupervisionTaken:
+                await context.RequireAsync(SupervisionRead);
+                return (await projects.GetAsync(project!.Id, cancellationToken)).BillingType == BillingType.Client
+                    ? null
+                    : throw new ProtonToolInputException("Supervision is only taken on a client site.");
             default:
                 return null;
         }

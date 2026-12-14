@@ -449,12 +449,18 @@ every page, tab and part has its entry:
   payment or blocked change is read through its own service and must be that project's. Sending an invoice, a plan of
   them or a receipt emails the client, so those open only on a typed turn. Also a chat group the user is in, the
   announcements, and the new social media post form on a day to come and in a campaign.
+- Windows that got a link of their own for this (each closed as before when the link is absent): a project's cost
+  budget (`?budget=set|history`; set with `financial:write` on Design, `project:pricing_manage` on a site), a Design
+  client project's new variation order and sending one (`?vo=new`, `?vo=<id>`; sending emails the client, so typed
+  turns only), a client site's supervision taken (`?supervision=record`, `payment:record`), and the user's own
+  permissions on their profile (`?access=1`, `my_access`).
 - Notifications: `get_my_notifications` says what each is about (`subject`, `subject_id`; never pay: a salary advance
   or a held pay change has none), and `open_page notifications` with `notification_id` (one of the user's newest 100)
   opens the notifications page's `?open=` link, which opens what clicking it would. Marking it read stays the person's,
   or Proton's card.
-- Still not openable: windows with no link of their own yet (a cost budget, a Design VO, deciding a pocket request,
-  supervision taken, a site's staff window, a new BOQ, the person's own access) and Help's search and articles.
+- Still not openable: deciding a pocket request, a site's staff window, and a new BOQ or VO on a site or sending one
+  (their rules live in the app's BOQ access and the pocket page, and weren't mirrored here), and Help's search and
+  articles.
   Service-only staff (social media or website admins with no business) can't open the pages that live in a business
   (notifications, messages, settings, help, my advances, the assistant), as the app has them only there.
 

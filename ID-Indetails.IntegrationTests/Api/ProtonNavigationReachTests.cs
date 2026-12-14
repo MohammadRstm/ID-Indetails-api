@@ -226,6 +226,38 @@ public class ProtonNavigationReachTests(ProtonApiFactory api) : IClassFixture<Pr
         Status((await CallAsync(employee, "open_page", new { page = "projects", notification_id = id })).Result).ShouldBe("invalid");
     }
 
+    /// <summary>
+    /// The budget, variation order, supervision and permissions windows: each where its page has it, for those the
+    /// page shows it to, and a variation order to send only when it is the project's.
+    /// </summary>
+    [Fact]
+    public async Task The_budget_variation_order_supervision_and_permissions_windows_open_where_their_pages_have_them()
+    {
+        var (superAdmin, _) = await PeopleAsync();
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var project = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var studio = await InternalProjectAsync(superAdmin);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+
+        async Task<string> OpenAsync(string surface, long? id, long? item = null, AuthResponse? who = null)
+            => Status((await CallAsync(who ?? superAdmin, "open_surface", new { surface, id, item_id = item })).Result);
+
+        (await OpenAsync("project_budget", project.Id)).ShouldBe("ok");
+        (await OpenAsync("project_budget", site.Id)).ShouldBe("ok");
+        (await OpenAsync("budget_history", studio.Id)).ShouldBe("ok");
+        (await OpenAsync("new_design_vo", project.Id)).ShouldBe("ok");
+        (await OpenAsync("supervision_taken", site.Id)).ShouldBe("ok");
+        (await CallAsync(employee, "open_surface", new { surface = "my_access" })).Opened.ShouldBe(new ProtonUiCommand(
+            ProtonUiCommandType.OpenSurface, "your permissions", Domain: DomainCodes.Design, Surface: ProtonSurface.MyAccess));
+
+        // where the page has no such window, a record that isn't the project's, or someone the page doesn't show it to
+        (await OpenAsync("new_design_vo", studio.Id)).ShouldBe("invalid");
+        (await OpenAsync("new_design_vo", site.Id)).ShouldBe("invalid");
+        (await OpenAsync("supervision_taken", project.Id)).ShouldBe("invalid");
+        (await OpenAsync("send_design_vo", project.Id, 9_999_999)).ShouldBe("not_found");
+        (await OpenAsync("project_budget", project.Id, who: employee)).ShouldBe("forbidden");
+    }
+
     /// <summary>The new post form opens in the Social media area, on a day still to come and in a campaign that exists.</summary>
     [Fact]
     public async Task The_new_post_form_opens_on_a_day_to_come_for_those_who_draft_posts()

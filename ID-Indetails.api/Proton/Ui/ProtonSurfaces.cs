@@ -83,5 +83,13 @@ public static class ProtonSurfaces
         [ProtonSurface.Announcements] = new("the announcements", ProtonRecords.Chats),
         // the Social media area: opening the form posts nothing; a post goes out only once someone approves it
         [ProtonSurface.NewSocialPost] = new("the new post form", ProtonEndpoint.OfWrite<SocialPostsController>(nameof(SocialPostsController.Create)), OnlyIn: DomainCodes.Social),
+        // a project's cost budget, its variation orders and a site's supervision taken, on their own links
+        [ProtonSurface.ProjectBudget] = new("the budget window", ProtonEndpoint.OfWrite<ProjectBudgetsController>(nameof(ProjectBudgetsController.Set)), ProtonRefType.Project),
+        [ProtonSurface.BudgetHistory] = new("the budget's history", ProtonEndpoint.Of<ProjectBudgetsController>(nameof(ProjectBudgetsController.Get)), ProtonRefType.Project),
+        [ProtonSurface.NewDesignVo] = new("the new variation order form", ProtonEndpoint.OfWrite<DesignVosController>(nameof(DesignVosController.Create)), ProtonRefType.Project, DomainCodes.Design),
+        [ProtonSurface.SendDesignVo] = new("the send variation order window", ProtonEndpoint.OfWrite<DesignVosController>(nameof(DesignVosController.Email)), ProtonRefType.Project, DomainCodes.Design, EmailsSomeone: true),
+        [ProtonSurface.SupervisionTaken] = new("the supervision taken form", ProtonEndpoint.OfWrite<SupervisionWithdrawalsController>(nameof(SupervisionWithdrawalsController.Create)), ProtonRefType.Project, DomainCodes.Execution),
+        // everyone may read their own permissions
+        [ProtonSurface.MyAccess] = new("your permissions", null),
     };
 }

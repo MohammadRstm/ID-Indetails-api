@@ -175,6 +175,18 @@ public enum ProtonSurface
     Announcements,
     /// <summary>The new social media post form, optionally on a day and in a campaign (its id in <c>ItemId</c>).</summary>
     NewSocialPost,
+    /// <summary>Setting or revising a project's cost budget.</summary>
+    ProjectBudget,
+    /// <summary>A project's cost budget's versions, each with its reason.</summary>
+    BudgetHistory,
+    /// <summary>A new variation order on a Design client project.</summary>
+    NewDesignVo,
+    /// <summary>The window that emails a variation order to the client (its id in <c>ItemId</c>).</summary>
+    SendDesignVo,
+    /// <summary>Recording what the company takes of a client site's supervision.</summary>
+    SupervisionTaken,
+    /// <summary>The user's own permissions, each explained.</summary>
+    MyAccess,
 }
 
 public enum ProtonSettingsSection
