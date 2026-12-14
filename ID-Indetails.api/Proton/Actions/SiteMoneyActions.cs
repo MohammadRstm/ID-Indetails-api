@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ID_Indetails.api.Business.Expenses;
 using ID_Indetails.api.Business.SiteExpenses;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
@@ -48,7 +49,8 @@ public sealed record AddExpenseInput : ProtonActionInput
 /// Records a Design project expense, through POST /api/projects/{id}/expenses once confirmed. The user checks the amount on the card. An
 /// Execution site keeps its costs as site expenses instead.
 /// </summary>
-public sealed class ProposeAddExpenseTool(IProjectService projects, IExpenseService expenses, IBillingSettingsService billing)
+public sealed class ProposeAddExpenseTool(
+    IProjectService projects, IExpenseService expenses, IBillingSettingsService billing, IExpenseCategoryService categories)
     : ProtonActionTool<AddExpenseInput, ExpenseArgs>
 {
     public override string Name => "propose_add_expense";
@@ -76,7 +78,8 @@ public sealed class ProposeAddExpenseTool(IProjectService projects, IExpenseServ
         var request = new CreateExpenseRequest
         {
             Label = input.Label.Trim(), Amount = input.Amount, Currency = (input.Currency ?? "USD").Trim().ToUpperInvariant(),
-            Category = MoneyText.Clean(input.Category)?.ToLowerInvariant(), SpentOn = input.SpentOn, Note = MoneyText.Clean(input.Note),
+            Category = SiteExpenseText.Category(await categories.NamesAsync(DomainCodes.Design, cancellationToken), input.Category),
+            SpentOn = input.SpentOn, Note = MoneyText.Clean(input.Note),
         };
         // the same amount spent the same day: often the same expense asked for twice; not refused, but said
         var day = request.SpentOn ?? context.Today;
@@ -230,7 +233,8 @@ public sealed record AddSiteExpensesInput : ProtonActionInput
 /// the total cost.
 /// </summary>
 public sealed class ProposeAddSiteExpensesTool(
-    IProjectService projects, ISiteExpenseService siteExpenses, IAccountLabelService labels, IBillingSettingsService billing)
+    IProjectService projects, ISiteExpenseService siteExpenses, IAccountLabelService labels, IBillingSettingsService billing,
+    IExpenseCategoryService categories)
     : ProtonActionTool<AddSiteExpensesInput, SiteExpenseArgs>
 {
     private const int Max = 20;
@@ -259,12 +263,14 @@ public sealed class ProposeAddSiteExpensesTool(
         var project = await projects.GetAsync(input.ProjectId, cancellationToken);
         var currency = SiteExpenseText.Currency(input.Currency);
         var known = await labels.ListAsync(false, cancellationToken);
+        var kinds = await categories.NamesAsync(DomainCodes.Execution, cancellationToken);
         // the cost is the app's own: quantity × unit cost when both are given, otherwise the total
         var items = input.Items.Select(i => new NewSiteExpenseRequest
         {
             Name = i.Name.Trim(), Quantity = i.Quantity, Unit = MoneyText.Clean(i.Unit), UnitCost = i.UnitCost,
             Amount = i.Amount, Supplier = MoneyText.Clean(i.Supplier), Note = MoneyText.Clean(i.Note),
-            Category = i.Category, SpentOn = i.SpentOn, Currency = currency, AccountLabelId = SiteExpenseText.LabelId(known, i.AccountLabel),
+            Category = SiteExpenseText.Category(kinds, i.Category), SpentOn = i.SpentOn, Currency = currency,
+            AccountLabelId = SiteExpenseText.LabelId(known, i.AccountLabel),
         }).ToList();
         var costs = items.Select(SiteExpenseText.CostOf).ToList();
         if (costs.Any(c => c <= 0))
@@ -315,7 +321,8 @@ public sealed record SiteExpenseStepInput : ProtonActionInput
 /// Changes or deletes a site expense, through PUT or DELETE once confirmed. Deleting can't be undone, so the user types
 /// its cost.
 /// </summary>
-public sealed class ProposeSiteExpenseStepTool(ISiteExpenseService siteExpenses, IAccountLabelService labels, IBillingSettingsService billing)
+public sealed class ProposeSiteExpenseStepTool(
+    ISiteExpenseService siteExpenses, IAccountLabelService labels, IBillingSettingsService billing, IExpenseCategoryService categories)
     : ProtonActionTool<SiteExpenseStepInput, SiteExpenseArgs>
 {
     public override string Name => "propose_site_expense_step";
@@ -355,6 +362,7 @@ public sealed class ProposeSiteExpenseStepTool(ISiteExpenseService siteExpenses,
                 // a field the user didn't mention keeps its value instead of being cleared.
                 var before = SiteExpenseText.EntryOf(expense);
                 var known = await labels.ListAsync(false, cancellationToken);
+                var category = m.Category is null ? null : SiteExpenseText.Category(await categories.NamesAsync(DomainCodes.Execution, cancellationToken), m.Category);
                 var entry = before with
                 {
                     Currency = m.Currency is null ? before.Currency : SiteExpenseText.Currency(m.Currency),
@@ -369,7 +377,7 @@ public sealed class ProposeSiteExpenseStepTool(ISiteExpenseService siteExpenses,
                     UnitCost = m.UnitCost ?? before.UnitCost,
                     Supplier = m.Supplier is null ? before.Supplier : MoneyText.Clean(m.Supplier),
                     Note = m.Note is null ? before.Note : MoneyText.Clean(m.Note),
-                    Category = m.Category ?? before.Category,
+                    Category = category ?? before.Category,
                     SpentOn = m.SpentOn ?? before.SpentOn,
                 };
                 // a total given now counts; otherwise a lump-sum expense keeps its total, and quantity × unit cost works out the rest
@@ -488,6 +496,28 @@ internal static class SiteExpenseText
 
     public static string LabelName(IReadOnlyList<AccountLabelResponse> labels, long? id)
         => id is null ? "none" : labels.FirstOrDefault(l => l.Id == id)?.Name ?? "a label";
+
+    /// <summary>
+    /// The category the user named, as the code the expense keeps: its code, or its name as the user said it; null when
+    /// they named none. Held to the service's own rule (<see cref="ExpenseCategoryRules.CheckKnown"/>) before the card is
+    /// made, so an unknown one is said now rather than refused once the user confirms.
+    /// </summary>
+    public static string? Category(IReadOnlyDictionary<string, string> categories, string? named)
+    {
+        if (MoneyText.Clean(named) is not { } wanted)
+        {
+            return null;
+        }
+
+        var code = categories.Keys.FirstOrDefault(c => c == wanted)
+            ?? categories.FirstOrDefault(c => string.Equals(c.Key, wanted, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(c.Value, wanted, StringComparison.OrdinalIgnoreCase)).Key
+            ?? wanted;
+        return ExpenseCategoryRules.CheckKnown(code, categories.Keys.ToList(), "category") is null
+            ? code
+            : throw new ProtonToolInputException(
+                $"There is no expense category called {wanted}. The categories are: {string.Join(", ", categories.Select(c => $"{c.Key} ({c.Value})"))}.");
+    }
 
     /// <summary>
     /// A cost in another currency than USD counts only with an exchange rate in force on its day (exchange_rate_missing):
