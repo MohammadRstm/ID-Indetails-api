@@ -10,7 +10,10 @@ public class LabourWeekConfiguration : IEntityTypeConfiguration<LabourWeek>
     {
         // WEEKDAY() is 0 for Monday: every report covers the site week, Monday to Saturday.
         builder.ToTable("labour_weeks", t =>
-            t.HasCheckConstraint("ck_labour_weeks_starts_on_monday", "WEEKDAY(`week_start`) = 0"));
+        {
+            t.HasCheckConstraint("ck_labour_weeks_starts_on_monday", "WEEKDAY(`week_start`) = 0");
+            t.HasCheckConstraint("ck_labour_weeks_lump_sum_non_negative", "`lump_sum` IS NULL OR `lump_sum` >= 0");
+        });
 
         builder.HasKey(x => x.Id);
 

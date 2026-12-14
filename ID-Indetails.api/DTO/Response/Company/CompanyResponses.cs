@@ -7,6 +7,7 @@ namespace ID_Indetails.api.DTO.Response.Company;
 /// <param name="IsSetUp">False until a super admin first saves the settings; the other values are defaults until then.</param>
 /// <param name="TimeZone">From configuration; every calendar date in the system is in this zone.</param>
 /// <param name="LogoFileId">The company logo, read through <c>GET /api/files/{id}</c> (or <c>GET /api/company/logo</c>).</param>
+/// <param name="Branding">The look of the app: theme, orb and pictures.</param>
 public sealed record CompanySettingsResponse(
     bool IsSetUp,
     string Name,
@@ -20,14 +21,24 @@ public sealed record CompanySettingsResponse(
     string DefaultCurrency,
     DateTime? UpdatedAt,
     bool ProtonReadsFiles,
-    bool ProtonReplySuggestions);
+    bool ProtonReplySuggestions,
+    BrandLookResponse Branding);
+
+/// <summary>The look of the app, from Company settings; the defaults are the app's own look.</summary>
+/// <param name="SignInPictureFileId">Shown beside the sign-in form (<c>GET /api/company/sign-in-picture</c>); null keeps the plain page.</param>
+/// <param name="BackgroundMarkFileId">Shown faintly behind the home page (<c>GET /api/company/background-mark</c>); null keeps the company's own mark.</param>
+public sealed record BrandLookResponse(BrandTheme Theme, OrbStyle OrbStyle, long? SignInPictureFileId, long? BackgroundMarkFileId)
+{
+    public static readonly BrandLookResponse Default = new(BrandTheme.Default, OrbStyle.Colour, null, null);
+}
 
 /// <summary>What the sign-in page shows before anyone signs in.</summary>
 /// <param name="Name">Null until the company settings are saved.</param>
 /// <param name="HasLogo">Whether <c>GET /api/company/logo</c> has an image.</param>
 /// <param name="LogoFileId">The logo's file, which changes with every new logo: a client can add it to the logo's address so a cached image is never shown.</param>
 /// <param name="SupportWhatsApp">The developer's WhatsApp number, digits only (wa.me/{number}), for "Contact the developer" and the sign-in pages.</param>
-public sealed record BrandingResponse(string? Name, bool HasLogo, long? LogoFileId, string SupportWhatsApp);
+/// <param name="Look">The theme, orb and pictures; each picture's file id changes with every new one, like the logo's.</param>
+public sealed record BrandingResponse(string? Name, bool HasLogo, long? LogoFileId, string SupportWhatsApp, BrandLookResponse Look);
 
 /// <param name="RequiredMinutesPerDay">Hours required on a working day: the span minus the break (the break is paid).</param>
 /// <param name="OvertimeThresholdHours">A salary's overtime is paid only past this many hours a month; 0 pays all of it.</param>

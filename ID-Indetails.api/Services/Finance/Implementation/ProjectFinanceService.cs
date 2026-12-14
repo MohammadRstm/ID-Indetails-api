@@ -1,5 +1,6 @@
 using ID_Indetails.api.Business.Billing;
 using ID_Indetails.api.Business.Finance;
+using ID_Indetails.api.Business.Labour;
 using ID_Indetails.api.Business.Projects;
 using ID_Indetails.api.Business.WorkEntries;
 using ID_Indetails.api.Business.WorkingTime;
@@ -147,7 +148,7 @@ public sealed class ProjectFinanceService(
             (await PaidBreaksAsync(entries, payRates, cancellationToken)).ToLookup(b => b.ProjectId),
             (await sources.ExpensesAsync(ids, cancellationToken)).ToLookup(x => x.ProjectId),
             (await sources.SiteExpensesAsync(ids, cancellationToken)).ToLookup(e => e.ProjectId),
-            (await sources.GroundLabourAsync(ids, cancellationToken)).ToLookup(d => d.ProjectId),
+            (await GroundLabourAsync(ids, cancellationToken)).ToLookup(d => d.ProjectId),
             await sources.ReceivedAsync(ids, cancellationToken),
             await sources.PocketAsync(ids, cancellationToken),
             await sources.UntaxedVosAsync(ids, cancellationToken));
@@ -186,7 +187,7 @@ public sealed class ProjectFinanceService(
             breaks,
             await sources.ExpensesAsync(ids, cancellationToken),
             await sources.SiteExpensesAsync(ids, cancellationToken),
-            await sources.GroundLabourAsync(ids, cancellationToken));
+            await GroundLabourAsync(ids, cancellationToken));
         var payments = await sources.PaymentsAsync(project.Id, cancellationToken);
         // pocket money counts as cash on the day it moved: a payout in, a contribution out
         var pocket = await sources.PocketMovesAsync(project.Id, cancellationToken);
@@ -288,6 +289,14 @@ public sealed class ProjectFinanceService(
     /// Every cost of a project on its day, in its own currency; worked time is priced at each person's rate, the part
     /// paid as overtime at their overtime rate × the multiplier, and their paid breaks are added as labour.
     /// </summary>
+    /// <summary>Ground labour by day: the days reported one by one, and each week reported as one sum spread over its days.</summary>
+    private async Task<IReadOnlyList<GroundLabourRow>> GroundLabourAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
+    {
+        var lumpSums = (await sources.LabourLumpSumsAsync(ids, cancellationToken))
+            .SelectMany(w => LabourRules.SpreadLumpSum(w.WeekStart, w.LumpSum).Select(d => new GroundLabourRow(w.ProjectId, d.Date, d.Cost)));
+        return [.. await sources.GroundLabourAsync(ids, cancellationToken), .. lumpSums];
+    }
+
     private (IReadOnlyList<Cost> Items, int UnpricedMinutes) CostItems(
         IEnumerable<WorkEntryRow> entries,
         IReadOnlyList<ProjectFinance.PayRate> payRates,

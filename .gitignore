@@ -366,6 +366,7 @@ FodyWeavers.xsd
 .env.*
 !.env.example
 !deploy/.env.production.example
+!deploy/.env.demo.example
 # Settings for one machine or environment, and key files: never committed (Development's file holds no secrets).
 ID-Indetails.api/appsettings.*.json
 !ID-Indetails.api/appsettings.Development.json

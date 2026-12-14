@@ -40,8 +40,8 @@ Site expenses feed the shared finance calculator (`Business/Finance/ProjectFinan
 | Method and path | Needs | Purpose |
 |---|---|---|
 | `GET /api/projects/{id}/labour-weeks` | `project:view` | Every week from the project's first to the current one (or the one it was finalised in), newest first, reported or not, with the labour total |
-| `GET /api/projects/{id}/labour-weeks/{weekStart}` | `project:view` | One week's days. A week not yet reported comes back filled in from the defaults, up to today (`isReported: false`). `version` is `"0"` until it is reported, then changes whenever it does |
-| `PUT /api/projects/{id}/labour-weeks/{weekStart}` | `labour_report:create` (new or own weeks, on a site the caller oversees: otherwise `403 not_on_site_team`) or `labour_report:manage` (anyone's, any site) | `{ days: [{ date, workers, dailyPay }], note, expectedVersion }` submits the week, or replaces the days of one already reported. `expectedVersion` is optional |
+| `GET /api/projects/{id}/labour-weeks/{weekStart}` | `project:view` | One week's days, or its `lumpSum` (then `days` is empty). A week not yet reported comes back filled in from the defaults, up to today (`isReported: false`). `version` is `"0"` until it is reported, then changes whenever it does |
+| `PUT /api/projects/{id}/labour-weeks/{weekStart}` | `labour_report:create` (new or own weeks, on a site the caller oversees: otherwise `403 not_on_site_team`) or `labour_report:manage` (anyone's, any site) | `{ days: [{ date, workers, dailyPay }], note, expectedVersion }` or `{ lumpSum, note, expectedVersion }` submits the week, or replaces one already reported. `expectedVersion` is optional |
 | `GET /api/projects/{id}/labour-defaults` | `project:view` | The defaults in force today and every change |
 | `POST /api/projects/{id}/labour-defaults` | `labour_report:manage` (admins) | `{ workers, dailyPay }`, applying from today |
 
@@ -50,6 +50,7 @@ Rules (`Business/Labour/LabourRules.cs`):
 - A **site week** runs Monday to Saturday; `weekStart` is its Monday (`400` otherwise). Sunday is never a labour day. Each day is a different day of the week (`400 labour_day_outside_week`) and no later than today (`400 labour_day_in_future`).
 - Weeks can be reported from the project's first week to the current one (`422 labour_week_out_of_range`). There is one report per project and week; submitting it again replaces its days and keeps who first submitted it (the event records who changed it).
 - A day costs **workers × daily pay**, in USD (labour is recorded without a currency). Ground labour is never billed to the client; it feeds the shared finance calculator as ground-labour cost, dated by each day.
+- **One sum for the week** (decided 14 December 2026): a week can instead be reported as `lumpSum`, the whole week's ground labour in USD with no crew or day rate, and then no days (sending both is `400`). Only once the week is over, its Saturday come (`400 labour_week_not_over`). Its cost is split evenly over Monday to Saturday in whole cents, the cents left over on Saturday, so a week across a month end splits by its days in every period figure and report. A reported week switches between days and a sum by being submitted again, with the same rights; the note stays optional. Its `workerDays` in the list is null, and the projection keeps using the defaults.
 - **Defaults** (the crew size and day rate new weeks start from) are admin-only and dated: a change applies from today, and a second change the same day replaces the first. An unreported week is filled in from the defaults in force on each of its days; before the first dated default, the first one applies. With no defaults, days start at zero. Weeks already reported keep their own numbers. An Execution project can be created with its first defaults (`labourDefaults` on `POST /api/projects`, needs `labour_report:manage`).
 - People change only the weeks they submitted; `labour_report:manage` changes anyone's (`403 forbidden`). `canEdit` says whether the caller may. Everyone who can see the project sees workers and day rates.
 - Events: `labour_week_submitted` and `labour_week_updated` (the week's total, and the previous one, in the amount columns) and `labour_defaults_set` (the daily pay in the amount columns, the crew sizes in the payload).
@@ -58,8 +59,8 @@ Rules (`Business/Labour/LabourRules.cs`):
 
   | Situation | Answer |
   |---|---|
-  | The stored days and note already equal the submission | `200` with the week: nothing saved, no event, no notification. The website gets this too, so an identical save no longer re-notifies the managers |
-  | `expectedVersion` sent, the week changed since, and the days or note differ | `409 labour_week_changed`; the app shows both and lets the person resend against the new version or keep theirs |
+  | The stored days (or sum) and note already equal the submission | `200` with the week: nothing saved, no event, no notification. The website gets this too, so an identical save no longer re-notifies the managers |
+  | `expectedVersion` sent, the week changed since, and the days, sum or note differ | `409 labour_week_changed`; the app shows both and lets the person resend against the new version or keep theirs |
   | Otherwise (the website sends no version) | Saved as before |
 
   The version is the time of the week's last change in milliseconds; each change is recorded at least a millisecond after the previous one, so it always moves.

@@ -97,20 +97,32 @@ public static class ProtonCoverage
         => FamilyOf(tool) is not (ProtonFamily.Core or ProtonFamily.Lifecycle);
 
     /// <summary>Whether a built action emails someone outside the company. Such a tool does nothing else, so it counts whole.</summary>
-    public static bool SendsOutside(string tool) => Entries.Any(e => e.Tool == tool && e.ExternalSend);
+    public static bool SendsOutside(string tool) => Built.Any(e => e.Tool == tool && e.ExternalSend);
 
     /// <summary>Every built action that emails someone outside the company: their daily count is capped together.</summary>
     public static IReadOnlyList<string> SendingTools => Entries.Where(e => e.ExternalSend && e.Tool is not null).Select(e => e.Tool!).Distinct().ToList();
 
     /// <summary>The family a built action belongs to; null for a tool with no entry, which no switch turns on.</summary>
-    public static ProtonFamily? FamilyOf(string tool) => Entries.FirstOrDefault(e => e.Tool == tool)?.Family;
+    public static ProtonFamily? FamilyOf(string tool) => Built.FirstOrDefault(e => e.Tool == tool)?.Family;
 
     /// <summary>
     /// How strongly a built action is confirmed: the strongest of its endpoints. This, not anything stored with the
     /// proposal, is what the confirmation enforces. A tool with no entry is strong.
     /// </summary>
     public static ProtonTier TierOf(string tool)
-        => Entries.Where(e => e.Tool == tool).Select(e => e.Tier ?? ProtonTier.Strong).DefaultIfEmpty(ProtonTier.Strong).Max();
+        => Built.Where(e => e.Tool == tool).Select(e => e.Tier ?? ProtonTier.Strong).DefaultIfEmpty(ProtonTier.Strong).Max();
+
+    /// <summary>
+    /// Actions that carry out an endpoint another tool already stands for in <see cref="Entries"/>: a second way to the
+    /// same change, at the same tier and in the same family. Each endpoint keeps its one entry there.
+    /// </summary>
+    public static readonly IReadOnlyList<ProtonCoverageEntry> SecondWays =
+    [
+        // a project onto the website in one card, filled from its presentation file and its pictures
+        Action("Website.CreateProject", ProposeWebsiteFromDesignTool.ToolName, T2, ProtonFamily.Website),
+    ];
+
+    private static IEnumerable<ProtonCoverageEntry> Built => Entries.Concat(SecondWays);
 
     private const ProtonTier T1 = ProtonTier.Standard;
     private const ProtonTier T2 = ProtonTier.Strong;
@@ -252,6 +264,11 @@ public static class ProtonCoverage
         Action("Company.UpdateSettings", "propose_company_settings", T2, ProtonFamily.CompanyRules),
         Action("DomainSettings.Save", "propose_domain_settings", T2, ProtonFamily.CompanyRules),
         Open("Company.SetLogo", "it needs a file from the person's own device, which Proton doesn't have: it opens the place to upload it"),
+        Open("Company.UpdateBranding", "a lead's look is chosen by hand in Company settings, beside the logo"),
+        Open("Company.SetSignInPicture", "it needs a file from the person's own device, which Proton doesn't have: it opens the place to upload it"),
+        Open("Company.RemoveSignInPicture", "a lead's look is chosen by hand in Company settings, beside the logo"),
+        Open("Company.SetBackgroundMark", "it needs a file from the person's own device, which Proton doesn't have: it opens the place to upload it"),
+        Open("Company.RemoveBackgroundMark", "a lead's look is chosen by hand in Company settings, beside the logo"),
         Action("Company.SetProtonSuggestions", "propose_company_proton", T2, ProtonFamily.CompanyRules),
         Action("Profile.SetProtonSuggestions", "propose_my_proton_suggestions", T1, ProtonFamily.Core),
         Action("Company.SetProtonFiles", "propose_company_proton", T2, ProtonFamily.CompanyRules),
@@ -356,6 +373,9 @@ public static class ProtonCoverage
         Elsewhere("Setup.CreateSuperAdmin", "the first super admin, made with the setup key before anyone can sign in"),
         Elsewhere("DevSignIn.SignIn", "the development sign-in, from the sign-in page before there is a session (Development only)"),
         Elsewhere("DevSignIn.PortalSignIn", "the development sign-in to the client portal, from the sign-in page (Development only)"),
+        Elsewhere("Demo.Access", "the demo server's access code, typed on its access page before there is a session (demo server only)"),
+        Elsewhere("Demo.Forgot", "the demo server's \"Forgot the code\", from its access page (demo server only)"),
+        Elsewhere("Demo.Reset", "the demo server's Reset demo button, on its sign-in page (demo server only)"),
         // the phone app: its sign-in, its device for pushes, and the person's push settings
         Elsewhere("MobileAuth.Login", "the phone app's own sign-in"),
         Elsewhere("MobileAuth.Refresh", "the phone app rotating its own sign-in token"),

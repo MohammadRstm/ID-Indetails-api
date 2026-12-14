@@ -1,0 +1,79 @@
+# The demo's two sites in the server's own nginx, on a shared server whose nginx holds ports 80 and 443
+# (docs/demo-server-setup.md, "On a shared server"). It does what deploy/Caddyfile and caddy-demo/mail.caddy do elsewhere:
+# HSTS, no search engines, no Server version, and Mailpit's inbox at /mail behind the access code.
+#
+# Copy it to /etc/nginx/sites-available/, set the two domains and the ports to the demo .env's WEB_PORT, WEBSITE_PORT and
+# MAILPIT_PORT, link it into sites-enabled, then let certbot add HTTPS and the http-to-https redirect, as for the
+# server's other sites: sudo certbot --nginx -d <system domain> -d <website domain>
+
+# the live connection (SignalR) and Mailpit's live inbox upgrade to WebSockets
+map $http_upgrade $demo_connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name system.handiz.org;
+    server_tokens off;
+    # the client's nginx sets each route's own limit (101 MB at most); this one only has to let them through
+    client_max_body_size 101m;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    # Asks the API whether the browser has entered the access code (its cookie): 2xx lets /mail through, else 401.
+    location = /_demo_access_check {
+        internal;
+        proxy_pass http://127.0.0.1:3040/api/demo/access/check;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /mail {
+        auth_request /_demo_access_check;
+        proxy_pass http://127.0.0.1:3042;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $demo_connection_upgrade;
+        proxy_set_header Host $host;
+    }
+
+    # X-Forwarded-For and X-Forwarded-Proto go to the client's nginx, which passes them to the API (Proxy:KnownNetworks).
+    location / {
+        proxy_pass http://127.0.0.1:3040;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $demo_connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # long-running requests (PDFs, Proton, a lead's reset) and the live connection
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+
+    # No access log: request URLs can hold tokens (the live connection's ?access_token=, sign-up and reset links).
+    access_log off;
+}
+
+# The lead's website: its nginx passes only /api/public/website/ on to the API.
+server {
+    listen 80;
+    server_name website.system.handiz.org;
+    server_tokens off;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:3041;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

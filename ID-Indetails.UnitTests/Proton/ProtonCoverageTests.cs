@@ -60,9 +60,10 @@ public class ProtonCoverageTests
         Count(ProtonCoverageKind.Planned).ShouldBe(16);
         ProtonCoverage.Entries.Count(e => e is { Kind: ProtonCoverageKind.Planned, Tier: ProtonTier.Standard }).ShouldBe(3);
         Count(ProtonCoverageKind.Prefill).ShouldBe(0);
-        Count(ProtonCoverageKind.Open).ShouldBe(132);
+        Count(ProtonCoverageKind.Open).ShouldBe(137);
         Count(ProtonCoverageKind.ReadOnly).ShouldBe(4);
-        Count(ProtonCoverageKind.Elsewhere).ShouldBe(35);
+        // the demo server's access, forgot and reset are three of them
+        Count(ProtonCoverageKind.Elsewhere).ShouldBe(38);
         Count(ProtonCoverageKind.Own).ShouldBe(11);
     }
 
@@ -70,7 +71,7 @@ public class ProtonCoverageTests
     public void Each_built_action_stands_for_its_endpoints_and_only_those()
     {
         var tools = ProtonTestTools.All.OfType<IProtonActionTool>().ToDictionary(t => t.Name);
-        var byTool = ProtonCoverage.Entries.Where(e => e.Kind == ProtonCoverageKind.Action).GroupBy(e => e.Tool!).ToList();
+        var byTool = ProtonCoverage.Entries.Concat(ProtonCoverage.SecondWays).Where(e => e.Kind == ProtonCoverageKind.Action).GroupBy(e => e.Tool!).ToList();
 
         byTool.Select(g => g.Key).ShouldBe(tools.Keys, ignoreOrder: true);
         foreach (var group in byTool)
@@ -88,6 +89,29 @@ public class ProtonCoverageTests
                 allowed.ShouldContain(a => a.SequenceEqual(permissions), entry.Endpoint);
             }
         }
+    }
+
+    /// <summary>A second way to an endpoint's change is held to that endpoint's own entry: same tier, same family.</summary>
+    [Fact]
+    public void A_second_way_to_a_change_is_confirmed_and_switched_like_the_first()
+    {
+        ProtonCoverage.SecondWays.ShouldNotBeEmpty();
+        foreach (var second in ProtonCoverage.SecondWays)
+        {
+            var first = Entries[second.Endpoint];
+            second.Kind.ShouldBe(ProtonCoverageKind.Action, second.Tool);
+            first.Kind.ShouldBe(ProtonCoverageKind.Action, second.Endpoint);
+            first.Tool.ShouldNotBe(second.Tool);
+            second.Tier.ShouldBe(first.Tier, second.Tool);
+            second.Family.ShouldBe(first.Family, second.Tool);
+            second.ExternalSend.ShouldBe(first.ExternalSend, second.Tool);
+            ProtonCoverage.Entries.ShouldNotContain(e => e.Tool == second.Tool, second.Tool);
+        }
+
+        // putting a project on the website from its presentation file sits with the other website actions, typed and strong
+        ProtonCoverage.FamilyOf(ProposeWebsiteFromDesignTool.ToolName).ShouldBe(ProtonFamily.Website);
+        ProtonCoverage.TierOf(ProposeWebsiteFromDesignTool.ToolName).ShouldBe(ProtonTier.Strong);
+        ProtonCoverage.NeedsTypedTurn(ProposeWebsiteFromDesignTool.ToolName).ShouldBeTrue();
     }
 
     [Fact]

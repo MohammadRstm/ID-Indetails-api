@@ -530,23 +530,28 @@ public sealed record SubmitLabourWeekInput : ProtonActionInput
     [Description("The week's Monday: a site week runs Monday to Saturday, whatever the company's week start.")]
     public required DateOnly WeekStart { get; init; }
 
-    [Description("Each day worked, as the user gave it. The week's days replace any reported before.")]
-    public required IReadOnlyList<LabourDayInput> Days { get; init; }
+    [Description("Each day worked, as the user gave it. Leave out when the user gives the week as one sum.")]
+    public IReadOnlyList<LabourDayInput>? Days { get; init; }
+
+    [Description("The whole week's ground labour as one sum, in USD, when the user gives no crew or day rate. Only for a week whose Saturday has come.")]
+    public decimal? LumpSum { get; init; }
 
     public string? Note { get; init; }
 }
 
 /// <summary>
 /// Reports a site's labour for a week, or replaces it, through PUT /api/projects/{id}/labour-weeks/{weekStart} once
-/// confirmed. A crew's day rate is a site cost (decision 13), never a person's pay. The user types the week's total.
+/// confirmed, day by day or as one sum. A crew's day rate is a site cost (decision 13), never a person's pay. The user
+/// types the week's total.
 /// </summary>
 public sealed class ProposeSubmitLabourWeekTool(IProjectService projects, ILabourService labour) : ProtonActionTool<SubmitLabourWeekInput, LabourArgs>
 {
     public override string Name => "propose_submit_labour_week";
 
     public override string Description =>
-        "Propose reporting a site's crew for a week: workers and the day rate for each day worked. It replaces what was " +
-        "reported for that week. The user confirms by typing the week's total.";
+        "Propose reporting a site's ground labour for a week: workers and the day rate for each day worked, or, for a week " +
+        "whose Saturday has come, the whole week as one sum with no crew. It replaces what was reported for that week. " +
+        "The user confirms by typing the week's total.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -558,22 +563,34 @@ public sealed class ProposeSubmitLabourWeekTool(IProjectService projects, ILabou
         SubmitLabourWeekInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
         var project = await projects.GetAsync(input.ProjectId, cancellationToken);
-        MoneyText.RequireTyped(context, [.. input.Days.Select(d => (decimal?)d.DailyPay)]);
+        var days = input.Days ?? [];
+        if ((input.LumpSum is null) == (days.Count == 0))
+        {
+            throw new ProtonToolInputException("Give the week's days, or the week as one sum (lump_sum), not both.");
+        }
+
+        MoneyText.RequireTyped(context, [input.LumpSum, .. days.Select(d => (decimal?)d.DailyPay)]);
         var current = await labour.GetWeekAsync(project.Id, input.WeekStart, cancellationToken);
         // the week's version as the card read it: the service refuses (409) if the week changed before Confirm
         var week = new SubmitLabourWeekRequest
         {
-            Days = input.Days.Select(d => new LabourDayRequest { Date = d.Date, Workers = d.Workers, DailyPay = d.DailyPay }).ToList(),
+            Days = days.Select(d => new LabourDayRequest { Date = d.Date, Workers = d.Workers, DailyPay = d.DailyPay }).ToList(),
+            LumpSum = input.LumpSum,
             Note = MoneyText.Clean(input.Note),
             ExpectedVersion = current.Version,
         };
-        var total = week.Days.Sum(d => d.Workers * d.DailyPay);
+        var total = week.LumpSum ?? week.Days.Sum(d => d.Workers * d.DailyPay);
         var changes = week.Days.Select(d => new ProtonChange(ProjectText.Date(d.Date), null,
             $"{d.Workers} × {MoneyText.Amount(d.DailyPay, "USD")} = {MoneyText.Amount(d.Workers * d.DailyPay, "USD")}")).ToList();
+        if (week.LumpSum is { } sum)
+        {
+            changes.Add(new ProtonChange("One sum for the week", null, MoneyText.Amount(sum, "USD")));
+        }
+
         changes.Add(new ProtonChange("Week total", current.IsReported ? MoneyText.Amount(current.Total, current.Currency) : null, MoneyText.Amount(total, "USD")));
         return (new LabourArgs(project.Id, input.WeekStart, week, null),
             new ProtonPreview($"Report the week of {ProjectText.Date(input.WeekStart)} on {project.Title}", changes,
-                current.IsReported ? "It replaces the days reported for that week." : null,
+                current.IsReported ? "It replaces what was reported for that week." : null,
                 Confirm: ProtonConfirm.Typed, Phrase: MoneyText.Phrase(total)),
             ProjectText.Ref(project));
     }

@@ -42,6 +42,40 @@ public class LabourRulesTests
     }
 
     [Fact]
+    public void A_week_is_given_as_one_sum_only_once_its_saturday_has_come()
+    {
+        var saturday = Monday.AddDays(5);
+        LabourRules.CheckLumpSumWeek(Monday, today: saturday).ShouldBeNull();
+        LabourRules.CheckLumpSumWeek(Monday, today: saturday.AddDays(9)).ShouldBeNull();
+        var denial = LabourRules.CheckLumpSumWeek(Monday, today: saturday.AddDays(-1))!;
+        denial.Code.ShouldBe(ErrorCodes.LabourWeekNotOver);
+        denial.Kind.ShouldBe(DenialKind.Validation);
+    }
+
+    [Fact]
+    public void A_sum_is_split_evenly_over_the_six_days_in_cents_the_rest_on_saturday()
+    {
+        var days = LabourRules.SpreadLumpSum(Monday, 1000m);
+
+        days.Select(d => d.Date).ShouldBe(LabourRules.WorkDays(Monday));
+        days.Take(5).ShouldAllBe(d => d.Cost == 166.66m);
+        days[5].Cost.ShouldBe(166.70m);
+        days.Sum(d => d.Cost).ShouldBe(1000m);
+        LabourRules.SpreadLumpSum(Monday, 600m).ShouldAllBe(d => d.Cost == 100m);
+        LabourRules.SpreadLumpSum(Monday, 0.05m).Select(d => d.Cost).ShouldBe([0m, 0m, 0m, 0m, 0m, 0.05m]);
+    }
+
+    [Fact]
+    public void A_week_across_a_month_end_splits_its_sum_by_its_days()
+    {
+        // Monday 28 September to Saturday 3 October 2026: three days in each month
+        var days = LabourRules.SpreadLumpSum(new DateOnly(2026, 9, 28), 600m);
+
+        days.Where(d => d.Date.Month == 9).Sum(d => d.Cost).ShouldBe(300m);
+        days.Where(d => d.Date.Month == 10).Sum(d => d.Cost).ShouldBe(300m);
+    }
+
+    [Fact]
     public void A_day_costs_workers_times_daily_pay()
     {
         new LabourRules.Day(Monday, 12, 45.50m).Cost.ShouldBe(546m);

@@ -10,10 +10,14 @@ public sealed record LabourDayRequest
     public decimal DailyPay { get; init; }
 }
 
-/// <summary>Submits a week, or replaces the days of one already reported.</summary>
+/// <summary>Submits a week, or replaces one already reported: day by day, or as one sum.</summary>
 public sealed record SubmitLabourWeekRequest
 {
+    /// <summary>The days worked; empty when <see cref="LumpSum"/> is sent.</summary>
     public IReadOnlyList<LabourDayRequest> Days { get; init; } = [];
+
+    /// <summary>The whole week's ground labour as one sum, in USD, with no days. Only for a week whose Saturday has come.</summary>
+    public decimal? LumpSum { get; init; }
 
     public string? Note { get; init; }
 

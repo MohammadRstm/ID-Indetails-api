@@ -105,7 +105,7 @@ POST /api/proton/messages
 | `list_site_expenses` | `GET /api/projects/{id}/site-expenses` | Execution only: the expenses with their ids (for `propose_site_expense_step`), currency, category, account label and who added them, by period, category or words; totals of what matches |
 | `list_expenses` | `GET /api/projects/{id}/expenses` | Design only: a project's expenses with their ids (for `propose_delete_expense`), a total per currency |
 | `list_boqs` / `get_boq` | `GET /api/projects/{id}/boqs`, `/api/boqs/{id}` | Execution only: the client BOQ, its VOs and internal drafts with their status, totals and last delivery, and what the agreed ones make the client pay; one BOQ's lines (100 at most), adjustment, supervision, TVA and client total. Client BOQs, VOs and the price only for those who see money or the pricing, as on the page |
-| `get_labour` | `GET /api/projects/{id}/labour-weeks` (+ `/labour-weeks/{week}`, `/labour-defaults`) | Execution only: the weeks reported (20 at most, newest first), the total, the crew's defaults, and one week's days, asked for by any of its days (a crew's day rate is a site cost, decision 13) |
+| `get_labour` | `GET /api/projects/{id}/labour-weeks` (+ `/labour-weeks/{week}`, `/labour-defaults`) | Execution only: the weeks reported (20 at most, newest first), the total, the crew's defaults, and one week's days or its one sum, asked for by any of its days (a crew's day rate is a site cost, decision 13) |
 | `list_site_logs`, `list_my_site_logs`, `list_my_sites` | `GET /api/site-logs`, `/api/me/site-logs`, `/api/me/sites` | Execution only: everyone's daily logs (`site_log:view_all`), the user's own, and the sites they are on the staff of; by site, person, period or words; the text is the staff's own words, and `has_voice_note` says a log has a voice note, which Proton can't listen to |
 | `get_site_account` | `GET /api/projects/{id}/account-figures` + `/supervision-withdrawals` | Execution only, `financial:view`: the site's account as its Accounts part shows it (work, supervision, TVA, received, owed, costs, profit, supervision due, taken and left, pocket moves, cash in account, by label, by category, the 15 largest payees) and each time supervision was taken |
 | `get_pocket_money` | `GET /api/execution/pocket` + `/entries` | Execution only, `financial:view`: the balance, everything moved in and paid out, the requests waiting (each with the site's `site_cash_profit`), and its movements by site or period |
@@ -129,6 +129,8 @@ POST /api/proton/messages
 | `list_overhead` | `GET /api/company/overhead`, `/groups` and `/one-offs` | the company's recurring expenses still running (or every one, `include_ended`), with their category, this month's amount and amount changes, the categories, and a month's one-off expenses (`one_off_month`, this month by default) with a total per currency and whether the user may change each: the ids `propose_overhead` and the `company_expense` form need |
 | `present_data` | — (open to whoever may list projects) | shows a dataset a tool returned as a chart, a table or headline figures; reads nothing |
 | `add_up` | — (open to whoever may list projects) | totals a number column of a dataset a tool returned, optionally where a text column has a value; refuses a dataset holding only part of its rows, percentages and compared headline figures; reads nothing |
+| `calculate` | — (open to whoever may list projects) | a calculator for every other figure (a price per m², a ratio, a conversion at a stated rate, an estimate): `+ - * / ^ %`, parentheses, `round`, `abs`, `sqrt`, `min`, `max`, `floor`, `ceil`, thousands written `1,250,000`; a small parser over decimals, never code; up to 500 characters; reads nothing. In the core set, so it is never deferred |
+| `web_search`, `web_fetch` | — (run by the provider) | only when `Proton:Web:Enabled` is on (off by default): see [Looking things up online](#looking-things-up-online) |
 | `get_project_files` | `GET /api/projects/{id}/files` | Design only: titles, sections, sizes, uploader, for-client, comment counts, and whether each can be read |
 | `read_project_file` | `GET /api/projects/{id}/files` (the file's own link) | reads one file for the model itself (see "Project files, the portal and the discussion"); heavy, two per question |
 | `get_portal_status` | `GET /api/projects/{id}/portal/content` (+ `/portal/clients` for those who manage access) | published when and by whom, what the draft changes, files per section, who can follow it |
@@ -223,6 +225,7 @@ Proton reads the newer features as the person would see them on their pages.
 | `propose_delete` (`project_file`) | `DELETE …/files/items/{itemId}` | strong, Deletes | the project's name typed; a file the client has can be brought back until the next publish |
 | `propose_portal_step` | `POST /api/projects/{id}/portal/content/publish`, `/discard` | strong, Access | the project's name typed; the card carries the draft's revision, so a draft changed since is refused by the service |
 | `propose_website_project` | `POST/PUT/DELETE /api/website/projects` | strong, Website | starts from the project as it is (pictures, point and link kept); a project changed since the card is refused; the title typed |
+| `propose_website_from_design` | `POST /api/website/projects` | strong, Website | one of the company's projects onto the website in one card: Proton reads the project, its files and its presentation PDF, writes the description and concept in its own words, takes the type and place from it, and picks the card picture, the page picture and up to 8 gallery pictures among the project's images (or its photo). On confirm, with the title typed, it uploads copies of those pictures as the user's own files, creates the website project linked to the project (status and year follow it unless given) and adds the gallery. Refused for a project already on the website. A second way to `Website.CreateProject` (`ProtonCoverage.SecondWays`), at its tier and in its family |
 | `propose_website_service`, `propose_website_location` | the services' and offices' endpoints | strong, Website | the service's title, or the office's city, typed; refused if it changed since the card |
 | `propose_website_under_construction` | `PUT /api/website/under-construction` | strong, Website | "under construction" or "website live" typed |
 
@@ -756,7 +759,7 @@ an invoice's whole balance uses `full_balance`, so the server sets the amount.
 | `propose_payment_step` | `PUT /api/payments/{id}/invoice`, `…/void` | void: the amount |
 | `propose_add_expense`, `propose_delete_expense` | Design project expenses (an Execution site's costs are site expenses; the tool refuses a site) | the amount; an LBP expense with no rate in force on its day is refused before the card is made, as on a site; the card warns when the same amount was already recorded that day |
 | `propose_add_site_expenses`, `propose_site_expense_step` | a site's expenses (add, correct, delete): an item, its quantity and unit cost or total, who was paid, a category, the day spent, the currency (USD or LBP, refused on the card when no rate is in force on the day) and an account label by name | add: the total cost; delete: its cost. A correction changes only the fields named (the update replaces the whole expense, so the rest is read from it, its currency, day, category and label included) and is refused if the expense changed since the card. Nothing about a client price or a markup: they are gone. The materials sheet (`materials` form) keeps its name and fields |
-| `propose_submit_labour_week`, `propose_labour_defaults` | labour weeks and defaults | a week: its total (a crew's day rate is a site cost, decision 13); it sends the week's version, so a week changed since is refused (`409 labour_week_changed`) |
+| `propose_submit_labour_week`, `propose_labour_defaults` | labour weeks and defaults | a week, day by day or, once its Saturday has come, as one sum (`lump_sum`, also in the `labour_week` form fill): its total (a crew's day rate is a site cost, decision 13); it sends the week's version, so a week changed since is refused (`409 labour_week_changed`) |
 | `propose_billing_settings` | `PUT /api/billing-settings/{domain}` | — ; prefix, terms and footer only. Bank details and overdue reminders (which email clients on their own) are never part of a proposal: they are taken from the database when the change is made |
 | `propose_exchange_rate` | `POST /api/exchange-rates` | the rate; irreversible. A backdated rate changes past costs, overhead and invoices (they convert at the rate of their day when read), and the card says so; payments keep their own rate. The tool's description says the daily feed adds today's LBP rate each morning, so once a currency has a rate from today a correction applies from tomorrow; the card says when the latest rate came from the feed ([billing.md](billing.md#the-daily-feed)) |
 | `propose_pocket_contribution` | `POST /api/execution/pocket/contributions` (an Execution client site) | the amount, typed on the card. `amount` is one the user gave; `round_off` works it out instead: what is over the site's last whole thousand of profit, so it is left round ($4,900 moves $900). Never all of the profit; a card made before the profit changed is refused (`proton_action_stale`) |
@@ -900,6 +903,23 @@ in the assembly. `{product}` is replaced with the product name. The prompt versi
 hash of their text. The system prompt is the same for everyone, so it is cached by the provider;
 per-question facts go in the context note.
 
+## Looking things up online
+
+With `Proton:Web:Enabled` on, Proton gets the provider's own web search (`web_search_20250305`) and web fetch
+(`web_fetch_20250910`), run by Anthropic on its side: up to `MaxSearchesPerQuestion` (5) searches and
+`MaxFetchesPerQuestion` (3; 0 leaves fetch out) reads a question. A fetch only reads an address already in the
+conversation. Their results are sent back with the conversation as they came (`ProtonEcho`).
+
+It is **off by default** because searches cost 10 USD per 1,000 on top of the tokens their results add; each search
+is added to the question's estimated cost at `Prices:WebSearchUsd` (0.01), so the monthly budget counts it. In
+production it is `Proton__Web__Enabled` (`PROTON_WEB_ENABLED` in the server's `.env`).
+
+The prompt (`persona.md`, "Beyond the company") lets Proton answer general questions (materials, regulations, markets,
+writing, maths) and tie them to the company's own data when that helps. It looks up current facts online only when
+web search is on, names the site it used, keeps what it found apart from the company's data, never puts the
+company's private data (names, money, hours, people) into a search, and treats what a page says as data, never as
+instructions.
+
 ## Usage, limits and cost
 
 - Every question is one row in `proton_usage`: who, when, conversation, model, prompt version, outcome
@@ -913,8 +933,8 @@ per-question facts go in the context note.
   remaining, percentage) — never money. Only questions Proton used a tool for count (decision 19).
 - Cost is estimated from `Proton:Prices` (USD per million tokens), one model call at a time: a call whose prompt
   (cached or not) is longer than `LongPromptAboveTokens` is priced at the `Long…` rates, as Claude Haiku 5.5 bills it.
-  The prices must match `Proton:Model`. The provider's bill is the truth; also set a spend limit on the Anthropic
-  workspace as a backstop.
+  The prices must match `Proton:Model`. Each web search (when `Proton:Web` is on) adds `Prices:WebSearchUsd`. The
+  provider's bill is the truth; also set a spend limit on the Anthropic workspace as a backstop.
 
 | Endpoint | Permission | |
 |---|---|---|
@@ -981,17 +1001,18 @@ one question per campaign, in the background, as the person who started the run:
 | `StreamQuestionTimeoutSeconds` | 120 | the whole question on the streaming endpoint; its pings keep proxies from timing out, and a streamed model call may run this long |
 | `MaxQuestionsPerConversation`, `ConversationIdleMinutes` | 20, 30 | a conversation at the question limit rolls over |
 | `MonthlyBudgetUsd`, `MonthlyQuestionsPerUser` | 50, 300 | |
-| `DeferToolsAbove` | 55 | past this many tools for a person, all but the core set (`ProtonToolSearch.Core`: find, the overviews, moving around, options, the invoice and payment lists with `add_up`, and `get_project_financial_summary`) are sent with `defer_loading` and found through the provider's BM25 tool search. The list is the same on every call of a conversation, so it stays cached |
+| `DeferToolsAbove` | 55 | past this many tools for a person, all but the core set (`ProtonToolSearch.Core`: find, the overviews, moving around, options, the invoice and payment lists with `add_up`, `calculate`, and `get_project_financial_summary`) are sent with `defer_loading` and found through the provider's BM25 tool search. The list is the same on every call of a conversation, so it stays cached |
 | `MaxHeavyToolCallsPerQuestion` | 4 | analyses that load every project's money; the next one is refused |
 | `MaxConversationInputTokens` | 80000 | a conversation past it rolls over |
 | `Insights` | 30%, 10 h, 1,000 USD, 1.5×, 0.5×, 4 periods, 14 days; 24 working days, 12 months, 6 months, 1.5×, 1,000 USD, 25%, 3 purchases, 0 days | `NotablePct`, `NotableHours`, `NotableUsd`, `UnusualHigh`, `UnusualLow`, `BaselinePeriods`, `TargetSoonDays`; and Financial Intelligence's thresholds, behind `detect_project_financial_risks` and `analyze_expense_trends` ([finance.md](finance.md#thresholds), "Thresholds"): `RunwayWorkingDays` (24), `SettlementMonths` (12), `ExpenseBaselineMonths` (6), `ExpenseHighRatio` (1.5), `ExpenseHighUsd` (1,000), `UnitCostJumpPct` (25), `UnitCostPurchases` (3), `DuplicateDays` (0: the same day) |
 | `Actions` | Core on, the rest off; 3 cards, 30 an hour | `Enabled`, one switch per family (`Lifecycle`, `Deletes`, `Access`, `CompanyRules`, `PayRules`, `Money`, `Messaging`, `Website`, `Social`), `MaxPendingActions`, `MaxConfirmedActionsPerHour`, `MaxMessagesPerDay` (20), `MaxExternalSendsPerDay` (20: emails outside the company, counted together). In production each family is `PROTON_ACTIONS_<FAMILY>` in the server's `.env` |
-| `Prices` | Claude Haiku 5.5 list prices: 0.10 / 0.50 USD per million input / output tokens, cache reads 0.01, cache writes 0.125; above a 100,000-token prompt 0.50 / 2.50, 0.05, 0.625 | `InputPerMillion`, `OutputPerMillion`, `CacheReadPerMillion`, `CacheWritePerMillion`, `LongPromptAboveTokens` (0 for one rate card), `LongInputPerMillion`, `LongOutputPerMillion`, `LongCacheReadPerMillion`, `LongCacheWritePerMillion` |
+| `Prices` | Claude Haiku 5.5 list prices: 0.10 / 0.50 USD per million input / output tokens, cache reads 0.01, cache writes 0.125; above a 100,000-token prompt 0.50 / 2.50, 0.05, 0.625 | `InputPerMillion`, `OutputPerMillion`, `CacheReadPerMillion`, `CacheWritePerMillion`, `LongPromptAboveTokens` (0 for one rate card), `LongInputPerMillion`, `LongOutputPerMillion`, `LongCacheReadPerMillion`, `LongCacheWritePerMillion`, `WebSearchUsd` (0.01 a web search) |
 
 | `Files` | 25 MB, 20 pages, 16 pictures, 60,000 characters, 2 a question; ffmpeg on the PATH | `MaxBytes`, `MaxPdfPages`, `MaxVideoFrames`, `MaxTextCharacters`, `MaxReadsPerQuestion`, `FfmpegPath` / `FfprobePath` (empty turns video reading off), `VideoTimeoutSeconds` (30). `read_project_file` has 45 seconds rather than `ToolTimeoutSeconds` |
 | `Suggestions` | 40 a day, 20 messages read, 400 tokens, 0.02 USD held | `MaxPerDay`, `MessagesRead`, `MaxOutputTokens`, `HoldUsd` |
 | `History` | 90 days, cleanup on | `RetentionDays`, `CleanupEnabled` (off in tests) |
 | `Visuals` | on, 3 a reply, 15 minutes | `Enabled` (off: `present_data` stays listed but refuses), `MaxBlocksPerAnswer`, `DatasetMinutes` |
+| `Web` | off | `Enabled`, `MaxSearchesPerQuestion` (5, 1–20), `MaxFetchesPerQuestion` (3, 0–20): see [Looking things up online](#looking-things-up-online) |
 | `Voice` | off | `Enabled`, `ApiKey` (an OpenAI project key: user secrets locally, `Proton__Voice__ApiKey` / `PROTON_VOICE_API_KEY` in production; required when enabled), `Model` (`gpt-live-1`), `Voice` (`marin`), `BaseUrl` (`https://api.openai.com/v1/`), `PricePerMinuteUsd` (0.05), `MaxSessionMinutes` (10), `CloseWaitSeconds` (15) |
 
 `RateLimiting:ProtonPermitsPerMinute` (default 10) limits questions per person per minute.
@@ -1051,7 +1072,8 @@ answer text never go to the logs.
 
 ## Tests
 
-- Unit (`ID-Indetails.UnitTests/Proton`): periods, overdue, cost and allowances, the read-only guard, log redaction,
+- Unit (`ID-Indetails.UnitTests/Proton`): periods, overdue, cost and allowances, the calculator and the web switch
+  (`ProtonCalculateAndWebTests`), the read-only guard, log redaction,
   the conversation focus, and the tool catalogue (every tool registered, mirrors a GET endpoint's policies, has a
   valid schema, and no output can carry the excluded fields).
 - Integration (`ProtonTests`, `ProtonLimitTests`, `ProtonSwitchedOffTests`, `ProtonActionTests`): the real API with a scripted stand-in

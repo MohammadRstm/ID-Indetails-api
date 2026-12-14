@@ -1,0 +1,8 @@
+# The demo server only (docs/demo.md): Mailpit's inbox at /mail, for showing the demo's emails in a pitch. Caddy asks
+# the API whether the browser has entered the access code first: without it, 401.
+handle /mail* {
+	forward_auth web:8080 {
+		uri /api/demo/access/check
+	}
+	reverse_proxy mailpit:8025
+}

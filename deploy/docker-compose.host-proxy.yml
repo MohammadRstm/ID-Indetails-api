@@ -1,0 +1,19 @@
+# The demo on a server whose own nginx already holds ports 80 and 443 (docs/demo-server-setup.md, "On a shared server"),
+# on top of docker-compose.prod.yml and docker-compose.demo.yml: its .env adds this file to COMPOSE_FILE.
+#
+# No Caddy: the system, the website and Mailpit answer on local ports only (127.0.0.1), and the server's nginx gives them
+# their domains and certificates (deploy/nginx-demo.conf.example), as Caddy does elsewhere (deploy/Caddyfile).
+services:
+  # only with --profile caddy, which nothing passes: deploy.sh skips it
+  caddy:
+    profiles: [caddy]
+
+  web:
+    ports: ["127.0.0.1:${WEB_PORT:?}:8080"]
+
+  website:
+    ports: ["127.0.0.1:${WEBSITE_PORT:?}:8080"]
+
+  # its inbox at /mail, behind the access code (nginx asks the API, as caddy-demo/mail.caddy does)
+  mailpit:
+    ports: ["127.0.0.1:${MAILPIT_PORT:?}:8025"]

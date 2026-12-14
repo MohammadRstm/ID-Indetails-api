@@ -136,7 +136,7 @@ Also derived: required hours per day, overtime (outside a person's hours, on day
 These are computed **by MySQL** as stored generated columns:
 - `work_entries.duration_minutes`
 - `site_expenses.total`
-- `labour_week_days.cost`
+- `labour_week_days.cost` (a week reported as one sum keeps it in `labour_weeks.lump_sum` and has no days)
 - `payments.initial_for_project_id`, which backs the one-live-initial-payment rule
 
 One value is a deliberate cache: `projects.progress_pct` (done ÷ total requirements). It is updated in the same transaction as every requirement change, which also writes a `progress_set` event.
@@ -318,6 +318,8 @@ The `LeadObjectiveDrafts` migration (10 Dec 2026) lets Claude draft Lead Search 
 - `Down` drops them and puts the kind check back. No table is added.
 
 The `HolidayStartTimes` migration (10 Dec 2026) adds `company_holiday_days.start_minute` (nullable `smallint`, minutes after midnight on the quarter hour, checked by `ck_company_holiday_days_start_minute`): a holiday day that starts at an hour ([company.md](company.md#company-holidays)). Existing days stay whole days; no row changes. `Down` drops the check and the column.
+
+The `CompanyBranding` migration (11 Dec 2026) adds the company's look to `company_settings` ([company.md](company.md#branding)): `brand_theme` (`varchar(20)`, `default` or `monochrome`, checked by `ck_company_settings_brand_theme`), `orb_style` (`varchar(20)`, `colour` or `greyscale`, checked by `ck_company_settings_orb_style`), and two nullable foreign keys to `files` (RESTRICT, indexed): `sign_in_picture_file_id` and `background_mark_file_id`. The existing row takes `default`, `colour` and no pictures, which is today's look. `Down` drops the keys, indexes, checks and columns.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

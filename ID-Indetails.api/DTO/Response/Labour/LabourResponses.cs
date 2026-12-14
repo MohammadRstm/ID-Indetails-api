@@ -2,7 +2,7 @@ using ID_Indetails.api.DTO.Response.Common;
 
 namespace ID_Indetails.api.DTO.Response.Labour;
 
-/// <param name="WorkerDays">Workers added up over the week's days.</param>
+/// <param name="WorkerDays">Workers added up over the week's days; null for a week not reported, or reported as one sum.</param>
 public sealed record LabourWeekSummaryResponse(
     DateOnly WeekStart,
     bool IsReported,
@@ -29,7 +29,11 @@ public sealed record LabourWeekResponse
     /// <summary>False for a week not yet reported: its days are filled in from the defaults, up to today.</summary>
     public bool IsReported { get; init; }
 
+    /// <summary>Empty for a week reported as one sum.</summary>
     public IReadOnlyList<LabourDayResponse> Days { get; init; } = [];
+
+    /// <summary>The week reported as one sum, with no crew or day rate; null for a week reported day by day.</summary>
+    public decimal? LumpSum { get; init; }
 
     public decimal Total { get; init; }
 

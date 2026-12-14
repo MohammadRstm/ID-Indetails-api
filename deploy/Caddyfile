@@ -14,8 +14,14 @@
 	header {
 		# Browsers use https only for this site, for a year, once they have seen it.
 		Strict-Transport-Security "max-age=31536000"
+		# "all" in production; the demo server keeps search engines out ("noindex, nofollow")
+		X-Robots-Tag "{$ROBOTS_TAG:all}"
 		-Server
 	}
+
+	# The demo server only (docker-compose.demo.yml mounts them): Mailpit's inbox behind the access code. Elsewhere the
+	# folder is empty and this imports nothing.
+	import /etc/caddy/demo/*.caddy
 
 	# X-Forwarded-For and X-Forwarded-Proto go to nginx, which passes them to the API (Proxy:KnownNetworks).
 	reverse_proxy web:8080
@@ -29,6 +35,8 @@
 
 	header {
 		Strict-Transport-Security "max-age=31536000"
+		# "all" in production; the demo server keeps search engines out ("noindex, nofollow")
+		X-Robots-Tag "{$ROBOTS_TAG:all}"
 		-Server
 	}
 

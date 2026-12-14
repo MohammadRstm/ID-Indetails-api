@@ -49,6 +49,13 @@ public sealed class ProjectFinanceRepository(IdIndetailsDbContext db) : IProject
             .Select(d => new GroundLabourRow(d.LabourWeek.ProjectId, d.WorkDate, d.Cost))
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<LabourLumpSumRow>> LabourLumpSumsAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken = default)
+        => await db.LabourWeeks
+            .AsNoTracking()
+            .Where(w => projectIds.Contains(w.ProjectId) && w.LumpSum != null)
+            .Select(w => new LabourLumpSumRow(w.ProjectId, w.WeekStart, w.LumpSum!.Value))
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<(DateOnly ReceivedOn, decimal AmountUsd)>> PaymentsAsync(long projectId, CancellationToken cancellationToken = default)
         => (await db.Payments
                 .AsNoTracking()

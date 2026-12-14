@@ -60,7 +60,7 @@ The API refuses to start in Production with development settings:
   API cross-origin.
 - `Proxy:KnownNetworks` must be set. `X-Forwarded-For` and `X-Forwarded-Proto` are trusted only from those networks,
   so the rate limits and logs see the visitor, not nginx. The compose file sets the proxy network
-  `172.30.0.0/24`.
+  `172.30.0.0/24`, or `PROXY_SUBNET` where another Docker network already uses that range.
 - As in development, the connection string and a JWT signing key of at least 32 characters are required.
 - With `GoogleAnalytics:Enabled` true, a numeric `GoogleAnalytics:PropertyId` and a service account's JSON key in
   `GoogleAnalytics:ServiceAccountKeyBase64` are required (`GA_ENABLED`, `GA_PROPERTY_ID`, `GA_SERVICE_ACCOUNT_KEY_BASE64`;
@@ -76,7 +76,12 @@ The API refuses to start in Production with development settings:
 - With `Proton:Voice:Enabled` true, `Proton:Voice:ApiKey` (an OpenAI project key) is required
   (`PROTON_VOICE_ENABLED`, `PROTON_VOICE_API_KEY`). The web server's `Permissions-Policy` must allow the microphone
   on the app's own origin (`microphone=(self)`).
-- `ContentStore:Provider` can't be `Local`, and with `R2` its four settings are required (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` in the server's `.env`; the compose file requires all four). See [content-storage.md](content-storage.md).
+- `ContentStore:Provider` can't be `Local`, and with `R2` its four settings are required (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` in the server's `.env`). See [content-storage.md](content-storage.md).
+- `Demo:Enabled` is off (production's `.env` never sets it). On the public demo server it allows the `Local` store and
+  Mailpit, and it is refused unless the database is the demo's own. See [demo.md](demo.md).
+
+The compose file leaves the SMTP and R2 settings optional, so the demo server can share it: the checks above are what
+require them in production.
 
 The refresh cookie is always `HttpOnly`, `Secure` and `SameSite=Strict`, on `/api/auth` only. `GET /health`
 answers only `Healthy` or `Unhealthy` (whether the database answers). It isn't public, because nginx doesn't proxy it;
@@ -111,17 +116,23 @@ CI's three jobs run side by side.
 
 Actions → **Deploy** → Run workflow:
 
+- `target`: `production` (the default), `demo` (the public demo server, [demo.md](demo.md)) or `both`. The images are
+  built once and the same ones go to each server.
 - `api_ref` and `client_ref` are the branch, tag or commit to build (default `master` and `main`).
-- Approve the run when the `production` environment asks.
+- Approve the run when the `production` (or `demo`) environment asks.
 
 The workflow:
 
 1. Builds the API, the migrations and the client, tags them `sha-<7>` of their commit, and pushes them to GHCR.
-2. Copies `docker-compose.prod.yml`, `Caddyfile`, `deploy.sh`, `backup.sh` and `api-db-user.sh` to the server, and logs in to
-   GHCR with the job's short-lived token, passed on stdin and logged out afterwards.
+2. For each chosen server, with that GitHub environment's own secrets (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`,
+   `DEPLOY_KNOWN_HOSTS`, variable `DEPLOY_PATH`), one deployment per server at a time: copies `docker-compose.prod.yml`,
+   `Caddyfile`, `deploy.sh`, `backup.sh` and `api-db-user.sh` to the server (the demo also gets
+   `docker-compose.demo.yml`, `docker-compose.host-proxy.yml`, `demo-reset.sh`, `demo-load.sh` and `caddy-demo/`), and logs in to GHCR with the job's
+   short-lived token, passed on stdin and logged out afterwards. One server failing doesn't stop the other's.
 3. Runs `deploy.sh`: pull, start the database, make sure the API's own database user exists (`api-db-user.sh`), migrate,
    replace the API and the client and wait until both are healthy, then start and reload Caddy (so a changed
-   `Caddyfile` applies). It records the deployed tags in `deployed.env`.
+   `Caddyfile` applies; skipped on a shared server, whose own nginx stands in for it:
+   [demo-server-setup.md](demo-server-setup.md#on-a-shared-server)). It records the deployed tags in `deployed.env`.
 
 **This is an in-place deployment, not blue-green.** There is one API and one client container; Compose stops each
 and starts its replacement under the same name. While the new API starts and passes its health check, `/api` and
