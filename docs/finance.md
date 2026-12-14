@@ -52,6 +52,7 @@ Each business keeps its own list (23 Nov 2026, `Business/Expenses/ExpenseCategor
 - An expense's or a site budget line's category must be one of its business's codes (`400 validation_failed`). A site expense without one is `materials` while Execution has it, otherwise `other`; a project expense without one is `other`.
 - Site budgets have a line for each of Execution's categories, a new one too, plus ground labour; a line's name is the category's.
 - A business the caller can't see reads as `404`; Website has none (`400`).
+- Proton adds, renames, reorders and removes them on a card (`propose_expense_category`, in the Money family), and checks an expense's category when it proposes one, by code or by name ([proton.md](proton.md#execution)).
 
 
 - **Revenue in a period** is the money received in it, net of TVA: the projects' live payments less each one's TVA share, each counted on the day it arrived (`PeriodMoney.Received`). The TVA itself is `tvaCollected` (see [billing.md](billing.md#tva)). It moves as soon as a payment is recorded, whatever a project's progress; completing a project changes nothing but stops its amounts changing. The company overview works the same way.

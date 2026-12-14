@@ -4,6 +4,7 @@ using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Common;
 using ID_Indetails.api.DTO.Response.Execution;
+using ID_Indetails.api.DTO.Response.Expenses;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.SiteExpenses;
 using ID_Indetails.api.Enums;
@@ -347,5 +348,63 @@ public class ProtonExecutionReachTests(ProtonAllActionsApiFactory api) : IClassF
         // only a site's own staff write its logs, and Design's staff write none
         (await CallAsync(staffer, "propose_site_log", new { project_id = elsewhere.Id, text = first }))["status"]!.GetValue<string>().ShouldBe("forbidden");
         (await CallAsync(designer, "propose_site_log", new { project_id = site.Id, text = first }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+    }
+
+    private Task<IReadOnlyList<ExpenseCategoryResponse>> CategoriesAsync(AuthResponse who)
+        => OkAsync<IReadOnlyList<ExpenseCategoryResponse>>(Client.GetAsync("/api/expense-categories?domain=execution", who.AccessToken));
+
+    /// <summary>
+    /// Execution's expense categories are added, renamed, reordered and removed on cards; "Other" and a category in
+    /// use stay; only those who set money change them, in a business they see.
+    /// </summary>
+    [Fact]
+    public async Task Expense_categories_are_changed_on_cards_and_one_in_use_stays()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, siteAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Execution);
+        var (_, _, designMoney) = await _steps.MoneyAdminAsync(superAdmin, DomainCodes.Design);
+        var word = Guid.NewGuid().ToString("N")[..6];
+        var name = $"Tiles {word}";
+        var renamed = $"Tiling {word}";
+
+        var (add, _) = await ProposeAsync(superAdmin, "propose_expense_category", new { domain = "execution", step = "add", name }, $"Add a category called {name}");
+        add.PendingAction.ShouldNotBeNull().Preview.Title.ShouldBe($"Add the expense category {name} to Execution");
+        (await CategoriesAsync(superAdmin)).ShouldNotContain(c => c.Name == name);
+        await ConfirmAsync(superAdmin, add);
+        var added = (await CategoriesAsync(superAdmin)).Single(c => c.Name == name);
+
+        var (rename, _) = await ProposeAsync(superAdmin, "propose_expense_category", new { domain = "execution", step = "rename", category = name, name = renamed }, $"Call it {renamed}");
+        rename.PendingAction.ShouldNotBeNull().Preview.Changes.Single().ShouldSatisfyAllConditions(c => c.Before.ShouldBe(name), c => c.After.ShouldBe(renamed));
+        await ConfirmAsync(superAdmin, rename);
+        (await CategoriesAsync(superAdmin)).Single(c => c.Id == added.Id).ShouldSatisfyAllConditions(c => c.Name.ShouldBe(renamed), c => c.Code.ShouldBe(added.Code));
+
+        // a new order names every one; the order is put back after, since other tests share the categories
+        var before = await CategoriesAsync(superAdmin);
+        var (order, _) = await ProposeAsync(superAdmin, "propose_expense_category",
+            new { domain = "execution", step = "order", order = before.Select(c => c.Name).Reverse().ToArray() }, "Reverse their order");
+        await ConfirmAsync(superAdmin, order);
+        (await CategoriesAsync(superAdmin)).Select(c => c.Id).ShouldBe(before.Select(c => c.Id).Reverse());
+        await OkAsync<IReadOnlyList<ExpenseCategoryResponse>>(Client.PutJsonAsync("/api/expense-categories/order",
+            new { domain = "execution", ids = before.Select(c => c.Id).ToArray() }, superAdmin.AccessToken));
+        var (_, partial) = await ProposeAsync(superAdmin, "propose_expense_category", new { domain = "execution", step = "order", order = new[] { renamed } }, "Put it first");
+        partial["message"]!.GetValue<string>().ShouldContain("Give every one of Execution's categories once");
+
+        var spare = await OkAsync<ExpenseCategoryResponse>(Client.PostJsonAsync("/api/expense-categories", new { domain = "execution", name = $"Spare {word}" }, superAdmin.AccessToken));
+        var (remove, _) = await ProposeAsync(superAdmin, "propose_expense_category", new { domain = "execution", step = "remove", category = spare.Name }, "Remove the spare one");
+        remove.PendingAction.ShouldNotBeNull().Preview.ShouldSatisfyAllConditions(p => p.Phrase.ShouldBe(spare.Name), p => p.Irreversible.ShouldBeTrue());
+        await ConfirmAsync(superAdmin, remove);
+        (await CategoriesAsync(superAdmin)).ShouldNotContain(c => c.Id == spare.Id);
+
+        // "Other" and a category an expense uses stay
+        var (_, other) = await ProposeAsync(superAdmin, "propose_expense_category", new { domain = "execution", step = "remove", category = "other" }, "Remove other");
+        other["message"]!.GetValue<string>().ShouldContain("fallback");
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        await OkAsync<object>(Client.PostJsonAsync($"/api/projects/{site.Id}/site-expenses",
+            new { items = new[] { new { name = "Floor tiles", amount = 30m, category = added.Code, spentOn = Today() } } }, superAdmin.AccessToken));
+        var (_, inUse) = await ProposeAsync(superAdmin, "propose_expense_category", new { domain = "execution", step = "remove", category = renamed }, "Remove it");
+        inUse["message"]!.GetValue<string>().ShouldContain("can't be removed");
+
+        (await CallAsync(siteAdmin, "propose_expense_category", new { domain = "execution", step = "add", name = "Nope" }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+        (await CallAsync(designMoney, "propose_expense_category", new { domain = "execution", step = "add", name = "Nope" }))["status"]!.GetValue<string>().ShouldBe("not_found");
     }
 }

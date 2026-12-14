@@ -919,6 +919,13 @@ the user's (`MoneyText.RequireGiven`), and a card made before what it shows chan
 | `propose_supervision_taken` | Money | `POST /api/projects/{id}/supervision-withdrawals`, `DELETE /api/supervision-withdrawals/{id}` | record: the amount the user gave (named on the card), the day (today by default, never a future one), a note; at most what is left of what is due. For those who see the site's money the card shows supervision taken and left and the cash in the account before and after; the profit never moves (it isn't a cost). Remove: one by its id (`get_site_account` now gives each one's `id`), named by its amount; it can't be put back |
 | `propose_site_staff` | Core | `PUT /api/projects/{id}/staff` | people put on and taken off, by name, and the staff before and after; each one left on is an active Execution employee (checked by `SiteTeamRules.CheckStaff` before the card), and a site may be left with none. The endpoint takes the whole list, so a card made before the staff changed is refused |
 | `propose_site_log` | Core | `POST /api/projects/{id}/site-logs`, `PUT /api/site-logs/{id}` | the user's own log: written for today on an open site they oversee (`not_on_site_team` otherwise), or corrected by its writer until midnight of its day (`log_id` from `list_my_site_logs`); the text is the user's words, and a corrected log keeps its voice note. Proton can't record a voice note |
+| `propose_expense_category` | Money (`financial:write` is a money permission) | `POST`, `PUT /api/expense-categories/{id}`, `PUT …/order`, `DELETE …/{id}` | a business's (Design's or Execution's) categories, named by name or code: add one, rename one (its expenses keep its code), give a new order of all of them, or remove one nothing uses (its name named on the card; "Other" is only renamed). A card made before the list changed is refused |
+
+An expense card checks its category before it is made (`ExpenseCategoryRules.CheckKnown`), by code or by the name the user
+said, for a site expense, its correction and a Design project expense alike; an unknown one is sent back with the list.
+There is no read tool for the categories: `GET /api/expense-categories` has no permission of its own (anyone who sees
+the business reads them), so a tool would need it on `ProtonEndpoint.RuleBased`, which is left for now; the cards and
+that refusal name them.
 
 ## The blob (client, Stage 5 Phase 2)
 

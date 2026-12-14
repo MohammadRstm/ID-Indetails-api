@@ -283,6 +283,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeSupervisionTakenTool>();
         services.AddScoped<IProtonTool, ProposeSiteStaffTool>();
         services.AddScoped<IProtonTool, ProposeSiteLogTool>();
+        services.AddScoped<IProtonTool, ProposeExpenseCategoryTool>();
         services.AddScoped<IProtonTool, ProposeBoqTool>();
         services.AddScoped<IProtonTool, ProposeEditBoqTool>();
         services.AddScoped<IProtonTool, ProposeBoqAgreementTool>();
