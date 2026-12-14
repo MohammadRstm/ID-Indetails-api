@@ -5,6 +5,7 @@ using ID_Indetails.api.DTO.Request.Employees;
 using ID_Indetails.api.DTO.Request.TimeOff;
 using ID_Indetails.api.DTO.Response.TimeOff;
 using ID_Indetails.api.Enums;
+using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Employees.Abstraction;
 using ID_Indetails.api.Services.Messaging.Abstraction;
 using ID_Indetails.api.Services.TimeOff.Abstraction;
@@ -43,13 +44,16 @@ public sealed record TimeOffRow(
     string? EndedBy,
     string? EndNote,
     int? TakenThisYear,
-    IReadOnlyList<TimeOffMeetingResponse>? Meetings);
+    IReadOnlyList<TimeOffMeetingRow>? Meetings);
+
+/// <param name="Starts">Company time.</param>
+public sealed record TimeOffMeetingRow(long Id, string? Topic, string Starts, string Ends);
 
 /// <summary>
 /// The time-off requests to decide on or look back at, as GET /api/time-off returns them (time_off:decide, the super
 /// admins): who asked, the days, why, whether it is paid, the working days it takes and those taken this year.
 /// </summary>
-public sealed class ListTimeOffTool(ITimeOffService timeOff) : ProtonTool<ListTimeOffInput>
+public sealed class ListTimeOffTool(ITimeOffService timeOff, IClock clock) : ProtonTool<ListTimeOffInput>
 {
     public const int PageSize = 50;
 
@@ -68,7 +72,7 @@ public sealed class ListTimeOffTool(ITimeOffService timeOff) : ProtonTool<ListTi
         var query = new TimeOffListQuery { View = input.View ?? TimeOffView.Pending, Page = input.Page ?? 1, PageSize = PageSize };
         await context.ValidateAsync(query, cancellationToken);
         var page = await timeOff.ListAsync(query, cancellationToken);
-        var rows = page.Items.Select(TimeOffText.Row).ToList();
+        var rows = page.Items.Select(r => TimeOffText.Row(r, clock)).ToList();
         return new ProtonToolOutput(
             new { view = query.View, page = query.Page, total = page.TotalCount, more = query.Page * PageSize < page.TotalCount, requests = rows },
             page.Items.Where(r => r.Person is not null)
@@ -179,8 +183,10 @@ public sealed class WhoIsAwayTool(ITimeOffService timeOff, IMessagingService mes
 
 internal static class TimeOffText
 {
-    public static TimeOffRow Row(TimeOffResponse r) => new(
+    public static TimeOffRow Row(TimeOffResponse r, IClock clock) => new(
         r.Id, r.Person?.Name, r.Person?.Id, r.Person?.DepartmentName, r.FirstDay, r.LastDay, r.Reason, r.Status, r.IsPaid,
         r.WorkingDays, r.DaysTaken, r.DecidedByName, r.DecisionNote, r.EndedOn, r.EndedByName, r.EndNote, r.TakenThisYear,
-        r.Meetings is { Count: > 0 } meetings ? meetings : null);
+        r.Meetings is { Count: > 0 } meetings
+            ? meetings.Select(m => new TimeOffMeetingRow(m.Id, m.Topic, clock.Local(m.StartsAt), clock.Local(m.EndsAt))).ToList()
+            : null);
 }

@@ -296,4 +296,103 @@ public class ProtonPeopleReachTests(ProtonAllActionsApiFactory api) : IClassFixt
         recorded["status"]!.GetValue<string>().ShouldBe("approved");
         recorded["is_paid"]!.GetValue<bool>().ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task A_super_admin_adds_changes_and_removes_a_holiday_on_cards_naming_it()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        // a day of its own: a day belongs to one holiday at most, and other classes share the database
+        var day = Today.AddDays(60 + Random.Shared.Next(600));
+        var name = "Proton Day " + Guid.NewGuid().ToString("N")[..6];
+
+        async Task<JsonNode?> HolidayAsync(string named)
+            => (await ReadAsync(superAdmin, "list_holidays", new { year = day.Year }))["data"]!["holidays"]!.AsArray()
+                .FirstOrDefault(h => h!["name"]!.GetValue<string>() == named);
+
+        // an employee doesn't set holidays, nor read the company calendar
+        (await ProposeAsync(designer, "propose_holiday", new { step = "add", name, days = new[] { Day(day) } })).Result["message"]!
+            .GetValue<string>().ShouldContain("isn't available");
+        (await ReadAsync(designer, "get_company_calendar", new { day = Day(day) }))["message"]!.GetValue<string>().ShouldContain("isn't available");
+
+        var (add, _) = await ProposeAsync(superAdmin, "propose_holiday",
+            new { step = "add", name, days = new[] { Day(day), Day(day.AddDays(1)) }, starts = new[] { new { day = Day(day.AddDays(1)), start = "13:00" } } },
+            $"Add a holiday called {name}");
+        var card = add.PendingAction!;
+        card.Preview.Confirm.ShouldBe(ProtonConfirm.Typed);
+        card.Preview.Phrase.ShouldBe(name);
+        card.Preview.Reach.ShouldNotBeNull();
+        Change(add, "Days").ShouldEndWith("from 13:00");
+        card.Preview.Note!.ShouldContain("Nobody has logged hours");
+        (await HolidayAsync(name)).ShouldBeNull();
+
+        (await ConfirmAsync(superAdmin, add, name)).Status.ShouldBe(ProtonActionStatus.Succeeded);
+        var added = (await HolidayAsync(name)).ShouldNotBeNull();
+        added["days"]!.AsArray().Count.ShouldBe(2);
+        added["starts"]!.AsArray().Single()!["minute"]!.GetValue<int>().ShouldBe(780);
+        (await ReadAsync(superAdmin, "get_company_calendar", new { day = Day(day) }))["data"]!["holiday"]!.GetValue<string>().ShouldBe(name);
+
+        // a day another holiday covers is refused before any card
+        var (taken, refused) = await ProposeAsync(superAdmin, "propose_holiday", new { step = "add", name = name + " again", days = new[] { Day(day) } });
+        taken.PendingAction.ShouldBeNull();
+        refused["message"]!.GetValue<string>().ShouldContain("Another holiday already covers");
+
+        var id = added["id"]!.GetValue<long>();
+        var renamed = name + " (moved)";
+        var (change, _) = await ProposeAsync(superAdmin, "propose_holiday",
+            new { step = "change", holiday_id = id, name = renamed, days = new[] { Day(day) } }, $"Rename it to {renamed}, on the first day only");
+        change.PendingAction!.Preview.Phrase.ShouldBe(name);
+        Change(change, "Name").ShouldBe(renamed);
+        await ConfirmAsync(superAdmin, change, name);
+        (await HolidayAsync(renamed)).ShouldNotBeNull()["days"]!.AsArray().Count.ShouldBe(1);
+
+        var (remove, _) = await ProposeAsync(superAdmin, "propose_holiday", new { step = "remove", holiday_id = id });
+        remove.PendingAction!.Preview.Irreversible.ShouldBeTrue();
+        await ConfirmAsync(superAdmin, remove, renamed);
+        (await HolidayAsync(renamed)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Someone_not_logging_is_reminded_once_a_day_on_a_card_naming_them()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, admin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        var (_, _, idle) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+
+        async Task<JsonNode> RowAsync() => (await ReadAsync(admin, "get_not_logging", new { }))["data"]!["people"]!.AsArray()
+            .Single(p => p!["id"]!.GetValue<long>() == idle.User.Id)!;
+        async Task<int> RemindersAsync() => (await OkAsync<JsonNode>(Client.GetAsync("/api/notifications?pageSize=100", idle.AccessToken)))["items"]!.AsArray()
+            .Count(n => n!["kind"]!.GetValue<string>() == NotificationKinds.HoursReminder);
+
+        var row = await RowAsync();
+        row["reminded_today"]!.GetValue<bool>().ShouldBeFalse();
+        row.AsObject().ShouldNotContainKey("email");
+        var name = row["name"]!.GetValue<string>();
+
+        // an employee doesn't see the list, nor reminds anyone
+        (await ReadAsync(idle, "get_not_logging", new { }))["message"]!.GetValue<string>().ShouldContain("isn't available");
+
+        var (remind, _) = await ProposeAsync(admin, "propose_logging_reminder", new { user_id = idle.User.Id }, "Remind them to log their hours");
+        var card = remind.PendingAction!;
+        card.Preview.Confirm.ShouldBe(ProtonConfirm.Typed);
+        card.Preview.Phrase.ShouldBe(name);
+        card.Preview.Reach!.ShouldContain(name);
+        (await RemindersAsync()).ShouldBe(0);
+
+        (await ConfirmAsync(admin, remind, name)).Status.ShouldBe(ProtonActionStatus.Succeeded);
+        (await RemindersAsync()).ShouldBe(1);
+        (await RowAsync())["reminded_today"]!.GetValue<bool>().ShouldBeTrue();
+
+        // one reminder a day, from anyone
+        var (again, refused) = await ProposeAsync(superAdmin, "propose_logging_reminder", new { user_id = idle.User.Id });
+        again.PendingAction.ShouldBeNull();
+        refused["message"]!.GetValue<string>().ShouldContain("already reminded today");
+
+        // everyone at once is a two-step card listing who is left out; nothing is sent before Confirm
+        var (all, _) = await ProposeAsync(admin, "propose_logging_reminder", new { });
+        all.PendingAction!.Preview.Confirm.ShouldBe(ProtonConfirm.TwoStep);
+        all.PendingAction.Preview.Changes.ShouldContain(c => c.Label == "Already reminded today");
+        (await RemindersAsync()).ShouldBe(1);
+    }
 }

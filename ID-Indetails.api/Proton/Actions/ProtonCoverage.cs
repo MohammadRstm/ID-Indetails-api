@@ -299,8 +299,8 @@ public static class ProtonCoverage
         Open("CompanyCash.AddAdjustment", "money put into or taken out of the company's cash is recorded on Settings › Finance: Proton opens it"),
         Open("CompanyCash.RemoveAdjustment", "money put into or taken out of the company's cash is recorded on Settings › Finance: Proton opens it"),
         Open("ReopenedMonths.End", "a super admin locks a reopened month again on Company › Settings; Proton doesn't do it yet"),
-        Open("Reports.Remind", "asking a Design employee who hasn't logged this week to do it is sent from the Not logging page of the dashboard; Proton doesn't send it yet"),
-        Open("Reports.RemindAll", "asking everyone who hasn't logged this week to do it is sent from the Not logging page of the dashboard; Proton doesn't send it yet"),
+        Action("Reports.Remind", "propose_logging_reminder", T2, ProtonFamily.Messaging),
+        Action("Reports.RemindAll", "propose_logging_reminder", T2, ProtonFamily.Messaging),
 
         // Time off: not in Proton yet (the user's decision, 9 Nov 2026); the pages are in the app
         Action("MeTimeOff.Ask", "propose_my_time_off", T1, ProtonFamily.Core),
@@ -310,9 +310,9 @@ public static class ProtonCoverage
         Action("TimeOff.Reject", "propose_time_off_decision", T2, ProtonFamily.PayRules),
         Action("TimeOff.Change", "propose_time_off_decision", T2, ProtonFamily.PayRules),
         Action("TimeOff.RecordForStaff", "propose_time_off_decision", T2, ProtonFamily.PayRules),
-        Open("Holidays.Create", "company holidays are added on the company overview; Proton doesn't set them yet"),
-        Open("Holidays.Update", "company holidays are changed on the company overview; Proton doesn't set them yet"),
-        Open("Holidays.Delete", "company holidays are removed on the company overview; Proton doesn't set them yet"),
+        Action("Holidays.Create", "propose_holiday", T2, ProtonFamily.PayRules),
+        Action("Holidays.Update", "propose_holiday", T2, ProtonFamily.PayRules),
+        Action("Holidays.Delete", "propose_holiday", T2, ProtonFamily.PayRules),
         Open("MySalaryAdvances.Ask", "pay amounts never reach Proton: a salary advance is asked for on the person's profile"),
         Open("MySalaryAdvances.Withdraw", "pay amounts never reach Proton: a request for an advance is taken back on the person's profile"),
         Open("SalaryAdvances.Record", "pay amounts never reach Proton: advances are given on Company › Salaries"),

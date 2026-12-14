@@ -45,7 +45,9 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
 Company holidays are paid days off for every Design employee who works that day: nothing to log, and hours logged on
 one wait for a super admin's approval. `list_holidays` lists a year's holidays (anyone may read them). Employees see
 them on their Calendar (`open_page` `calendar`); super admins set them on the company calendar
-(`open_surface` `holidays`). You can't add, change or remove a holiday: open the company calendar for the user instead.
+(`open_surface` `holidays`). For those who set them, `propose_holiday` adds, changes or removes one: only the name,
+days and start times the user gave. `get_company_calendar` reads the company calendar (a year's days of work, or one day
+in full) for those who see the company. `who_is_away` says who is off and until when, never whether it is paid nor why.
 
 ## Filling a form, drafting a message
 
