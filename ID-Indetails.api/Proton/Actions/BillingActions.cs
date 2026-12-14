@@ -660,6 +660,84 @@ public sealed class ProposePaymentStepTool(IPaymentService payments, IInvoiceSer
     }
 }
 
+/// <param name="Was">The label the card showed it under: if it moved since, the card no longer says what changes.</param>
+public sealed record PaymentLabelArgs(long PaymentId, long? Was, SetPaymentLabelRequest Request);
+
+public sealed record PaymentLabelInput : ProtonActionInput
+{
+    [Description("A live payment, from list_payments or get_payment.")]
+    public required long PaymentId { get; init; }
+
+    [Description("The account label to file it under, by its name as the user gave it.")]
+    public string? AccountLabel { get; init; }
+
+    [Description("True when the user said to file it under no label. Leave out with account_label.")]
+    public bool NoLabel { get; init; }
+}
+
+/// <summary>
+/// Files a payment under another account label, or none, through PUT /api/payments/{id}/label once confirmed. A
+/// payment's money is never edited: only its label changes, so the card shows the payment as it stays and the label
+/// before and after. An archived label can't be newly picked.
+/// </summary>
+public sealed class ProposePaymentLabelTool(IPaymentService payments, IAccountLabelService labels)
+    : ProtonActionTool<PaymentLabelInput, PaymentLabelArgs>
+{
+    public override string Name => "propose_payment_label";
+
+    public override string Description =>
+        "Propose filing a recorded payment under another account label, by its name as the user gave it, or under none " +
+        "(no_label). Only the label changes: the payment's amount, day and rate never do (a wrong amount is voided and recorded " +
+        "again). A voided payment can't be relabelled. list_payments and get_payment show each payment's label.";
+
+    public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfWrite<PaymentsController>(nameof(PaymentsController.SetLabel));
+
+    protected override async Task<(PaymentLabelArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
+        PaymentLabelInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        if (MoneyText.Clean(input.AccountLabel) is null != input.NoLabel)
+        {
+            throw new ProtonToolInputException("Give account_label to file it under a label, or no_label to file it under none: one of the two.");
+        }
+
+        var payment = await payments.GetAsync(input.PaymentId, cancellationToken);
+        PaymentRules.CheckVoid(payment.VoidedAt is not null).ThrowIfDenied();
+        var known = await labels.ListAsync(false, cancellationToken);
+        var wanted = SiteExpenseText.LabelId(known, input.AccountLabel);
+        if (wanted == payment.AccountLabel?.Id)
+        {
+            throw new ProtonToolInputException($"It is already filed under {payment.AccountLabel?.Name ?? "no label"}.");
+        }
+
+        var amount = MoneyText.Amount(payment.Amount, payment.Currency);
+        return (new PaymentLabelArgs(payment.Id, payment.AccountLabel?.Id, new SetPaymentLabelRequest { AccountLabelId = wanted }),
+            new ProtonPreview($"File the payment of {amount} under {SiteExpenseText.LabelName(known, wanted)}",
+            [
+                new ProtonChange("Payment", null,
+                    $"{amount} from {payment.Client.DisplayName} for {payment.Project.Title}, received {ProjectText.Date(payment.ReceivedOn)}"),
+                new ProtonChange("Account label", payment.AccountLabel?.Name ?? "none", SiteExpenseText.LabelName(known, wanted)),
+            ],
+            "Only the label changes: the payment's amount, day and exchange rate stay as they are."),
+            new ProtonRef(ProtonRefType.Project, payment.Project.Id, payment.Project.Title, payment.Domain));
+    }
+
+    protected override object RequestOf(PaymentLabelArgs args) => args.Request;
+
+    protected override async Task<ProtonActionDone> ExecuteAsync(PaymentLabelArgs args, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        if ((await payments.GetAsync(args.PaymentId, cancellationToken)).AccountLabel?.Id != args.Was)
+        {
+            throw new BusinessRuleException(ErrorCodes.ProtonActionStale, "The payment's label changed since Proton proposed this. Ask again.");
+        }
+
+        var filed = await payments.SetLabelAsync(args.PaymentId, args.Request, cancellationToken);
+        return new ProtonActionDone($"Filed it under {filed.AccountLabel?.Name ?? "no label"}.", "payment", filed.Id,
+            [new ProtonRef(ProtonRefType.Project, filed.Project.Id, filed.Project.Title, filed.Domain)]);
+    }
+}
+
 /// <summary>Shared money wording: amounts as the app writes them, and what the user checks to confirm money on the card.</summary>
 public static partial class MoneyText
 {

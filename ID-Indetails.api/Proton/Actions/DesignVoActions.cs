@@ -20,12 +20,15 @@ public enum ProtonDesignVoStep
     Create,
     Confirm,
     Cancel,
+    Tva,
 }
 
 /// <param name="VoTotal">The VO as the card read it (confirm, cancel): if its status or total changed since, the card is stale.</param>
 /// <param name="PriceBefore">The project's price when the card was made: if another VO or payment moved it, the card is stale.</param>
+/// <param name="ChargeTva">For tva: whether the VO is to carry the project's TVA.</param>
 public sealed record DesignVoStepArgs(
-    ProtonDesignVoStep Step, long ProjectId, string ProjectTitle, long? VoId, decimal? VoTotal, decimal PriceBefore, CreateDesignVoRequest? Create);
+    ProtonDesignVoStep Step, long ProjectId, string ProjectTitle, long? VoId, decimal? VoTotal, decimal PriceBefore, CreateDesignVoRequest? Create,
+    bool? ChargeTva = null);
 
 public sealed record NewDesignVoLineInput
 {
@@ -47,13 +50,13 @@ public sealed record DesignVoAllocationInput
 
 public sealed record DesignVoStepInput : ProtonActionInput
 {
-    [Description("create a variation order (applied now, or pending until the client confirms it); confirm a pending one (the client agreed: it joins the price); cancel a pending one.")]
+    [Description("create a variation order (applied now, or pending until the client confirms it); confirm a pending one (the client agreed: it joins the price); cancel a pending one; tva: add the project's TVA to a pending or applied one, or take it off (charge_tva).")]
     public required ProtonDesignVoStep Step { get; init; }
 
     [Description("For create: the Design client project (from find or list_design_vos).")]
     public long? ProjectId { get; init; }
 
-    [Description("For confirm and cancel: from list_design_vos.")]
+    [Description("For confirm, cancel and tva: from list_design_vos.")]
     public long? VoId { get; init; }
 
     [Description("For create: its title, as the user said it.")]
@@ -73,6 +76,9 @@ public sealed record DesignVoStepInput : ProtonActionInput
 
     [Description("For create: true joins the price at once; false (the default) leaves it pending for the client to confirm. Only when the user said which.")]
     public bool? Apply { get; init; }
+
+    [Description("For tva: true charges the project's TVA on the VO, false takes it off. Only when the user said which.")]
+    public bool? ChargeTva { get; init; }
 }
 
 /// <summary>
@@ -89,21 +95,61 @@ public sealed class ProposeDesignVoTool(
     public override string Description =>
         "Propose a variation order (VO) on a Design client project: making one from lines of work added (above zero) or taken out (below), " +
         "divided between the departments by their shares or by amounts; applied to the price at once or left pending for the client; " +
-        "confirming a pending VO the client agreed to; or cancelling a pending one. Amounts must be ones the user gave. The card shows " +
+        "confirming a pending VO the client agreed to; cancelling a pending one; or adding the project's TVA to a VO or taking it off " +
+        "(what the client pays changes, the price before TVA doesn't). Amounts must be ones the user gave. The card shows " +
         "what the price becomes. Emailing the VO to the client is propose_send_design_vo. The user checks the project's name on the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
     public override string? OnlyInDomain => DomainCodes.Design;
 
-    // Create, Confirm and Cancel share their policies (financial:write).
+    // Create, Confirm, Cancel and SetTva share their policies (financial:write).
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfWrite<DesignVosController>(nameof(DesignVosController.Create));
 
     protected override Task<(DesignVoStepArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
         DesignVoStepInput input, ProtonToolContext context, CancellationToken cancellationToken)
-        => input.Step == ProtonDesignVoStep.Create
-            ? CreateAsync(input, context, cancellationToken)
-            : DecideAsync(input, cancellationToken);
+        => input.Step switch
+        {
+            ProtonDesignVoStep.Create => CreateAsync(input, context, cancellationToken),
+            ProtonDesignVoStep.Tva => TvaAsync(input, cancellationToken),
+            _ => DecideAsync(input, cancellationToken),
+        };
+
+    /// <summary>
+    /// TVA on a VO is the project's rate or none, on a pending or applied one. It never moves the price before TVA, and so
+    /// never the profit: only what the client pays (gross), at once for an applied VO.
+    /// </summary>
+    private async Task<(DesignVoStepArgs, ProtonPreview, ProtonRef?)> TvaAsync(DesignVoStepInput input, CancellationToken cancellationToken)
+    {
+        var charge = input.ChargeTva ?? throw new ProtonToolInputException("Say whether the VO carries the project's TVA (charge_tva true) or not (false).");
+        var vo = (await vos.GetDocumentAsync(input.VoId ?? throw new ProtonToolInputException("Give the variation order (vo_id) from list_design_vos."), cancellationToken)).Vo;
+        var project = await DesignVoText.OpenProjectAsync(projects, vo.ProjectId, cancellationToken);
+        DesignVoRules.CheckNotCancelled(vo.Status).ThrowIfDenied();
+        var rate = charge ? project.Money!.TvaRate : 0m;
+        if (rate == vo.TvaRate)
+        {
+            throw new ProtonToolInputException(charge && rate == 0
+                ? "The project has no TVA rate, so there is none to add."
+                : $"{DesignVoText.Name(vo)} already {(charge ? "carries" : "carries no")} TVA.");
+        }
+
+        static decimal WithTva(decimal net, decimal tvaRate) => net + Math.Round(net * tvaRate, 2, MidpointRounding.AwayFromZero);
+        var changes = new List<ProtonChange>
+        {
+            new("TVA", DesignVoText.Percent(vo.TvaRate), DesignVoText.Percent(rate)),
+            new("Total (before TVA)", DesignVoText.Usd(vo.TotalUsd), DesignVoText.Usd(vo.TotalUsd) + " (unchanged)"),
+            new("Total with TVA", DesignVoText.Usd(WithTva(vo.TotalUsd, vo.TvaRate)), DesignVoText.Usd(WithTva(vo.TotalUsd, rate))),
+        };
+        var price = project.Money!.Revenue;
+        return (new DesignVoStepArgs(ProtonDesignVoStep.Tva, project.Id, project.Title, vo.Id, vo.TotalUsd, price, null, charge),
+            new ProtonPreview($"{(charge ? "Charge TVA on" : "Take TVA off")} {DesignVoText.Name(vo)}", changes,
+                (vo.Status == DesignVoStatus.Applied
+                    ? "It is applied: what the client pays in all changes at once. "
+                    : "It is pending: what the client pays changes when it is confirmed. ")
+                + "The price before TVA, and so the profit, stay as they are.",
+                Confirm: ProtonConfirm.Typed, Phrase: project.Title),
+            ProjectText.Ref(project));
+    }
 
     private async Task<(DesignVoStepArgs, ProtonPreview, ProtonRef?)> CreateAsync(
         DesignVoStepInput input, ProtonToolContext context, CancellationToken cancellationToken)
@@ -198,7 +244,8 @@ public sealed class ProposeDesignVoTool(
             target);
     }
 
-    protected override object? RequestOf(DesignVoStepArgs args) => args.Create;
+    protected override object? RequestOf(DesignVoStepArgs args)
+        => args.Step == ProtonDesignVoStep.Tva ? new SetDesignVoTvaRequest { ChargeTva = args.ChargeTva!.Value } : args.Create;
 
     protected override async Task<ProtonActionDone> ExecuteAsync(DesignVoStepArgs args, ProtonToolContext context, CancellationToken cancellationToken)
     {
@@ -212,7 +259,8 @@ public sealed class ProposeDesignVoTool(
         if (args.Step != ProtonDesignVoStep.Create)
         {
             var current = (await vos.GetDocumentAsync(args.VoId!.Value, cancellationToken)).Vo;
-            if (current.Status != DesignVoStatus.Pending || current.TotalUsd != args.VoTotal)
+            var expected = args.Step == ProtonDesignVoStep.Tva ? current.Status != DesignVoStatus.Cancelled : current.Status == DesignVoStatus.Pending;
+            if (!expected || current.TotalUsd != args.VoTotal)
             {
                 throw DesignVoText.Stale("The variation order changed since Proton proposed this. Ask again.");
             }
@@ -235,6 +283,10 @@ public sealed class ProposeDesignVoTool(
                     var confirmed = await vos.ConfirmAsync(args.VoId!.Value, cancellationToken);
                     return new ProtonActionDone($"Confirmed {DesignVoText.Name(confirmed)}. The price is now {DesignVoText.Usd(args.PriceBefore + confirmed.TotalUsd)}.",
                         "design_vo", confirmed.Id, [target], open);
+                case ProtonDesignVoStep.Tva:
+                    var taxed = await vos.SetTvaAsync(args.VoId!.Value, new SetDesignVoTvaRequest { ChargeTva = args.ChargeTva!.Value }, cancellationToken);
+                    return new ProtonActionDone($"{DesignVoText.Name(taxed)} now carries {DesignVoText.Percent(taxed.TvaRate)} TVA.",
+                        "design_vo", taxed.Id, [target], open);
                 default:
                     var cancelled = await vos.CancelAsync(args.VoId!.Value, cancellationToken);
                     return new ProtonActionDone($"Cancelled {DesignVoText.Name(cancelled)}.", "design_vo", cancelled.Id, [target], open);
@@ -356,6 +408,8 @@ internal static class DesignVoText
     }
 
     public static string Usd(decimal amount) => MoneyText.Amount(amount, "USD");
+
+    public static string Percent(decimal rate) => $"{(rate * 100).ToString("0.##", CultureInfo.InvariantCulture)}%";
 
     public static string Name(DesignVoResponse vo) => $"{vo.Number} ({vo.Title})";
 
