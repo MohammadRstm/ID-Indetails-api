@@ -103,6 +103,8 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetPersonTool>();
         services.AddScoped<IProtonTool, GetPersonWorkTool>();
         services.AddScoped<IProtonTool, ListPeopleActivityTool>();
+        services.AddScoped<IProtonTool, ListPeopleTool>();
+        services.AddScoped<IProtonTool, GetPersonOvertimeTool>();
         services.AddScoped<IProtonTool, GetRecentActivityTool>();
         services.AddScoped<IProtonTool, ListMeetingsTool>();
         services.AddScoped<IProtonTool, GetDomainDashboardTool>();

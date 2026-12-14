@@ -395,4 +395,43 @@ public class ProtonPeopleReachTests(ProtonAllActionsApiFactory api) : IClassFixt
         all.PendingAction.Preview.Changes.ShouldContain(c => c.Label == "Already reminded today");
         (await RemindersAsync()).ShouldBe(1);
     }
+
+    [Fact]
+    public async Task People_are_listed_by_status_and_role_with_presence_and_overtime_minutes_but_never_pay()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        await _steps.SetJoinedOnAsync(designer.User.Id, "2026-01-01");
+        await OkAsync<JsonNode>(Client.PostJsonAsync($"/api/employees/{designer.User.Id}/pay",
+            new { amount = 1987m, currency = "USD", effectiveFrom = "2026-01-01" }, superAdmin.AccessToken));
+        var staffName = "Rana" + Guid.NewGuid().ToString("N")[..6];
+        var staff = await OkAsync<EmployeeResponse>(Client.PostJsonAsync("/api/employees/support-staff",
+            new { firstName = staffName, lastName = "Cleaner", position = "Cleaner", startedOn = Day(new DateOnly(Today.Year, Today.Month, 1)), amount = 250m, currency = "USD" },
+            superAdmin.AccessToken));
+
+        var found = await ReadAsync(superAdmin, "list_people", new { search = designer.User.Email, role = "employee", domain = "design", status = "active" });
+        var person = found["data"]!["people"]!.AsArray().Single()!;
+        person["id"]!.GetValue<long>().ShouldBe(designer.User.Id);
+        person["status"]!.GetValue<string>().ShouldBe("active");
+        person["online"]!.GetValue<bool>().ShouldBeFalse();
+        found.ToJsonString().ShouldNotContain("1987");
+
+        var staffRows = (await ReadAsync(superAdmin, "list_people", new { search = staffName, role = "staff" }))["data"]!["people"]!.AsArray();
+        staffRows.Single()!["id"]!.GetValue<long>().ShouldBe(staff.Id);
+        (await ReadAsync(superAdmin, "list_people", new { search = staffName, status = "deactivated" }))["data"]!["people"]!.AsArray().ShouldBeEmpty();
+
+        // employees don't see the people list
+        (await ReadAsync(designer, "list_people", new { }))["message"]!.GetValue<string>().ShouldContain("isn't available");
+
+        var activity = await ReadAsync(superAdmin, "list_people_activity", new { search = designer.User.Email });
+        var row = activity["data"]!["people"]!.AsArray().Single(p => p!["id"]!.GetValue<long>() == designer.User.Id)!;
+        row["online"]!.GetValue<bool>().ShouldBeFalse();
+
+        var overtime = await ReadAsync(superAdmin, "get_person_overtime", new { user_id = designer.User.Id });
+        var data = overtime["data"]!;
+        data["overtime_minutes"]!.GetValue<int>().ShouldBe(0);
+        data.AsObject().ShouldNotContainKey("paid_minutes");
+        data.AsObject().ShouldNotContainKey("made_up_minutes");
+        overtime.ToJsonString().ShouldNotContain("1987");
+    }
 }

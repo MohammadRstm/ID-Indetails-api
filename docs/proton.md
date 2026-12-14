@@ -920,6 +920,10 @@ any of it: no salary, rate, advance or pay history is read, and where an endpoin
 |---|---|---|---|
 | `get_not_logging` | read | `GET /api/reports/not-logging` (`report:view`, Design) | who has logged no work this week, whether they were reminded today and the last day of any time off they are on this week; their hours only for holders of `work_entry:view_all`; no email |
 | `propose_logging_reminder` | Messaging | `POST /api/reports/not-logging/{userId}/reminder`, `/reminders` | one person (their name typed) or everyone on the list not reminded today (two steps); the card names who is reminded and who already was. If that list changed since the card, Confirm is refused |
+| `list_people` | read | `GET /api/employees` (`employee:view`) | 50 a page, filtered by status (deactivated for who left), role (`staff` for support staff), business, department or name; with when they joined or left, whether they are online and when last seen. The list's rows carry no pay, and none is added |
+| `get_person_overtime` | read | `GET /api/employees/{id}/overtime` (`work_entry:view_all`, Design) | a month's overtime minutes day by day; never which of it made up missing hours or is paid |
+
+`list_people_activity` now also says whether each person is online and when they were last seen.
 
 ## The blob (client, Stage 5 Phase 2)
 
