@@ -907,6 +907,16 @@ money, and `open_surface project_departments` opens its departments window while
 
 **Talent** (10 Dec 2026, [talent.md](talent.md#proton)). Proton reads the job openings and how many applied (`get_job_openings`), never who, and opens the area's two pages (`talent_jobs`, `talent_applicants`) for those who see it. Every Talent write is `Open`: hiring decisions and anything about a person who applied stay with a person on the page, and Proton never moves, rejects or emails an applicant (`Talent.SetStatus` is flagged as emailing outside). The careers form (`PublicWebsite.Apply`) is `Elsewhere`: a visitor's, sent without signing in. `navigation.md` tells it never to rank, judge or suggest moving on someone who applied. The Talent area's own staff don't hold `proton:use` by default.
 
+### Execution
+
+What Proton does on an Execution site beyond its first actions (December 2026, [execution.md](execution.md)). Amounts are
+the user's (`MoneyText.RequireGiven`), and a card made before what it shows changed is refused (`proton_action_stale`).
+
+| Tool | Family | Stands in for | Notes |
+|---|---|---|---|
+| `propose_pocket_decision` | Money | `POST /api/execution/pocket/requests/{id}/approve`, `…/deny` | one request waiting (its id from `get_pocket_money`). Approve pays the amount the user gave, never the suggestion on its own, at most what the pocket holds; the card shows the pocket and the site's cash profit before and after, and names the amount. Deny pays nothing. A request is decided once, so both cards say it can't be undone |
+| `propose_pocket_request` | Money | `POST /api/execution/pocket/requests` | a site asks with a note and no amount: the endpoint takes none, the app suggests what brings the site back to a 10% margin, and whoever approves chooses. A site already waiting is refused before the card |
+
 ## The blob (client, Stage 5 Phase 2)
 
 Proton appears as a soft, furry blob on every signed-in screen of people with `proton:use`, when Proton is switched

@@ -2,8 +2,12 @@ using System.Net;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Common;
+using ID_Indetails.api.DTO.Response.Execution;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.SiteExpenses;
+using ID_Indetails.api.Enums;
+using ID_Indetails.api.Proton.Actions;
 using Shouldly;
 
 namespace ID_Indetails.IntegrationTests.Api;
@@ -87,5 +91,119 @@ public class ProtonExecutionReachTests(ProtonAllActionsApiFactory api) : IClassF
         noFix.PendingAction.ShouldBeNull();
         wrong["message"]!.GetValue<string>().ShouldContain("There is no expense category called groceries");
         (await OkAsync<SiteExpenseListResponse>(Client.GetAsync(expenses, superAdmin.AccessToken))).Items.Single().Category.ShouldBe("contractor");
+    }
+
+    private const string Pocket = "/api/execution/pocket";
+
+    private Task<PocketRequestResponse> AskPocketAsync(AuthResponse who, long siteId)
+        => OkAsync<PocketRequestResponse>(Client.PostJsonAsync($"{Pocket}/requests", new { projectId = siteId }, who.AccessToken));
+
+    private async Task<IReadOnlyList<PocketEntryResponse>> PocketEntriesAsync(AuthResponse who, long siteId)
+        => (await OkAsync<PagedResponse<PocketEntryResponse>>(Client.GetAsync($"{Pocket}/entries?projectId={siteId}", who.AccessToken))).Items;
+
+    /// <summary>
+    /// Approving pays the amount the user gave, never the suggestion on its own; the card shows the pocket and the
+    /// site's cash before and after, and nothing moves until the user confirms.
+    /// </summary>
+    [Fact]
+    public async Task A_sites_request_for_pocket_money_is_paid_the_amount_the_user_gave()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var giver = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        await OkAsync<PocketResponse>(Client.PostJsonAsync($"{Pocket}/contributions", new { projectId = giver.Id, amount = 500m }, superAdmin.AccessToken));
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        var request = await AskPocketAsync(superAdmin, site.Id);
+
+        var (noAmount, refused) = await ProposeAsync(superAdmin, "propose_pocket_decision",
+            new { request_id = request.Id, decision = "approve", amount = 70m }, "Approve that request");
+        noAmount.PendingAction.ShouldBeNull();
+        refused["message"]!.GetValue<string>().ShouldContain("The user didn't give 70");
+
+        var (card, _) = await ProposeAsync(superAdmin, "propose_pocket_decision",
+            new { request_id = request.Id, decision = "approve", amount = 70m, note = "For the tiles" }, "Approve it and pay them 70");
+        var preview = card.PendingAction.ShouldNotBeNull().Preview;
+        preview.Title.ShouldBe($"Pay USD 70 from the pocket money to {site.Title}");
+        preview.Phrase.ShouldBe("70");
+        preview.Irreversible.ShouldBeTrue();
+        preview.Changes.Select(c => c.Label).ShouldContain("Pocket money");
+        // nothing received and nothing spent: the site's cash is what the pocket pays it
+        preview.Changes.Single(c => c.Label == "Site cash profit").ShouldSatisfyAllConditions(c => c.Before.ShouldBe("USD 0"), c => c.After.ShouldBe("USD 70"));
+        (await PocketEntriesAsync(superAdmin, site.Id)).ShouldBeEmpty();
+
+        await ConfirmAsync(superAdmin, card);
+        var payout = (await PocketEntriesAsync(superAdmin, site.Id)).ShouldHaveSingleItem();
+        payout.ShouldSatisfyAllConditions(e => e.Kind.ShouldBe(PocketEntryKind.Payout), e => e.Amount.ShouldBe(-70m), e => e.RequestId.ShouldBe(request.Id));
+        (await OkAsync<PocketResponse>(Client.GetAsync(Pocket, superAdmin.AccessToken))).Pending.ShouldNotContain(r => r.Id == request.Id);
+
+        // decided once: a second card for it is refused before it is made
+        var (again, decided) = await ProposeAsync(superAdmin, "propose_pocket_decision", new { request_id = request.Id, decision = "deny" }, "Deny it");
+        again.PendingAction.ShouldBeNull();
+        decided["message"]!.GetValue<string>().ShouldContain("No request with that id is waiting");
+    }
+
+    /// <summary>
+    /// Denying pays nothing; a request decided in the app after the card was made isn't decided twice; money is for
+    /// those who see it, in the domain that holds the pocket.
+    /// </summary>
+    [Fact]
+    public async Task A_request_for_pocket_money_is_denied_once_and_only_by_those_who_see_it()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, siteAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Execution);
+        var (_, _, designMoney) = await _steps.MoneyAdminAsync(superAdmin, DomainCodes.Design);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        var first = await AskPocketAsync(superAdmin, site.Id);
+
+        // decided in the app after the card was made: the card is refused, not applied again
+        var (stale, _) = await ProposeAsync(superAdmin, "propose_pocket_decision", new { request_id = first.Id, decision = "deny" }, "Deny it");
+        stale.PendingAction.ShouldNotBeNull().Preview.ShouldSatisfyAllConditions(
+            p => p.Title.ShouldBe($"Deny {site.Title}'s request for pocket money"),
+            p => p.Irreversible.ShouldBeTrue(),
+            p => p.Confirm.ShouldBe(ProtonConfirm.TwoStep));
+        await OkAsync<PocketRequestResponse>(Client.PostJsonAsync($"{Pocket}/requests/{first.Id}/deny", new { }, superAdmin.AccessToken));
+        await (await Client.PostJsonAsync($"/api/proton/actions/{stale.PendingAction!.Id}/confirm", new { stale.ConversationId }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(422, ErrorCodes.ProtonActionStale);
+
+        var second = await AskPocketAsync(superAdmin, site.Id);
+        // a denial pays nothing: an amount with it is refused
+        var (_, withAmount) = await ProposeAsync(superAdmin, "propose_pocket_decision", new { request_id = second.Id, decision = "deny", amount = 10m }, "Deny it, 10");
+        withAmount["message"]!.GetValue<string>().ShouldContain("leave the amount out");
+        // an Execution admin without financial:view, and someone who sees money only in Design
+        (await CallAsync(siteAdmin, "propose_pocket_decision", new { request_id = second.Id, decision = "deny" }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+        (await CallAsync(designMoney, "propose_pocket_decision", new { request_id = second.Id, decision = "deny" }))["status"]!.GetValue<string>().ShouldBe("not_found");
+
+        var (card, _) = await ProposeAsync(superAdmin, "propose_pocket_decision",
+            new { request_id = second.Id, decision = "deny", note = "Raise the price instead" }, "Deny it: raise the price instead");
+        await ConfirmAsync(superAdmin, card);
+        (await OkAsync<PocketResponse>(Client.GetAsync(Pocket, superAdmin.AccessToken))).Pending.ShouldNotContain(r => r.Id == second.Id);
+        (await _steps.ScalarAsync<string>("SELECT decision_note FROM pocket_requests WHERE id = @id", ("@id", second.Id))).ShouldBe("Raise the price instead");
+        (await PocketEntriesAsync(superAdmin, site.Id)).ShouldBeEmpty();
+    }
+
+    /// <summary>A site asks with no amount (the app suggests one); a site waiting already, a Design project or another domain's site is refused.</summary>
+    [Fact]
+    public async Task A_site_asks_the_pocket_money_for_money_once_at_a_time()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, siteAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Execution);
+        var (_, _, designMoney) = await _steps.MoneyAdminAsync(superAdmin, DomainCodes.Design);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        var design = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
+
+        var (card, _) = await ProposeAsync(superAdmin, "propose_pocket_request",
+            new { project_id = site.Id, note = "Tiles came in dearer" }, "Ask the pocket for money for it, tiles came in dearer");
+        card.PendingAction.ShouldNotBeNull().Preview.Title.ShouldBe($"Ask the pocket money for money for {site.Title}");
+        (await OkAsync<PocketResponse>(Client.GetAsync(Pocket, superAdmin.AccessToken))).Pending.ShouldNotContain(r => r.Project.Id == site.Id);
+
+        await ConfirmAsync(superAdmin, card);
+        var made = (await OkAsync<PocketResponse>(Client.GetAsync(Pocket, superAdmin.AccessToken))).Pending.Single(r => r.Project.Id == site.Id);
+        made.ShouldSatisfyAllConditions(r => r.Note.ShouldBe("Tiles came in dearer"), r => r.RequestedBy!.Id.ShouldBe(superAdmin.User.Id));
+
+        var (_, waiting) = await ProposeAsync(superAdmin, "propose_pocket_request", new { project_id = site.Id }, "Ask again");
+        waiting["message"]!.GetValue<string>().ShouldContain($"already has a request waiting (request {made.Id})");
+        var (_, notASite) = await ProposeAsync(superAdmin, "propose_pocket_request", new { project_id = design.Id }, "Ask for it");
+        notASite["message"]!.GetValue<string>().ShouldContain("Only an Execution client site");
+        (await CallAsync(siteAdmin, "propose_pocket_request", new { project_id = site.Id }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+        (await CallAsync(designMoney, "propose_pocket_request", new { project_id = site.Id }))["status"]!.GetValue<string>().ShouldBe("not_found");
     }
 }

@@ -232,6 +232,7 @@ sum of the rows. A `contribution` is positive and a `payout` is negative. Sites 
   - A site has at most one pending request: asking again returns it.
   - A super admin approves the amount they choose, at most the balance (`422 pocket_short`), or denies it. Either way it is decided once (`422 pocket_request_decided`).
   - The request row is locked, and so is the pocket (`SELECT … FOR UPDATE` on `company_settings`), so a request is paid once and two payouts never spend the same balance.
+  - Proton asks for a site (`propose_pocket_request`, no amount) and decides one request (`propose_pocket_decision`: approve with the amount the user gave, or deny), each on a card, in the Money family.
 
 ## Supervision taken
 
