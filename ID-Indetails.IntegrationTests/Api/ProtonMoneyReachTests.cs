@@ -6,6 +6,7 @@ using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Billing;
 using ID_Indetails.api.DTO.Response.Clients;
 using ID_Indetails.api.DTO.Response.Common;
+using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.Enums;
@@ -321,5 +322,46 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
         var (_, hidden) = await CallAsync(designAdmin, "propose_invoice_plan",
             new { project_id = site.Id, invoices = new[] { new { send_on = Today.ToString("yyyy-MM-dd"), amount = 100m, description = "x" } } }, "Bill 100 today");
         Status(hidden).ShouldBe("not_found");
+    }
+
+    [Fact]
+    public async Task A_payment_is_filed_under_another_label_and_its_money_never_changes()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var project = await DesignProjectAsync(superAdmin);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var bank = await OkAsync<AccountLabelResponse>(Client.PostJsonAsync("/api/account-labels", new { name = "Bank " + tag }, superAdmin.AccessToken));
+        var cash = await OkAsync<AccountLabelResponse>(Client.PostJsonAsync("/api/account-labels", new { name = "Cash " + tag }, superAdmin.AccessToken));
+        var payment = await OkAsync<PaymentResponse>(Client.PostJsonAsync($"/api/projects/{project.Id}/payments",
+            new { amount = 700m, currency = "USD", accountLabelId = bank.Id }, superAdmin.AccessToken));
+
+        // get_payment and list_payments say where it is filed
+        var (_, read) = await CallAsync(superAdmin, "get_payment", new { payment_id = payment.Id }, "Which account is that payment under?");
+        read["data"]!["account_label"]!.GetValue<string>().ShouldBe(bank.Name);
+        read["data"]!["fx_rate"]!.GetValue<decimal>().ShouldBe(1m);
+
+        var (move, _) = await CallAsync(superAdmin, "propose_payment_label", new { payment_id = payment.Id, account_label = cash.Name }, $"File it under {cash.Name}");
+        var card = move.PendingAction!.Preview;
+        card.Changes.Single(c => c.Label == "Account label").ShouldSatisfyAllConditions(c => c.Before.ShouldBe(bank.Name), c => c.After.ShouldBe(cash.Name));
+        card.Changes.Single(c => c.Label == "Payment").After.ShouldContain("USD 700");
+        (await OkAsync<PaymentResponse>(Client.GetAsync($"/api/payments/{payment.Id}", superAdmin.AccessToken))).AccountLabel!.Id.ShouldBe(bank.Id);
+
+        await ConfirmAsync(superAdmin, move);
+        var moved = await OkAsync<PaymentResponse>(Client.GetAsync($"/api/payments/{payment.Id}", superAdmin.AccessToken));
+        moved.AccountLabel!.Id.ShouldBe(cash.Id);
+        moved.ShouldSatisfyAllConditions(p => p.Amount.ShouldBe(700m), p => p.AmountUsd.ShouldBe(700m), p => p.ReceivedOn.ShouldBe(payment.ReceivedOn));
+
+        // a card made before the label moved is refused; taking the label off is said in so many words
+        var (off, _) = await CallAsync(superAdmin, "propose_payment_label", new { payment_id = payment.Id, no_label = true }, "Take the label off");
+        off.PendingAction!.Preview.Changes.Single(c => c.Label == "Account label").After.ShouldBe("none");
+        await OkAsync(Client.PutJsonAsync($"/api/payments/{payment.Id}/label", new { accountLabelId = bank.Id }, superAdmin.AccessToken));
+        await (await TryConfirmAsync(superAdmin, off)).ShouldFailWithAsync(422, ErrorCodes.ProtonActionStale);
+
+        // an unknown label is refused before a card, and so is a Design admin
+        var (_, unknown) = await CallAsync(superAdmin, "propose_payment_label", new { payment_id = payment.Id, account_label = "Nowhere " + tag }, "File it under Nowhere");
+        Message(unknown).ShouldContain("no account label called");
+        var admin = await DesignAdminAsync(superAdmin);
+        var (_, refused) = await CallAsync(admin, "propose_payment_label", new { payment_id = payment.Id, account_label = cash.Name }, $"File it under {cash.Name}");
+        Status(refused).ShouldBe("forbidden");
     }
 }

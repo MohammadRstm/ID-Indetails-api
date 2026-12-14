@@ -538,6 +538,9 @@ public sealed record PaymentsInput
     public int? Limit { get; init; }
 }
 
+/// <param name="FxRate">Units of <paramref name="Currency"/> per US dollar the payment was converted at, fixed when recorded.</param>
+/// <param name="IsInitial">An Execution site's initial payment.</param>
+/// <param name="AccountLabel">The account label it is filed under; null for none.</param>
 public sealed record PaymentRow(
     long Id,
     string Domain,
@@ -551,7 +554,20 @@ public sealed record PaymentRow(
     PaymentMethod Method,
     string? Reference,
     string? Note,
-    bool Voided);
+    bool Voided,
+    string? VoidReason,
+    decimal FxRate,
+    bool IsInitial,
+    string? AccountLabel)
+{
+    public static PaymentRow Of(PaymentResponse p) => new(
+        p.Id, p.Domain,
+        new ProtonNamed(p.Project.Id, p.Project.Title),
+        new ProtonNamed(p.Client.Id, p.Client.DisplayName),
+        p.InvoiceNumber, p.Amount, p.Currency, p.AmountUsd, p.ReceivedOn, p.Method,
+        p.Reference, ProtonText.Cut(p.Note, 200), p.VoidedAt is not null, ProtonText.Cut(p.VoidReason, 200), p.FxRate, p.IsInitial,
+        p.AccountLabel?.Name);
+}
 
 public sealed record PaymentList(int Total, int Shown, IReadOnlyList<PaymentRow> Payments);
 
@@ -561,7 +577,8 @@ public sealed class ListPaymentsTool(IPaymentService payments) : ProtonTool<Paym
 
     public override string Description =>
         "Client payments received, newest first, by project, client, invoice or the period they arrived in, with their " +
-        "USD value. To total them, use add_up on the dataset.";
+        "USD value, the rate they were converted at, the account label they are filed under, and why a voided one was voided. " +
+        "To total them, use add_up on the dataset.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<PaymentsController>(nameof(PaymentsController.List));
 
@@ -583,12 +600,7 @@ public sealed class ListPaymentsTool(IPaymentService payments) : ProtonTool<Paym
         await context.ValidateAsync(query, cancellationToken);
         var page = await payments.ListAsync(query, cancellationToken);
 
-        var rows = page.Items.Take(ProtonText.Limit(input.Limit, 15, 25)).Select(p => new PaymentRow(
-            p.Id, p.Domain,
-            new ProtonNamed(p.Project.Id, p.Project.Title),
-            new ProtonNamed(p.Client.Id, p.Client.DisplayName),
-            p.InvoiceNumber, p.Amount, p.Currency, p.AmountUsd, p.ReceivedOn, p.Method,
-            p.Reference, ProtonText.Cut(p.Note, 200), p.VoidedAt is not null)).ToList();
+        var rows = page.Items.Take(ProtonText.Limit(input.Limit, 15, 25)).Select(PaymentRow.Of).ToList();
         // a voided payment isn't money received: it stays out of what add_up can total
         var live = page.Items.Where(p => p.VoidedAt is null).ToList();
         return new ProtonToolOutput(
@@ -598,6 +610,33 @@ public sealed class ListPaymentsTool(IPaymentService payments) : ProtonTool<Paym
         {
             Datasets = Ui.ProtonDatasets.WithRows(BillingDatasets.Payments(live, page.TotalCount - (page.Items.Count - live.Count), received)),
         };
+    }
+}
+
+public sealed record PaymentInput
+{
+    [Description("From list_payments.")]
+    public required long PaymentId { get; init; }
+}
+
+/// <summary>One payment, as GET /api/payments/{id} returns it: what was received, how, and where it is filed.</summary>
+public sealed class GetPaymentTool(IPaymentService payments) : ProtonTool<PaymentInput>
+{
+    public override string Name => "get_payment";
+
+    public override string Description =>
+        "One client payment: its amount and currency, the rate it was converted at and its USD value, the day received, how, " +
+        "its reference and note, the invoice it pays (or on account), whether it is a site's initial payment, the account label " +
+        "it is filed under, and whether and why it was voided.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<PaymentsController>(nameof(PaymentsController.Get));
+
+    protected override async Task<ProtonToolOutput> RunAsync(PaymentInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var p = await payments.GetAsync(input.PaymentId, cancellationToken);
+        return ProtonToolOutput.Of(PaymentRow.Of(p),
+            new ProtonRef(ProtonRefType.Project, p.Project.Id, p.Project.Title, p.Domain),
+            new ProtonRef(ProtonRefType.Client, p.Client.Id, p.Client.DisplayName, p.Domain));
     }
 }
 

@@ -251,7 +251,7 @@ public static class ProtonCoverage
         Action("Payments.Record", "propose_record_payment", T2, ProtonFamily.Money),
         Action("Payments.Apply", "propose_payment_step", T2, ProtonFamily.Money),
         Action("Payments.Void", "propose_payment_step", T2, ProtonFamily.Money),
-        Planned("Payments.SetLabel", T2, ProtonFamily.Money),
+        Action("Payments.SetLabel", "propose_payment_label", T2, ProtonFamily.Money),
         Action("Payments.EmailReceipt", "propose_send_receipt", T2, ProtonFamily.Money, externalSend: true),
         // bank fields are never shown to Proton nor stored in a proposal
         Action("BillingSettings.Save", "propose_billing_settings", T2, ProtonFamily.Money),
