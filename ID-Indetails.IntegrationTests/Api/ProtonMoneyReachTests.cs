@@ -364,4 +364,60 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
         var (_, refused) = await CallAsync(admin, "propose_payment_label", new { payment_id = payment.Id, account_label = cash.Name }, $"File it under {cash.Name}");
         Status(refused).ShouldBe("forbidden");
     }
+
+    [Fact]
+    public async Task A_cost_budget_version_keeps_the_lines_not_named_and_uses_the_users_amounts_and_reason()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var department = await _steps.DesignDepartmentAsync();
+        var project = await DesignProjectAsync(superAdmin, department);
+        Task<ProjectBudgetResponse> BudgetAsync() => OkAsync<ProjectBudgetResponse>(Client.GetAsync($"/api/projects/{project.Id}/budget", superAdmin.AccessToken));
+
+        // an amount the user didn't give is refused
+        var (_, worked) = await CallAsync(superAdmin, "propose_project_budget",
+            new { project_id = project.Id, lines = new[] { new { department_id = department, amount = 6000m } }, reason = "Agreed" }, "Give it a budget");
+        Message(worked).ShouldContain("didn't give 6000");
+
+        var (first, _) = await CallAsync(superAdmin, "propose_project_budget", new
+        {
+            project_id = project.Id,
+            lines = new object[] { new { department_id = department, amount = 6000m }, new { category = "expenses", amount = 1500m } },
+            reason = "Agreed with the CEO",
+        }, "Budget 6000 for the department and 1500 for expenses, as agreed with the CEO");
+        var card = first.PendingAction!.Preview;
+        card.ShouldSatisfyAllConditions(p => p.Confirm.ShouldBe(ProtonConfirm.Typed), p => p.Phrase.ShouldBe(project.Title));
+        card.Changes.Single(c => c.Label == "Expenses").ShouldSatisfyAllConditions(c => c.Before.ShouldBeNull(), c => c.After.ShouldBe("USD 1,500"));
+        card.Changes.Single(c => c.Label == "Total").After.ShouldBe("USD 7,500");
+        (await BudgetAsync()).Current.ShouldBeNull();
+
+        await ConfirmAsync(superAdmin, first, project.Title);
+        (await BudgetAsync()).Current!.ShouldSatisfyAllConditions(v => v.Version.ShouldBe(1), v => v.Total.ShouldBe(7500m), v => v.Reason.ShouldBe("Agreed with the CEO"));
+
+        // only expenses change: the department's line stays as it was
+        var (second, _) = await CallAsync(superAdmin, "propose_project_budget",
+            new { project_id = project.Id, lines = new[] { new { category = "expenses", amount = 2000m } }, reason = "More printing" },
+            "Raise expenses to 2000, more printing");
+        var changes = second.PendingAction!.Preview.Changes;
+        changes.Single(c => c.Label == "Expenses").ShouldSatisfyAllConditions(c => c.Before.ShouldBe("USD 1,500"), c => c.After.ShouldBe("USD 2,000"));
+        changes.Single(c => c.Label == "Total").ShouldSatisfyAllConditions(c => c.Before.ShouldBe("USD 7,500"), c => c.After.ShouldBe("USD 8,000"));
+        await ConfirmAsync(superAdmin, second, project.Title);
+        var budget = await BudgetAsync();
+        budget.Current!.Version.ShouldBe(2);
+        budget.Lines.Single(l => l.TeamId == department).Amount.ShouldBe(6000m);
+        budget.History.Count.ShouldBe(2);
+
+        // a card made before another version was set is refused
+        var (stale, _) = await CallAsync(superAdmin, "propose_project_budget",
+            new { project_id = project.Id, lines = new[] { new { category = "expenses", amount = 2500m } }, reason = "Prints" }, "Expenses 2500 for prints");
+        await OkAsync(Client.PutJsonAsync($"/api/projects/{project.Id}/budget",
+            new { reason = "Set by hand", lines = new[] { new { teamId = department, amount = 5000m } } }, superAdmin.AccessToken));
+        await (await TryConfirmAsync(superAdmin, stale, project.Title)).ShouldFailWithAsync(422, ErrorCodes.ProtonActionStale);
+        (await BudgetAsync()).Current!.Version.ShouldBe(3);
+
+        // without financial:write the tool is refused
+        var admin = await DesignAdminAsync(superAdmin, PermissionCodes.FinancialView);
+        var (_, refused) = await CallAsync(admin, "propose_project_budget",
+            new { project_id = project.Id, lines = new[] { new { category = "expenses", amount = 100m } }, reason = "x" }, "Expenses 100");
+        Status(refused).ShouldBe("forbidden");
+    }
 }

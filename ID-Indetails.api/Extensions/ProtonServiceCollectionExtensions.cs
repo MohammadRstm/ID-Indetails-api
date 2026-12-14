@@ -341,6 +341,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeCreateProjectTool>();
         services.AddScoped<IProtonTool, ProposeProjectDepartmentsTool>();
         services.AddScoped<IProtonTool, ProposeDepartmentSharesTool>();
+        services.AddScoped<IProtonTool, ProposeProjectBudgetTool>();
 
         return services;
     }

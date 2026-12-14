@@ -156,7 +156,7 @@ public static class ProtonCoverage
         Action("ProjectDepartments.Set", "propose_project_departments", T1, ProtonFamily.Core),
         Action("ProjectDepartments.SetShares", "propose_department_shares", T2, ProtonFamily.Money),
         // a money change, proposed on a card like the others once built; until then Proton opens the budget window
-        Planned("ProjectBudgets.Set", T2, ProtonFamily.Money),
+        Action("ProjectBudgets.Set", "propose_project_budget", T2, ProtonFamily.Money),
         Action("DesignVos.Create", "propose_design_vo", T2, ProtonFamily.Money),
         Action("DesignVos.Confirm", "propose_design_vo", T2, ProtonFamily.Money),
         Action("DesignVos.Cancel", "propose_design_vo", T2, ProtonFamily.Money),

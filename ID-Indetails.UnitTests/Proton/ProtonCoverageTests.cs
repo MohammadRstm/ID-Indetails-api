@@ -56,8 +56,8 @@ public class ProtonCoverageTests
     {
         int Count(ProtonCoverageKind kind) => ProtonCoverage.Entries.Count(e => e.Kind == kind);
 
-        Count(ProtonCoverageKind.Action).ShouldBe(188);
-        Count(ProtonCoverageKind.Planned).ShouldBe(11);
+        Count(ProtonCoverageKind.Action).ShouldBe(189);
+        Count(ProtonCoverageKind.Planned).ShouldBe(10);
         ProtonCoverage.Entries.Count(e => e is { Kind: ProtonCoverageKind.Planned, Tier: ProtonTier.Standard }).ShouldBe(3);
         Count(ProtonCoverageKind.Prefill).ShouldBe(0);
         Count(ProtonCoverageKind.Open).ShouldBe(135);
