@@ -186,6 +186,7 @@ Each log is `{ id, project: { id, title }, person: { id, name }, body, voiceNote
 
 - **Cards:** site expense cost and ground labour come from the shared finance calculator (in USD).
 - **Records** (`Business/Execution/SiteRecords.cs`): the site expenses a person added (kept as `materials` in the JSON, dated by when they were added, not by the day spent) and the labour weeks they submitted (dated by when they were submitted, valued at the week's total), on sites the caller can see. The response has the totals, this calendar quarter's value, the days with anything recorded, the last 16 weeks (oldest first, ending with the current one), a row per site (most recently recorded first) and the 20 latest records.
+- **Proton** reads them as counts (`get_site_records`, `get_my_site_records`): what was recorded, where and when, without the amounts, since a row about one person never carries money; it reads a site's money week by week with `get_site_money_timeline`.
 
 ## Site money
 

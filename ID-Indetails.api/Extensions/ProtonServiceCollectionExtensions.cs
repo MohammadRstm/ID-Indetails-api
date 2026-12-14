@@ -122,6 +122,9 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ListMySitesTool>();
         services.AddScoped<IProtonTool, GetSiteAccountTool>();
         services.AddScoped<IProtonTool, GetPocketMoneyTool>();
+        services.AddScoped<IProtonTool, GetSiteMoneyTimelineTool>();
+        services.AddScoped<IProtonTool, GetSiteRecordsTool>();
+        services.AddScoped<IProtonTool, GetMySiteRecordsTool>();
         services.AddScoped<IProtonTool, GetCompanyOverviewTool>();
         services.AddScoped<IProtonTool, ListOverheadTool>();
 

@@ -407,4 +407,59 @@ public class ProtonExecutionReachTests(ProtonAllActionsApiFactory api) : IClassF
         (await CallAsync(siteAdmin, "propose_expense_category", new { domain = "execution", step = "add", name = "Nope" }))["status"]!.GetValue<string>().ShouldBe("forbidden");
         (await CallAsync(designMoney, "propose_expense_category", new { domain = "execution", step = "add", name = "Nope" }))["status"]!.GetValue<string>().ShouldBe("not_found");
     }
+
+    /// <summary>
+    /// The site reads that were missing: its cash week by week (money, so financial:view), a long BOQ read past its
+    /// first 100 lines, every change to the crew defaults, and the pocket money's movements by kind and words.
+    /// </summary>
+    [Fact]
+    public async Task The_site_reads_reach_its_weeks_a_long_boq_the_crew_history_and_the_pockets_movements()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, siteAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Execution);
+        var (_, _, designAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+
+        var timeline = (await CallAsync(superAdmin, "get_site_money_timeline", new { project_id = site.Id, weeks = 2 }))["data"]!;
+        timeline["currency"]!.GetValue<string>().ShouldBe("USD");
+        timeline["shown"]!.AsArray().Count.ShouldBe(Math.Min(2, timeline["weeks"]!.GetValue<int>()));
+        timeline["projection"]!["state"].ShouldNotBeNull();
+        (await CallAsync(siteAdmin, "get_site_money_timeline", new { project_id = site.Id }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+        (await CallAsync(designAdmin, "get_site_money_timeline", new { project_id = site.Id }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+
+        var boqSteps = new BoqTestSteps(_steps);
+        var boq = await boqSteps.CreateAsync(superAdmin.AccessToken, site.Id);
+        await boqSteps.SaveAsync(superAdmin.AccessToken, boq.Id,
+            [BoqTestSteps.Line("Excavation", 10, 5), BoqTestSteps.Line("Concrete", 4, 80), BoqTestSteps.Line("Tiling", 20, 12)]);
+        var rest = (await CallAsync(superAdmin, "get_boq", new { boq_id = boq.Id, offset = 2 }))["data"]!;
+        rest["lines"]!.GetValue<int>().ShouldBe(3);
+        rest["lines_skipped"]!.GetValue<int>().ShouldBe(2);
+        rest["lines_shown"]!.AsArray().ShouldHaveSingleItem()!["description"]!.GetValue<string>().ShouldBe("Tiling");
+
+        await OkAsync<object>(Client.PostJsonAsync($"/api/projects/{site.Id}/labour-defaults", new { workers = 5, dailyPay = 30m }, superAdmin.AccessToken));
+        await OkAsync<object>(Client.PostJsonAsync($"/api/projects/{site.Id}/labour-defaults", new { workers = 6, dailyPay = 35m }, superAdmin.AccessToken));
+        var history = await OkAsync<ID_Indetails.api.DTO.Response.Labour.LabourDefaultsResponse>(Client.GetAsync($"/api/projects/{site.Id}/labour-defaults", superAdmin.AccessToken));
+        var labour = (await CallAsync(superAdmin, "get_labour", new { project_id = site.Id }))["data"]!;
+        labour["defaults_history"]!.AsArray().Count.ShouldBe(history.History.Count);
+        labour["defaults_history"]![0]!["workers"]!.GetValue<int>().ShouldBe(history.History[0].Workers);
+
+        var word = Guid.NewGuid().ToString("N")[..8];
+        await OkAsync<PocketResponse>(Client.PostJsonAsync($"{Pocket}/contributions", new { projectId = site.Id, amount = 100m, note = $"Spare {word}" }, superAdmin.AccessToken));
+        await OkAsync<PocketResponse>(Client.PostJsonAsync($"{Pocket}/contributions", new { projectId = site.Id, amount = 50m }, superAdmin.AccessToken));
+        var found = (await CallAsync(superAdmin, "get_pocket_money", new { search = word, kind = "contribution" }))["data"]!;
+        found["movements"]!.GetValue<int>().ShouldBe(1);
+        found["recent"]!.AsArray().ShouldHaveSingleItem()!["amount"]!.GetValue<decimal>().ShouldBe(100m);
+        (await CallAsync(superAdmin, "get_pocket_money", new { project_id = site.Id, kind = "payout" }))["data"]!["movements"]!.GetValue<int>().ShouldBe(0);
+
+        // someone's records are counts and labels: a site's amounts are never put beside a person
+        await OkAsync<object>(Client.PostJsonAsync($"/api/projects/{site.Id}/site-expenses",
+            new { items = new[] { new { name = $"Sand {word}", amount = 40m, category = "materials", spentOn = Today() } } }, siteAdmin.AccessToken));
+        var theirs = (await CallAsync(superAdmin, "get_site_records", new { person_id = siteAdmin.User.Id }))["data"]!;
+        theirs["site_expenses"]!.GetValue<int>().ShouldBe(1);
+        theirs["sites"]!.AsArray().ShouldHaveSingleItem()!["site"]!["id"]!.GetValue<long>().ShouldBe(site.Id);
+        theirs["recent"]!.AsArray().ShouldHaveSingleItem()!["label"]!.GetValue<string>().ShouldBe($"Sand {word}");
+        theirs.ToJsonString().ShouldNotContain("40");
+        (await CallAsync(siteAdmin, "get_my_site_records", new { }))["data"]!["site_expenses"]!.GetValue<int>().ShouldBe(1);
+        (await CallAsync(designAdmin, "get_site_records", new { person_id = siteAdmin.User.Id }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+    }
 }
