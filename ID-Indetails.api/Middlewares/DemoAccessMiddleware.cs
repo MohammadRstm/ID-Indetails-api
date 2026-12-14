@@ -29,7 +29,7 @@ public sealed class DemoAccessMiddleware(RequestDelegate next)
     ];
 
     // the status and the code's own endpoints, but not the rest of /api/demo (reset, presentation)
-    private static readonly string[] DemoOpen = ["/api/demo", "/api/demo/access", "/api/demo/access/forgot", "/api/demo/access/check"];
+    private static readonly string[] DemoOpen = ["/api/demo", "/api/demo/access", "/api/demo/access/check"];
 
     public async Task InvokeAsync(HttpContext context, IDemoAccessService access)
     {
@@ -37,7 +37,7 @@ public sealed class DemoAccessMiddleware(RequestDelegate next)
         var open = path.StartsWithSegments("/api/demo")
             ? DemoOpen.Any(p => path.Equals(p, StringComparison.OrdinalIgnoreCase))
             : Open.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
-        if (open || await access.HasAccessAsync(DemoAccessCookie.Read(context.Request), context.RequestAborted))
+        if (open || access.HasAccess(DemoAccessCookie.Read(context.Request)))
         {
             await next(context);
             return;

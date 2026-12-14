@@ -23,14 +23,6 @@ public class DemoAccessRulesTests
     }
 
     [Fact]
-    public void A_new_code_is_four_groups_without_look_alike_characters()
-    {
-        var codes = Enumerable.Range(0, 50).Select(_ => DemoAccessRules.NewCode()).ToList();
-        codes.ShouldAllBe(c => System.Text.RegularExpressions.Regex.IsMatch(c, "^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$"));
-        codes.Distinct().Count().ShouldBe(50);
-    }
-
-    [Fact]
     public void A_token_holds_until_it_ends_and_only_for_its_code()
     {
         var hash = DemoAccessRules.Hash("the-first-code-123");

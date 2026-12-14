@@ -625,6 +625,4 @@ public static class ErrorCodes
     /// <summary>401. The demo server's access code was wrong.</summary>
     public const string DemoAccessCodeWrong = "demo_access_code_wrong";
 
-    /// <summary>503. The demo server has no mail account to send a new access code with.</summary>
-    public const string DemoAccessMailUnavailable = "demo_access_mail_unavailable";
 }

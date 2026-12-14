@@ -39,7 +39,6 @@ public static class DemoServiceCollectionExtensions
         {
             services.AddScoped<IDemoService, DemoService>();
             services.AddSingleton<IDemoAccessService, DemoAccessService>();
-            services.AddSingleton<IDemoAccessMailer, SmtpDemoAccessMailer>();
         }
 
         services.AddMvcCore().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new ControllerGate(enabled)));

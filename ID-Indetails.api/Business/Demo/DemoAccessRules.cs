@@ -14,9 +14,6 @@ public static class DemoAccessRules
 
     public const int MinCodeLength = 12;
 
-    // no 0/O or 1/I/L, so a code read out loud or copied by hand comes through
-    private const string Alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
     public static string Normalize(string code)
         => new string(code.Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray()).ToUpperInvariant();
 
@@ -24,13 +21,6 @@ public static class DemoAccessRules
 
     public static bool Matches(string code, string? hash)
         => hash is not null && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Hash(code)), Encoding.ASCII.GetBytes(hash));
-
-    /// <summary>A new code: 16 characters in four groups, e.g. K7QP-2MXD-9TRA-HV4C.</summary>
-    public static string NewCode()
-    {
-        var chars = RandomNumberGenerator.GetItems<char>(Alphabet, 16);
-        return string.Join('-', Enumerable.Range(0, 4).Select(i => new string(chars, i * 4, 4)));
-    }
 
     /// <summary>The cookie's value: when it ends, and a signature over that and the code in force.</summary>
     public static string Token(DateTimeOffset expiresAt, string codeHash, string key)

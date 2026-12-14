@@ -63,7 +63,7 @@ public class ProtonCoverageTests
         Count(ProtonCoverageKind.Open).ShouldBe(135);
         Count(ProtonCoverageKind.ReadOnly).ShouldBe(4);
         // the demo server's access, forgot and reset are three of them
-        Count(ProtonCoverageKind.Elsewhere).ShouldBe(38);
+        Count(ProtonCoverageKind.Elsewhere).ShouldBe(37);
         Count(ProtonCoverageKind.Own).ShouldBe(11);
     }
 

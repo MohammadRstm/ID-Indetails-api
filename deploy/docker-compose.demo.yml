@@ -2,23 +2,15 @@
 # Its .env names both files (COMPOSE_FILE=docker-compose.prod.yml:docker-compose.demo.yml); production never reads this.
 #
 # Nothing here reaches an outside service but the AI: the client portal's files stay on the server's disk, and all mail
-# stays in Mailpit but the new access codes the owner asks for (Demo__AccessCodeMail).
+# stays in Mailpit.
 services:
   api:
     environment:
       # The switch every demo behaviour checks. The API refuses it unless the database is the demo's (Demo:DatabaseName).
       Demo__Enabled: "true"
-      # The first access code (openssl rand -hex 12); "Forgot the code" emails a new one to DEMO_ACCESS_CODE_EMAIL
-      # through its own SMTP account, the one real email the demo sends.
+      # The access code (openssl rand -hex 12), in the .env only: to change it, edit the .env and deploy.
       Demo__AccessCode: ${DEMO_ACCESS_CODE:?}
       Demo__StatePath: /app/App_Data/demo-state
-      Demo__AccessCodeMail__ToAddress: ${DEMO_ACCESS_CODE_EMAIL:-}
-      Demo__AccessCodeMail__Host: ${DEMO_SMTP_HOST:-}
-      Demo__AccessCodeMail__Port: ${DEMO_SMTP_PORT:-587}
-      Demo__AccessCodeMail__UseStartTls: ${DEMO_SMTP_STARTTLS:-true}
-      Demo__AccessCodeMail__Username: ${DEMO_SMTP_USERNAME:-}
-      Demo__AccessCodeMail__Password: ${DEMO_SMTP_PASSWORD:-}
-      Demo__AccessCodeMail__FromAddress: ${DEMO_SMTP_FROM:-}
       ContentStore__Provider: Local
       ContentStore__Local__RootPath: /app/App_Data/portal-content
       # Every email goes to Mailpit, never to anyone's inbox.
@@ -40,7 +32,7 @@ services:
       Social__Ads__AdAccountId: "100000000000003"
     volumes:
       - portal_content:/app/App_Data/portal-content
-      # the access code and the reset's request and progress, apart from the lead's data
+      # the reset's request and progress, apart from the lead's data
       - demo_state:/app/App_Data/demo-state
     depends_on:
       mailpit:
