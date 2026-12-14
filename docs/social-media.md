@@ -940,6 +940,14 @@ figures it stands on already in words, the posts behind it with their confidence
 account's days), and an action (`open_content`, `open_publishing`, `plan_posts`, `open_post`, `boost_post`, the last
 two with the post).
 
+- **Tone:** each finding is `good` (`reach_up`, `format_leads`), `try` (`worth_boosting`, `best_window`) or `look`
+  (the rest), and the page groups them as Going well, Try this and Needs a look.
+- **Bars:** two figures to draw side by side, the finding's own first: this span against the one before, the leading
+  format against the trailing one, a post against its usual at the same age, the best window against the usual (1).
+  The silent span and the long gap have none.
+- **Times, not percentages:** a reach that grew to twice its span before or more is said in times ("16 times what it
+  was"), since "up 1500%" from a small start reads like a mistake. The percentage stays among its figures.
+
 | Kind | Code | Speaks when |
 |---|---|---|
 | Trend | `reach_up`, `reach_down` | An account's reach was read in both spans and moved 20% or more |
