@@ -747,6 +747,8 @@ public sealed record DomainOverview(
 /// <param name="Overhead">Recurring company expenses charged to the period by calendar days, in USD.</param>
 /// <param name="OneOffExpenses">One-off company expenses spent in the period, in full on their day, in USD.</param>
 /// <param name="UnconvertedOneOffExpenses">One-off expenses with no exchange rate on their day, left out of <paramref name="OneOffExpenses"/>.</param>
+/// <param name="Advertising">What the company's Facebook and Instagram ads spent in the period, each day at its rate, in USD: a company expense, never a project's.</param>
+/// <param name="UnconvertedAdvertising">Ad spend with no exchange rate on its day, left out of <paramref name="Advertising"/>.</param>
 public sealed record CompanyOverview(
     DateOnly From,
     DateOnly To,
@@ -758,6 +760,8 @@ public sealed record CompanyOverview(
     IReadOnlyList<CurrencyTotalResponse> UnconvertedOverhead,
     decimal OneOffExpenses,
     IReadOnlyList<CurrencyTotalResponse> UnconvertedOneOffExpenses,
+    decimal Advertising,
+    IReadOnlyList<CurrencyTotalResponse> UnconvertedAdvertising,
     decimal Invoiced,
     decimal Outstanding,
     int ProjectsWithActivity,
@@ -777,7 +781,7 @@ public sealed class GetCompanyOverviewTool(ICompanyOverviewService overview) : P
     public override string Description =>
         "The whole company's money for a period, in USD, per domain and in total: money received, project cost, cash " +
         "profit (received − project cost, the overview's gross profit), the recurring overhead charged to the period, the " +
-        "one-off company expenses spent in it, invoiced, and outstanding today. Net profit and the total of the company's " +
+        "one-off company expenses spent in it, what the company's ads spent (advertising), invoiced, and outstanding today. Net profit and the total of the company's " +
         "expenses (which include salaries) aren't available here.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<CompanyOverviewController>(nameof(CompanyOverviewController.Get));
@@ -789,7 +793,7 @@ public sealed class GetCompanyOverviewTool(ICompanyOverviewService overview) : P
         return new ProtonToolOutput(
             new CompanyOverview(
                 o.From, o.To, o.To >= context.Today, o.Revenue, o.Cost, o.GrossProfit, o.Overhead, o.UnconvertedOverhead,
-                o.OneOffExpenses, o.UnconvertedOneOffExpenses, o.Invoiced, o.Outstanding, o.ProjectsWithActivity, o.ClientsServed, o.Domains.Select(DomainOverview.Of).ToList(),
+                o.OneOffExpenses, o.UnconvertedOneOffExpenses, o.Advertising, o.UnconvertedAdvertising, o.Invoiced, o.Outstanding, o.ProjectsWithActivity, o.ClientsServed, o.Domains.Select(DomainOverview.Of).ToList(),
                 "The Company overview page calls received \"revenue\" and \"collected\", and period cash profit \"gross profit\". " +
                 "Salaries, the total of expenses and net profit are not available to Proton; that page shows them."),
             [],

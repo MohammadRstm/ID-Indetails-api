@@ -488,4 +488,117 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
         var (_, refused) = await CallAsync(employee, "propose_project_progress", new { project_id = project.Id, progress_pct = 40 }, "Set it to 40%");
         Status(refused).ShouldBe("forbidden");
     }
+
+    [Fact]
+    public async Task The_money_reads_carry_billing_costs_and_the_company_by_month_and_leave_pay_out()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var project = await DesignProjectAsync(superAdmin);
+        await InvoiceAsync(superAdmin, project.Id, 1000m);
+
+        var (_, billing) = await CallAsync(superAdmin, "get_billing_overview", new { domain = "design", months = 6 }, "How is billing going?");
+        billing["data"]!["position"]!["invoiced"]!.GetValue<decimal>().ShouldBeGreaterThanOrEqualTo(1000m);
+        billing["data"]!["monthly"]!.AsArray().Count.ShouldBe(6);
+        billing["data"]!["aging"]!.AsArray().ShouldNotBeEmpty();
+
+        var (_, costs) = await CallAsync(superAdmin, "get_domain_costs", new { domain = "design", period = "this_month" }, "What did we spend?");
+        costs["data"]!["by_source"].ShouldNotBeNull();
+        costs["data"]!.AsObject().ContainsKey("labour_by_person").ShouldBeFalse();
+
+        var (_, months) = await CallAsync(superAdmin, "get_company_by_month", new { months = 3 }, "The company month by month");
+        var rows = months["data"]!["months"]!.AsArray();
+        rows.Count.ShouldBe(3);
+        var row = rows[^1]!.AsObject();
+        row.ContainsKey("advertising").ShouldBeTrue();
+        row.ShouldSatisfyAllConditions(
+            r => r.ContainsKey("net_profit").ShouldBeFalse(), r => r.ContainsKey("fixed_salaries").ShouldBeFalse(),
+            r => r.ContainsKey("paid_leave").ShouldBeFalse(), r => r.ContainsKey("overtime_premium").ShouldBeFalse(),
+            r => r.ContainsKey("advance_write_offs").ShouldBeFalse());
+
+        var (_, overview) = await CallAsync(superAdmin, "get_company_overview", new { period = "this_month" }, "The company overview");
+        overview["data"]!.AsObject().ContainsKey("advertising").ShouldBeTrue();
+
+        var (_, clients) = await CallAsync(superAdmin, "get_clients_overview", new { domain = "design" }, "How many clients do we have?");
+        clients["data"]!["clients"]!.GetValue<int>().ShouldBeGreaterThan(0);
+
+        // the company's money by month is the company's: a Design admin can't read it
+        var admin = await DesignAdminAsync(superAdmin, PermissionCodes.FinancialView);
+        var (_, refused) = await CallAsync(admin, "get_company_by_month", new { months = 3 }, "The company month by month");
+        Status(refused).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task A_projects_payment_history_BOA_team_hours_and_a_refused_change_are_read()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        await Work.SetDesignSettingsAsync(superAdmin.AccessToken);
+        var architecture = await _steps.DesignDepartmentAsync();
+        var structure = await _steps.CreateTeamAsync(superAdmin, DomainCodes.Design, "Structure");
+        var (_, _, engineer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        await _steps.PutInTeamAsync(engineer.User.Id, structure.Id);
+        var project = await DesignProjectAsync(superAdmin, architecture);
+
+        var (_, history) = await CallAsync(superAdmin, "get_payment_history", new { project_id = project.Id }, "How did its payment change?");
+        var first = history["data"]!["changes"]!.AsArray().ShouldHaveSingleItem()!;
+        first["amount"]!.GetValue<decimal>().ShouldBe(10000m);
+        first["previous_amount"].ShouldBeNull();
+
+        await OkAsync(Client.PostJsonAsync($"/api/projects/{project.Id}/boa",
+            new { date = Today.ToString("yyyy-MM-dd"), receipts = "Site survey", minutes = "Kick-off meeting", outsideScope = true }, superAdmin.AccessToken));
+        var (_, boa) = await CallAsync(superAdmin, "get_project_boa", new { project_id = project.Id }, "What's on its BOA?");
+        boa["data"]!["rows"]!.GetValue<int>().ShouldBe(1);
+        boa["data"]!["outside_scope"]!.GetValue<int>().ShouldBe(1);
+        boa["data"]!["latest"]![0]!["receipts"]!.GetValue<string>().ShouldBe("Site survey");
+
+        var (_, team) = await CallAsync(superAdmin, "get_project_team", new { project_id = project.Id }, "Who worked on it?");
+        team["data"]!["outside_scope_hours_all_time"]!.GetValue<decimal>().ShouldBe(0m);
+        team["data"]!["activity_level"].ShouldNotBeNull();
+
+        await (await Work.TryLogAsync(engineer.AccessToken, project.Id, WorkEntryTestSteps.HoursAgoOnOneDay(4, 45), 45))
+            .ShouldFailWithAsync(422, ErrorCodes.DepartmentNotOnProject);
+        var waitingId = await _steps.ScalarAsync<long>(
+            "SELECT id FROM blocked_changes WHERE project_id = @p AND kind = 'work_entry_department'", ("@p", project.Id));
+        var (_, change) = await CallAsync(superAdmin, "get_blocked_change", new { change_id = waitingId }, "What is that refused change?");
+        change["data"]!["kind"]!.GetValue<string>().ShouldBe("work_entry_department");
+        change["data"]!["status"]!.GetValue<string>().ShouldBe("pending");
+        change["data"]!["project_id"]!.GetValue<long>().ShouldBe(project.Id);
+
+        // the BOA is the super admins' own: an admin with financial access still can't read it
+        var admin = await DesignAdminAsync(superAdmin, PermissionCodes.FinancialView);
+        var (_, refused) = await CallAsync(admin, "get_project_boa", new { project_id = project.Id }, "What's on its BOA?");
+        Status(refused).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task The_cash_books_opening_is_set_with_the_users_amount_and_reason_and_nothing_is_put_in_before_2027()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, read) = await CallAsync(superAdmin, "get_company_cash", new { year = 2027 }, "What does the cash book open with?");
+        read["data"]!["year"]!.GetValue<int>().ShouldBe(2027);
+
+        var (_, guessed) = await CallAsync(superAdmin, "propose_company_cash",
+            new { step = "opening", year = 2027, amount = 40000m, reason = "The accountant's closing figure" }, "Set 2027's opening");
+        Message(guessed).ShouldContain("didn't give 40000");
+
+        var (set, _) = await CallAsync(superAdmin, "propose_company_cash",
+            new { step = "opening", year = 2027, amount = 31250m, reason = "The accountant's closing figure" },
+            "Set 2027's opening to 31,250: the accountant's closing figure");
+        var card = set.PendingAction.ShouldNotBeNull().Preview;
+        card.Phrase.ShouldBe("31250");
+        card.Changes.Single(c => c.Label == "Opening balance").After.ShouldBe("USD 31,250");
+        card.Changes.Single(c => c.Label == "Reason").After.ShouldBe("The accountant's closing figure");
+
+        await ConfirmAsync(superAdmin, set, "31250");
+        var year = await OkAsync<CompanyCashYearResponse>(Client.GetAsync("/api/company/cash/2027", superAdmin.AccessToken));
+        (year.Opening, year.OpeningSet, year.Reason).ShouldBe((31250m, true, "The accountant's closing figure"));
+
+        // no money is put in before 2027: the cash book starts then
+        var (_, early) = await CallAsync(superAdmin, "propose_company_cash",
+            new { step = "add", amount = 5000m, day = "2026-12-01", reason = "Owner's money" }, "Record 5,000 the owner put in on 1 December 2026");
+        Message(early).ShouldContain("1 January 2027");
+
+        var admin = await DesignAdminAsync(superAdmin, PermissionCodes.FinancialView);
+        var (_, refused) = await CallAsync(admin, "get_company_cash", new { year = 2027 }, "What does the cash book open with?");
+        Status(refused).ShouldBe("forbidden");
+    }
 }

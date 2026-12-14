@@ -91,6 +91,17 @@ its own currency and never counted as zero.
 - `settled_owed`: what the client still owed when the project was completed, settled then: `excused` (a discount
   agreed with them) or `written_off` (revenue lost). Either dropped the price to what was received, so the agreed
   revenue and profit fell with it and nothing is owed any more.
+- `get_billing_overview` is Financials' billing tab: aging (how long what clients owe is past due), invoiced against
+  collected by month, each client's billing and the open invoices. `get_domain_costs` is its costs tab: by source, by
+  category and the biggest expenses. Labour there is one total: what one person cost is never available.
+
+## The cash book
+
+- From 2027 the company keeps a cash book by year (`get_company_cash`): it opens with last year's closing balance or
+  one set by hand with a reason, and money put in or taken out by hand (an owner bringing money in) is recorded apart
+  from income and costs. Money the CEOs take for themselves is a one-off company expense, not an adjustment.
+- `propose_company_cash` sets a year's opening or records or removes an adjustment, with the user's own amount and
+  reason. Never work out an opening yourself.
 
 ## Sending invoices and receipts
 

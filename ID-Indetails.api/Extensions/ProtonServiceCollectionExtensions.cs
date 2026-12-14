@@ -111,6 +111,14 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ListPaymentsTool>();
         services.AddScoped<IProtonTool, GetInvoiceTool>();
         services.AddScoped<IProtonTool, GetPaymentTool>();
+        services.AddScoped<IProtonTool, GetBlockedChangeTool>();
+        services.AddScoped<IProtonTool, GetPaymentHistoryTool>();
+        services.AddScoped<IProtonTool, GetBillingOverviewTool>();
+        services.AddScoped<IProtonTool, GetDomainCostsTool>();
+        services.AddScoped<IProtonTool, GetClientsOverviewTool>();
+        services.AddScoped<IProtonTool, GetCompanyCashTool>();
+        services.AddScoped<IProtonTool, GetCompanyByMonthTool>();
+        services.AddScoped<IProtonTool, GetProjectBoaTool>();
         services.AddScoped<IProtonTool, ListExpensesTool>();
         services.AddScoped<IProtonTool, ListSiteExpensesTool>();
         // An Execution site's BOQs, labour, daily logs and account, and the pocket money
@@ -281,6 +289,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeLabourDefaultsTool>();
         services.AddScoped<IProtonTool, ProposeBillingSettingsTool>();
         services.AddScoped<IProtonTool, ProposeExchangeRateTool>();
+        services.AddScoped<IProtonTool, ProposeCompanyCashTool>();
         services.AddScoped<IProtonTool, ProposeProjectMoneyTool>();
         services.AddScoped<IProtonTool, ProposePocketContributionTool>();
         services.AddScoped<IProtonTool, ProposeBoqTool>();
