@@ -2,7 +2,10 @@ using System.Net;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Employees;
 using ID_Indetails.api.DTO.Response.Proton;
+using ID_Indetails.api.DTO.Response.TimeOff;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Actions;
 using Shouldly;
 
@@ -40,10 +43,11 @@ public class ProtonPeopleReachTests(ProtonAllActionsApiFactory api) : IClassFixt
         return JsonNode.Parse(api.Anthropic.ToolResults(1).Single()["content"]!.GetValue<string>())!;
     }
 
-    private async Task<ProtonActionOutcomeResponse> ConfirmAsync(AuthResponse who, ProtonReplyResponse reply)
+    /// <param name="typed">What the user types on the strongest card: the name it shows.</param>
+    private async Task<ProtonActionOutcomeResponse> ConfirmAsync(AuthResponse who, ProtonReplyResponse reply, string? typed = null)
     {
         var card = reply.PendingAction.ShouldNotBeNull();
-        var response = await Client.PostJsonAsync($"/api/proton/actions/{card.Id}/confirm", new { reply.ConversationId }, who.AccessToken);
+        var response = await Client.PostJsonAsync($"/api/proton/actions/{card.Id}/confirm", new { reply.ConversationId, typed }, who.AccessToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return await response.ReadAsync<ProtonActionOutcomeResponse>();
     }
@@ -57,6 +61,41 @@ public class ProtonPeopleReachTests(ProtonAllActionsApiFactory api) : IClassFixt
 
     private static string Change(ProtonReplyResponse reply, string label)
         => reply.PendingAction.ShouldNotBeNull().Preview.Changes.Single(c => c.Label == label).After;
+
+    private static DateOnly Today => WorkEntryTestSteps.CompanyDay(DateTime.UtcNow);
+
+    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd");
+
+    private async Task<TimeOffResponse> MyRequestAsync(AuthResponse employee, long id)
+        => (await OkAsync<List<TimeOffResponse>>(Client.GetAsync("/api/me/time-off", employee.AccessToken))).Single(r => r.Id == id);
+
+    /// <summary>A week of time off from <paramref name="daysAhead"/> days on, asked in the app: it always holds working days.</summary>
+    private Task<TimeOffResponse> AskAsync(AuthResponse employee, int daysAhead, int length = 7)
+        => OkAsync<TimeOffResponse>(Client.PostJsonAsync("/api/me/time-off",
+            new { firstDay = Day(Today.AddDays(daysAhead)), lastDay = Day(Today.AddDays(daysAhead + length - 1)), reason = "Family wedding" },
+            employee.AccessToken));
+
+    /// <summary>A request in list_time_off, looked for page by page: other classes' requests share the database.</summary>
+    private Task<JsonNode?> ListedAsync(AuthResponse who, string view, long id) => ListedAsync(who, view, r => r["id"]!.GetValue<long>() == id);
+
+    private async Task<JsonNode?> ListedAsync(AuthResponse who, string view, Func<JsonNode, bool> match)
+    {
+        for (var page = 1; page <= 20; page++)
+        {
+            var data = (await ReadAsync(who, "list_time_off", new { view, page }))["data"]!;
+            if (data["requests"]!.AsArray().FirstOrDefault(r => match(r!)) is { } found)
+            {
+                return found;
+            }
+
+            if (!data["more"]!.GetValue<bool>())
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
 
     [Fact]
     public async Task An_excuse_is_paid_or_unpaid_only_as_the_user_said_and_keeps_their_note()
@@ -81,7 +120,7 @@ public class ProtonPeopleReachTests(ProtonAllActionsApiFactory api) : IClassFixt
         Change(card, "Note").ShouldBe("Left early for a family matter");
         card.PendingAction!.Preview.Note!.ShouldContain("taken off their pay");
         var done = await ConfirmAsync(superAdmin, card);
-        done.Status.ShouldBe(ID_Indetails.api.Enums.ProtonActionStatus.Succeeded, done.Message);
+        done.Status.ShouldBe(ProtonActionStatus.Succeeded, done.Message);
 
         var excuses = (await ReadAsync(superAdmin, "list_hour_excuses", new { user_id = designer.User.Id, month }))["data"]!.AsArray();
         var excuse = excuses.Single(e => e!["minutes"]?.GetValue<int>() == 45)!;
@@ -96,5 +135,165 @@ public class ProtonPeopleReachTests(ProtonAllActionsApiFactory api) : IClassFixt
         await ConfirmAsync(superAdmin, paid);
         (await ReadAsync(superAdmin, "list_hour_excuses", new { user_id = designer.User.Id, month }))["data"]!.AsArray()
             .Single(e => e!["minutes"]?.GetValue<int>() == 30)!["is_paid"]!.GetValue<bool>().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_design_employee_asks_for_their_own_time_off_and_takes_it_back_through_cards()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var first = Today.AddDays(12);
+        var last = Today.AddDays(18);
+
+        // the reason is the user's to give: without one Proton is sent back to ask
+        var (noReason, refused) = await ProposeAsync(designer, "propose_my_time_off", new { step = "ask", first_day = Day(first), last_day = Day(last) });
+        noReason.PendingAction.ShouldBeNull();
+        refused["message"]!.GetValue<string>().ShouldContain("why");
+
+        var (ask, _) = await ProposeAsync(designer, "propose_my_time_off",
+            new { step = "ask", first_day = Day(first), last_day = Day(last), reason = "My sister's wedding abroad" },
+            "Ask for time off for my sister's wedding abroad");
+        Change(ask, "Reason").ShouldBe("My sister's wedding abroad");
+        Change(ask, "Status").ShouldBe("waiting for a super admin");
+        (await OkAsync<List<TimeOffResponse>>(Client.GetAsync("/api/me/time-off", designer.AccessToken))).ShouldBeEmpty();
+
+        var asked = await ConfirmAsync(designer, ask);
+        asked.Status.ShouldBe(ProtonActionStatus.Succeeded, asked.Message);
+        var request = (await OkAsync<List<TimeOffResponse>>(Client.GetAsync("/api/me/time-off", designer.AccessToken))).Single();
+        request.Status.ShouldBe(TimeOffStatus.Pending);
+        request.FirstDay.ShouldBe(first);
+
+        var mine = (await ReadAsync(designer, "list_my_time_off", new { }))["data"]!["requests"]!.AsArray().Single()!;
+        mine["status"]!.GetValue<string>().ShouldBe("pending");
+        mine["reason"]!.GetValue<string>().ShouldBe("My sister's wedding abroad");
+
+        // the same days again overlap their own request: refused before any card
+        var (twice, overlap) = await ProposeAsync(designer, "propose_my_time_off",
+            new { step = "ask", first_day = Day(first), last_day = Day(first), reason = "Again" });
+        twice.PendingAction.ShouldBeNull();
+        overlap["message"]!.GetValue<string>().ShouldContain("already asked");
+
+        var (withdraw, _) = await ProposeAsync(designer, "propose_my_time_off", new { step = "withdraw", request_id = request.Id });
+        Change(withdraw, "Status").ShouldBe("withdrawn");
+        (await MyRequestAsync(designer, request.Id)).Status.ShouldBe(TimeOffStatus.Pending);
+        await ConfirmAsync(designer, withdraw);
+        (await MyRequestAsync(designer, request.Id)).Status.ShouldBe(TimeOffStatus.Withdrawn);
+
+        // super admins log no hours and ask for no time off: the tool isn't theirs
+        var (notTheirs, denied) = await ProposeAsync(superAdmin, "propose_my_time_off",
+            new { step = "ask", first_day = Day(first), last_day = Day(last), reason = "Holiday" });
+        notTheirs.PendingAction.ShouldBeNull();
+        denied["message"]!.GetValue<string>().ShouldContain("isn't available");
+    }
+
+    [Fact]
+    public async Task A_super_admin_decides_time_off_paid_only_as_said_on_a_card_naming_the_person()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var asked = await AskAsync(designer, 10);
+
+        var listed = (await ListedAsync(superAdmin, "pending", asked.Id)).ShouldNotBeNull();
+        var name = listed["person"]!.GetValue<string>();
+        listed["reason"]!.GetValue<string>().ShouldBe("Family wedding");
+        listed["working_days"]!.GetValue<int>().ShouldBe(5);
+
+        // an employee doesn't decide time off, nor read the requests
+        (await ReadAsync(designer, "list_time_off", new { }))["message"]!.GetValue<string>().ShouldContain("isn't available");
+
+        // paid or unpaid is never assumed
+        var (unsaid, refused) = await ProposeAsync(superAdmin, "propose_time_off_decision", new { step = "approve", request_id = asked.Id });
+        unsaid.PendingAction.ShouldBeNull();
+        refused["message"]!.GetValue<string>().ShouldContain("paid or unpaid");
+
+        var (approve, _) = await ProposeAsync(superAdmin, "propose_time_off_decision",
+            new { step = "approve", request_id = asked.Id, is_paid = false }, "Approve it, unpaid");
+        var card = approve.PendingAction!;
+        card.Preview.Confirm.ShouldBe(ProtonConfirm.Typed);
+        card.Preview.Phrase.ShouldBe(name);
+        Change(approve, "Paid").ShouldBe("unpaid");
+        Change(approve, "Working days").ShouldBe("5 working days");
+        Change(approve, "Their reason").ShouldBe("Family wedding");
+        card.Preview.Note!.ShouldContain("comes off their salary");
+        (await MyRequestAsync(designer, asked.Id)).Status.ShouldBe(TimeOffStatus.Pending);
+
+        var approved = await ConfirmAsync(superAdmin, approve, name);
+        approved.Status.ShouldBe(ProtonActionStatus.Succeeded, approved.Message);
+        var mine = await MyRequestAsync(designer, asked.Id);
+        mine.Status.ShouldBe(TimeOffStatus.Approved);
+        mine.IsPaid.ShouldBe(false);
+
+        // anyone signed in sees who is off and until when, never whether it is paid
+        var away = (await ReadAsync(superAdmin, "who_is_away", new { from = Day(asked.FirstDay) }))["data"]!;
+        var off = away["away"]!.AsArray().Single(a => a!["user_id"]!.GetValue<long>() == designer.User.Id)!;
+        off["name"]!.GetValue<string>().ShouldBe(name);
+        off["last_day"]!.GetValue<string>().ShouldBe(Day(asked.LastDay));
+        off.AsObject().ShouldNotContainKey("is_paid");
+
+        // correcting the pay needs the user's reason, which the person is told
+        var (noReason, why) = await ProposeAsync(superAdmin, "propose_time_off_decision", new { step = "change", request_id = asked.Id, is_paid = true });
+        noReason.PendingAction.ShouldBeNull();
+        why["message"]!.GetValue<string>().ShouldContain("why");
+        var (change, _) = await ProposeAsync(superAdmin, "propose_time_off_decision",
+            new { step = "change", request_id = asked.Id, is_paid = true, note = "Agreed as paid leave after all" }, "Make it paid: agreed as paid leave after all");
+        var paidChange = change.PendingAction!.Preview.Changes.Single(c => c.Label == "Paid");
+        paidChange.Before.ShouldBe("unpaid");
+        paidChange.After.ShouldBe("paid");
+        await ConfirmAsync(superAdmin, change, name);
+        (await MyRequestAsync(designer, asked.Id)).IsPaid.ShouldBe(true);
+
+        // taken back before it starts: no day of it is taken
+        var (reject, _) = await ProposeAsync(superAdmin, "propose_time_off_decision", new { step = "reject", request_id = asked.Id });
+        reject.PendingAction!.Preview.Changes.Single(c => c.Label == "Days off").After.ShouldBe("none");
+        await ConfirmAsync(superAdmin, reject, name);
+        (await MyRequestAsync(designer, asked.Id)).Status.ShouldBe(TimeOffStatus.Rejected);
+
+        // a second request is declined, with the user's note
+        var second = await AskAsync(designer, 30, 3);
+        var (decline, _) = await ProposeAsync(superAdmin, "propose_time_off_decision",
+            new { step = "decline", request_id = second.Id, note = "Deadline week" }, "Decline it: deadline week");
+        Change(decline, "Note").ShouldBe("Deadline week");
+        await ConfirmAsync(superAdmin, decline, name);
+        var declined = await MyRequestAsync(designer, second.Id);
+        declined.Status.ShouldBe(TimeOffStatus.Declined);
+        declined.DecisionNote.ShouldBe("Deadline week");
+    }
+
+    [Fact]
+    public async Task A_support_staff_members_time_off_is_recorded_paid_or_unpaid_as_said()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var monthStart = new DateOnly(Today.Year, Today.Month, 1);
+        var firstName = "Nadim" + Guid.NewGuid().ToString("N")[..6];
+        var staff = await OkAsync<EmployeeResponse>(Client.PostJsonAsync("/api/employees/support-staff",
+            new { firstName, lastName = "Driver", position = "Driver", startedOn = Day(monthStart), amount = 300m, currency = "USD" },
+            superAdmin.AccessToken));
+        var name = $"{firstName} Driver";
+        var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var first = Today.AddDays(3);
+        var last = Today.AddDays(9);
+
+        var (unsaid, refused) = await ProposeAsync(superAdmin, "propose_time_off_decision",
+            new { step = "record", user_id = staff.Id, first_day = Day(first), last_day = Day(last) });
+        unsaid.PendingAction.ShouldBeNull();
+        refused["message"]!.GetValue<string>().ShouldContain("paid or unpaid");
+
+        // only support staff have time off recorded for them: employees ask
+        var (notStaff, ask) = await ProposeAsync(superAdmin, "propose_time_off_decision",
+            new { step = "record", user_id = designer.User.Id, first_day = Day(first), last_day = Day(last), is_paid = true });
+        notStaff.PendingAction.ShouldBeNull();
+        ask["message"]!.GetValue<string>().ShouldContain("only for support staff");
+
+        var (record, _) = await ProposeAsync(superAdmin, "propose_time_off_decision",
+            new { step = "record", user_id = staff.Id, first_day = Day(first), last_day = Day(last), is_paid = true }, "Record his week off, paid");
+        record.PendingAction!.Preview.Phrase.ShouldBe(name);
+        Change(record, "Paid").ShouldBe("paid");
+        var done = await ConfirmAsync(superAdmin, record, name);
+        done.Status.ShouldBe(ProtonActionStatus.Succeeded, done.Message);
+
+        var recorded = (await ListedAsync(superAdmin, "current", r => r["person"]?.GetValue<string>() == name)).ShouldNotBeNull();
+        recorded["first_day"]!.GetValue<string>().ShouldBe(Day(first));
+        recorded["status"]!.GetValue<string>().ShouldBe("approved");
+        recorded["is_paid"]!.GetValue<bool>().ShouldBeTrue();
     }
 }

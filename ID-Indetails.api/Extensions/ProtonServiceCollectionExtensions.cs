@@ -91,6 +91,9 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetCompanySettingsTool>();
         services.AddScoped<IProtonTool, GetDomainSettingsTool>();
         services.AddScoped<IProtonTool, ListHolidaysTool>();
+        services.AddScoped<IProtonTool, ListTimeOffTool>();
+        services.AddScoped<IProtonTool, ListMyTimeOffTool>();
+        services.AddScoped<IProtonTool, WhoIsAwayTool>();
         services.AddScoped<IProtonTool, GetTimeSummaryTool>();
         services.AddScoped<IProtonTool, GetWorkOverviewTool>();
         // each Design employee's logged against expected hours in a month: hours only, never pay
@@ -290,6 +293,8 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeWorkingTimeTool>();
         services.AddScoped<IProtonTool, ProposeScheduleTool>();
         services.AddScoped<IProtonTool, ProposeHourExcuseTool>();
+        services.AddScoped<IProtonTool, ProposeMyTimeOffTool>();
+        services.AddScoped<IProtonTool, ProposeTimeOffDecisionTool>();
         services.AddScoped<IProtonTool, ProposeDeleteRecordTool>();
 
         // A Design project's files and its client portal (Phase 4): a file's title, bringing one back, a comment for

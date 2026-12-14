@@ -30,6 +30,8 @@ public sealed record ProtonEndpoint(string Name, IReadOnlyList<string> Policies,
         "Company.GetSettings", "DomainSettings.Get",
         // the company holidays: every signed-in staff member reads them
         "Holidays.List",
+        // who is off and until when, for the Off flags: every signed-in person reads it, never whether it is paid nor why
+        "TimeOff.Away",
         // the person's own saved card order for a dashboard
         "BoardLayouts.Get",
         // the person's own phones and push settings: their service reads only the caller's
