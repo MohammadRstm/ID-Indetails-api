@@ -154,7 +154,7 @@ public static class PdfLayout
             var first = true;
             foreach (var fact in columns[i])
             {
-                var label = Text(row.Cells[i].AddParagraph(fact.Label.ToUpperInvariant()), 7.5, bold: true, color: Muted);
+                var label = Text(row.Cells[i].AddParagraph(fact.Label.ToUpperInvariant()), 9, bold: true);
                 label.Format.SpaceBefore = Unit.FromPoint(first ? 0 : 6);
                 Text(row.Cells[i].AddParagraph(fact.Value), 10, bold: true);
                 if (!string.IsNullOrWhiteSpace(fact.Note))
@@ -199,10 +199,11 @@ public static class PdfLayout
         intro.Format.LineSpacing = 1.25;
     }
 
+    /// <summary>A section's heading: large and dark, so the sections stand apart when leafing through.</summary>
     public static void AddHeading(Section section, string text)
     {
-        var heading = Text(section.AddParagraph(text.ToUpperInvariant()), 8, bold: true, color: Muted);
-        heading.Format.SpaceBefore = Unit.FromPoint(18);
+        var heading = Text(section.AddParagraph(text.ToUpperInvariant()), 12, bold: true);
+        heading.Format.SpaceBefore = Unit.FromPoint(22);
         heading.Format.SpaceAfter = Unit.FromPoint(6);
         heading.Format.KeepWithNext = true;
     }
