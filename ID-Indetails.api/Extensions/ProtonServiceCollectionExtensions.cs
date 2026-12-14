@@ -280,6 +280,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposePocketContributionTool>();
         services.AddScoped<IProtonTool, ProposePocketDecisionTool>();
         services.AddScoped<IProtonTool, ProposePocketRequestTool>();
+        services.AddScoped<IProtonTool, ProposeSupervisionTakenTool>();
         services.AddScoped<IProtonTool, ProposeBoqTool>();
         services.AddScoped<IProtonTool, ProposeEditBoqTool>();
         services.AddScoped<IProtonTool, ProposeBoqAgreementTool>();

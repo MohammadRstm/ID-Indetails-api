@@ -916,6 +916,7 @@ the user's (`MoneyText.RequireGiven`), and a card made before what it shows chan
 |---|---|---|---|
 | `propose_pocket_decision` | Money | `POST /api/execution/pocket/requests/{id}/approve`, `…/deny` | one request waiting (its id from `get_pocket_money`). Approve pays the amount the user gave, never the suggestion on its own, at most what the pocket holds; the card shows the pocket and the site's cash profit before and after, and names the amount. Deny pays nothing. A request is decided once, so both cards say it can't be undone |
 | `propose_pocket_request` | Money | `POST /api/execution/pocket/requests` | a site asks with a note and no amount: the endpoint takes none, the app suggests what brings the site back to a 10% margin, and whoever approves chooses. A site already waiting is refused before the card |
+| `propose_supervision_taken` | Money | `POST /api/projects/{id}/supervision-withdrawals`, `DELETE /api/supervision-withdrawals/{id}` | record: the amount the user gave (named on the card), the day (today by default, never a future one), a note; at most what is left of what is due. For those who see the site's money the card shows supervision taken and left and the cash in the account before and after; the profit never moves (it isn't a cost). Remove: one by its id (`get_site_account` now gives each one's `id`), named by its amount; it can't be put back |
 
 ## The blob (client, Stage 5 Phase 2)
 

@@ -206,4 +206,58 @@ public class ProtonExecutionReachTests(ProtonAllActionsApiFactory api) : IClassF
         (await CallAsync(siteAdmin, "propose_pocket_request", new { project_id = site.Id }))["status"]!.GetValue<string>().ShouldBe("forbidden");
         (await CallAsync(designMoney, "propose_pocket_request", new { project_id = site.Id }))["status"]!.GetValue<string>().ShouldBe("not_found");
     }
+
+    private async Task<IReadOnlyList<SupervisionWithdrawalResponse>> SupervisionTakenAsync(AuthResponse who, long siteId)
+        => await OkAsync<IReadOnlyList<SupervisionWithdrawalResponse>>(Client.GetAsync($"/api/projects/{siteId}/supervision-withdrawals", who.AccessToken));
+
+    /// <summary>
+    /// Supervision taken is recorded with the amount the user gave, at most what is left, never on a future day, and a
+    /// mistake is removed by its id (which get_site_account now gives), with a card that says it can't be put back.
+    /// </summary>
+    [Fact]
+    public async Task Supervision_taken_is_recorded_and_removed_on_a_card()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, siteAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Execution);
+        var (_, _, designMoney) = await _steps.MoneyAdminAsync(superAdmin, DomainCodes.Design);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        await _steps.ExecuteAsync("UPDATE projects SET supervision_rate = 0.1 WHERE id = @id", ("@id", site.Id));
+
+        var (_, unsaid) = await ProposeAsync(superAdmin, "propose_supervision_taken", new { project_id = site.Id, step = "record", amount = 40m }, "Record the supervision we took");
+        unsaid["message"]!.GetValue<string>().ShouldContain("The user didn't give 40");
+        var tomorrow = WorkEntryTestSteps.CompanyDay(DateTime.UtcNow).AddDays(1).ToString("yyyy-MM-dd");
+        var (_, future) = await ProposeAsync(superAdmin, "propose_supervision_taken", new { project_id = site.Id, step = "record", amount = 40m, taken_on = tomorrow }, "We took 40");
+        future["message"]!.GetValue<string>().ShouldContain("future date");
+        var (_, tooMuch) = await ProposeAsync(superAdmin, "propose_supervision_taken", new { project_id = site.Id, step = "record", amount = 150m }, "We took 150");
+        tooMuch["message"]!.GetValue<string>().ShouldContain("Only 100.00 USD of the supervision is left");
+
+        var (card, _) = await ProposeAsync(superAdmin, "propose_supervision_taken",
+            new { project_id = site.Id, step = "record", amount = 40m, note = "First part" }, "We took 40 of the supervision, first part");
+        var preview = card.PendingAction.ShouldNotBeNull().Preview;
+        preview.Title.ShouldBe($"Record USD 40 of supervision taken from {site.Title}");
+        preview.Phrase.ShouldBe("40");
+        preview.Changes.Single(c => c.Label == "Supervision left").ShouldSatisfyAllConditions(c => c.Before.ShouldBe("USD 100"), c => c.After.ShouldBe("USD 60"));
+        preview.Note!.ShouldContain("Not a cost");
+        (await SupervisionTakenAsync(superAdmin, site.Id)).ShouldBeEmpty();
+
+        await ConfirmAsync(superAdmin, card);
+        var taken = (await SupervisionTakenAsync(superAdmin, site.Id)).ShouldHaveSingleItem();
+        taken.ShouldSatisfyAllConditions(t => t.AmountUsd.ShouldBe(40m), t => t.Note.ShouldBe("First part"));
+        (await CallAsync(superAdmin, "get_site_account", new { project_id = site.Id }))["data"]!["supervision_taken"]!.AsArray()
+            .ShouldHaveSingleItem()!["id"]!.GetValue<long>().ShouldBe(taken.Id);
+
+        // recording payments isn't held by an Execution admin; someone with Design's money doesn't see the site
+        (await CallAsync(siteAdmin, "propose_supervision_taken", new { project_id = site.Id, step = "remove", withdrawal_id = taken.Id }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+        (await CallAsync(designMoney, "propose_supervision_taken", new { project_id = site.Id, step = "remove", withdrawal_id = taken.Id }))["status"]!.GetValue<string>().ShouldBe("not_found");
+        var (_, unknown) = await ProposeAsync(superAdmin, "propose_supervision_taken", new { project_id = site.Id, step = "remove", withdrawal_id = taken.Id + 100_000 }, "Remove it");
+        unknown["message"]!.GetValue<string>().ShouldContain("has no supervision taken with that id");
+
+        var (remove, _) = await ProposeAsync(superAdmin, "propose_supervision_taken", new { project_id = site.Id, step = "remove", withdrawal_id = taken.Id }, "Remove that, it was a mistake");
+        remove.PendingAction.ShouldNotBeNull().Preview.ShouldSatisfyAllConditions(
+            p => p.Irreversible.ShouldBeTrue(),
+            p => p.Phrase.ShouldBe("40"),
+            p => p.Changes.Single(c => c.Label == "Supervision left").After.ShouldBe("USD 100"));
+        await ConfirmAsync(superAdmin, remove);
+        (await SupervisionTakenAsync(superAdmin, site.Id)).ShouldBeEmpty();
+    }
 }

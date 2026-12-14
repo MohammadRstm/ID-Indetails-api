@@ -345,7 +345,8 @@ public sealed class ListMySitesTool(ISiteLogService siteLogs) : ProtonTool<NoSit
 /// <param name="RestUsd">Received less spent less other: the rows add up to the cash in the account.</param>
 public sealed record AccountLabelRow(string Label, decimal ReceivedUsd, decimal SpentUsd, decimal OtherUsd, decimal RestUsd);
 
-public sealed record SupervisionTakenRow(DateOnly TakenOn, decimal AmountUsd, string? Note, string? RecordedBy);
+/// <param name="Id">What propose_supervision_taken removes.</param>
+public sealed record SupervisionTakenRow(long Id, DateOnly TakenOn, decimal AmountUsd, string? Note, string? RecordedBy);
 
 /// <param name="ReceivedUsd">Every live payment, TVA included.</param>
 /// <param name="ClientOwesUsd">The client's total less received; negative when they paid ahead.</param>
@@ -390,7 +391,7 @@ public sealed class GetSiteAccountTool(IAccountFiguresService figures, ISupervis
     public override string Description =>
         "An Execution site's account, in USD: work price, supervision and TVA, what the client pays and has paid (TVA " +
         "included), what is left to pay, costs by kind, profit, supervision due, taken and left (with each time it was " +
-        "taken), pocket money moved out and paid in, the cash that should be in the account, and the account by label, " +
+        "taken, and its id), pocket money moved out and paid in, the cash that should be in the account, and the account by label, " +
         "by category and by payee.";
 
     public override string? OnlyInDomain => DomainCodes.Execution;
@@ -409,7 +410,7 @@ public sealed class GetSiteAccountTool(IAccountFiguresService figures, ISupervis
             a.ByCategory,
             a.ByPayee.Take(MaxPayees).Select(p => new AccountPayeeRow(p.Payee, p.SpentUsd)).ToList(),
             a.Unconverted.Count > 0 ? ProtonAnalysis.Unconverted(a.Unconverted) : null,
-            taken.Select(t => new SupervisionTakenRow(t.TakenOn, t.AmountUsd, ProtonText.Cut(t.Note, 200), t.CreatedBy?.Name)).ToList()));
+            taken.Select(t => new SupervisionTakenRow(t.Id, t.TakenOn, t.AmountUsd, ProtonText.Cut(t.Note, 200), t.CreatedBy?.Name)).ToList()));
     }
 }
 
