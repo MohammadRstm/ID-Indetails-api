@@ -10,6 +10,7 @@ using ID_Indetails.api.Services.LeadSearch.Abstraction;
 using ID_Indetails.api.Services.Messaging.Abstraction;
 using ID_Indetails.api.Services.Portal.Abstraction;
 using ID_Indetails.api.Services.Projects.Abstraction;
+using ID_Indetails.api.Services.Talent.Abstraction;
 using Microsoft.Extensions.Options;
 
 namespace ID_Indetails.api.Proton.Tools;
@@ -183,15 +184,27 @@ public sealed record OpenPageInput
     [Description("projects page only: show this client's projects (id from find).")]
     public long? ClientId { get; init; }
 
-    [Description("financials: overview, projects, clients, billing, costs or insights (the business's Financial Intelligence: its projects' financial risks, its spending's trends and anomalies, and in Design its labour cost). reports: utilization (each Design employee's logged against expected hours). No other page has a tab.")]
+    [Description("financials: overview, projects, clients, billing, costs or insights (the business's Financial Intelligence: its projects' financial risks, its spending's trends and anomalies, and in Design its labour cost). reports: overview, projects, people, utilization (each Design employee's logged against expected hours), money or entries. company_reports: monthly or annual. No other page has a tab.")]
     public ProtonPageTab? Tab { get; init; }
 
     [Description("lead_search_leads only: open this lead (id from get_leads).")]
     public long? LeadId { get; init; }
+
+    [Description("talent_jobs only: open this job opening (id from get_job_openings).")]
+    public long? JobId { get; init; }
+
+    [Description("company_reports and company_calendar only: the year to open on.")]
+    public int? Year { get; init; }
+
+    [Description("company_reports and company_calendar only, with year: the month to open on, 1 to 12.")]
+    public int? Month { get; init; }
+
+    [Description("company_calendar only: the day to open, instead of a year or month.")]
+    public DateOnly? Day { get; init; }
 }
 
 /// <summary>Opens one of a fixed set of pages, if the user may open it: each page needs what its own endpoint needs.</summary>
-public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : ProtonTool<OpenPageInput>
+public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITalentJobService jobs) : ProtonTool<OpenPageInput>
 {
     /// <summary>
     /// The endpoint behind each page, whose permission the page needs (none for pages every signed-in person has, where
@@ -209,12 +222,18 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
             [ProtonPage.Meetings] = (ProtonEndpoint.Of<MeetingsController>(nameof(MeetingsController.List)), null, false, "meetings"),
             [ProtonPage.Activity] = (ProtonEndpoint.Of<ActivityController>(nameof(ActivityController.List)), DomainCodes.Design, false, "activity"),
             [ProtonPage.Reports] = (ProtonEndpoint.Of<ReportsController>(nameof(ReportsController.Work)), DomainCodes.Design, false, "reports"),
+            [ProtonPage.NotLogging] = (ProtonEndpoint.Of<ReportsController>(nameof(ReportsController.NotLogging)), DomainCodes.Design, false, "who isn't logging"),
             [ProtonPage.CompanyOverview] = (ProtonEndpoint.Of<CompanyOverviewController>(nameof(CompanyOverviewController.Get)), null, true, "the company overview"),
             [ProtonPage.CompanyExpenses] = (ProtonEndpoint.Of<OverheadController>(nameof(OverheadController.Get)), null, true, "company expenses"),
             [ProtonPage.Settings] = (null, null, false, "settings"),
             [ProtonPage.Notifications] = (null, null, false, "notifications"),
             [ProtonPage.Messages] = (null, null, false, "messages"),
             [ProtonPage.Help] = (null, null, false, "help"),
+            // the person's own salary advances (Proton never reads them) and Proton's own page of saved chats
+            [ProtonPage.MyAdvances] = (null, null, false, "your salary advances"),
+            [ProtonPage.Assistant] = (null, null, false, "your chats with Proton"),
+            // the app's own page, outside every area
+            [ProtonPage.ChangePassword] = (null, null, true, "the change password page"),
             // the figures on these never reach Proton: it only opens them
             [ProtonPage.Schedules] = (ProtonEndpoint.Of<SchedulesController>(nameof(SchedulesController.List)), null, true, "schedules"),
             [ProtonPage.Salaries] = (ProtonEndpoint.Of<SalariesController>(nameof(SalariesController.List)), null, true, "salaries"),
@@ -223,10 +242,14 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
             [ProtonPage.CompanySettings] = (null, null, true, "company settings"),
             [ProtonPage.CompanyProfile] = (null, null, true, "your profile"),
             [ProtonPage.Launcher] = (null, null, true, "the start page"),
+            [ProtonPage.TimeOff] = (ProtonEndpoint.Of<TimeOffController>(nameof(TimeOffController.List)), null, true, "time off"),
+            [ProtonPage.CompanyReports] = (ProtonEndpoint.Of<CompanyReportsController>(nameof(CompanyReportsController.Monthly)), null, true, "the company's reports"),
+            [ProtonPage.CompanyCalendar] = (ProtonEndpoint.Of<CompanyCalendarController>(nameof(CompanyCalendarController.Year)), null, true, "the company calendar"),
             // the person's own pages: their route decides who has them (employees)
             [ProtonPage.MyWork] = (null, null, false, "your work"),
             [ProtonPage.MyProfile] = (null, null, false, "your profile"),
             [ProtonPage.Calendar] = (ProtonEndpoint.Of<MeetingsController>(nameof(MeetingsController.List)), null, false, "your calendar"),
+            [ProtonPage.MyTimeOff] = (ProtonEndpoint.Of<MeTimeOffController>(nameof(MeTimeOffController.Mine)), DomainCodes.Design, false, "your time off"),
             // Execution's own: the pocket money and everyone's daily logs for admins, a site staff member's daily log and sites
             [ProtonPage.Pocket] = (ProtonEndpoint.Of<PocketController>(nameof(PocketController.Get)), DomainCodes.Execution, false, "the pocket money"),
             [ProtonPage.SiteLogs] = (ProtonEndpoint.Of<SiteLogsController>(nameof(SiteLogsController.List)), DomainCodes.Execution, false, "the daily logs"),
@@ -242,6 +265,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
             [ProtonPage.WebsiteContact] = (WebsiteRead, null, true, "the website's contact and social links"),
             [ProtonPage.WebsiteSite] = (WebsiteRead, null, true, "the website's site settings"),
             [ProtonPage.WebsiteStaff] = (ProtonEndpoint.Of<EmployeesController>(nameof(EmployeesController.List)), null, true, "the website's staff"),
+            [ProtonPage.WebsiteSettings] = (null, null, true, "the Website area's settings"),
             // the Social media area: a service like the website, so it has no business domain either
             [ProtonPage.SocialCalendar] = (ProtonEndpoint.Of<SocialCalendarController>(nameof(SocialCalendarController.Get)), null, true, "the social media calendar"),
             [ProtonPage.SocialPosts] = (ProtonEndpoint.Of<SocialPostsController>(nameof(SocialPostsController.List)), null, true, "the social media posts"),
@@ -259,6 +283,8 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
             // the Talent area: a service too, with no business domain
             [ProtonPage.TalentJobs] = (ProtonEndpoint.Of<TalentController>(nameof(TalentController.Jobs)), null, true, "the job openings"),
             [ProtonPage.TalentApplicants] = (ProtonEndpoint.Of<TalentController>(nameof(TalentController.Applications)), null, true, "the people who applied"),
+            [ProtonPage.TalentStaff] = (ProtonEndpoint.Of<EmployeesController>(nameof(EmployeesController.List)), null, true, "the Talent area's staff"),
+            [ProtonPage.TalentSettings] = (null, null, true, "the Talent area's settings"),
         };
 
     /// <summary>Every page this tool can open, and every tab one of them has: a value missing here would throw on a user's question.</summary>
@@ -274,18 +300,23 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
     /// <summary>The Design Reports page's utilization tab reads each Design employee's hours (report:view).</summary>
     private static readonly ProtonEndpoint ReportsUtilization = ProtonEndpoint.Of<ReportsController>(nameof(ReportsController.Utilization));
 
-    /// <summary>The tabs each page has: only Financials and Design Reports have any.</summary>
+    /// <summary>The tabs each page has: only these pages have any.</summary>
     private static readonly IReadOnlyDictionary<ProtonPage, IReadOnlySet<ProtonPageTab>> Tabs = new Dictionary<ProtonPage, IReadOnlySet<ProtonPageTab>>
     {
         [ProtonPage.Financials] = new HashSet<ProtonPageTab>
             { ProtonPageTab.Overview, ProtonPageTab.Projects, ProtonPageTab.Clients, ProtonPageTab.Billing, ProtonPageTab.Costs, ProtonPageTab.Insights },
-        [ProtonPage.Reports] = new HashSet<ProtonPageTab> { ProtonPageTab.Utilization },
+        [ProtonPage.Reports] = new HashSet<ProtonPageTab>
+            { ProtonPageTab.Overview, ProtonPageTab.Projects, ProtonPageTab.People, ProtonPageTab.Utilization, ProtonPageTab.Money, ProtonPageTab.Entries },
+        [ProtonPage.CompanyReports] = new HashSet<ProtonPageTab> { ProtonPageTab.Monthly, ProtonPageTab.Annual },
     };
+
+    /// <summary>The first year the company's reports and calendar go back to (MonthlyReportService.MinYear).</summary>
+    private const int FirstYear = 2000;
 
     /// <summary>The person's own pages: only employees have them (an admin's profile is the company area's).</summary>
     private static readonly IReadOnlySet<ProtonPage> EmployeePages = new HashSet<ProtonPage>
     {
-        ProtonPage.MyWork, ProtonPage.MyProfile, ProtonPage.DailyLog, ProtonPage.MySites, ProtonPage.Calendar,
+        ProtonPage.MyWork, ProtonPage.MyProfile, ProtonPage.DailyLog, ProtonPage.MySites, ProtonPage.Calendar, ProtonPage.MyTimeOff,
     };
 
     /// <summary>Pages an employee has only in Design: site staff work from My sites and their daily log instead.</summary>
@@ -299,7 +330,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
     internal static readonly IReadOnlySet<ProtonPage> WebsiteArea = new HashSet<ProtonPage>
     {
         ProtonPage.WebsiteProjects, ProtonPage.WebsiteAnalytics, ProtonPage.WebsiteServices, ProtonPage.WebsiteLocations,
-        ProtonPage.WebsiteContact, ProtonPage.WebsiteSite, ProtonPage.WebsiteStaff,
+        ProtonPage.WebsiteContact, ProtonPage.WebsiteSite, ProtonPage.WebsiteStaff, ProtonPage.WebsiteSettings,
     };
 
     /// <summary>The pages of the Social media area: only for those who see it.</summary>
@@ -316,24 +347,32 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
     };
 
     /// <summary>The pages of the Talent area: only for those who see it.</summary>
-    internal static readonly IReadOnlySet<ProtonPage> TalentArea = new HashSet<ProtonPage> { ProtonPage.TalentJobs, ProtonPage.TalentApplicants };
+    internal static readonly IReadOnlySet<ProtonPage> TalentArea = new HashSet<ProtonPage>
+    {
+        ProtonPage.TalentJobs, ProtonPage.TalentApplicants, ProtonPage.TalentStaff, ProtonPage.TalentSettings,
+    };
 
     public override string Name => "open_page";
 
     public override string Description =>
         "Open a page of the app for the user: dashboard, projects (optionally one client's), clients, people (Design), financials " +
         "(optionally a tab: overview, projects, clients, billing, costs, or insights, its projects' financial risks, its " +
-        "spending's trends and anomalies and Design's labour cost), meetings, activity, reports (optionally its utilization " +
-        "tab: each Design employee's logged against expected hours), settings, notifications, messages, help, and in the company area " +
-        "the overview, expenses, schedules, salaries, project pay, Proton's budget, company settings, the profile and the " +
-        "start page; in Execution the pocket money and everyone's daily logs (site_logs); for employees their own my_work (Design), " +
-        "daily_log and my_sites (Execution site staff), calendar (the meetings they see, by month) and my_profile (they don't see " +
+        "spending's trends and anomalies and Design's labour cost), meetings, activity, reports (Design; optionally a tab: overview, " +
+        "projects, people, utilization, each Design employee's logged against expected hours, money or entries), not_logging (Design: " +
+        "who logged nothing this week), settings, notifications, messages, help, my_advances (the user's own salary advances), " +
+        "assistant (the user's saved chats with you), change_password, and in the company area " +
+        "the overview, expenses, schedules, salaries, project pay, Proton's budget, company settings, the profile, the " +
+        "start page, time_off (everyone's time off, for those who decide it), company_reports (the monthly or annual reports, " +
+        "optionally on a year and month) and company_calendar (Design hours, holidays and time off, optionally on a year, month or day); " +
+        "in Execution the pocket money and everyone's daily logs (site_logs); for employees their own my_work (Design), " +
+        "my_time_off (Design), daily_log and my_sites (Execution site staff), calendar (the meetings they see, by month) and my_profile (they don't see " +
         "their pay); in the Website area (the company's public " +
         "website) its projects, analytics, services, locations, contact (email and social links), site (favicon, under " +
-        "construction, watermark check) and staff; in the Social media area (the company's posts on Facebook and Instagram) its " +
+        "construction, watermark check), staff and settings; in the Social media area (the company's posts on Facebook and Instagram) its " +
         "social_calendar, social_posts, social_library, social_campaigns, social_accounts, social_analytics, social_ads (what the ads spent and brought) social_leads (who filled in the ad forms) and social_enquiries (who wrote through the website's contact form); in the Leads area " +
         "(Lead Search) lead_search_leads (with lead_id for one lead), lead_search_searches and lead_search_setup; in the Talent area " +
-        "(the company's job openings) talent_jobs and talent_applicants, the people who applied, where hiring decisions are made. " +
+        "(the company's job openings) talent_jobs (with job_id for one job), talent_applicants, the people who applied, where hiring " +
+        "decisions are made, talent_staff and talent_settings. " +
         "Only these pages exist for Proton; it can't open any address. It never reads what salary or pay pages show.";
 
     // anyone who uses Proton, social media staff included (they see no projects): each page or window checks its own permission
@@ -360,6 +399,16 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
         {
             await context.RequireAsync(ReportsUtilization);
         }
+
+        // the Reports page's own rules for its money and entries tabs
+        if (input.Page == ProtonPage.Reports
+            && ((tab == ProtonPageTab.Money && !context.Access.Has(PermissionCodes.FinancialView))
+                || (tab == ProtonPageTab.Entries && !context.Access.Has(PermissionCodes.WorkEntryViewAll))))
+        {
+            throw new ProtonToolInputException($"The reports' {tab.ToString()!.ToLowerInvariant()} tab isn't available to this user.");
+        }
+
+        var (year, month, day) = PeriodOf(input, tab, context);
 
         if (WebsiteArea.Contains(input.Page) && !context.Access.VisibleDomains.Contains(DomainCodes.Website))
         {
@@ -395,6 +444,19 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
             label = lead.PrivatePerson ? "a private person's request" : lead.Organisation ?? "the lead";
         }
 
+        if (input.JobId is { } askedJob)
+        {
+            if (input.Page != ProtonPage.TalentJobs || leadId is not null)
+            {
+                throw new ProtonToolInputException("Only talent_jobs opens on one job.");
+            }
+
+            // the job's own GET (the jobs page's permission) decides whether it exists; its title comes from the record
+            var job = (await jobs.GetAsync(askedJob, cancellationToken)).Summary;
+            leadId = job.Id;
+            label = job.Title;
+        }
+
         string? domain = null;
         if (!company)
         {
@@ -428,10 +490,54 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads) : Pr
 
         var command = new ProtonUiCommand(
             ProtonUiCommandType.OpenPage, label, leadId, Domain: domain, Page: input.Page, ClientId: client?.Id,
-            Tab: tab);
+            Tab: tab, Year: year, Month: month, Day: day);
         return new ProtonToolOutput(
             new UiOutcome(label, "The app opens it when your answer is shown. Say what you opened in a few words."),
             client is null ? [] : [client]) { UiCommand = command };
+    }
+
+    /// <summary>
+    /// The period the company's reports or calendar open on: a year, a month of a year, or (the calendar) a day. The
+    /// reports go no further than this month; the calendar to the end of next year, as the pages do.
+    /// </summary>
+    private static (int? Year, int? Month, DateOnly? Day) PeriodOf(OpenPageInput input, ProtonPageTab? tab, ProtonToolContext context)
+    {
+        if (input.Year is null && input.Month is null && input.Day is null)
+        {
+            return default;
+        }
+
+        var reports = input.Page == ProtonPage.CompanyReports;
+        if (!reports && input.Page != ProtonPage.CompanyCalendar)
+        {
+            throw new ProtonToolInputException("Only company_reports and company_calendar open on a year, month or day.");
+        }
+
+        var today = context.Today;
+        if (input.Day is { } day)
+        {
+            return reports || input.Year is not null || input.Month is not null
+                ? throw new ProtonToolInputException("The calendar opens on a day, or on a year and month, not both; the reports on a year or a month.")
+                : day.Year < FirstYear || day.Year > today.Year + 1
+                    ? throw new ProtonToolInputException("That day is outside the calendar.")
+                    : (null, null, day);
+        }
+
+        if (input.Year is not { } year)
+        {
+            throw new ProtonToolInputException("Give the month's year too.");
+        }
+
+        var last = reports ? today.Year : today.Year + 1;
+        if (year < FirstYear || year > last || input.Month is < 1 or > 12
+            || (reports && year == today.Year && input.Month > today.Month))
+        {
+            throw new ProtonToolInputException(reports ? "There is no report for that period." : "That period is outside the calendar.");
+        }
+
+        return reports && tab == ProtonPageTab.Annual && input.Month is not null
+            ? throw new ProtonToolInputException("An annual report has no month.")
+            : (year, input.Month, null);
     }
 
     /// <summary>

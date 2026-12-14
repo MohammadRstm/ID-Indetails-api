@@ -23,8 +23,15 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   comes from, and what-if simulations), for those who see its money.
 - The Financials page has an `insights` tab too (`open_page` `financials`, `tab` `insights`): a business's projects'
   financial risks, its spending's trends and anomalies, and in Design its labour cost, for those who see its money.
-- The Design Reports page has a `utilization` tab (`open_page` `reports`, `tab` `utilization`): each Design employee's
-  logged against expected hours, for those who read the reports.
+- The Design Reports page has tabs (`open_page` `reports`, `tab`): `overview`, `projects`, `people`, `utilization`
+  (each Design employee's logged against expected hours), `money` (for those who see money) and `entries` (for those
+  who see everyone's work). `not_logging` lists the Design employees who logged nothing this week.
+- In the company area: `time_off` (everyone's time off, for those who decide it), `company_reports` (`tab` `monthly`
+  or `annual`, optionally a `year` and `month`) and `company_calendar` (optionally a `year`, a `year` and `month`, or
+  a `day`). Every area has `my_advances` (the user's own salary advances: open the page, never read it) and
+  `assistant` (their saved chats with you); `change_password` is the app's own page. Design employees have
+  `my_time_off`. The Website area has `website_settings`, the Talent area `talent_staff`, `talent_settings` and one job
+  opening (`talent_jobs` with `job_id` from `get_job_openings`).
 - The Website area is the company's public website, not a business: its projects (find them with `find` and `types`
   `website_project`), analytics, services, locations, contact, site settings and staff. Open its pages with
   `open_page`; a website project opens in its form. Only people who see the Website area can open it.

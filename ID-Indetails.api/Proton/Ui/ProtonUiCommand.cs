@@ -80,6 +80,25 @@ public enum ProtonPage
     TalentApplicants,
     // an employee's own month of meetings
     Calendar,
+    /// <summary>Design: the employees who have logged nothing this week (report:view).</summary>
+    NotLogging,
+    /// <summary>The company area: everyone's time off, for those who decide it.</summary>
+    TimeOff,
+    /// <summary>A Design employee's own time off.</summary>
+    MyTimeOff,
+    /// <summary>The company area: the monthly and annual reports, as the PDFs they print as.</summary>
+    CompanyReports,
+    /// <summary>The company area: a year of Design hours, the holidays and time off, by year, month or day.</summary>
+    CompanyCalendar,
+    /// <summary>The person's own salary advances: the page only, whose figures Proton never reads.</summary>
+    MyAdvances,
+    /// <summary>Where the person changes their own password.</summary>
+    ChangePassword,
+    /// <summary>Proton's own page: the person's saved chats.</summary>
+    Assistant,
+    WebsiteSettings,
+    TalentSettings,
+    TalentStaff,
 }
 
 /// <summary>
@@ -214,7 +233,8 @@ public enum ProtonProjectPart
 /// <summary>
 /// The tabs of a page open_page can open on. The Financials page's: a domain's overview, projects, clients, billing and
 /// costs, and its insights (its Financial Intelligence), all for whoever sees the domain's money (financial:view). The
-/// Design Reports page's: utilization, each Design employee's hours against their expected hours (report:view).
+/// Design Reports page's: overview, projects, people, utilization (report:view), money (financial:view) and entries
+/// (work_entry:view_all). The company reports': monthly and annual.
 /// </summary>
 public enum ProtonPageTab
 {
@@ -227,6 +247,16 @@ public enum ProtonPageTab
     Insights,
     /// <summary>Design Reports: each Design employee's logged against expected hours in a month, hours only.</summary>
     Utilization,
+    /// <summary>Design Reports: the work by person.</summary>
+    People,
+    /// <summary>Design Reports: the work's money (financial:view).</summary>
+    Money,
+    /// <summary>Design Reports: every work entry (work_entry:view_all).</summary>
+    Entries,
+    /// <summary>The company's reports: a year's monthly reports.</summary>
+    Monthly,
+    /// <summary>The company's reports: the annual reports.</summary>
+    Annual,
 }
 
 /// <summary>
@@ -234,14 +264,16 @@ public enum ProtonPageTab
 /// from records the user may see; the app validates it again and maps it to its own route.
 /// </summary>
 /// <param name="Label">What is being opened, in words, from the record's own name ("Villa Mounir").</param>
-/// <param name="Id">The record opened; on the leads page, the one lead it opens on.</param>
+/// <param name="Id">The record opened; on the leads page the one lead it opens on, on the jobs page the one job.</param>
 /// <param name="Domain">The business the record or page belongs to; null for company pages and company-wide people.</param>
 /// <param name="ClientId">Projects page only: show that client's projects.</param>
-/// <param name="Tab">Financials: overview to insights; Design Reports: utilization. No other page has one.</param>
+/// <param name="Tab">Financials: overview to insights; Design Reports: overview to entries; company reports: monthly or annual.</param>
 /// <param name="Surface">For open_surface: what to open; <paramref name="Id"/> is the record it is for, when it needs one.</param>
 /// <param name="Sounds">For set_preference: message sounds on or off.</param>
 /// <param name="Part">With the files or portal tab: which part of it.</param>
 /// <param name="ItemId">With file_comments or portal_discussion: the project file whose comments open.</param>
+/// <param name="Year">The company reports and calendar: the year they open on (with <paramref name="Month"/>, that month).</param>
+/// <param name="Day">The company calendar: the day it opens on.</param>
 public sealed record ProtonUiCommand(
     ProtonUiCommandType Type,
     string Label,
@@ -258,7 +290,10 @@ public sealed record ProtonUiCommand(
     bool? Sounds = null,
     ProtonFormFill? Fill = null,
     ProtonProjectPart? Part = null,
-    long? ItemId = null)
+    long? ItemId = null,
+    int? Year = null,
+    int? Month = null,
+    DateOnly? Day = null)
 {
     public static ProtonUiCommand Open(ProtonRef record, ProtonProjectSection? section = null, ProtonProjectPart? part = null) => record.Type switch
     {
