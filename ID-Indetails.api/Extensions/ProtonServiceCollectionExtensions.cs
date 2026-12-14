@@ -190,6 +190,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetLeadSearchesTool>();
         // Talent: the job openings and how many applied, never who.
         services.AddScoped<IProtonTool, GetJobOpeningsTool>();
+        services.AddScoped<IProtonTool, GetJobOpeningTool>();
         services.AddScoped<ProtonBriefingService>();
 
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.
@@ -322,6 +323,10 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeWebsiteOrderTool>();
         services.AddScoped<IProtonTool, ProposeWebsiteSocialLinkTool>();
         services.AddScoped<IProtonTool, ProposeRemoveWebsiteFaviconTool>();
+
+        // Talent's job openings: the careers page is the public website's (Website family); deleting one is Deletes.
+        services.AddScoped<IProtonTool, ProposeJobTool>();
+        services.AddScoped<IProtonTool, ProposeDeleteJobTool>();
 
         // Social media: drafts only, typed turns only, in the Social family (off by default).
         services.AddScoped<SocialDrafts>();

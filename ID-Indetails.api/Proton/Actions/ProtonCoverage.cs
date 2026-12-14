@@ -452,11 +452,13 @@ public static class ProtonCoverage
         Elsewhere("PublicWebsite.Apply", "someone applying for a job on the careers page, with their own CV, without signing in", externalSend: true),
         // Talent: hiring decisions and anything about a person who applied stay with a person, on the Talent pages. Proton
         // reads the jobs and how many applied (never a CV) and opens the page; it never moves, rejects or emails an applicant.
-        Open("Talent.CreateJob", "a job is written on the Talent area's Jobs page, where its requirements are checked for fairness"),
-        Open("Talent.UpdateJob", "a job is changed on its page in the Talent area"),
-        Open("Talent.OpenJob", "putting a job on the public careers page is done from its page"),
-        Open("Talent.CloseJob", "a job is taken off the careers page from its page"),
-        Open("Talent.DeleteJob", "a job nobody applied to is deleted from its page"),
+        // Its job openings are cards: the careers page is the public website's, so they are in its family; a job's pay
+        // range never reaches Proton
+        Action("Talent.CreateJob", ProposeJobTool.ToolName, T2, ProtonFamily.Website),
+        Action("Talent.UpdateJob", ProposeJobTool.ToolName, T2, ProtonFamily.Website),
+        Action("Talent.OpenJob", ProposeJobTool.ToolName, T2, ProtonFamily.Website),
+        Action("Talent.CloseJob", ProposeJobTool.ToolName, T2, ProtonFamily.Website),
+        Action("Talent.DeleteJob", "propose_delete_job", T2, ProtonFamily.Deletes),
         Open("Talent.SetStatus", "moving someone through hiring is a person's decision, made after reading their CV; it may email them", externalSend: true),
         Open("Talent.SetNote", "notes on a person who applied are written on their application"),
         Open("Talent.AddApplication", "it needs the person's CV from the device of whoever adds them, which Proton doesn't have"),

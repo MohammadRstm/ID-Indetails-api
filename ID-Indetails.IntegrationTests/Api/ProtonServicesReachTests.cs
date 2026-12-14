@@ -3,6 +3,9 @@ using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Proton;
+using ID_Indetails.api.DTO.Response.Talent;
+using ID_Indetails.api.Enums;
+using ID_Indetails.api.Proton.Actions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
@@ -119,5 +122,119 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
 
         (await StatusAsync(outsider, "get_website_content", new { }, "What does the website say?")).ShouldBe("forbidden");
         _api.Anthropic.ToolsOffered(0).ShouldNotContain("get_website_content");
+    }
+
+    // ---- Talent's job openings ----
+
+    private const string JobText = "Designs villas and apartments from the first sketch to the construction drawings, with the site team.";
+
+    private Task<JobPositionResponse> JobAsync(AuthResponse who, long id) => OkAsync<JobPositionResponse>(Client.GetAsync($"/api/talent/jobs/{id}", who.AccessToken));
+
+    /// <summary>A draft job written on its page, with a pay range shown: Proton never reads or changes it.</summary>
+    private async Task<JobPositionResponse> JobWithPayAsync(AuthResponse who) => await OkAsync<JobPositionResponse>(Client.PostJsonAsync("/api/talent/jobs", new
+    {
+        title = Unique("Site architect"), city = "Beirut", country = "LB", workplace = "hybrid", contractType = "full_time", description = JobText,
+        payMin = 1200, payMax = 1800, payCurrency = "USD", payShown = true, portfolio = "optional",
+        requirements = new[] { new { text = "3 years of residential design", mustHave = true } },
+    }, who.AccessToken));
+
+    [Fact]
+    public async Task A_job_is_read_whole_and_changed_opened_and_closed_through_cards_keeping_its_pay()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var job = await JobWithPayAsync(superAdmin);
+        var id = job.Summary.Id;
+
+        var read = await ReadAsync(superAdmin, "get_job_opening", new { job_id = id });
+        read["description"]!.GetValue<string>().ShouldBe(JobText);
+        read["requirements"]!.AsArray().Single()!["must_have"]!.GetValue<bool>().ShouldBeTrue();
+        read.AsObject().Select(p => p.Key).ShouldNotContain(key => key.Contains("pay"));
+
+        var changed = "Leads the design of villas from the first sketch to the handover, and guides two juniors on site.";
+        var (reply, result) = await AskAsync(superAdmin, "propose_job", new
+        {
+            step = "update", job_id = id, description = changed,
+            requirements = new[] { new { text = "5 years of residential design", must_have = true }, new { text = "Knows Revit", must_have = false } },
+        });
+        result["status"]!.GetValue<string>().ShouldBe("proposed", result.ToJsonString());
+        reply.PendingAction!.Preview.Changes.ShouldContain(c => c.Label == "Description" && c.After == changed);
+        reply.PendingAction.Preview.Changes.ShouldContain(c => c.Label == "Requirement 2" && c.After == "nice-to-have: Knows Revit");
+        (await JobAsync(superAdmin, id)).Description.ShouldBe(JobText);
+
+        await ConfirmAsync(superAdmin, reply);
+        var updated = await JobAsync(superAdmin, id);
+        updated.Description.ShouldBe(changed);
+        updated.Requirements.Count.ShouldBe(2);
+        (updated.PayMin, updated.PayMax, updated.PayCurrency, updated.PayShown).ShouldBe((1200m, 1800m, "USD", true));
+
+        var (open, _) = await AskAsync(superAdmin, "propose_job", new { step = "open", job_id = id });
+        open.PendingAction!.Preview.Note.ShouldNotBeNull().ShouldContain("careers page");
+        (await JobAsync(superAdmin, id)).Summary.Status.ShouldBe(JobPositionStatus.Draft);
+        await ConfirmAsync(superAdmin, open);
+        (await JobAsync(superAdmin, id)).Summary.TakingApplications.ShouldBeTrue();
+
+        var (close, _) = await AskAsync(superAdmin, "propose_job", new { step = "close", job_id = id });
+        await ConfirmAsync(superAdmin, close);
+        (await JobAsync(superAdmin, id)).Summary.Status.ShouldBe(JobPositionStatus.Closed);
+    }
+
+    [Fact]
+    public async Task A_job_proton_writes_is_a_draft_without_pay_and_one_nobody_applied_to_is_deleted()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var title = Unique("Interior designer");
+        var (reply, result) = await AskAsync(superAdmin, "propose_job", new
+        {
+            step = "create", title, city = "Beirut", country = "LB", workplace = "on_site", contract_type = "full_time", description = JobText,
+            requirements = new[] { new { text = "2 years of interior design", must_have = true } },
+        });
+        result["status"]!.GetValue<string>().ShouldBe("proposed", result.ToJsonString());
+        reply.PendingAction!.Preview.Changes.ShouldContain(c => c.Label == "Description" && c.After == JobText);
+        reply.PendingAction.Preview.Changes.ShouldContain(new ProtonChange("Place", null, "Beirut, Lebanon"));
+        reply.PendingAction.Preview.Phrase.ShouldBe(title);
+
+        var created = await ConfirmAsync(superAdmin, reply);
+        var jobs = await OkAsync<JobPositionsResponse>(Client.GetAsync("/api/talent/jobs", superAdmin.AccessToken));
+        var job = await JobAsync(superAdmin, jobs.Jobs.Single(j => j.Title == title).Id);
+        job.Summary.Status.ShouldBe(JobPositionStatus.Draft);
+        (job.PayMin, job.PayShown, job.Summary.Country).ShouldBe((null, false, "Lebanon"), created.Message);
+
+        var (delete, _) = await AskAsync(superAdmin, "propose_delete_job", new { job_id = job.Summary.Id });
+        delete.PendingAction!.Preview.Irreversible.ShouldBeTrue();
+        await ConfirmAsync(superAdmin, delete);
+        (await Client.GetAsync($"/api/talent/jobs/{job.Summary.Id}", superAdmin.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_job_asking_who_someone_is_is_refused_on_the_card()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (reply, result) = await AskAsync(superAdmin, "propose_job", new
+        {
+            step = "create", title = Unique("Draughtsman"), city = "Beirut", country = "LB", workplace = "on_site", contract_type = "full_time",
+            description = JobText, requirements = new[] { new { text = "Under 30 years old", must_have = true } },
+        });
+
+        result["status"]!.GetValue<string>().ShouldBe("refused", result.ToJsonString());
+        reply.PendingAction.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Job_cards_need_talent_manage_and_the_talent_area()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var job = await JobWithPayAsync(superAdmin);
+        var reader = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Talent, PermissionCodes.ProtonUse);
+        var revoke = await Client.PutJsonAsync($"/api/users/{reader.User.Id}/permissions",
+            new { changes = new[] { new { code = PermissionCodes.TalentManage, action = "revoke", reason = "Integration test" } } }, superAdmin.AccessToken);
+        revoke.IsSuccessStatusCode.ShouldBeTrue(await revoke.Content.ReadAsStringAsync());
+        var (_, _, outsider) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+
+        (await ReadAsync(reader, "get_job_opening", new { job_id = job.Summary.Id }))["title"]!.GetValue<string>().ShouldBe(job.Summary.Title);
+        (await StatusAsync(reader, "propose_job", new { step = "close", job_id = job.Summary.Id })).ShouldBe("forbidden");
+        (await StatusAsync(reader, "propose_delete_job", new { job_id = job.Summary.Id })).ShouldBe("forbidden");
+
+        (await StatusAsync(outsider, "get_job_opening", new { job_id = job.Summary.Id }, "Tell me about the job.")).ShouldBe("forbidden");
+        _api.Anthropic.ToolsOffered(0).ShouldNotContain("propose_job");
     }
 }
