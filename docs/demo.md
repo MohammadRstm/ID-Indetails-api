@@ -61,13 +61,9 @@ it: `/health`, `/api/health`, `GET /api/demo`, the code's own endpoints, the com
   and dashes don't matter. The cookie is an HMAC (the JWT signing key) over its end and the code in force, so when the
   code changes, every old cookie stops working; nothing is stored per browser.
 - `GET /api/demo` says `access: true` once the cookie is valid. `GET /api/demo/access/check` answers 204 or 401, for Caddy.
-- `POST /api/demo/access/forgot` (the `demo` rate limit, 5 an hour per address): emails a new code (`K7QP-2MXD-9TRA-HV4C`)
-  to `Demo:AccessCodeMail:ToAddress` through that section's own SMTP account, the one real email the demo sends (`503
-  demo_access_mail_unavailable` without it). The code in force keeps working until the new one is first entered, so a
-  stranger clicking "Forgot" locks nobody out of a pitch.
-- The first code is `Demo:AccessCode` (`DEMO_ACCESS_CODE`, at least 12 characters; the API refuses to start without it).
-  Once a new code has been sent, `access.json` in `Demo:StatePath` holds the codes' hashes and wins; delete it to go back
-  to `DEMO_ACCESS_CODE`. `Demo:StatePath` is its own volume (`demo_state`), so a reset never brings an old code back.
+- The code is `Demo:AccessCode` (`DEMO_ACCESS_CODE` in the server's `.env`, at least 12 characters; the API refuses to
+  start without it), and nothing else: there is no "forgot the code". To change it, edit the `.env` and deploy; every
+  browser then has to enter the new one. Read it on the server with `grep DEMO_ACCESS_CODE= .env`.
 - Mailpit's inbox is at `/mail`, behind the same cookie (`deploy/caddy-demo/mail.caddy`, Caddy's `forward_auth` on
   `/api/demo/access/check`), so the demo's emails can be shown in a pitch.
 

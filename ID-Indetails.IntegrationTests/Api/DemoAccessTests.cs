@@ -9,7 +9,7 @@ namespace ID_Indetails.IntegrationTests.Api;
 
 /// <summary>
 /// The demo server's access code (docs/demo.md, "Access code"): nothing answers before it but what the access page and the
-/// lead's website need; "Forgot the code" emails a new one that replaces the old the first time it is used.
+/// lead's website need. The code is Demo:AccessCode alone.
 /// </summary>
 public class DemoAccessTests(DemoApiFactory api) : IClassFixture<DemoApiFactory>
 {
@@ -101,62 +101,5 @@ public class DemoAccessTests(DemoApiFactory api) : IClassFixture<DemoApiFactory>
         var message = new HttpRequestMessage(method, url);
         message.Headers.Add("Cookie", cookie);
         return client.SendAsync(message);
-    }
-}
-
-/// <summary>"Forgot the code", with and without a mail account for it. Each in its own API: a used new code changes the code in force.</summary>
-public class DemoAccessForgotTests
-{
-    [Fact]
-    public async Task Without_a_mail_account_no_new_code_can_be_sent()
-    {
-        var api = new DemoApiFactory();
-        await api.InitializeAsync();
-        try
-        {
-            await (await api.CreateClientWithoutAccess().PostEmptyAsync("/api/demo/access/forgot"))
-                .ShouldFailWithAsync(503, ErrorCodes.DemoAccessMailUnavailable);
-            api.AccessCodes.Sent.ShouldBeEmpty();
-        }
-        finally
-        {
-            await api.DisposeAsync();
-        }
-    }
-
-    [Fact]
-    public async Task A_new_code_replaces_the_old_one_the_first_time_it_is_used()
-    {
-        var api = new DemoApiFactory
-        {
-            Settings = new Dictionary<string, string>
-            {
-                ["Demo:AccessCodeMail:ToAddress"] = "owner@example.com",
-                ["Demo:AccessCodeMail:Host"] = "smtp.example.com",
-                ["Demo:AccessCodeMail:FromAddress"] = "demo@example.com",
-            },
-        };
-        await api.InitializeAsync();
-        try
-        {
-            var client = api.CreateClientWithoutAccess();
-            (await client.PostEmptyAsync("/api/demo/access/forgot")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-            var code = api.AccessCodes.Sent.ShouldHaveSingleItem();
-            code.ShouldMatch("^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$");
-
-            // until the new one is used, the old one still works (someone else clicking "Forgot" locks nobody out)
-            (await client.PostJsonAsync("/api/demo/access", new { code = DemoApiFactory.AccessCode })).IsSuccessStatusCode.ShouldBeTrue();
-            (await api.CreateApiClient().GetAsync("/api/demo/access/check")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-
-            (await client.PostJsonAsync("/api/demo/access", new { code })).IsSuccessStatusCode.ShouldBeTrue();
-            await (await client.PostJsonAsync("/api/demo/access", new { code = DemoApiFactory.AccessCode })).ShouldFailWithAsync(401, ErrorCodes.DemoAccessCodeWrong);
-            // and the old code's cookies stop working with it
-            await (await api.CreateApiClient().GetAsync("/api/demo/access/check")).ShouldFailWithAsync(401, ErrorCodes.DemoAccessRequired);
-            File.Exists(Path.Combine(api.StateRoot, "access.json")).ShouldBeTrue();
-        }
-        finally
-        {
-            await api.DisposeAsync();
-        }
     }
 }

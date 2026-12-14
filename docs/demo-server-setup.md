@@ -17,8 +17,6 @@ own settings. The steps marked **(server)** are typed on the demo server over SS
 - **The AI keys, the demo's own:** an Anthropic key for Proton and one for Lead Search, each in its **own Console
   workspace with a monthly spend limit**; an OpenAI project key for Proton's voice (with a limit); an Exa key with
   auto top-up off. Never production's keys.
-- **One SMTP account** for the single real email the demo sends: a new access code to you when you forget it. Production's
-  account works, or any other (a Gmail app password, for one). All other demo mail stays in Mailpit.
 
 ## 1. The server (server)
 
@@ -49,9 +47,6 @@ mkdir -p incoming
   ```
 
   and keep it in your password manager. Share it with each lead with the link.
-- **`DEMO_ACCESS_CODE_EMAIL`:** your own address, where "Forgot the code?" sends a new one. It is a setting of this
-  server only: never put it in the repository.
-- **`DEMO_SMTP_*`:** the SMTP account above (host, port 587, STARTTLS, username, password, a sender address).
 - **The AI lines:** the demo's own keys. `PROTON_MONTHLY_BUDGET_USD` caps Proton in the app too.
 - **`WEBSITE_IMAGE`:** the lead's website image (`ghcr.io/mohammadrstm/bad-website` for BAD). Leave `WEBSITE_DOMAIN` and
   `WEBSITE_TAG` empty until its domain resolves.
@@ -106,9 +101,8 @@ sets `WEBSITE_TAG` and starts it.
 - **A reset:** the **Reset demo** button on the sign-in page, or wait for the night (`DEMO_RESET_HOUR_UTC`).
 - **A new lead:** prepare its data locally, then step 5 again.
 - **The demo's emails:** `https://<demo domain>/mail`, once the access code is entered.
-- **A new access code:** "Forgot the code?" on the access page emails one to `DEMO_ACCESS_CODE_EMAIL`; the old one works
-  until the new one is used. To go back to `DEMO_ACCESS_CODE`, delete `access.json` from the `demo_state` volume and
-  restart the API.
+- **The access code:** `grep DEMO_ACCESS_CODE= .env` on the server. To change it, edit `DEMO_ACCESS_CODE` and deploy
+  (`demo`); every browser then has to enter the new one.
 - **Proton's spend:** the Console workspace's limit, and `PROTON_MONTHLY_BUDGET_USD` in the app.
 
 ## On a shared server
