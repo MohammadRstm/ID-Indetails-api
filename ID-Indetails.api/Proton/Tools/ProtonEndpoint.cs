@@ -86,7 +86,8 @@ public sealed record ProtonEndpoint(string Name, IReadOnlyList<string> Policies,
 
     private static ProtonEndpoint Build<TController>(string action, bool writes) where TController : ControllerBase
     {
-        var methods = typeof(TController).GetMethods(BindingFlags.Public | BindingFlags.Instance)
+        // the controller's own actions: ControllerBase's helpers share some of their names (Content, File)
+        var methods = typeof(TController).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Where(m => m.Name == action)
             .ToList();
         if (methods.Count != 1)

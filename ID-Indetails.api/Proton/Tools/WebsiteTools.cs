@@ -88,7 +88,7 @@ public sealed class GetWebsiteContentTool(IWebsiteContentService content, IClock
         "the contact email, social links (name and address), whether it has a favicon, and whether it is under construction. " +
         "Every item has the id to target a change at.";
 
-    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<WebsiteController>(nameof(WebsiteController.Projects));
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<WebsiteController>(nameof(WebsiteController.Content));
 
     public override string? OnlyInDomain => DomainCodes.Website;
 
