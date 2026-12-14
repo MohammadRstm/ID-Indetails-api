@@ -110,6 +110,39 @@ public class ProtonNavigationReachTests(ProtonApiFactory api) : IClassFixture<Pr
         Status((await CallAsync(superAdmin, "open_page", new { page = "financials", year = lastYear })).Result).ShouldBe("invalid");
     }
 
+    /// <summary>
+    /// The tabs, topics and sections a page has, as the page shows them: analytics' paid tab for those who run the ads,
+    /// a settings section only for whoever may change something in it, media in the Social media area, departments on
+    /// the company overview for those who reach it, and a Design project's BOA for those who keep it.
+    /// </summary>
+    [Fact]
+    public async Task Tabs_topics_and_sections_open_as_their_pages_show_them()
+    {
+        var (superAdmin, designAdmin) = await PeopleAsync();
+        var project = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+
+        (await CallAsync(superAdmin, "open_page", new { page = "social_analytics", tab = "paid" })).Opened!.Tab.ShouldBe(ProtonPageTab.Paid);
+        (await CallAsync(superAdmin, "open_page", new { page = "pocket", tab = "transactions" })).Opened.ShouldBe(new ProtonUiCommand(
+            ProtonUiCommandType.OpenPage, "the pocket money", Domain: DomainCodes.Execution, Page: ProtonPage.Pocket, Tab: ProtonPageTab.Transactions));
+        (await CallAsync(superAdmin, "open_page", new { page = "help", topic = "money" })).Opened!.HelpTopic.ShouldBe(ProtonHelpTopic.Money);
+        Status((await CallAsync(superAdmin, "open_page", new { page = "projects", topic = "money" })).Result).ShouldBe("invalid");
+        Status((await CallAsync(superAdmin, "open_page", new { page = "pocket", tab = "paid" })).Result).ShouldBe("invalid");
+
+        (await CallAsync(superAdmin, "open_record", new { type = "project", id = project.Id, section = "boa" })).Opened!.Section.ShouldBe(ProtonProjectSection.Boa);
+        // a site has no BOA, and a Design admin doesn't keep it by default: each opens on the first tab
+        (await CallAsync(superAdmin, "open_record", new { type = "project", id = site.Id, section = "boa" })).Opened!.Section.ShouldBeNull();
+
+        (await CallAsync(superAdmin, "open_surface", new { surface = "settings_section", section = "types" })).Opened!.SettingsSection.ShouldBe(ProtonSettingsSection.Types);
+        (await CallAsync(superAdmin, "open_surface", new { surface = "settings_section", section = "media" })).Opened.ShouldBe(new ProtonUiCommand(
+            ProtonUiCommandType.OpenSurface, "settings", Domain: DomainCodes.Social, Surface: ProtonSurface.SettingsSection, SettingsSection: ProtonSettingsSection.Media));
+        Status((await CallAsync(designAdmin, "open_surface", new { surface = "settings_section", section = "types" })).Result).ShouldBe("invalid");
+        Status((await CallAsync(designAdmin, "open_surface", new { surface = "settings_section", section = "media" })).Result).ShouldBe("invalid");
+        // a super admin manages departments on the company overview
+        Status((await CallAsync(superAdmin, "open_surface", new { surface = "settings_section", section = "teams" })).Result).ShouldBe("invalid");
+        (await CallAsync(superAdmin, "open_surface", new { surface = "company_overview_tab", tab = "meetings" })).Opened!.CompanyTab.ShouldBe(ProtonCompanyTab.Meetings);
+    }
+
     /// <summary>A job opening by its id: its title comes from the job, an id that isn't one opens nothing.</summary>
     [Fact]
     public async Task A_job_opening_opens_by_its_id_for_those_who_see_the_talent_area()

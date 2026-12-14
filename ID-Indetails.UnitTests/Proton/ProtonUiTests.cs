@@ -58,7 +58,7 @@ public class ProtonUiTests
     }
 
     /// <summary>
-    /// Every page, page tab and project part has its entry in open_page's and open_record's tables: one missing would
+    /// Every page, page tab, project part and settings section has its entry in open_page's and open_record's tables: one missing would
     /// throw, or never open, on a user's question (social_enquiries once did).
     /// </summary>
     [Fact]
@@ -67,6 +67,7 @@ public class ProtonUiTests
         OpenPageTool.KnownPages.ShouldBe(Enum.GetValues<ProtonPage>(), ignoreOrder: true);
         OpenPageTool.KnownTabs.ShouldBe(Enum.GetValues<ProtonPageTab>(), ignoreOrder: true);
         OpenRecordTool.KnownParts.ShouldBe(Enum.GetValues<ProtonProjectPart>(), ignoreOrder: true);
+        OpenSurfaceTool.SettingsSections.Keys.ShouldBe(Enum.GetValues<ProtonSettingsSection>(), ignoreOrder: true);
     }
 
     /// <summary>The endpoints the navigation tools name all resolve: a name that doesn't is found here, not on a user's question.</summary>

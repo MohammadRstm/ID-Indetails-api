@@ -59,6 +59,7 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
     private static readonly ProtonEndpoint ProjectWork = ProtonEndpoint.Of<WorkInsightsController>(nameof(WorkInsightsController.ProjectWork));
     private static readonly ProtonEndpoint Meetings = ProtonEndpoint.Of<MeetingsController>(nameof(MeetingsController.List));
     private static readonly ProtonEndpoint Insights = ProtonEndpoint.Of<FinanceInsightsController>(nameof(FinanceInsightsController.Project));
+    private static readonly ProtonEndpoint Boa = ProtonEndpoint.Of<BoaController>(nameof(BoaController.List));
 
     /// <summary>Every part a tab can open on: a part no tab has would never open.</summary>
     public static IEnumerable<ProtonProjectPart> KnownParts => PortalParts.Concat(SiteParts).Distinct();
@@ -72,8 +73,9 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
         "supervision and staff, for whoever sees the site), on a Design client project payments (the client's payments) " +
         "and vos (its variation orders) for those who see its money, insights (its profitability, where its profit comes from " +
         "and what-if simulations) on a Design client project or a site for those who see its money, and on Design projects analytics (charts of its work), contributors (who worked on it and how much), " +
-        "timeline (its history as a calendar), files (the project's files, optionally one section) or portal (what its " +
-        "client sees in the client portal, who of them has access, and the discussion with them). Opening needs no other " +
+        "timeline (its history as a calendar), files (the project's files, optionally one section), portal (what its " +
+        "client sees in the client portal, who of them has access, and the discussion with them) or boa (a Design project's dated " +
+        "record for the client of requests, submissions, meetings and comments). Opening needs no other " +
         "lookup; only read data too if the user also asked a question about it.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonRecords.ProjectGet;
@@ -137,6 +139,8 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
             ProtonProjectSection.Meetings => await context.CanCallAsync(Meetings),
             ProtonProjectSection.Files => await portal.CanOpenFilesAsync(project, part, context),
             ProtonProjectSection.Portal => await portal.CanOpenPortalAsync(project, part, context, cancellationToken),
+            // a Design project's BOA, for those who keep it
+            ProtonProjectSection.Boa => design && await context.CanCallAsync(Boa),
             _ => false,
         };
     }
@@ -184,7 +188,7 @@ public sealed record OpenPageInput
     [Description("projects page only: show this client's projects (id from find).")]
     public long? ClientId { get; init; }
 
-    [Description("financials: overview, projects, clients, billing, costs or insights (the business's Financial Intelligence: its projects' financial risks, its spending's trends and anomalies, and in Design its labour cost). reports: overview, projects, people, utilization (each Design employee's logged against expected hours), money or entries. company_reports: monthly or annual. No other page has a tab.")]
+    [Description("financials: overview, projects, clients, billing, costs or insights (the business's Financial Intelligence: its projects' financial risks, its spending's trends and anomalies, and in Design its labour cost). reports: overview, projects, people, utilization (each Design employee's logged against expected hours), money or entries. company_reports: monthly or annual. social_analytics: overview, content, audience, publishing, campaigns or paid (the ads' money). pocket: overview or transactions. No other page has a tab.")]
     public ProtonPageTab? Tab { get; init; }
 
     [Description("lead_search_leads only: open this lead (id from get_leads).")]
@@ -201,6 +205,9 @@ public sealed record OpenPageInput
 
     [Description("company_calendar only: the day to open, instead of a year or month.")]
     public DateOnly? Day { get; init; }
+
+    [Description("help only: the topic to list.")]
+    public ProtonHelpTopic? Topic { get; init; }
 }
 
 /// <summary>Opens one of a fixed set of pages, if the user may open it: each page needs what its own endpoint needs.</summary>
@@ -308,7 +315,13 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
         [ProtonPage.Reports] = new HashSet<ProtonPageTab>
             { ProtonPageTab.Overview, ProtonPageTab.Projects, ProtonPageTab.People, ProtonPageTab.Utilization, ProtonPageTab.Money, ProtonPageTab.Entries },
         [ProtonPage.CompanyReports] = new HashSet<ProtonPageTab> { ProtonPageTab.Monthly, ProtonPageTab.Annual },
+        [ProtonPage.SocialAnalytics] = new HashSet<ProtonPageTab>
+            { ProtonPageTab.Overview, ProtonPageTab.Content, ProtonPageTab.Audience, ProtonPageTab.Publishing, ProtonPageTab.Campaigns, ProtonPageTab.Paid },
+        [ProtonPage.Pocket] = new HashSet<ProtonPageTab> { ProtonPageTab.Overview, ProtonPageTab.Transactions },
     };
+
+    /// <summary>Social media analytics' paid tab reads what the ads spent (social_ads:manage too, as the page).</summary>
+    private static readonly ProtonEndpoint SocialPaid = ProtonEndpoint.Of<SocialAnalyticsController>(nameof(SocialAnalyticsController.Paid));
 
     /// <summary>The first year the company's reports and calendar go back to (MonthlyReportService.MinYear).</summary>
     private const int FirstYear = 2000;
@@ -359,17 +372,17 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
         "(optionally a tab: overview, projects, clients, billing, costs, or insights, its projects' financial risks, its " +
         "spending's trends and anomalies and Design's labour cost), meetings, activity, reports (Design; optionally a tab: overview, " +
         "projects, people, utilization, each Design employee's logged against expected hours, money or entries), not_logging (Design: " +
-        "who logged nothing this week), settings, notifications, messages, help, my_advances (the user's own salary advances), " +
+        "who logged nothing this week), settings, notifications, messages, help (optionally on a topic), my_advances (the user's own salary advances), " +
         "assistant (the user's saved chats with you), change_password, and in the company area " +
         "the overview, expenses, schedules, salaries, project pay, Proton's budget, company settings, the profile, the " +
         "start page, time_off (everyone's time off, for those who decide it), company_reports (the monthly or annual reports, " +
         "optionally on a year and month) and company_calendar (Design hours, holidays and time off, optionally on a year, month or day); " +
-        "in Execution the pocket money and everyone's daily logs (site_logs); for employees their own my_work (Design), " +
+        "in Execution the pocket money (optionally its transactions tab) and everyone's daily logs (site_logs); for employees their own my_work (Design), " +
         "my_time_off (Design), daily_log and my_sites (Execution site staff), calendar (the meetings they see, by month) and my_profile (they don't see " +
         "their pay); in the Website area (the company's public " +
         "website) its projects, analytics, services, locations, contact (email and social links), site (favicon, under " +
         "construction, watermark check), staff and settings; in the Social media area (the company's posts on Facebook and Instagram) its " +
-        "social_calendar, social_posts, social_library, social_campaigns, social_accounts, social_analytics, social_ads (what the ads spent and brought) social_leads (who filled in the ad forms) and social_enquiries (who wrote through the website's contact form); in the Leads area " +
+        "social_calendar, social_posts, social_library, social_campaigns, social_accounts, social_analytics (optionally a tab), social_ads (what the ads spent and brought) social_leads (who filled in the ad forms) and social_enquiries (who wrote through the website's contact form); in the Leads area " +
         "(Lead Search) lead_search_leads (with lead_id for one lead), lead_search_searches and lead_search_setup; in the Talent area " +
         "(the company's job openings) talent_jobs (with job_id for one job), talent_applicants, the people who applied, where hiring " +
         "decisions are made, talent_staff and talent_settings. " +
@@ -398,6 +411,16 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
         if (input.Page == ProtonPage.Reports && tab == ProtonPageTab.Utilization)
         {
             await context.RequireAsync(ReportsUtilization);
+        }
+
+        if (input.Page == ProtonPage.SocialAnalytics && tab == ProtonPageTab.Paid)
+        {
+            await context.RequireAsync(SocialPaid);
+        }
+
+        if (input.Topic is not null && input.Page != ProtonPage.Help)
+        {
+            throw new ProtonToolInputException("Only help opens on a topic.");
         }
 
         // the Reports page's own rules for its money and entries tabs
@@ -490,7 +513,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
 
         var command = new ProtonUiCommand(
             ProtonUiCommandType.OpenPage, label, leadId, Domain: domain, Page: input.Page, ClientId: client?.Id,
-            Tab: tab, Year: year, Month: month, Day: day);
+            Tab: tab, Year: year, Month: month, Day: day, HelpTopic: input.Topic);
         return new ProtonToolOutput(
             new UiOutcome(label, "The app opens it when your answer is shown. Say what you opened in a few words."),
             client is null ? [] : [client]) { UiCommand = command };
@@ -736,10 +759,10 @@ public sealed record OpenSurfaceInput
                  "Leave out for the user's own.")]
     public ProtonDomain? Domain { get; init; }
 
-    [Description("settings_section only.")]
+    [Description("settings_section only. media is the Social media area's; labels and types are company-wide.")]
     public ProtonSettingsSection? Section { get; init; }
 
-    [Description("company_overview_tab only.")]
+    [Description("company_overview_tab only: overview, people, teams or meetings.")]
     public ProtonCompanyTab? Tab { get; init; }
 }
 
@@ -753,6 +776,26 @@ public sealed class OpenSurfaceTool(
     IProjectService projects, IBoqService boqs)
     : ProtonTool<OpenSurfaceInput>
 {
+    /// <summary>
+    /// Who has each settings section: whoever may change something in it, as the app's settingsSections.ts shows them;
+    /// none for the sections everyone has (the theme, Contact the developer, and the Social media area's media).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<ProtonSettingsSection, string[]> SettingsSections = new Dictionary<ProtonSettingsSection, string[]>
+    {
+        [ProtonSettingsSection.General] = [],
+        [ProtonSettingsSection.Time] = [PermissionCodes.DomainSettingsManage, PermissionCodes.WorkingTimeManage],
+        [ProtonSettingsSection.Finance] = [PermissionCodes.BillingSettingsManage, PermissionCodes.ExchangeRateManage, PermissionCodes.CompanySettingsManage, PermissionCodes.WorkingTimeManage],
+        [ProtonSettingsSection.Projects] = [PermissionCodes.DomainSettingsManage],
+        [ProtonSettingsSection.Notifications] = [PermissionCodes.DomainSettingsManage],
+        [ProtonSettingsSection.Teams] = [PermissionCodes.TeamManage],
+        [ProtonSettingsSection.Admins] = [PermissionCodes.EmployeeInvite, PermissionCodes.EmployeeInviteSuperAdmin, PermissionCodes.PermissionManage],
+        [ProtonSettingsSection.Data] = [PermissionCodes.WorkEntryViewAll],
+        [ProtonSettingsSection.Labels] = [PermissionCodes.CompanySettingsManage],
+        [ProtonSettingsSection.Contact] = [],
+        [ProtonSettingsSection.Types] = [PermissionCodes.CompanySettingsManage],
+        [ProtonSettingsSection.Media] = [],
+    };
+
     /// <summary>Site staff have no meetings page: they add a meeting on the site's own Meetings tab.</summary>
     internal const string MeetingOnSite =
         "Site staff add a meeting on the site's Meetings tab, not in a form opened from here: open the site there with open_record, or propose the meeting on a card.";
@@ -782,6 +825,13 @@ public sealed class OpenSurfaceTool(
             throw new ProtonToolInputException("This form emails someone, so it opens only when the user asks for it in their own words.");
         }
 
+        var settings = input.Surface == ProtonSurface.SettingsSection ? SettingsSectionOf(input, context) : (ProtonSettingsSection?)null;
+        var companyTab = input.Surface == ProtonSurface.CompanyOverviewTab ? input.Tab ?? ProtonCompanyTab.Overview : (ProtonCompanyTab?)null;
+        if (companyTab == ProtonCompanyTab.Meetings && !context.Access.Has(PermissionCodes.MeetingManage))
+        {
+            throw new ProtonToolInputException("The company overview's meetings tab is for those who manage meetings.");
+        }
+
         ProtonRef? record = null;
         string? domain = null;
         if (spec.Record is { } kind)
@@ -792,7 +842,8 @@ public sealed class OpenSurfaceTool(
         }
         else if (!spec.Company)
         {
-            domain = spec.OnlyIn ?? input.Domain?.Code() ?? OpenPageTool.HomeDomain(context);
+            // the media section is the Social media area's Settings, not a business's
+            domain = settings == ProtonSettingsSection.Media ? DomainCodes.Social : spec.OnlyIn ?? input.Domain?.Code() ?? OpenPageTool.HomeDomain(context);
         }
 
         if (!spec.Company && (domain is null || !context.Access.VisibleDomains.Contains(domain)))
@@ -814,12 +865,30 @@ public sealed class OpenSurfaceTool(
         var label = record is null ? spec.Label : $"{spec.Label} for {record.Name}";
         var command = new ProtonUiCommand(
             ProtonUiCommandType.OpenSurface, label, record?.Id, domain, Surface: input.Surface,
-            SettingsSection: input.Surface == ProtonSurface.SettingsSection ? input.Section ?? ProtonSettingsSection.General : null,
-            CompanyTab: input.Surface == ProtonSurface.CompanyOverviewTab ? input.Tab ?? ProtonCompanyTab.Overview : null,
+            SettingsSection: settings,
+            CompanyTab: companyTab,
             ItemId: itemId);
         return new ProtonToolOutput(
             new UiOutcome(label, "The app opens it when your answer is shown, without filling or saving anything. Say what you opened."),
             record is null ? [] : [record]) { UiCommand = command };
+    }
+
+    /// <summary>
+    /// The settings section asked for, when this user has it: a section shows only to whoever may change something in it,
+    /// and departments are on the company overview for those who reach it.
+    /// </summary>
+    private static ProtonSettingsSection SettingsSectionOf(OpenSurfaceInput input, ProtonToolContext context)
+    {
+        var section = input.Section ?? ProtonSettingsSection.General;
+        var codes = SettingsSections[section];
+        if (codes.Length > 0 && !codes.Any(context.Access.Has))
+        {
+            throw new ProtonToolInputException($"The {section.ToString().ToLowerInvariant()} settings aren't available to this user.");
+        }
+
+        return section == ProtonSettingsSection.Teams && context.Access.Has(PermissionCodes.CompanyView)
+            ? throw new ProtonToolInputException("This user manages departments on the company overview's teams tab: open company_overview_tab with tab teams.")
+            : section;
     }
 
     /// <summary>

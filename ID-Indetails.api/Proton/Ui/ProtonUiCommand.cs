@@ -167,6 +167,10 @@ public enum ProtonSettingsSection
     Labels,
     /// <summary>Contact the developer: everyone signed in has it.</summary>
     Contact,
+    /// <summary>The project types (company-wide).</summary>
+    Types,
+    /// <summary>Where the Social media area's pictures and videos are stored, and its branding: that area's own.</summary>
+    Media,
 }
 
 public enum ProtonCompanyTab
@@ -174,6 +178,26 @@ public enum ProtonCompanyTab
     Overview,
     People,
     Teams,
+    /// <summary>Everyone's meetings, for those who manage them.</summary>
+    Meetings,
+}
+
+/// <summary>The topics of Help, as the app lists them.</summary>
+public enum ProtonHelpTopic
+{
+    Start,
+    Work,
+    Projects,
+    Clients,
+    Billing,
+    People,
+    Company,
+    Website,
+    Social,
+    Talent,
+    Settings,
+    Pay,
+    Money,
 }
 
 public enum ProtonTheme
@@ -206,6 +230,8 @@ public enum ProtonProjectSection
     Meetings,
     Files,
     Portal,
+    /// <summary>A Design project's BOA: the dated record for the client of requests, submissions, meetings and comments (boa:manage).</summary>
+    Boa,
 }
 
 /// <summary>
@@ -234,7 +260,8 @@ public enum ProtonProjectPart
 /// The tabs of a page open_page can open on. The Financials page's: a domain's overview, projects, clients, billing and
 /// costs, and its insights (its Financial Intelligence), all for whoever sees the domain's money (financial:view). The
 /// Design Reports page's: overview, projects, people, utilization (report:view), money (financial:view) and entries
-/// (work_entry:view_all). The company reports': monthly and annual.
+/// (work_entry:view_all). The company reports': monthly and annual. Social media analytics': overview, content,
+/// audience, publishing, campaigns and paid (social_ads:manage). The pocket money's: overview and transactions.
 /// </summary>
 public enum ProtonPageTab
 {
@@ -257,6 +284,18 @@ public enum ProtonPageTab
     Monthly,
     /// <summary>The company's reports: the annual reports.</summary>
     Annual,
+    /// <summary>Social media analytics: how each post did.</summary>
+    Content,
+    /// <summary>Social media analytics: who follows and sees the posts.</summary>
+    Audience,
+    /// <summary>Social media analytics: when and how often posts went out.</summary>
+    Publishing,
+    /// <summary>Social media analytics: each campaign's results.</summary>
+    Campaigns,
+    /// <summary>Social media analytics: what the ads spent and brought (social_ads:manage).</summary>
+    Paid,
+    /// <summary>Pocket money: every move in and out.</summary>
+    Transactions,
 }
 
 /// <summary>
@@ -274,6 +313,7 @@ public enum ProtonPageTab
 /// <param name="ItemId">With file_comments or portal_discussion: the project file whose comments open.</param>
 /// <param name="Year">The company reports and calendar: the year they open on (with <paramref name="Month"/>, that month).</param>
 /// <param name="Day">The company calendar: the day it opens on.</param>
+/// <param name="HelpTopic">Help: the topic it lists.</param>
 public sealed record ProtonUiCommand(
     ProtonUiCommandType Type,
     string Label,
@@ -293,7 +333,8 @@ public sealed record ProtonUiCommand(
     long? ItemId = null,
     int? Year = null,
     int? Month = null,
-    DateOnly? Day = null)
+    DateOnly? Day = null,
+    ProtonHelpTopic? HelpTopic = null)
 {
     public static ProtonUiCommand Open(ProtonRef record, ProtonProjectSection? section = null, ProtonProjectPart? part = null) => record.Type switch
     {

@@ -32,6 +32,11 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   `assistant` (their saved chats with you); `change_password` is the app's own page. Design employees have
   `my_time_off`. The Website area has `website_settings`, the Talent area `talent_staff`, `talent_settings` and one job
   opening (`talent_jobs` with `job_id` from `get_job_openings`).
+- More tabs: `social_analytics` (`overview`, `content`, `audience`, `publishing`, `campaigns`, and `paid` for those who
+  run the ads), `pocket` (`transactions`), `help` on a `topic`, a Design project's `boa` tab (`open_record`), and the
+  company overview's `meetings` tab (`open_surface company_overview_tab`). Settings sections open only for whoever may
+  change something in them: `types` and `labels` are company-wide, `media` is the Social media area's, and those who
+  reach the company overview manage departments on its `teams` tab, not in settings.
 - The Website area is the company's public website, not a business: its projects (find them with `find` and `types`
   `website_project`), analytics, services, locations, contact, site settings and staff. Open its pages with
   `open_page`; a website project opens in its form. Only people who see the Website area can open it.
