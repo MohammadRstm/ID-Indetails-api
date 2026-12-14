@@ -151,6 +151,30 @@ public enum ProtonSurface
     ProjectDepartments,
     /// <summary>The company calendar, where super admins add, change and remove company holidays.</summary>
     Holidays,
+    /// <summary>A project's progress window, while the project is open.</summary>
+    ProjectProgress,
+    /// <summary>A project's payment history: every change to what the client pays (a site, or a Design client project).</summary>
+    PaymentHistory,
+    /// <summary>A Design project's client and type window.</summary>
+    ProjectClient,
+    /// <summary>A change the profit floor refused, waiting for a decision (its id in <c>ItemId</c>).</summary>
+    BlockedChange,
+    /// <summary>A project's details and photo, laid out.</summary>
+    ProjectAbout,
+    /// <summary>One of a project's invoices (its id in <c>ItemId</c>).</summary>
+    ViewInvoice,
+    /// <summary>The window that emails one of a project's invoices to its client (its id in <c>ItemId</c>).</summary>
+    SendInvoice,
+    /// <summary>Auto invoice: a plan of invoices issued and emailed to the client on their days.</summary>
+    AutoInvoice,
+    /// <summary>A payment's receipt, to download or email (the payment's id in <c>ItemId</c>).</summary>
+    ViewReceipt,
+    /// <summary>A chat group the user is in (its id in <c>ItemId</c>).</summary>
+    MessageGroup,
+    /// <summary>The company's announcements.</summary>
+    Announcements,
+    /// <summary>The new social media post form, optionally on a day and in a campaign (its id in <c>ItemId</c>).</summary>
+    NewSocialPost,
 }
 
 public enum ProtonSettingsSection
@@ -312,7 +336,7 @@ public enum ProtonPageTab
 /// <param name="Part">With the files or portal tab: which part of it.</param>
 /// <param name="ItemId">With file_comments or portal_discussion: the project file whose comments open.</param>
 /// <param name="Year">The company reports and calendar: the year they open on (with <paramref name="Month"/>, that month).</param>
-/// <param name="Day">The company calendar: the day it opens on.</param>
+/// <param name="Day">The company calendar: the day it opens on; the new social media post: the day it starts on.</param>
 /// <param name="HelpTopic">Help: the topic it lists.</param>
 public sealed record ProtonUiCommand(
     ProtonUiCommandType Type,

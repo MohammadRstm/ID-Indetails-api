@@ -51,9 +51,11 @@ public class ProtonUiTests
         string[] confirms = ["Complete", "Void", "Delete", "Deactivate", "Discard", "TopUp", "Permission", "Role", "Move", "Session"];
         Enum.GetNames<ProtonSurface>().ShouldAllBe(name => !confirms.Any(name.Contains));
 
-        // what emails someone needs the user's own words: the invites (the bug report's form opens freely, and is filled only on a typed turn)
-        ProtonSurfaces.All.Where(s => s.Value.EmailsSomeone).Select(s => s.Key)
-            .ShouldBe([ProtonSurface.InvitePerson, ProtonSurface.InviteWebsiteStaff], ignoreOrder: true);
+        // what emails someone needs the user's own words: the invites and the windows that email the client an invoice, a
+        // plan of them or a receipt (the bug report's form opens freely, and is filled only on a typed turn)
+        ProtonSurfaces.All.Where(s => s.Value.EmailsSomeone).Select(s => s.Key).ShouldBe(
+            [ProtonSurface.InvitePerson, ProtonSurface.InviteWebsiteStaff, ProtonSurface.SendInvoice, ProtonSurface.AutoInvoice, ProtonSurface.ViewReceipt],
+            ignoreOrder: true);
         ProtonSurfaces.All.Values.Where(s => s.Endpoint is not null).ShouldAllBe(s => s.Endpoint!.Policies.Count > 0);
     }
 

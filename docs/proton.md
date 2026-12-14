@@ -369,7 +369,7 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
 | `refresh_page` | Reloads the current page's data | — |
 
 **Contract** (`Proton/Ui/ProtonUiCommand.cs`):
-- `{type, label, id?, domain?, section?, page?, clientId?, tab?, surface?, settingsSection?, companyTab?, theme?, sounds?, fill?, part?, itemId?}`
+- `{type, label, id?, domain?, section?, page?, clientId?, tab?, surface?, settingsSection?, companyTab?, theme?, sounds?, fill?, part?, itemId?, year?, month?, day?, helpTopic?}`
   - `type` is `open_project`, `open_client`, `open_person`, `open_page`, `open_surface`, `set_preference` or `refresh`.
   - `tab` (`ProtonPageTab`) goes with `page`: `financials` takes `overview`, `projects`, `clients`, `billing`, `costs`
     or `insights`; `reports` (Design) takes `utilization`. No other page carries one.
@@ -429,6 +429,34 @@ meetings page's `?new=1` are new links (`useUrlFlag`, one list of keys so two wi
 4. The destination page's API calls enforce access once more.
 
 Prompt injection can at most open a page the user may already open.
+
+**What a super admin can reach (15 December 2026).** "Open X" now works for every page, tab and window the app has a
+link for, each behind its own endpoint's permission (`OpenPageTool.Pages`, `ProtonSurfaces.All`), and a unit test checks
+every page, tab and part has its entry:
+- Pages: who isn't logging, time off (the company's and an employee's own), the company reports (`monthly` or
+  `annual`, on a `year` and `month` up to this one) and calendar (on a `year`, `month` or `day`), my advances (the page
+  only: Proton never reads pay), the assistant page, change password, the Website's and Talent's settings, Talent's
+  staff, one job opening (`job_id`), and the website's enquiries in Social media.
+- Tabs: all six of Reports (`money` needs `financial:view`, `entries` `work_entry:view_all`), the social media
+  analytics tabs (`paid` behind the ads' own endpoint), the pocket money's transactions, Help on a `topic` (an enum;
+  Help's free-text search and its articles stay out, as the contract carries no text and the articles' ids live only in
+  the app), a Design project's BOA tab (`open_record`, the BOA's own GET), and the company overview's meetings tab.
+- Settings sections `types` and `media`, each section only for whoever may change something in it (one table,
+  `OpenSurfaceTool.SettingsSections`, mirroring the app); outside a business a super admin's section opens in the
+  company's Settings for the business named, and their departments are on the company overview's `teams` tab.
+- A project's windows that already had a link: progress, payment history, client and type, details, a blocked change,
+  an invoice, sending it, Auto invoice, recording a payment for one invoice and a payment's receipt. The invoice,
+  payment or blocked change is read through its own service and must be that project's. Sending an invoice, a plan of
+  them or a receipt emails the client, so those open only on a typed turn. Also a chat group the user is in, the
+  announcements, and the new social media post form on a day to come and in a campaign.
+- Notifications: `get_my_notifications` says what each is about (`subject`, `subject_id`; never pay: a salary advance
+  or a held pay change has none), and `open_page notifications` with `notification_id` (one of the user's newest 100)
+  opens the notifications page's `?open=` link, which opens what clicking it would. Marking it read stays the person's,
+  or Proton's card.
+- Still not openable: windows with no link of their own yet (a cost budget, a Design VO, deciding a pocket request,
+  supervision taken, a site's staff window, a new BOQ, the person's own access) and Help's search and articles.
+  Service-only staff (social media or website admins with no business) can't open the pages that live in a business
+  (notifications, messages, settings, help, my advances, the assistant), as the app has them only there.
 
 ## How Proton talks (Stage 5)
 

@@ -2,14 +2,18 @@ using System.ComponentModel;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Controllers;
+using ID_Indetails.api.DTO.Request.Notifications;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Actions;
 using ID_Indetails.api.Proton.Ui;
+using ID_Indetails.api.Services.Billing.Abstraction;
 using ID_Indetails.api.Services.Boqs.Abstraction;
 using ID_Indetails.api.Services.LeadSearch.Abstraction;
 using ID_Indetails.api.Services.Messaging.Abstraction;
+using ID_Indetails.api.Services.Notifications.Abstraction;
 using ID_Indetails.api.Services.Portal.Abstraction;
 using ID_Indetails.api.Services.Projects.Abstraction;
+using ID_Indetails.api.Services.Social.Abstraction;
 using ID_Indetails.api.Services.Talent.Abstraction;
 using Microsoft.Extensions.Options;
 
@@ -208,11 +212,18 @@ public sealed record OpenPageInput
 
     [Description("help only: the topic to list.")]
     public ProtonHelpTopic? Topic { get; init; }
+
+    [Description("notifications only: open what this notification is about, as clicking it would (its id from get_my_notifications).")]
+    public long? NotificationId { get; init; }
 }
 
 /// <summary>Opens one of a fixed set of pages, if the user may open it: each page needs what its own endpoint needs.</summary>
-public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITalentJobService jobs) : ProtonTool<OpenPageInput>
+public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITalentJobService jobs, INotificationService notifications)
+    : ProtonTool<OpenPageInput>
 {
+    /// <summary>How far back a notification is looked for: get_my_notifications shows the newest 15.</summary>
+    private const int RecentNotifications = 100;
+
     /// <summary>
     /// The endpoint behind each page, whose permission the page needs (none for pages every signed-in person has, where
     /// the app's own route access still decides), the one business it is in (if only one), and whether it is in the
@@ -480,6 +491,20 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
             label = job.Title;
         }
 
+        long? notificationId = null;
+        if (input.NotificationId is { } askedNotification)
+        {
+            if (input.Page != ProtonPage.Notifications)
+            {
+                throw new ProtonToolInputException("Only notifications opens on one notification.");
+            }
+
+            // only the user's own, as the bell lists them (the domains they can see); the app works out where it leads
+            var recent = await notifications.ListAsync(new NotificationListQuery { UnreadOnly = false, PageSize = RecentNotifications }, cancellationToken);
+            notificationId = recent.Items.Any(n => n.Id == askedNotification) ? askedNotification : throw new Exceptions.Base.NotFoundException("Not found.");
+            label = "the notification";
+        }
+
         string? domain = null;
         if (!company)
         {
@@ -513,7 +538,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
 
         var command = new ProtonUiCommand(
             ProtonUiCommandType.OpenPage, label, leadId, Domain: domain, Page: input.Page, ClientId: client?.Id,
-            Tab: tab, Year: year, Month: month, Day: day, HelpTopic: input.Topic);
+            Tab: tab, ItemId: notificationId, Year: year, Month: month, Day: day, HelpTopic: input.Topic);
         return new ProtonToolOutput(
             new UiOutcome(label, "The app opens it when your answer is shown. Say what you opened in a few words."),
             client is null ? [] : [client]) { UiCommand = command };
@@ -748,12 +773,19 @@ public sealed record OpenSurfaceInput
     [Description("The record it is for, from find or another tool: a project for edit_project, project_report, " +
                  "project_payment_terms, add_project_expense, site_pricing, new_invoice, record_payment, " +
                  "view_project_file, file_comments, portal_discussion, portal_preview, and on an Execution client site view_boq, " +
-                 "to_pocket and ask_pocket; a client for edit_client; a person for " +
+                 "to_pocket and ask_pocket, and project_progress, payment_history, project_client, blocked_change, project_about, " +
+                 "view_invoice, send_invoice, auto_invoice and view_receipt; a client for edit_client; a person for " +
                  "message_person; a website project for edit_website_project. Leave out for the others.")]
     public long? Id { get; init; }
 
-    [Description("view_project_file and file_comments (required), portal_discussion (optional, to open one file's thread): the project file's item_id, from get_project_files. view_boq (required): the BOQ's id, from list_boqs.")]
+    [Description("view_project_file and file_comments (required), portal_discussion (optional, to open one file's thread): the project file's item_id, from get_project_files. view_boq (required): the BOQ's id, from list_boqs. " +
+                 "view_invoice and send_invoice (required), record_payment (optional, to pay one invoice): the invoice's id. view_receipt: the payment's id. " +
+                 "blocked_change: the blocked change's id (from get_my_notifications). message_group: the chat group's id (from find_recipient). " +
+                 "new_social_post (optional): the campaign's id.")]
     public long? ItemId { get; init; }
+
+    [Description("new_social_post only (optional): the day the post's time starts on, today or later.")]
+    public DateOnly? Day { get; init; }
 
     [Description("Which business, for surfaces not tied to a record (new project, new client, invite, new meeting, settings). " +
                  "Leave out for the user's own.")]
@@ -773,9 +805,16 @@ public sealed record OpenSurfaceInput
 /// </summary>
 public sealed class OpenSurfaceTool(
     ProtonRecords records, ProtonPortalTab portal, IProjectFileCommentService fileComments, IPortalDiscussionService discussion,
-    IProjectService projects, IBoqService boqs)
+    IProjectService projects, IBoqService boqs, IBlockedChangeService blockedChanges, IInvoiceService invoices, IPaymentService payments,
+    IMessagingService messaging, ISocialCampaignService campaigns)
     : ProtonTool<OpenSurfaceInput>
 {
+    /// <summary>The billing windows are shown only to those who see the money (the app's billing windows check financial:view first).</summary>
+    private static readonly ProtonEndpoint BillingRead = ProtonEndpoint.Of<InvoicesController>(nameof(InvoicesController.Get));
+
+    /// <summary>A campaign's posts are read with the campaigns page's own permission.</summary>
+    private static readonly ProtonEndpoint CampaignRead = ProtonEndpoint.Of<SocialCampaignsController>(nameof(SocialCampaignsController.Get));
+
     /// <summary>
     /// Who has each settings section: whoever may change something in it, as the app's settingsSections.ts shows them;
     /// none for the sections everyone has (the theme, Contact the developer, and the Social media area's media).
@@ -806,7 +845,8 @@ public sealed class OpenSurfaceTool(
         "Open a form, dialog or tab for the user (\"open the new project form\", \"let me edit Acme's details\", \"take me " +
         "to the finance settings\", \"I want to message Sara\", \"open the comments on the floor plan\", \"show me the " +
         "discussion with the client\", \"show me the floor plan PDF\", \"open the website project form\", \"open the VO for the second " +
-        "bathroom\", \"I want to move money to the pocket money\"). It only opens it: the user fills it in and " +
+        "bathroom\", \"I want to move money to the pocket money\", \"show me invoice 12\", \"open the blocked change\", \"start a post " +
+        "for Friday\"). It only opens it: the user fills it in and " +
         "saves it themselves. Use the record's id from find when the surface is for one. Changes you can propose go on a card instead.";
 
     // anyone who uses Proton, social media staff included (they see no projects): each page or window checks its own permission
@@ -861,13 +901,18 @@ public sealed class OpenSurfaceTool(
             throw new ProtonToolInputException(MeetingOnSite);
         }
 
+        var day = input.Day is { } asked
+            ? input.Surface != ProtonSurface.NewSocialPost ? throw new ProtonToolInputException("Only new_social_post opens on a day.")
+                : asked < context.Today ? throw new ProtonToolInputException("A new post starts today or later.") : asked
+            : (DateOnly?)null;
+
         var itemId = await ItemOfAsync(input, record, context, cancellationToken);
         var label = record is null ? spec.Label : $"{spec.Label} for {record.Name}";
         var command = new ProtonUiCommand(
             ProtonUiCommandType.OpenSurface, label, record?.Id, domain, Surface: input.Surface,
             SettingsSection: settings,
             CompanyTab: companyTab,
-            ItemId: itemId);
+            ItemId: itemId, Day: day);
         return new ProtonToolOutput(
             new UiOutcome(label, "The app opens it when your answer is shown, without filling or saving anything. Say what you opened."),
             record is null ? [] : [record]) { UiCommand = command };
@@ -952,6 +997,65 @@ public sealed class OpenSurfaceTool(
                 return (await boqs.GetAsync(boq, cancellationToken)).ProjectId == project.Id
                     ? boq
                     : throw new Exceptions.Base.NotFoundException("Not found.");
+            default:
+                return await WindowItemAsync(input, project, context, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// The project windows' own rules, as the page offers them, and the record each opens on, read through its own
+    /// service and only when it is that project's: an invoice, a payment or a blocked change of another project is
+    /// "not found", as is a chat group the user isn't in or a campaign that doesn't exist.
+    /// </summary>
+    private async Task<long?> WindowItemAsync(OpenSurfaceInput input, ProtonRef? project, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        switch (input.Surface)
+        {
+            case ProtonSurface.ProjectProgress:
+                var open = await projects.GetAsync(project!.Id, cancellationToken);
+                return open.Status is ProjectStatus.Completed or ProjectStatus.Archived
+                    ? throw new ProtonToolInputException("The project is completed or archived: its progress no longer changes.")
+                    : null;
+            case ProtonSurface.PaymentHistory:
+                // a site's payment, or a Design client project's
+                return project!.Domain == DomainCodes.Execution || (await projects.GetAsync(project.Id, cancellationToken)).BillingType == BillingType.Client
+                    ? null
+                    : throw new ProtonToolInputException("Only a site or a Design client project has a payment history.");
+            case ProtonSurface.BlockedChange:
+                var change = input.ItemId ?? throw new ProtonToolInputException("Which blocked change? Give its id from the notification.");
+                return (await blockedChanges.GetAsync(change, cancellationToken)).ProjectId == project!.Id
+                    ? change
+                    : throw new Exceptions.Base.NotFoundException("Not found.");
+            case ProtonSurface.ViewInvoice or ProtonSurface.SendInvoice or ProtonSurface.RecordPayment:
+                await context.RequireAsync(BillingRead);
+                if (input.ItemId is not { } invoice)
+                {
+                    return input.Surface == ProtonSurface.RecordPayment ? null : throw new ProtonToolInputException("Which invoice? Give its id.");
+                }
+
+                return (await invoices.GetAsync(invoice, cancellationToken)).Project.Id == project!.Id
+                    ? invoice
+                    : throw new Exceptions.Base.NotFoundException("Not found.");
+            case ProtonSurface.AutoInvoice:
+                await context.RequireAsync(BillingRead);
+                var billed = await projects.GetAsync(project!.Id, cancellationToken);
+                return billed.BillingType == BillingType.Client && billed.Client is not null
+                    ? null
+                    : throw new ProtonToolInputException("Auto invoice is only for a project with a client.");
+            case ProtonSurface.ViewReceipt:
+                await context.RequireAsync(BillingRead);
+                var payment = input.ItemId ?? throw new ProtonToolInputException("Which payment? Give its id.");
+                return (await payments.GetAsync(payment, cancellationToken)).Project.Id == project!.Id
+                    ? payment
+                    : throw new Exceptions.Base.NotFoundException("Not found.");
+            case ProtonSurface.MessageGroup:
+                var group = input.ItemId ?? throw new ProtonToolInputException("Which chat group? Give its id from find_recipient.");
+                return (await messaging.ConversationsAsync(cancellationToken)).Any(c => c.Group?.Id == group)
+                    ? group
+                    : throw new Exceptions.Base.NotFoundException("Not found.");
+            case ProtonSurface.NewSocialPost when input.ItemId is { } campaign:
+                await context.RequireAsync(CampaignRead);
+                return (await campaigns.GetAsync(campaign, cancellationToken)).Id;
             default:
                 return null;
         }

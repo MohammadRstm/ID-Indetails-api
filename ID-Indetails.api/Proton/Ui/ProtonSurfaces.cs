@@ -67,5 +67,21 @@ public static class ProtonSurfaces
         [ProtonSurface.ToPocket] = new("the move to pocket money form", ProtonEndpoint.OfWrite<PocketController>(nameof(PocketController.Contribute)), ProtonRefType.Project, DomainCodes.Execution),
         [ProtonSurface.AskPocket] = new("the ask the pocket money form", ProtonEndpoint.OfWrite<PocketController>(nameof(PocketController.Ask)), ProtonRefType.Project, DomainCodes.Execution),
         [ProtonSurface.ProjectDepartments] = new("the project's departments", ProtonEndpoint.OfWrite<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.Set)), ProtonRefType.Project, DomainCodes.Design),
+        // a project's own windows, each on its page
+        [ProtonSurface.ProjectProgress] = new("the project's progress", ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.SetProgress)), ProtonRefType.Project),
+        [ProtonSurface.PaymentHistory] = new("the payment's history", ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.PaymentChanges)), ProtonRefType.Project),
+        [ProtonSurface.ProjectClient] = new("the project's client and type", ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.UpdateBilling)), ProtonRefType.Project, DomainCodes.Design),
+        [ProtonSurface.BlockedChange] = new("the blocked change", ProtonEndpoint.Of<BlockedChangesController>(nameof(BlockedChangesController.Get)), ProtonRefType.Project),
+        [ProtonSurface.ProjectAbout] = new("the project's details", ProtonRecords.ProjectGet, ProtonRefType.Project),
+        // a project's invoices and payments: sending an invoice, a plan of them or a receipt emails the client
+        [ProtonSurface.ViewInvoice] = new("the invoice", ProtonEndpoint.Of<InvoicesController>(nameof(InvoicesController.Get)), ProtonRefType.Project),
+        [ProtonSurface.SendInvoice] = new("the send invoice window", ProtonEndpoint.OfWrite<InvoicesController>(nameof(InvoicesController.Email)), ProtonRefType.Project, EmailsSomeone: true),
+        [ProtonSurface.AutoInvoice] = new("Auto invoice", ProtonEndpoint.OfWrite<InvoicesController>(nameof(InvoicesController.CreatePlan)), ProtonRefType.Project, EmailsSomeone: true),
+        [ProtonSurface.ViewReceipt] = new("the payment's receipt", ProtonEndpoint.Of<PaymentsController>(nameof(PaymentsController.Receipt)), ProtonRefType.Project, EmailsSomeone: true),
+        // chats everyone has: a chat group the user is in, and the announcements
+        [ProtonSurface.MessageGroup] = new("the chat group", ProtonRecords.Chats),
+        [ProtonSurface.Announcements] = new("the announcements", ProtonRecords.Chats),
+        // the Social media area: opening the form posts nothing; a post goes out only once someone approves it
+        [ProtonSurface.NewSocialPost] = new("the new post form", ProtonEndpoint.OfWrite<SocialPostsController>(nameof(SocialPostsController.Create)), OnlyIn: DomainCodes.Social),
     };
 }

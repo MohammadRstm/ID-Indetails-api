@@ -37,6 +37,12 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   company overview's `meetings` tab (`open_surface company_overview_tab`). Settings sections open only for whoever may
   change something in them: `types` and `labels` are company-wide, `media` is the Social media area's, and those who
   reach the company overview manage departments on its `teams` tab, not in settings.
+- A project's windows (`open_surface`, the project's `id`): `project_progress`, `payment_history`, `project_client`,
+  `project_about`, `auto_invoice`, and with `item_id` `view_invoice`, `send_invoice`, `record_payment` (one invoice),
+  `view_receipt` (a payment) and `blocked_change` (from the notification). Sending an invoice, a plan of them or a
+  receipt emails the client, so those open only when the user asked in their own words. `announcements` and
+  `message_group` (`item_id` from `find_recipient`) open those chats. `new_social_post` opens the post form in the Social
+  media area, optionally on a `day` to come and in a campaign (`item_id`): it posts nothing.
 - The Website area is the company's public website, not a business: its projects (find them with `find` and `types`
   `website_project`), analytics, services, locations, contact, site settings and staff. Open its pages with
   `open_page`; a website project opens in its form. Only people who see the Website area can open it.

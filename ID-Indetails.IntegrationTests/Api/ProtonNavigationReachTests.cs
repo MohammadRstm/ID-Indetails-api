@@ -143,6 +143,104 @@ public class ProtonNavigationReachTests(ProtonApiFactory api) : IClassFixture<Pr
         (await CallAsync(superAdmin, "open_surface", new { surface = "company_overview_tab", tab = "meetings" })).Opened!.CompanyTab.ShouldBe(ProtonCompanyTab.Meetings);
     }
 
+    /// <summary>
+    /// A project's windows that already had their own link: each needs its endpoint, opens only where the page offers
+    /// it, and an invoice, payment or blocked change opens only on its own project.
+    /// </summary>
+    [Fact]
+    public async Task A_projects_windows_open_on_their_own_records_only()
+    {
+        var (superAdmin, designAdmin) = await PeopleAsync();
+        var project = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var other = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var studio = await InternalProjectAsync(superAdmin);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        await Projects.SetUpBillingAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var drafted = await Client.PostJsonAsync($"/api/projects/{project.Id}/invoices",
+            new { lines = new[] { new { description = "Stage 1", amount = 500m } } }, superAdmin.AccessToken);
+        ((int)drafted.StatusCode).ShouldBe(201, await drafted.Content.ReadAsStringAsync());
+        var invoice = await drafted.ReadAsync<ID_Indetails.api.DTO.Response.Billing.InvoiceResponse>();
+        var paid = await Client.PostJsonAsync($"/api/projects/{project.Id}/payments",
+            new { amount = 300m, currency = "USD", receivedOn = DateTime.UtcNow.ToString("yyyy-MM-dd"), method = "bank" }, superAdmin.AccessToken);
+        ((int)paid.StatusCode).ShouldBe(201, await paid.Content.ReadAsStringAsync());
+        var payment = await paid.ReadAsync<ID_Indetails.api.DTO.Response.Billing.PaymentResponse>();
+
+        async Task<string> OpenAsync(string surface, long id, long? item = null, AuthResponse? who = null)
+        {
+            var (opened, result) = await CallAsync(who ?? superAdmin, "open_surface", new { surface, id, item_id = item });
+            if (Status(result) == "ok")
+            {
+                (opened!.Id, opened.ItemId).ShouldBe((id, item));
+            }
+
+            return Status(result);
+        }
+
+        (await OpenAsync("view_invoice", project.Id, invoice.Id)).ShouldBe("ok");
+        (await OpenAsync("record_payment", project.Id, invoice.Id)).ShouldBe("ok");
+        (await OpenAsync("send_invoice", project.Id, invoice.Id)).ShouldBe("ok");
+        (await OpenAsync("view_receipt", project.Id, payment.Id)).ShouldBe("ok");
+        (await OpenAsync("auto_invoice", project.Id)).ShouldBe("ok");
+        (await OpenAsync("project_progress", project.Id)).ShouldBe("ok");
+        (await OpenAsync("project_about", project.Id)).ShouldBe("ok");
+        (await OpenAsync("payment_history", project.Id)).ShouldBe("ok");
+        (await OpenAsync("project_client", project.Id)).ShouldBe("ok");
+
+        // another project's invoice or payment, a record that isn't one, or a window the project doesn't have
+        (await OpenAsync("view_invoice", other.Id, invoice.Id)).ShouldBe("not_found");
+        (await OpenAsync("view_receipt", other.Id, payment.Id)).ShouldBe("not_found");
+        (await OpenAsync("blocked_change", project.Id, 9_999_999)).ShouldBe("not_found");
+        (await OpenAsync("view_invoice", project.Id)).ShouldBe("invalid");
+        (await OpenAsync("payment_history", studio.Id)).ShouldBe("invalid");
+        (await OpenAsync("auto_invoice", studio.Id)).ShouldBe("invalid");
+        (await OpenAsync("project_client", site.Id)).ShouldBe("invalid");
+
+        // the chats everyone has, and a chat group only when the user is in it
+        (await CallAsync(designAdmin, "open_surface", new { surface = "announcements" })).Opened!.Surface.ShouldBe(ProtonSurface.Announcements);
+        Status((await CallAsync(designAdmin, "open_surface", new { surface = "message_group", item_id = 9_999_999 })).Result).ShouldBe("not_found");
+    }
+
+    /// <summary>
+    /// A notification says what it is about, and opens as clicking it would, only for the person it is for.
+    /// </summary>
+    [Fact]
+    public async Task A_notification_says_what_it_is_about_and_opens_only_for_its_reader()
+    {
+        var (superAdmin, designAdmin) = await PeopleAsync();
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var project = await Projects.CreateProjectAsync(designAdmin.AccessToken, DomainCodes.Design);
+        var assigned = await Client.PostJsonAsync($"/api/projects/{project.Id}/requirements",
+            new { text = "Issue the stair details", assigneeIds = new[] { employee.User.Id } }, designAdmin.AccessToken);
+        ((int)assigned.StatusCode).ShouldBe(201, await assigned.Content.ReadAsStringAsync());
+
+        var (_, listed) = await CallAsync(employee, "get_my_notifications", new { unread_only = true });
+        var row = listed["data"]!.AsArray().Single(n => n!["what"]!.GetValue<string>() == "requirement assigned")!;
+        row["subject"]!.GetValue<string>().ShouldBe("requirement");
+        row["subject_id"].ShouldNotBeNull();
+        var id = row["id"]!.GetValue<long>();
+
+        (await CallAsync(employee, "open_page", new { page = "notifications", notification_id = id })).Opened.ShouldBe(new ProtonUiCommand(
+            ProtonUiCommandType.OpenPage, "the notification", Domain: DomainCodes.Design, Page: ProtonPage.Notifications, ItemId: id));
+        // another person's notification, or a notification on another page
+        Status((await CallAsync(designAdmin, "open_page", new { page = "notifications", notification_id = id })).Result).ShouldBe("not_found");
+        Status((await CallAsync(employee, "open_page", new { page = "projects", notification_id = id })).Result).ShouldBe("invalid");
+    }
+
+    /// <summary>The new post form opens in the Social media area, on a day still to come and in a campaign that exists.</summary>
+    [Fact]
+    public async Task The_new_post_form_opens_on_a_day_to_come_for_those_who_draft_posts()
+    {
+        var (superAdmin, designAdmin) = await PeopleAsync();
+        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
+
+        (await CallAsync(superAdmin, "open_surface", new { surface = "new_social_post", day = tomorrow.ToString("yyyy-MM-dd") })).Opened.ShouldBe(new ProtonUiCommand(
+            ProtonUiCommandType.OpenSurface, "the new post form", Domain: DomainCodes.Social, Surface: ProtonSurface.NewSocialPost, Day: tomorrow));
+        Status((await CallAsync(superAdmin, "open_surface", new { surface = "new_social_post", day = tomorrow.AddDays(-10).ToString("yyyy-MM-dd") })).Result).ShouldBe("invalid");
+        Status((await CallAsync(superAdmin, "open_surface", new { surface = "new_social_post", item_id = 9_999_999 })).Result).ShouldBe("not_found");
+        Status((await CallAsync(superAdmin, "open_surface", new { surface = "new_project", day = tomorrow.ToString("yyyy-MM-dd") })).Result).ShouldBe("invalid");
+        Status((await CallAsync(designAdmin, "open_surface", new { surface = "new_social_post" })).Result).ShouldBe("forbidden");
+    }
+
     /// <summary>A job opening by its id: its title comes from the job, an id that isn't one opens nothing.</summary>
     [Fact]
     public async Task A_job_opening_opens_by_its_id_for_those_who_see_the_talent_area()
