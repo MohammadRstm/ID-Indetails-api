@@ -1,9 +1,14 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using ID_Indetails.api.Business.Billing;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Billing;
+using ID_Indetails.api.DTO.Response.Clients;
+using ID_Indetails.api.DTO.Response.Common;
 using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.DTO.Response.Proton;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Actions;
 using Shouldly;
 
@@ -33,12 +38,13 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
         return (await response.ReadAsync<ProtonReplyResponse>(), result);
     }
 
-    private Task<HttpResponseMessage> TryConfirmAsync(AuthResponse who, ProtonReplyResponse reply)
-        => Client.PostJsonAsync($"/api/proton/actions/{reply.PendingAction!.Id}/confirm", new { reply.ConversationId }, who.AccessToken);
+    /// <param name="typed">What the user types to confirm a card that names something.</param>
+    private Task<HttpResponseMessage> TryConfirmAsync(AuthResponse who, ProtonReplyResponse reply, string? typed = null)
+        => Client.PostJsonAsync($"/api/proton/actions/{reply.PendingAction!.Id}/confirm", new { reply.ConversationId, typed }, who.AccessToken);
 
-    private async Task<ProtonActionOutcomeResponse> ConfirmAsync(AuthResponse who, ProtonReplyResponse reply)
+    private async Task<ProtonActionOutcomeResponse> ConfirmAsync(AuthResponse who, ProtonReplyResponse reply, string? typed = null)
     {
-        var response = await TryConfirmAsync(who, reply);
+        var response = await TryConfirmAsync(who, reply, typed);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return await response.ReadAsync<ProtonActionOutcomeResponse>();
     }
@@ -90,6 +96,26 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
         return admin;
     }
 
+    private static DateOnly Today => WorkEntryTestSteps.CompanyDay(DateTime.UtcNow);
+
+    /// <summary>The only email address of the project's client, as the test client is made with one.</summary>
+    private async Task<string> ClientAddressAsync(AuthResponse superAdmin, ProjectResponse project)
+        => (await OkAsync<ClientResponse>(Client.GetAsync($"/api/clients/{project.Client!.Id}", superAdmin.AccessToken)))
+            .Contacts.Single(c => c.Kind == ContactKind.Email).Value;
+
+    /// <summary>A draft invoice of one line on the project, issued unless <paramref name="issue"/> is false.</summary>
+    private async Task<InvoiceResponse> InvoiceAsync(AuthResponse superAdmin, long projectId, decimal amount, bool issue = true)
+    {
+        var draft = await OkAsync<InvoiceResponse>(Client.PostJsonAsync($"/api/projects/{projectId}/invoices",
+            new { lines = new[] { new { description = "Design stage 1", amount } } }, superAdmin.AccessToken));
+        return issue
+            ? await OkAsync<InvoiceResponse>(Client.PostJsonAsync($"/api/invoices/{draft.Id}/issue", new { }, superAdmin.AccessToken))
+            : draft;
+    }
+
+    private Task<InvoiceResponse> GetInvoiceAsync(AuthResponse who, long invoiceId)
+        => OkAsync<InvoiceResponse>(Client.GetAsync($"/api/invoices/{invoiceId}", who.AccessToken));
+
     /// <summary>
     /// Regression: the tool said hours waiting for their logger's department were "only dropped, never forced", while
     /// it (and the rule in docs/projects.md, "Departments") approves them by forcing: these hours alone go through,
@@ -139,5 +165,161 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
         var plain = await DesignAdminAsync(superAdmin);
         var (_, refused) = await CallAsync(plain, "propose_blocked_change", new { blocked_change_id = waitingId, step = "dismiss" }, "Drop it");
         Status(refused).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task An_issued_invoice_is_emailed_only_to_an_address_the_user_gave_or_the_clients_only_one_with_the_address_typed_to_confirm()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        await Projects.SetUpBillingAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var project = await DesignProjectAsync(superAdmin);
+        var invoice = await InvoiceAsync(superAdmin, project.Id, 2500m);
+        var typed = AuthTestSteps.NewEmail("accounts");
+
+        // an address the user never gave, and not the client's, is refused
+        var (_, guessed) = await CallAsync(superAdmin, "propose_send_invoice", new { invoice_id = invoice.Id, to = typed }, "Send the invoice to the client");
+        Message(guessed).ShouldContain("only when the user gave it");
+
+        var (send, _) = await CallAsync(superAdmin, "propose_send_invoice", new { invoice_id = invoice.Id, to = typed }, $"Email invoice {invoice.Number} to {typed}");
+        send.PendingAction!.Preview.ShouldSatisfyAllConditions(
+            p => p.Confirm.ShouldBe(ProtonConfirm.Typed),
+            p => p.Phrase.ShouldBe(typed),
+            p => p.Irreversible.ShouldBeTrue(),
+            p => p.Reach!.ShouldContain("outside the company"));
+        send.PendingAction.Preview.Changes.Single(c => c.Label == "Total").After.ShouldBe("USD 2,500");
+        api.Emails.CountTo(typed).ShouldBe(0);
+
+        await ConfirmAsync(superAdmin, send, typed);
+        api.Emails.CountTo(typed).ShouldBe(1);
+        (await GetInvoiceAsync(superAdmin, invoice.Id)).Deliveries.ShouldContain(d => d.Channel == DeliveryChannel.Email && d.Recipient == typed);
+
+        // the client's only email contact needs no typing out, but is still named on the card to confirm
+        var address = await ClientAddressAsync(superAdmin, project);
+        var (again, _) = await CallAsync(superAdmin, "propose_send_invoice", new { invoice_id = invoice.Id, to = address }, "Send it to the client again");
+        again.PendingAction!.Preview.Phrase.ShouldBe(address);
+
+        // a draft isn't emailed: it is given a day instead
+        var draft = await InvoiceAsync(superAdmin, project.Id, 900m, issue: false);
+        var (_, notIssued) = await CallAsync(superAdmin, "propose_send_invoice", new { invoice_id = draft.Id, to = typed }, $"Email the draft to {typed}");
+        Message(notIssued).ShouldContain("Issue the invoice first");
+
+        // money is the super admins': a Design admin is refused
+        var admin = await DesignAdminAsync(superAdmin);
+        var (_, refused) = await CallAsync(admin, "propose_send_invoice", new { invoice_id = invoice.Id, to = typed }, $"Email it to {typed}");
+        Status(refused).ShouldBe("forbidden");
+        api.Emails.CountTo(typed).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_draft_is_given_a_day_to_go_out_and_a_card_made_before_it_changed_is_refused()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        await Projects.SetUpBillingAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var project = await DesignProjectAsync(superAdmin);
+        var draft = await InvoiceAsync(superAdmin, project.Id, 1200m, issue: false);
+        var typed = AuthTestSteps.NewEmail("accounts");
+        var day = Today.AddDays(5);
+
+        var (schedule, _) = await CallAsync(superAdmin, "propose_send_invoice",
+            new { invoice_id = draft.Id, to = typed, send_on = day.ToString("yyyy-MM-dd") }, $"Send the draft to {typed} in five days");
+        var card = schedule.PendingAction!.Preview;
+        card.Phrase.ShouldBe(typed);
+        card.Changes.Single(c => c.Label == "To").After.ShouldBe(typed);
+        (await GetInvoiceAsync(superAdmin, draft.Id)).SendOn.ShouldBeNull();
+
+        await ConfirmAsync(superAdmin, schedule, typed);
+        var scheduled = await GetInvoiceAsync(superAdmin, draft.Id);
+        scheduled.SendOn.ShouldBe(day);
+        scheduled.SendTo.ShouldBe(typed);
+        scheduled.Status.ShouldBe(InvoiceStatus.Draft);
+        api.Emails.CountTo(typed).ShouldBe(0);
+
+        // with no address the user sends it themselves: the card names the total instead
+        var (byHand, _) = await CallAsync(superAdmin, "propose_send_invoice",
+            new { invoice_id = draft.Id, send_on = day.AddDays(1).ToString("yyyy-MM-dd") }, "Move it a day later, I'll send it myself");
+        byHand.PendingAction!.Preview.Phrase.ShouldBe("1200");
+        await OkAsync(Client.PutJsonAsync($"/api/invoices/{draft.Id}",
+            new { lines = new[] { new { description = "Design stage 1", amount = 1300m } } }, superAdmin.AccessToken));
+        await (await TryConfirmAsync(superAdmin, byHand, "1200")).ShouldFailWithAsync(422, ErrorCodes.ProtonActionStale);
+        (await GetInvoiceAsync(superAdmin, draft.Id)).SendOn.ShouldBe(day);
+    }
+
+    [Fact]
+    public async Task A_receipt_is_emailed_for_a_live_payment_only()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        await Projects.SetUpBillingAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var project = await DesignProjectAsync(superAdmin);
+        var payment = await OkAsync<PaymentResponse>(Client.PostJsonAsync($"/api/projects/{project.Id}/payments",
+            new { amount = 1500m, currency = "USD" }, superAdmin.AccessToken));
+        var address = await ClientAddressAsync(superAdmin, project);
+
+        var (send, _) = await CallAsync(superAdmin, "propose_send_receipt", new { payment_id = payment.Id, to = address }, "Send the client the receipt");
+        var card = send.PendingAction!.Preview;
+        card.Phrase.ShouldBe(address);
+        card.Irreversible.ShouldBeTrue();
+        card.Changes.Single(c => c.Label == "Paid so far, by this payment").After.ShouldBe("USD 1,500");
+        api.Emails.CountTo(address).ShouldBe(0);
+
+        await ConfirmAsync(superAdmin, send, address);
+        api.Emails.CountTo(address).ShouldBe(1);
+
+        // voided after the card: nothing is sent, and a voided payment has no receipt at all
+        var (stale, _) = await CallAsync(superAdmin, "propose_send_receipt", new { payment_id = payment.Id, to = address }, "Send the receipt again");
+        await OkAsync(Client.PostJsonAsync($"/api/payments/{payment.Id}/void", new { reason = "Bounced" }, superAdmin.AccessToken));
+        await (await TryConfirmAsync(superAdmin, stale, address)).ShouldFailWithAsync(422, ErrorCodes.ProtonActionStale);
+        var (_, voided) = await CallAsync(superAdmin, "propose_send_receipt", new { payment_id = payment.Id, to = address }, "Send the receipt again");
+        Message(voided).ShouldContain("no receipt");
+        api.Emails.CountTo(address).ShouldBe(1);
+
+        var admin = await DesignAdminAsync(superAdmin);
+        var (_, refused) = await CallAsync(admin, "propose_send_receipt", new { payment_id = payment.Id, to = address }, "Send the receipt");
+        Status(refused).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task An_invoice_plan_uses_the_users_amounts_and_sends_what_is_dated_today_once_confirmed()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        await Projects.SetUpBillingAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var project = await DesignProjectAsync(superAdmin);
+        var address = await ClientAddressAsync(superAdmin, project);
+        object Plan(decimal first, decimal second) => new
+        {
+            project_id = project.Id,
+            invoices = new[]
+            {
+                new { send_on = Today.ToString("yyyy-MM-dd"), amount = first, description = "Payment 1 of 2" },
+                new { send_on = Today.AddDays(30).ToString("yyyy-MM-dd"), amount = second, description = "Payment 2 of 2" },
+            },
+            send_to = address,
+        };
+
+        // a split the model worked out is refused: the amounts are the user's
+        var (_, worked) = await CallAsync(superAdmin, "propose_invoice_plan", Plan(5000m, 5000m), "Split it in two invoices for the client");
+        Message(worked).ShouldContain("didn't give 5000");
+
+        var (plan, _) = await CallAsync(superAdmin, "propose_invoice_plan", Plan(4000m, 6000m), "Bill the client 4000 today and 6000 in a month");
+        var card = plan.PendingAction!.Preview;
+        card.Phrase.ShouldBe(address);
+        card.Irreversible.ShouldBeTrue();
+        card.Changes.Single(c => c.Label == "Left to invoice").ShouldSatisfyAllConditions(
+            c => c.Before.ShouldBe("USD 10,000"), c => c.After!.ShouldStartWith("USD 0"));
+        (await OkAsync<PagedResponse<InvoiceSummaryResponse>>(Client.GetAsync($"/api/invoices?projectId={project.Id}", superAdmin.AccessToken)))
+            .Items.ShouldBeEmpty();
+
+        await ConfirmAsync(superAdmin, plan, address);
+        var invoices = (await OkAsync<PagedResponse<InvoiceSummaryResponse>>(Client.GetAsync($"/api/invoices?projectId={project.Id}", superAdmin.AccessToken))).Items;
+        invoices.Count.ShouldBe(2);
+        invoices.Single(i => i.Total == 4000m).Status.ShouldNotBe(InvoiceStatus.Draft);
+        invoices.Single(i => i.Total == 6000m).ShouldSatisfyAllConditions(i => i.Status.ShouldBe(InvoiceStatus.Draft), i => i.SendOn.ShouldBe(Today.AddDays(30)));
+        api.Emails.CountTo(address).ShouldBe(1);
+
+        // another business's project reads as not found
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        var designAdmin = await DesignAdminAsync(superAdmin, PermissionCodes.InvoiceCreate, PermissionCodes.InvoiceSend);
+        var (_, hidden) = await CallAsync(designAdmin, "propose_invoice_plan",
+            new { project_id = site.Id, invoices = new[] { new { send_on = Today.ToString("yyyy-MM-dd"), amount = 100m, description = "x" } } }, "Bill 100 today");
+        Status(hidden).ShouldBe("not_found");
     }
 }

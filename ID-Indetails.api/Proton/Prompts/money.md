@@ -92,6 +92,16 @@ its own currency and never counted as zero.
   agreed with them) or `written_off` (revenue lost). Either dropped the price to what was received, so the agreed
   revenue and profit fell with it and nothing is owed any more.
 
+## Sending invoices and receipts
+
+- `propose_send_invoice` emails an issued invoice now, or gives a draft a day of its own to be issued and emailed on;
+  `propose_send_receipt` emails a payment's receipt; `propose_invoice_plan` bills a client project in invoices sent on
+  their own days. An email can't be recalled.
+- The address is one the user gave, or the client's email contact they named (`get_client` lists them), or its only
+  one. Never pick among them yourself: ask who to send it to.
+- A plan's amounts are the user's own. Asked to "split what's left into three", ask for the three amounts: never work
+  them out.
+
 ## Periods and the app's own words
 
 - Say the dates. A period that runs to today (`so_far`, `basis.partial`) isn't over: say "so far".

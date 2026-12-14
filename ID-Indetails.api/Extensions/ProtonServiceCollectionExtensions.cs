@@ -266,8 +266,11 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeUpdateInvoiceTool>();
         services.AddScoped<IProtonTool, ProposeInvoiceStepTool>();
         services.AddScoped<IProtonTool, ProposeInvoiceDeliveryTool>();
+        services.AddScoped<IProtonTool, ProposeSendInvoiceTool>();
+        services.AddScoped<IProtonTool, ProposeInvoicePlanTool>();
         services.AddScoped<IProtonTool, ProposeRecordPaymentTool>();
         services.AddScoped<IProtonTool, ProposePaymentStepTool>();
+        services.AddScoped<IProtonTool, ProposeSendReceiptTool>();
         services.AddScoped<IProtonTool, ProposeAddExpenseTool>();
         services.AddScoped<IProtonTool, ProposeDeleteExpenseTool>();
         services.AddScoped<IProtonTool, ProposeAddSiteExpensesTool>();
