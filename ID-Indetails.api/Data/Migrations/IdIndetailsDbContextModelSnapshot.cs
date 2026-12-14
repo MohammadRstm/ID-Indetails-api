@@ -2511,6 +2511,11 @@ namespace ID_Indetails.api.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<decimal?>("LumpSum")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("lump_sum");
+
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)")
@@ -2550,6 +2555,8 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.ToTable("labour_weeks", null, t =>
                         {
+                            t.HasCheckConstraint("ck_labour_weeks_lump_sum_non_negative", "`lump_sum` IS NULL OR `lump_sum` >= 0");
+
                             t.HasCheckConstraint("ck_labour_weeks_starts_on_monday", "WEEKDAY(`week_start`) = 0");
                         });
                 });

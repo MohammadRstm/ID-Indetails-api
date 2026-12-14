@@ -136,7 +136,7 @@ Also derived: required hours per day, overtime (outside a person's hours, on day
 These are computed **by MySQL** as stored generated columns:
 - `work_entries.duration_minutes`
 - `site_expenses.total`
-- `labour_week_days.cost`
+- `labour_week_days.cost` (a week reported as one sum keeps it in `labour_weeks.lump_sum` and has no days)
 - `payments.initial_for_project_id`, which backs the one-live-initial-payment rule
 
 One value is a deliberate cache: `projects.progress_pct` (done ÷ total requirements). It is updated in the same transaction as every requirement change, which also writes a `progress_set` event.

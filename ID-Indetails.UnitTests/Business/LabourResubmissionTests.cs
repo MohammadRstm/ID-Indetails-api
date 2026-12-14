@@ -35,12 +35,21 @@ public class LabourResubmissionTests
     [Fact]
     public void The_same_report_is_the_same_days_workers_and_pay_and_note_in_any_order()
     {
-        LabourResubmission.SameReport(Week, "Slab", Week.Reverse().ToList(), " Slab ").ShouldBeTrue();
-        LabourResubmission.SameReport(Week, null, Week, "  ").ShouldBeTrue();
-        LabourResubmission.SameReport([new(Monday, 4, 25.00m)], null, [new(Monday, 4, 25m)], null).ShouldBeTrue();
-        LabourResubmission.SameReport(Week, "Slab", Week, "Roof").ShouldBeFalse();
-        LabourResubmission.SameReport(Week, null, [Week[0]], null).ShouldBeFalse();
-        LabourResubmission.SameReport(Week, null, [Week[0], new(Monday.AddDays(1), 6, 25m)], null).ShouldBeFalse();
+        LabourResubmission.SameReport(Week, null, "Slab", Week.Reverse().ToList(), null, " Slab ").ShouldBeTrue();
+        LabourResubmission.SameReport(Week, null, null, Week, null, "  ").ShouldBeTrue();
+        LabourResubmission.SameReport([new(Monday, 4, 25.00m)], null, null, [new(Monday, 4, 25m)], null, null).ShouldBeTrue();
+        LabourResubmission.SameReport(Week, null, "Slab", Week, null, "Roof").ShouldBeFalse();
+        LabourResubmission.SameReport(Week, null, null, [Week[0]], null, null).ShouldBeFalse();
+        LabourResubmission.SameReport(Week, null, null, [Week[0], new(Monday.AddDays(1), 6, 25m)], null, null).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_week_given_as_one_sum_is_the_same_only_with_the_same_sum()
+    {
+        LabourResubmission.SameReport([], 1200.00m, "Slab", [], 1200m, "Slab").ShouldBeTrue();
+        LabourResubmission.SameReport([], 1200m, null, [], 1250m, null).ShouldBeFalse();
+        LabourResubmission.SameReport(Week, null, null, [], 225m, null).ShouldBeFalse();
+        LabourResubmission.SameReport([], 225m, null, Week, null, null).ShouldBeFalse();
     }
 
     [Theory]

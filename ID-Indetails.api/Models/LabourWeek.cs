@@ -15,6 +15,12 @@ public class LabourWeek
 
     public string? Note { get; set; }
 
+    /// <summary>
+    /// The whole week's ground labour as one sum, in USD, with no crew or day rate: then the week has no days. Null for a
+    /// week reported day by day.
+    /// </summary>
+    public decimal? LumpSum { get; set; }
+
     public DateTime SubmittedAt { get; set; }
 
     public long SubmittedById { get; set; }

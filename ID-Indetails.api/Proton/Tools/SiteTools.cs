@@ -157,13 +157,15 @@ public sealed record LabourInput
     public DateOnly? Week { get; init; }
 }
 
-/// <param name="WorkerDays">Workers added up over the week's days.</param>
+/// <param name="WorkerDays">Workers added up over the week's days; null for a week reported as one sum.</param>
 public sealed record LabourWeekRow(DateOnly WeekStart, bool Reported, decimal? Total, int? WorkerDays, string? SubmittedBy);
 
 public sealed record LabourDayRow(DateOnly Date, int Workers, decimal DailyPay, decimal Cost);
 
 /// <param name="Reported">False for a week not reported yet: its days are the defaults, up to today.</param>
-public sealed record LabourWeekDetail(DateOnly WeekStart, bool Reported, IReadOnlyList<LabourDayRow> Days, decimal Total, string? Note, string? SubmittedBy);
+/// <param name="LumpSum">The week reported as one sum, with no crew or day rate (then no days); null when reported day by day.</param>
+public sealed record LabourWeekDetail(
+    DateOnly WeekStart, bool Reported, IReadOnlyList<LabourDayRow> Days, decimal? LumpSum, decimal Total, string? Note, string? SubmittedBy);
 
 /// <param name="DailyPay">A crew worker's day rate: a site cost, not an employee's pay.</param>
 public sealed record LabourDefaultRow(DateOnly EffectiveFrom, int Workers, decimal DailyPay);
@@ -184,7 +186,8 @@ public sealed class GetLabourTool(ILabourService labour) : ProtonTool<LabourInpu
 
     public override string Description =>
         "An Execution site's ground labour: the weeks reported (newest first) with their workers and cost, the total, the " +
-        "crew's default workers and day rate, and, for a week asked for, its days. Site weeks run Monday to Saturday.";
+        "crew's default workers and day rate, and, for a week asked for, its days. A week reported as one sum has no " +
+        "workers or days, only its sum. Site weeks run Monday to Saturday.";
 
     public override string? OnlyInDomain => DomainCodes.Execution;
 
@@ -199,7 +202,7 @@ public sealed class GetLabourTool(ILabourService labour) : ProtonTool<LabourInpu
         {
             var w = await labour.GetWeekAsync(input.ProjectId, day.AddDays(-(((int)day.DayOfWeek + 6) % 7)), cancellationToken);
             week = new LabourWeekDetail(
-                w.WeekStart, w.IsReported, w.Days.Select(d => new LabourDayRow(d.Date, d.Workers, d.DailyPay, d.Cost)).ToList(), w.Total,
+                w.WeekStart, w.IsReported, w.Days.Select(d => new LabourDayRow(d.Date, d.Workers, d.DailyPay, d.Cost)).ToList(), w.LumpSum, w.Total,
                 ProtonText.Cut(w.Note, 300), w.SubmittedBy?.Name);
         }
 

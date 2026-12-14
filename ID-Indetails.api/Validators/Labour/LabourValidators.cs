@@ -20,7 +20,13 @@ public sealed class SubmitLabourWeekRequestValidator : AbstractValidator<SubmitL
     {
         RuleFor(x => x.Days)
             .Must(days => days is { Count: >= 1 and <= LabourRules.DaysPerWeek })
+            .When(x => x.LumpSum is null)
             .WithMessage($"Report 1 to {LabourRules.DaysPerWeek} days, Monday to Saturday.");
+        RuleFor(x => x.Days)
+            .Must(days => days is not { Count: > 0 })
+            .When(x => x.LumpSum is not null)
+            .WithMessage("Report the week day by day or as one sum, not both.");
+        RuleFor(x => x.LumpSum).Amount("The week's total");
         RuleForEach(x => x.Days).ChildRules(day =>
         {
             day.RuleFor(d => d.Workers).Workers();

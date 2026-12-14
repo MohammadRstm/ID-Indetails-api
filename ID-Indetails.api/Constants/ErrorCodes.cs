@@ -164,6 +164,7 @@ public static class ErrorCodes
     public const string LabourDayOutsideWeek = "labour_day_outside_week";
     public const string LabourDayInFuture = "labour_day_in_future";
     public const string LabourWeekChanged = "labour_week_changed";
+    public const string LabourWeekNotOver = "labour_week_not_over";
 
     /// <summary>403. Only a site's own staff report its labour and write its daily logs.</summary>
     public const string NotOnSiteTeam = "not_on_site_team";

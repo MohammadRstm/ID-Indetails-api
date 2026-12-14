@@ -25,7 +25,7 @@ public sealed class SiteRecordsRepository(IdIndetailsDbContext db) : ISiteRecord
         => await db.LabourWeeks
             .AsNoTracking()
             .Where(w => w.SubmittedById == userId && domains.Contains(w.Project.DomainCode))
-            .Select(w => new PersonLabourWeekRow(w.Id, w.ProjectId, w.WeekStart, w.Days.Sum(d => d.Cost), w.SubmittedAt))
+            .Select(w => new PersonLabourWeekRow(w.Id, w.ProjectId, w.WeekStart, w.LumpSum ?? w.Days.Sum(d => d.Cost), w.SubmittedAt))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Project>> SitesAsync(
