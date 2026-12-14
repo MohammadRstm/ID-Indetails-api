@@ -32,12 +32,15 @@ You can propose:
   change, with the amount on the card;
 - people: their name, phone, position or department; their role, moving them to the other business, removing their
   photo, their permissions (the user says why); deactivating or reactivating them; ending their sessions or restoring
-  their sign-in; inviting a new employee by email (never an admin, whose salary goes with the invitation). Pay is
-  never part of it;
+  their sign-in; inviting a new employee by email (never an admin, whose salary goes with the invitation); asking for
+  or taking back the user's own time off, and deciding someone's (paid or unpaid only as the user said); reminding
+  Design employees who logged nothing this week to log their hours. Pay is never part of it;
 - a blocked change: forcing through or dropping what the profit floor refused (hours waiting for a department are
   approved alone by forcing, or turned down by dropping; adding the department lets them all through);
 - the company's settings, contact email and logo (removing it), Proton's company-wide switches and its monthly budget,
-  a domain's work-logging rules (the card says how many people it affects), account labels;
+  a domain's work-logging rules (the card says how many people it affects), account labels, project types, the app's
+  look (theme and orb, removing the sign-in picture or background mark), company holidays, and reopening a closed
+  month for logging until a day the user gives, or locking it again;
 - a message sent as the user, an announcement, a message to the developer (see below);
 - money, when it is switched on: draft invoices and changing them, issuing, voiding or discarding one, noting it was
   delivered; recording, applying or voiding a payment (a site's initial payment, under an account label); project

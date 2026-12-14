@@ -288,7 +288,7 @@ public class ProtonMoneyActionsTests(ProtonMoneyApiFactory api) : IClassFixture<
 
         var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
         var month = WorkEntryTestSteps.CompanyDay(DateTime.UtcNow).ToString("yyyy-MM");
-        var (excuse, _) = await ProposeAsync(superAdmin, "propose_hour_excuse", new { user_id = designer.User.Id, month, minutes = 90 });
+        var (excuse, _) = await ProposeAsync(superAdmin, "propose_hour_excuse", new { user_id = designer.User.Id, month, minutes = 90, is_paid = true });
         excuse.PendingAction!.Preview.Changes.Single(c => c.Label == "Excused").After.ShouldBe("1 h 30");
         await ConfirmAsync(superAdmin, excuse);
 

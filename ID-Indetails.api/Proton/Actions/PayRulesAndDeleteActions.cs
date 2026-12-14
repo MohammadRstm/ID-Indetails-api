@@ -183,6 +183,13 @@ public sealed record HourExcuseInput : ProtonActionInput
     [Description("Days of that month excused, each worth the day's required hours.")]
     public IReadOnlyList<DateOnly>? Days { get; init; }
 
+    [Description("Whether the excused time is paid: true only when the user said it is paid, false when they said unpaid " +
+                 "(an unpaid excuse is taken off their pay). If they said neither, ask them; never assume.")]
+    public bool? IsPaid { get; init; }
+
+    [Description("A note kept with the excuse (why), in the user's own words, up to 255 characters. Leave it out when they gave none.")]
+    public string? Note { get; init; }
+
     [Description("Instead of adding an excuse, remove this one (from list_hour_excuses, in the same month). Leave minutes and days out.")]
     public long? RemoveExcuseId { get; init; }
 }
@@ -198,8 +205,10 @@ public sealed class ProposeHourExcuseTool(IEmployeeService employees, IHourExcus
     public override string Name => "propose_hour_excuse";
 
     public override string Description =>
-        "Propose excusing some of someone's required hours in a month: a number of minutes, or whole days; or removing an " +
-        "excuse already recorded (list_hour_excuses has the ids). Nothing changes until the user confirms the card.";
+        "Propose excusing some of someone's required hours in a month: a number of minutes, or whole days, paid or unpaid " +
+        "as the user said (ask them when they didn't: an unpaid excuse is taken off the person's pay), with their note if " +
+        "they gave one; or removing an excuse already recorded (list_hour_excuses has the ids). Nothing changes until the " +
+        "user confirms the card.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -218,17 +227,34 @@ public sealed class ProposeHourExcuseTool(IEmployeeService employees, IHourExcus
             throw new ProtonToolInputException("Give minutes or days, one of the two.");
         }
 
+        // an unpaid excuse is taken off the person's pay: it is never assumed either way
+        if (input.IsPaid is not { } isPaid)
+        {
+            throw new ProtonToolInputException("Ask the user whether the excused time is paid or unpaid, and pass their answer as is_paid.");
+        }
+
         var person = await employees.GetAsync(input.UserId, cancellationToken);
+        var note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
         var request = input.Minutes is { } minutes
-            ? new AddHourExcuseRequest { Month = input.Month.Trim(), Kind = ExcuseKind.Minutes, Minutes = minutes }
-            : new AddHourExcuseRequest { Month = input.Month.Trim(), Kind = ExcuseKind.Days, Days = input.Days!.Distinct().Order().ToList() };
+            ? new AddHourExcuseRequest { Month = input.Month.Trim(), Kind = ExcuseKind.Minutes, Minutes = minutes, IsPaid = isPaid, Note = note }
+            : new AddHourExcuseRequest { Month = input.Month.Trim(), Kind = ExcuseKind.Days, Days = input.Days!.Distinct().Order().ToList(), IsPaid = isPaid, Note = note };
         var what = request.Kind == ExcuseKind.Minutes
             ? WorkText.Hours(request.Minutes!.Value)
             : string.Join(", ", request.Days.Select(d => ProjectText.Date(d)));
+        var changes = new List<ProtonChange>
+        {
+            new("Month", null, request.Month), new("Excused", null, what), new("Paid", null, isPaid ? "paid" : "unpaid"),
+        };
+        if (note is not null)
+        {
+            changes.Add(new ProtonChange("Note", null, note));
+        }
+
         return (new HourExcuseArgs(person.Id, request),
-            new ProtonPreview($"Excuse some of {AccessText.Name(person)}'s hours",
-                [new ProtonChange("Month", null, request.Month), new ProtonChange("Excused", null, what)],
-                "They aren't counted as missing hours that month."),
+            new ProtonPreview($"Excuse some of {AccessText.Name(person)}'s hours", changes,
+                isPaid
+                    ? "They aren't counted as missing hours that month, and their pay stays whole."
+                    : "They aren't counted as missing hours that month, and the excused time is taken off their pay."),
             AccessText.Ref(person));
     }
 
