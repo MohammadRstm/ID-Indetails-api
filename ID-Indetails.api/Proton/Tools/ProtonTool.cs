@@ -100,6 +100,9 @@ public sealed record ProtonToolOutput(object Data, IReadOnlyList<ProtonRef> Refs
     /// <summary>Set by read_project_file: what the model looks at itself (pictures, a PDF's pages), after the data.</summary>
     public IReadOnlyList<ProtonAttachment>? Attachments { get; init; }
 
+    /// <summary>Set by save_to_memory and forget_from_memory: what changed in the user's memory file, shown with the answer.</summary>
+    public IReadOnlyList<Memory.ProtonMemoryChange>? Memory { get; init; }
+
     public static ProtonToolOutput Of(object data, params ProtonRef[] refs) => new(data, refs);
 }
 

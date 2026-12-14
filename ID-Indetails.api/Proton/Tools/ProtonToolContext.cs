@@ -80,6 +80,9 @@ public sealed class ProtonToolContext(
     /// <summary>Tool calls made for this question before the one running now.</summary>
     public int CallsSoFar { get; set; }
 
+    /// <summary>Notes saved to the user's memory file while this question is answered: one message can't fill the file.</summary>
+    public int MemorySaves { get; set; }
+
     private readonly List<string> _heard = [];
 
     /// <summary>

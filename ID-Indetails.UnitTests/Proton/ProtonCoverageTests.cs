@@ -64,7 +64,8 @@ public class ProtonCoverageTests
         Count(ProtonCoverageKind.ReadOnly).ShouldBe(4);
         // the demo server's access, forgot and reset are three of them
         Count(ProtonCoverageKind.Elsewhere).ShouldBe(37);
-        Count(ProtonCoverageKind.Own).ShouldBe(11);
+        // deleting a note from one's memory file, or all of them, are two of them
+        Count(ProtonCoverageKind.Own).ShouldBe(13);
     }
 
     [Fact]

@@ -121,4 +121,5 @@ public static class PermissionCodes
     // Proton, the company assistant
     public const string ProtonUse = "proton:use";
     public const string ProtonBudgetManage = "proton_budget:manage";
+    public const string ProtonMemoryUse = "proton_memory:use";
 }

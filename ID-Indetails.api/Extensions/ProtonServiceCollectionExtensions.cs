@@ -56,6 +56,11 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<Proton.History.ProtonHistoryService>();
         services.AddHostedService<Jobs.ProtonHistoryCleanupJob>();
         services.AddScoped<Proton.Memory.ProtonMemoryService>();
+        // the memory file Proton keeps for the people who hold proton_memory:use, and the two tools that write it
+        services.AddSingleton<Proton.Memory.ProtonMemoryFile>();
+        services.AddScoped<Proton.Memory.ProtonMemoryFileService>();
+        services.AddScoped<IProtonTool, Proton.Memory.SaveToMemoryTool>();
+        services.AddScoped<IProtonTool, Proton.Memory.ForgetFromMemoryTool>();
         services.AddScoped<ProtonUsageService>();
         services.AddScoped<ProtonReplySuggester>();
         services.AddSingleton<ProtonBudgetHolds>();

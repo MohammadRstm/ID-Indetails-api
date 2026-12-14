@@ -16,6 +16,8 @@ public static class ProtonToolSearch
         "open_record", "open_page", "open_surface", "offer_choices", "suggest_replies", "present_data", "add_up", "calculate", "refresh_page",
         // the user's yes or no to a waiting card, in their own words: acted on first, so never behind a search
         "confirm_action", "cancel_action",
+        // Proton's own notes about the user, saved by its own judgment: it can't search for a tool it doesn't know it needs
+        "save_to_memory", "forget_from_memory",
         // what a client paid or was invoiced in a period: read together with add_up, so offered with it
         "list_payments", "list_invoices",
         // one project's profitability and where it comes from; its simulator is found through search

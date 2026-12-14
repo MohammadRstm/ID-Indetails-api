@@ -118,6 +118,7 @@ public static class PermissionCatalog
         // Admins and super admins only: employees don't get Proton yet.
         new(P.ProtonUse, "Ask Proton, the company assistant, which proposes changes only for the person to confirm"),
         new(P.ProtonBudgetManage, "See Proton's costs and usage, and top up its monthly budget"),
+        new(P.ProtonMemoryUse, "Have Proton keep a memory file about them: notes it takes from what they tell it, to use in later chats"),
     ];
 
     private static readonly string[] CompanyOnly =
@@ -142,6 +143,8 @@ public static class PermissionCatalog
         P.BoaManage,
         // ads spend the company's money, and leads are people's details (8 Dec 2026)
         P.SocialAdsManage, P.SocialLeadsView,
+        // Proton keeps a memory file for the people who run the company first (14 Dec 2026)
+        P.ProtonMemoryUse,
     ];
 
     /// <summary>

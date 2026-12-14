@@ -41,6 +41,7 @@ public sealed class ProtonChatAgent(
     IProtonActionRepository actions,
     ICompanySettingsService companySettings,
     Memory.ProtonMemoryService memories,
+    Memory.ProtonMemoryFileService memoryFile,
     Voice.ProtonVoiceSessions voiceSessions,
     History.ProtonHistoryService history,
     IClock clock,
@@ -143,6 +144,7 @@ public sealed class ProtonChatAgent(
                 tools.Context.OwnWords ? ProtonVisualRequest.Detect(text) : null)
             {
                 Waiting = waiting, OwnWords = tools.Context.OwnWords,
+                MemoryFile = await memoryFile.NoteAsync(access, cancellationToken),
             };
             return new ProtonQuestion(caller, userId, access, conversation, tools, request, text, notes, rolledOver, hold) { Shown = shown, Background = background };
         }
@@ -165,9 +167,17 @@ public sealed class ProtonChatAgent(
         var turn = await RunTurnAsync(question.Caller, question.Access, conversation, tools, text, question.Notes, listener, limits, timeout.Token);
 
         var decided = turn.ToolCalls.Select(t => t.Decided).OfType<Actions.ProtonDecidedAction>().ToList();
+        var memory = turn.ToolCalls.SelectMany(t => t.Memory ?? []).ToList();
         if (turn.Outcome == ProtonOutcome.Failed)
         {
             await DropProposalsAsync(turn);
+            // nothing is kept about someone without their being told: the next answer says what this one couldn't
+            foreach (var change in memory)
+            {
+                conversation.NoteAction($"While an answer that then failed was being written, you {(change.Kind == Enums.ProtonMemoryChangeKind.Saved ? "saved to" : "removed from")} "
+                    + $"your memory file for the user: \"{change.Text}\". Tell them so.");
+            }
+
             // the answer that would have said so is lost, so the next one is told what was already done
             foreach (var done in decided)
             {
@@ -250,6 +260,7 @@ public sealed class ProtonChatAgent(
             question.RolledOver)
         {
             Decided = decided,
+            Memory = memory,
         };
         if (question.Background is null)
         {
@@ -713,6 +724,11 @@ public sealed class ProtonChatAgent(
             note += $"\n{remembered}";
         }
 
+        if (notes.MemoryFile is { } file)
+        {
+            note += $"\n{file}";
+        }
+
         if (conversation.Recap is { } recap)
         {
             note += $"\n{recap}";
@@ -757,6 +773,9 @@ internal sealed record ProtonNotes(string? Page, string? Company, bool Suggested
 {
     /// <summary>The cards still waiting for the user's yes or no when the question arrived.</summary>
     public IReadOnlyList<Actions.ProtonPendingAction> Waiting { get; init; } = [];
+
+    /// <summary>The memory file Proton keeps for the user, as it reads it; null when it keeps none for them.</summary>
+    public string? MemoryFile { get; init; }
 
     /// <summary>The question is the user's own words, typed or said, so it can answer a waiting card.</summary>
     public bool OwnWords { get; init; }

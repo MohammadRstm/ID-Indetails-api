@@ -63,6 +63,9 @@ public sealed record ProtonToolResult(
 
     /// <summary>A file's pictures or pages, sent to the model with <see cref="Content"/>.</summary>
     public IReadOnlyList<ProtonAttachment>? Attachments { get; init; }
+
+    /// <summary>What this call saved to or removed from the user's memory file.</summary>
+    public IReadOnlyList<Memory.ProtonMemoryChange>? Memory { get; init; }
 }
 
 /// <summary>What the model is told of a dataset a tool returned: enough to show it, none of its values (they are in data).</summary>
@@ -519,7 +522,7 @@ public sealed class ProtonToolbox(
             : new ProtonToolResult(tool, input, ProtonToolStatus.Ok, json, output.Refs, output.Period, Elapsed(watch))
             {
                 Basis = output.Basis, UiCommand = output.UiCommand, Choices = output.Choices, QuickReplies = output.QuickReplies, Suggestions = output.Suggestions,
-                Block = output.Block, Attachments = output.Attachments,
+                Block = output.Block, Attachments = output.Attachments, Memory = output.Memory,
             };
     }
 

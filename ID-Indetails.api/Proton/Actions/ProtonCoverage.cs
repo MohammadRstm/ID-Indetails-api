@@ -557,6 +557,8 @@ public static class ProtonCoverage
         Own("Proton.Cancel"),
         Own("Proton.Remember"),
         Own("Proton.Forget"),
+        Own("Proton.ForgetMemoryNote"),
+        Own("Proton.ClearMemoryFile"),
         Own("Proton.DeleteConversation"),
         Own("Proton.RenameConversation"),
         Own("Proton.StartVoice"),

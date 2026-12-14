@@ -116,6 +116,7 @@ public sealed class ProtonHistoryService(
             Sources = reply.Sources.Count == 0 ? null : JsonSerializer.Serialize(reply.Sources, ProtonJson.Options),
             ActionIds = ShownWith(reply) is { Count: > 0 } shown ? JsonSerializer.Serialize(shown, ProtonJson.Options) : null,
             Blocks = reply.Blocks.Count == 0 ? null : JsonSerializer.Serialize(reply.Blocks, ProtonJson.Options),
+            Memory = reply.Memory.Count == 0 ? null : JsonSerializer.Serialize(reply.Memory, ProtonJson.Options),
             CreatedAt = now,
         });
         saved.MessageCount += 2;
@@ -151,7 +152,10 @@ public sealed class ProtonHistoryService(
                 Read<List<ProtonSourceResponse>>(m.Sources) ?? [],
                 (Read<List<Guid>>(m.ActionIds) ?? []).Select(a => cards.GetValueOrDefault(a)).OfType<ProtonAction>().Select(Card).OfType<ProtonStoredCardResponse>().ToList(),
                 Read<List<Ui.ProtonBlock>>(m.Blocks) ?? [],
-                m.CreatedAt))
+                m.CreatedAt)
+            {
+                Memory = Read<List<Memory.ProtonMemoryChange>>(m.Memory) ?? [],
+            })
             .ToList();
         return new ProtonConversationResponse(
             saved.Id, saved.Title, saved.CreatedAt, saved.UpdatedAt, saved.AccessFingerprint == ProtonHistoryRules.AccessKey(ProtonToolbox.FingerprintOf(access)), null, messages);
