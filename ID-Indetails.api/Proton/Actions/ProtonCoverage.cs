@@ -27,7 +27,7 @@ public enum ProtonTier
 {
     /// <summary>One Confirm on a card with the exact change.</summary>
     Standard,
-    /// <summary>A summary of the effect and a second step; a typed phrase when it can't be undone, moves money or reaches people.</summary>
+    /// <summary>A summary of the effect and a second step; what it acts on named to check when it can't be undone, moves money or reaches people.</summary>
     Strong,
 }
 
@@ -89,12 +89,21 @@ public static class ProtonCoverage
     private static ProtonCoverageEntry Own(string endpoint) => new(endpoint, ProtonCoverageKind.Own);
 
     /// <summary>
-    /// Whether an action may only be proposed on a turn the user typed (decision 33): every family that sends,
-    /// deletes, moves money or changes access, company rules or pay rules. A tool without an entry counts as one, so
-    /// a new action is held back until it is classified.
+    /// Whether an action may only be proposed on a turn the user typed or said or said in their own words (decision 33, and
+    /// 14 December 2026 for speech): every family that sends, deletes, moves money or changes access, company rules or
+    /// pay rules. A button can't start one: text in the data could have steered the option. A tool without an entry
+    /// counts as one, so a new action is held back until it is classified.
     /// </summary>
-    public static bool NeedsTypedTurn(string tool)
+    public static bool NeedsOwnWords(string tool)
         => FamilyOf(tool) is not (ProtonFamily.Core or ProtonFamily.Lifecycle);
+
+    /// <summary>
+    /// Whether an action may ever run with no card, when the user plainly asked for it and Proton judged it small
+    /// (decided 14 December 2026): only the everyday changes, confirmed with one click today. Anything strong, in a
+    /// gated family or emailing outside the company always waits for the user's yes. A tool without an entry is strong.
+    /// </summary>
+    public static bool MayRunWithoutCard(string tool)
+        => FamilyOf(tool) == ProtonFamily.Core && TierOf(tool) == ProtonTier.Standard && !SendsOutside(tool);
 
     /// <summary>Whether a built action emails someone outside the company. Such a tool does nothing else, so it counts whole.</summary>
     public static bool SendsOutside(string tool) => Built.Any(e => e.Tool == tool && e.ExternalSend);
@@ -496,7 +505,7 @@ public static class ProtonCoverage
         Open("SocialPosts.PublishNow", "a post is sent out from the composer, by someone who publishes"),
         Open("SocialPosts.Retry", "a post's failed places are sent again from the post"),
         Open("SocialPosts.ResolveTarget", "what became of a post nobody could tell had gone out is said on the post"),
-        // Social media ads: spending is the Money family's, confirmed by typing the amount
+        // Social media ads: spending is the Money family's, confirmed on a card that shows the amount
         Action("SocialAds.Boost", "propose_social_boost", T2, ProtonFamily.Money),
         Open("SocialAds.Refresh", "the ads are read again from the Ads page"),
         Open("SocialAds.Retry", "a failed boost is tried again from its page, where Meta's reason shows"),

@@ -17,7 +17,7 @@ namespace ID_Indetails.api.Proton.Actions;
  * Puts one of the company's projects on its public website in one card. Proton reads
  * the project, its files and above all its presentation PDF, then proposes the whole website project: its text, type,
  * place, concept and pictures taken from the project itself (its photo and the images among its files). Confirmed with
- * the title typed, it creates the website project linked to the project (so its status and year follow it), copies the
+ * the title shown on the card to check, it creates the website project linked to the project (so its status and year follow it), copies the
  * chosen pictures in, and publishes it. In the Website family, like the other website actions.
  */
 
@@ -74,7 +74,7 @@ public sealed record WebsiteFromDesignInput : ProtonActionInput
 
 /// <summary>
 /// Puts a project on the public website, filled from the project and its presentation file, with its pictures copied
-/// from the project. Confirmed with the title typed.
+/// from the project. Confirmed with the title shown on the card to check.
 /// </summary>
 public sealed class ProposeWebsiteFromDesignTool(
     IWebsiteProjectService website, IProjectService projects, IPortalContentService files, IFileService uploads) : ProtonActionTool<WebsiteFromDesignInput, WebsiteFromDesignArgs>
@@ -88,7 +88,7 @@ public sealed class ProposeWebsiteFromDesignTool(
 
     public override string Description =>
         "Propose putting one of the company's projects (usually Design) on the public website, all at once: its text, " +
-        "type, place, concept and pictures from the project itself, published once the user types the title. First read " +
+        "type, place, concept and pictures from the project itself, published once the user checks the title on the card. First read " +
         "the project, list its files with get_project_files, and read its presentation PDF (usually titled presentation, " +
         "concept or booklet) with read_project_file to write the description and concept and find the type, place and " +
         "year. Pick the pictures among the project's image files (renders, photos): a strong exterior view for the page " +

@@ -222,15 +222,15 @@ Proton reads the newer features as the person would see them on their pages.
 | `propose_rename_file` | `PUT /api/projects/{id}/files/items/{itemId}` | standard, Core | the title only; refused at confirm if the file was renamed since the card |
 | `propose_restore_file` | `POST …/files/items/{itemId}/restore` | standard, Core | only a deleted file |
 | `propose_comment_on_file` | `POST …/files/items/{itemId}/comments` | standard, Core | the team's comment, in the user's words; clients never see it |
-| `propose_delete` (`project_file`) | `DELETE …/files/items/{itemId}` | strong, Deletes | the project's name typed; a file the client has can be brought back until the next publish |
-| `propose_portal_step` | `POST /api/projects/{id}/portal/content/publish`, `/discard` | strong, Access | the project's name typed; the card carries the draft's revision, so a draft changed since is refused by the service |
-| `propose_website_project` | `POST/PUT/DELETE /api/website/projects` | strong, Website | starts from the project as it is (pictures, point and link kept); a project changed since the card is refused; the title typed |
-| `propose_website_from_design` | `POST /api/website/projects` | strong, Website | one of the company's projects onto the website in one card: Proton reads the project, its files and its presentation PDF, writes the description and concept in its own words, takes the type and place from it, and picks the card picture, the page picture and up to 8 gallery pictures among the project's images (or its photo). On confirm, with the title typed, it uploads copies of those pictures as the user's own files, creates the website project linked to the project (status and year follow it unless given) and adds the gallery. Refused for a project already on the website. A second way to `Website.CreateProject` (`ProtonCoverage.SecondWays`), at its tier and in its family |
-| `propose_website_service`, `propose_website_location` | the services' and offices' endpoints | strong, Website | the service's title, or the office's city, typed; refused if it changed since the card |
-| `propose_website_under_construction` | `PUT /api/website/under-construction` | strong, Website | "under construction" or "website live" typed |
+| `propose_delete` (`project_file`) | `DELETE …/files/items/{itemId}` | strong, Deletes | the project's name named on the card; a file the client has can be brought back until the next publish |
+| `propose_portal_step` | `POST /api/projects/{id}/portal/content/publish`, `/discard` | strong, Access | the project's name named on the card; the card carries the draft's revision, so a draft changed since is refused by the service |
+| `propose_website_project` | `POST/PUT/DELETE /api/website/projects` | strong, Website | starts from the project as it is (pictures, point and link kept); a project changed since the card is refused; the title named on the card |
+| `propose_website_from_design` | `POST /api/website/projects` | strong, Website | one of the company's projects onto the website in one card: Proton reads the project, its files and its presentation PDF, writes the description and concept in its own words, takes the type and place from it, and picks the card picture, the page picture and up to 8 gallery pictures among the project's images (or its photo). On confirm, with the title named on the card, it uploads copies of those pictures as the user's own files, creates the website project linked to the project (status and year follow it unless given) and adds the gallery. Refused for a project already on the website. A second way to `Website.CreateProject` (`ProtonCoverage.SecondWays`), at its tier and in its family |
+| `propose_website_service`, `propose_website_location` | the services' and offices' endpoints | strong, Website | the service's title, or the office's city, named on the card; refused if it changed since the card |
+| `propose_website_under_construction` | `PUT /api/website/under-construction` | strong, Website | "under construction" or "website live" named on the card |
 
 The Website family is off until `Proton:Actions:Website` is turned on. Like every family outside Core and
-Lifecycle, it is proposed only on a turn the user typed. Pictures' details and order, the favicon, social links and the
+Lifecycle, it is proposed only on a turn in the user's own words. Pictures' details and order, the favicon, social links and the
 order of things are cards too (see [Everything else the user can do](#everything-else-the-user-can-do-2026-11)); new
 pictures are uploaded by a person.
 
@@ -365,7 +365,7 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
 | `offer_choices` | Shows 2–6 matches as buttons when a name is ambiguous, or 2–6 fixed answers to Proton's question (`replies`: a period, `design` / `execution`, `yes` / `no`) | Only records a tool returned in the conversation, and only businesses the user can see; labels come from the records or the app, not from the model. No yes/no while a card is pending |
 | `suggest_replies` | Offers up to 3 short next things the user might say (60 characters each, one line) | None while a card is pending; a tap sends only its place in the list |
 | `open_surface` | Opens a form, dialog or tab on its own page (Stage 5, Phase 4); a project file to look at (`view_project_file`, `item_id`); new project, new client, invite, a project's or client's details, the project report, a project's payment, expense or site pricing, a new invoice, record payment, a new meeting, a company expense, a chat with someone, log work, Contact the developer, a settings section (Contact included), a company overview tab, the company calendar (`holidays`); the new and edit website project forms and the Website's invite form; a file's comments (`item_id`), the discussion with the client (optionally one file's thread, `item_id`) and the client's view of the portal draft | The endpoint it saves through (`Proton/Ui/ProtonSurfaces.cs`); a record it is for must be visible. A file's comments read through the comments endpoint, so a file of another project is `not_found`; the discussion opens only for those taking part in it; the preview only on a Design client project. Opening fills and saves nothing. The invites and the bug report email someone, so they open only on a typed turn. One-click confirm dialogs (complete, void, delete, deactivate, top-up) aren't on the list. The add expense form is Design only (a site records its costs in its expenses list), and site staff get no new meeting form: they add one on the site's Meetings tab. On an Execution client site, `view_boq` opens a BOQ in its editor (`item_id` from `list_boqs`, refused for another site's BOQ), and `to_pocket` and `ask_pocket` open the pocket money windows; the settings section `labels` holds the account labels |
-| `set_preference` | Light or dark theme; message sounds on or off | Sounds only on a typed turn |
+| `set_preference` | Light or dark theme; message sounds on or off | Sounds only on a turn in the user's own words |
 | `refresh_page` | Reloads the current page's data | — |
 
 **Contract** (`Proton/Ui/ProtonUiCommand.cs`):
@@ -452,12 +452,14 @@ Phase 1 of [proton-stage-5-plan.md](proton-stage-5-plan.md) (E1–E3, G6).
   refused with `422 proton_budget_used` when the budget left, less what questions being answered hold, can't cover it,
   so questions asked at once can't together spend past the budget. Voice sessions see the budget less those holds.
   The holds live in the API's memory, like the permission cache: one API instance.
-- **Turn origin** (decision 33). The server sets each turn's origin from the request's shape: `typed`, `choice` (a
-  pick or a quick reply) or `suggestion`. On a turn the user didn't type, the toolbox refuses any proposal in a gated
-  family (Deletes, Access, CompanyRules, PayRules, Money, Messaging, Website, or a tool with no coverage entry), with
-  the tool list unchanged.
-- **Nothing beside a card passes for a Confirm.** While a proposal is pending, Proton offers no yes/no buttons and no
-  suggested replies, and a yes/no click is refused.
+- **Turn origin** (decision 33). The server sets each turn's origin from the request's shape: `typed`, `spoken`,
+  `choice` (a pick or a quick reply) or `suggestion`. Typed and spoken turns are the user's **own words**
+  (`ProtonToolContext.OwnWords`). On any other turn the toolbox refuses any proposal in a gated family (Deletes,
+  Access, CompanyRules, PayRules, Money, Messaging, Website, or a tool with no coverage entry), with the tool list
+  unchanged.
+- **No button passes for a Confirm.** While a proposal is pending, Proton offers no yes/no buttons and no suggested
+  replies, and a yes/no click is refused. The user's own yes, typed or said, does confirm
+  ([Hands-free](#hands-free-own-words-a-spoken-yes-and-changes-done-at-once-14-december-2026)).
 
 ## Forms and message drafts (Stage 5, Phase 5)
 
@@ -470,8 +472,9 @@ submits or sends anything itself.
   - The `meeting` form fills what it is about, the day, the times, the topic and the description, never its invitees: people are picked in the form, or named on a `propose_schedule_meeting` card.
   - Shape problems go back to the model field by field (lengths, email format, times).
   - It needs the endpoint the form saves through, and any record it names must be visible to the user.
-  - `report_bug`, `invite` and `message` fill only on a typed turn. An invitation's email only when the user typed that
-    address in this conversation (the conversation keeps the typed questions).
+  - `report_bug`, `invite` and `message` fill only on a turn in the user's own words, typed or said. An invitation's
+    email only when the user gave that address in this conversation (the conversation keeps the questions they typed
+    or said).
   - A draft goes only to one of the user's contacts or a team chat they are in, and only to one the user named in
     their own words (as `propose_send_message` requires): a name that only appeared in the data is refused, so text
     in the data can't prepare a message to someone the user didn't ask for.
@@ -484,8 +487,8 @@ submits or sends anything itself.
   each form's label, the endpoints it saves through (new and edit), whether it fills only on a typed turn, and its
   action family.
   - **Money** (`invoice`, `payment`, `project_expense`, `materials`, `labour_week`, `company_expense`): a
-    `[ProtonMoney]` field fills only while the Money family is on, on a typed turn, and only with an amount the user
-    typed in this conversation (`ProtonFormRules.MoneyIn` finds them; `MoneyText.TypedFigures` reads the user's figures as money cards do: "1,500", "1500.00", "1.5k").
+    `[ProtonMoney]` field fills only while the Money family is on, on a turn in the user's own words, and only with an
+    amount the user gave in this conversation (`ProtonFormRules.MoneyIn` finds them; `MoneyText.FiguresIn` reads the user's figures as money cards do: "1,500", "1500.00", "1.5k").
     `ProtonFormsTests` checks that no fill can name access, secrets or bank details, and that money fields are marked.
   - **Pay** (`schedule`, `hour_excuse`): only while the PayRules family is on.
   - Each form checks its record: a draft invoice and its project, the invoice a payment pays, a Design or Execution
@@ -666,7 +669,7 @@ How it works (`Proton/Actions/`):
    take, with that endpoint's own validator. The toolbox stores it in `proton_actions` as a **pending** action and
    the reply carries it in `pendingActions` (`pendingAction` is the last one). Nothing else is written. See
    [The action engine](#the-action-engine-stage-5-phase-6) for how several cards wait at once.
-2. **Confirm.** The user presses Confirm on the card: `POST /api/proton/actions/{id}/confirm` with only
+2. **Confirm.** The user presses Confirm on the card (or says yes in their own words, which runs the same step: see Hands-free below): `POST /api/proton/actions/{id}/confirm` with only
    `{conversationId}`. The stored request is what runs — the client never sends arguments. The action must be the
    caller's own, in that conversation, pending and not expired (10 minutes, `Proton:ActionMinutes`). One conditional
    `UPDATE` moves it to `executing`, so it can run once even if confirmed twice. The write endpoint's policies are
@@ -705,35 +708,84 @@ Every `propose_…` tool goes through the same rules (`ProtonToolbox.ProposeAsyn
   target replaces that card (the old one becomes `superseded`); other cards stay. Over the cap the tool is refused and
   Proton asks the user to decide one first.
 - **Strength of the Confirm.** The registry gives each action a tier. A strong action is a two-step card (Review, then
-  Confirm). A card can ask for a typed phrase (`confirm: "typed"`, `phrase`): Confirm sends `{conversationId, typed}`
-  and the server compares it with the phrase it stored with the proposal (`422 proton_phrase_mismatch`). The card also
-  shows the area (the target's domain), whether the change can be undone, and its reach when it touches many people.
+  Confirm). The strongest card (`confirm: "typed"`, `phrase`, the name kept from when the phrase was typed) names what
+  it acts on (the project, the person, the amount, the address) for the user to check before the second step. Nothing
+  is typed to confirm since 14 December 2026: the phrase is what a voice reads back. The card also shows the area (the
+  target's domain), whether the change can be undone, and its reach when it touches many people.
 - **Made for the access the user had.** The proposal stores a fingerprint of the user's role, domain and permissions.
   If they changed before Confirm, the card is closed as `superseded` unrun (`409 proton_action_not_pending`).
 - **Caps.** At most `MaxConfirmedActionsPerHour` (30) confirmed per person per hour (`422 proton_action_limit`).
-- **Gated turns.** Families other than Core and Lifecycle can only be proposed on a turn the user typed, never from a
-  tapped choice or suggestion.
+- **Gated turns.** Families other than Core and Lifecycle can only be proposed on a turn in the user's own words
+  (typed or said), never from a tapped choice or suggestion (`ProtonCoverage.NeedsOwnWords`).
 - **History.** `GET /api/proton/actions` lists the caller's last 50 proposals and what became of them (a pending card
   past its time reads `expired`): restored cards read their status here. `GET /api/proton/actions/all`
   (`proton_budget:manage`) lists everyone's, with who proposed them.
 
+## Hands-free: own words, a spoken yes, and changes done at once (14 December 2026)
+
+Everything Proton can do can be done without touching the screen or the keyboard. Three rules replaced "gated changes
+are typed, and only the card's button confirms":
+
+- **Own words are typed or spoken.** A spoken turn starts any change a typed one can, in every family, and the values
+  a card may only take from the user (amounts, names, email addresses, links) may come from what they said as well as
+  what they typed (`ProtonToolContext.UserWords`; the conversation keeps the last 30 such questions). Buttons (a
+  choice, a quick reply, a suggestion) are still not the user's words: they start no gated change and answer no card.
+  - On a **typed** turn a value must appear in the user's words exactly as before.
+  - On a **spoken** turn a transcript writes things its own way ("four thousand", a name spelled differently), so a
+    value that isn't in it as written still reaches the card (`ProtonToolContext.FromUser`). The proposal's result
+    then lists what was only heard, the model reads each back exactly (spelling an address), and such a proposal never
+    runs at once. Nothing is done until the yes.
+- **A card is answered in words.** `confirm_action {action_id?, user_said}` and `cancel_action` pass the user's yes or
+  no on; the model never decides that one counts. `ProtonToolbox.DecideAsync` does, and then runs the very
+  confirmation the button runs (`ProtonActionService.DecideInWordsAsync` → `ConfirmAsync`), with all of its checks:
+  the user's own pending action in that conversation, not expired, the family on, the hourly and daily caps, the
+  access fingerprint, claimed once, the endpoint's policies, the validators and the service's rules. A yes counts
+  only when:
+  - the turn is the user's own words (not a button);
+  - it is the first thing the model does for the question: once any other tool has run, a yes is refused, so nothing
+    read for the question can talk the model into it;
+  - `user_said` is found in the user's latest message (compared without case and punctuation);
+  - the card was already waiting before that message (one proposed for the same question needs its own yes);
+  - for a strong card (a strong action, a two-step or strongest card, or one that can't be undone), the quoted words
+    hold a plain yes in English, French or Arabic (`ProtonText.SaysYes`: "yes", "go ahead", "confirm", "oui",
+    "نعم", "yalla"…). "Thanks" confirms nothing; the model then asks for a plain yes;
+  - with several cards waiting, the model names one (`action_id`); otherwise it is told the list and asks.
+  The context note lists the cards waiting (read from the database, so they survive a restart and a chat picked up
+  from the saved ones). A yes confirmed in words is logged as such, without the user's words.
+- **Proton weighs what is small enough to do at once.** The everyday tools (Core family, standard tier, no email
+  outside: `ProtonCoverage.MayRunWithoutCard`) take `do_now: true`; no other tool's schema offers it. The prompt tells
+  the model when to use it (the user plainly asked for exactly this, it is small and easy to put right, nothing was
+  guessed) and when to show the card (money, pay, access, deleting, anything reaching a client, the public or an
+  inbox, many records, or any assumption). The server keeps a floor under that judgment (`ProtonToolbox.MayRunNow`):
+  an own-words turn, an everyday action, a one-click card that can be undone, and no value that has to be read back.
+  Anything else gets its card whatever the model passed. A change done at once is claimed, run, capped and recorded
+  exactly like a confirmed one.
+
+The reply carries what was decided while it was written: `decided: [{action, status, message, atOnce}]`. The app
+updates the card a yes or no answered, and shows a change done at once as a finished card (the saved chat keeps it
+with that answer). A yes whose answer then failed is told to the next question, so nothing done goes unsaid.
+
+Tests: `ProtonHandsFreeTests` (integration: a spoken strong change and its spoken yes, a typed yes and no, each way
+a yes is refused, two cards, at once and its floor, a name only heard), `ProtonWordsTests`, `ProtonMoneyTests`,
+`ProtonToolCatalogTests` (unit).
+
 ## Strong actions (Stage 5, Phase 7)
 
 Each in a family that is off until switched on in `Proton:Actions` (see [The action engine](#the-action-engine-stage-5-phase-6)),
-and confirmed strongly: a second step at least, and a typed phrase the server stored where the table says.
+and confirmed strongly: a second step at least, and what it acts on named on the card where the table says.
 
 | Tool | Family | Stands in for | Confirm |
 |---|---|---|---|
-| `propose_project_lifecycle` | Lifecycle | `POST /api/projects/{id}/complete`, `/archive`, `/reopen` | the project's name typed; the card says the revenue locks (or unlocks), how many open requirements get ticked, and, for whoever sees the money, what the client still owes or paid ahead. Completing can also excuse or write off what is owed (`settleOwed`) or keep an overpayment (`keepPaidAhead`), only when the user asks: that changes the price, so it is held to the Money family (switched on, a typed question, `financial:write` on Design or `project:pricing_manage` on a site), the user types the amount, and a balance that moved since the card is refused (`422 proton_action_stale`). `get_project_financials` then gives `settled_owed` and how |
+| `propose_project_lifecycle` | Lifecycle | `POST /api/projects/{id}/complete`, `/archive`, `/reopen` | the project's name named on the card; the card says the revenue locks (or unlocks), how many open requirements get ticked, and, for whoever sees the money, what the client still owes or paid ahead. Completing can also excuse or write off what is owed (`settleOwed`) or keep an overpayment (`keepPaidAhead`), only when the user asks: that changes the price, so it is held to the Money family (switched on, a typed question, `financial:write` on Design or `project:pricing_manage` on a site), the user types the amount, and a balance that moved since the card is refused (`422 proton_action_stale`). `get_project_financials` then gives `settled_owed` and how |
 | `propose_update_employee` | Access | `PUT /api/employees/{id}` | two steps; name, phone, position and department only (role and business are `propose_employee_access`; never sign-in email or pay). A Design employee or admin keeps a department |
-| `propose_deactivate_employee` | Access | `POST /api/employees/{id}/deactivate` | the person's name typed; never oneself |
+| `propose_deactivate_employee` | Access | `POST /api/employees/{id}/deactivate` | the person's name named on the card; never oneself |
 | `propose_reactivate_employee` | Access | `POST /api/employees/{id}/reactivate` | two steps; when they left earlier this month the tool asks Proton to ask the user whether the time away is paid, and the card shows the answer. Someone who never signed up shows as invited again |
 | `propose_end_sessions` | Access | `POST /api/employees/{id}/sessions/end` (`/restore`) | two steps; never one's own |
-| `propose_delete_team` | Deletes | `DELETE /api/teams/{id}` | the department's name typed; an empty department only (one whose chat has messages is refused by the app) |
-| `propose_company_settings` | CompanyRules | `PUT /api/company/settings` | two steps; the company's name typed for a new week start or default currency. The card says how many people it affects |
-| `propose_domain_settings` | CompanyRules | `PUT /api/domain-settings/{domain}` | two steps; the domain's name typed to let projects on hold take work (`holdLogging` on) or to stop it. The card says how many people it affects |
+| `propose_delete_team` | Deletes | `DELETE /api/teams/{id}` | the department's name named on the card; an empty department only (one whose chat has messages is refused by the app) |
+| `propose_company_settings` | CompanyRules | `PUT /api/company/settings` | two steps; the company's name named on the card for a new week start or default currency. The card says how many people it affects |
+| `propose_domain_settings` | CompanyRules | `PUT /api/domain-settings/{domain}` | two steps; the domain's name named on the card to let projects on hold take work (`holdLogging` on) or to stop it. The card says how many people it affects |
 | `propose_send_message` | Messaging | `POST /api/messages/direct/{id}`, `/teams/{id}`, `/groups/{id}` | see below |
-| `propose_comment_work_entry` with `send_to_group` | Core, held to Messaging | `POST /api/work-entries/{id}/comments` | the team's name typed; needs Messaging switched on and a typed question |
+| `propose_comment_work_entry` with `send_to_group` | Core, held to Messaging | `POST /api/work-entries/{id}/comments` | the team's name named on the card; needs Messaging switched on and a question in the user's own words |
 
 Reads for them: `get_company_settings`, `get_domain_settings` and `list_holidays` (all rule-based: everyone may read them). Each
 spec re-reads its target at Confirm and refuses a stale change (`422 proton_action_stale`).
@@ -741,16 +793,18 @@ spec re-reads its target at Confirm and refuses a stale change (`422 proton_acti
 ## Money, deletes and pay rules (Stage 5, Phase 9)
 
 Three more families, each off until switched on (`Proton:Actions:Money`, `Deletes`, `PayRules`). Every card is strong:
-two steps, and where money is recorded or something can't be undone the user types the amount (digits and a point,
-no separators: `2500`, `320.5`) or the invoice number, which the server stored with the proposal.
+two steps, and where money is recorded or something can't be undone the card names the amount (digits and a point,
+no separators: `2500`, `320.5`) or the invoice number to check, which the server stored with the proposal.
 
 Every amount a money card sets (invoice lines, a payment, an expense, site expenses, a day rate, a rate,
-revenue, overhead) must be one the user typed in this conversation (`MoneyText.RequireTyped`, read as
+revenue, overhead) must be one the user gave in this conversation, typed or said (`MoneyText.RequireGiven`, read as
 people write it: `1,500`, `1.5k`, `4.5m`), never one from the data or one the model worked out; otherwise the model is
-sent back to ask. Typing the card's amount to confirm only proves it was read, not where it came from. A payment of
-an invoice's whole balance uses `full_balance`, so the server sets the amount.
+sent back to ask. Agreeing to the card's amount only proves it was read, not where it came from. A payment of
+an invoice's whole balance uses `full_balance`, so the server sets the amount. On a spoken turn an amount the
+transcript wrote another way ("fifteen hundred") still reaches the card, and is read back first
+([Hands-free](#hands-free-own-words-a-spoken-yes-and-changes-done-at-once-14-december-2026)).
 
-| Tool | Stands in for | Typed |
+| Tool | Stands in for | Named on the card |
 |---|---|---|
 | `propose_create_invoice`, `propose_update_invoice` | `POST /api/projects/{id}/invoices`, `PUT /api/invoices/{id}` | — (a draft is sent to nobody); the card shows every field the draft gets, the lines as one value and the notes printed for the client in full |
 | `propose_invoice_step` | `…/issue`, `…/void`, `DELETE /api/invoices/{id}` (discard), `DELETE …/schedule` | issue and discard: the total, refused at Confirm if the draft changed since the card (the issue card also shows the lines and notes); void: the invoice number (refused while payments are recorded against it) |
@@ -762,7 +816,7 @@ an invoice's whole balance uses `full_balance`, so the server sets the amount.
 | `propose_submit_labour_week`, `propose_labour_defaults` | labour weeks and defaults | a week, day by day or, once its Saturday has come, as one sum (`lump_sum`, also in the `labour_week` form fill): its total (a crew's day rate is a site cost, decision 13); it sends the week's version, so a week changed since is refused (`409 labour_week_changed`) |
 | `propose_billing_settings` | `PUT /api/billing-settings/{domain}` | — ; prefix, terms and footer only. Bank details and overdue reminders (which email clients on their own) are never part of a proposal: they are taken from the database when the change is made |
 | `propose_exchange_rate` | `POST /api/exchange-rates` | the rate; irreversible. A backdated rate changes past costs, overhead and invoices (they convert at the rate of their day when read), and the card says so; payments keep their own rate. The tool's description says the daily feed adds today's LBP rate each morning, so once a currency has a rate from today a correction applies from tomorrow; the card says when the latest rate came from the feed ([billing.md](billing.md#the-daily-feed)) |
-| `propose_pocket_contribution` | `POST /api/execution/pocket/contributions` (an Execution client site) | the amount, typed on the card. `amount` is one the user gave; `round_off` works it out instead: what is over the site's last whole thousand of profit, so it is left round ($4,900 moves $900). Never all of the profit; a card made before the profit changed is refused (`proton_action_stale`) |
+| `propose_pocket_contribution` | `POST /api/execution/pocket/contributions` (an Execution client site) | the amount, named on the card. `amount` is one the user gave; `round_off` works it out instead: what is over the site's last whole thousand of profit, so it is left round ($4,900 moves $900). Never all of the profit; a card made before the profit changed is refused (`proton_action_stale`) |
 | `propose_project_money` | `PUT /api/projects/{id}/payment` (a Design client project's customer payment), with why it changes (`reason`, asked for when not given) | the new amount. It corrects mistakes: work added or taken out is a VO (`propose_design_vo`). An Execution site's price is its agreed BOQ; its supervision and TVA are `propose_site_pricing` |
 | `propose_overhead` | the twelve company-expense endpoints (nine for recurring expenses and categories, three for one-offs: `add_one_off`, `update_one_off`, `remove_one_off`; only this month's one-offs can be changed, and the day is from the first of this month up to today) | an amount set or changed; the name to cancel an expense, remove a category or remove a one-off |
 | `propose_delete` | requirement, meeting, client and project file deletes | the project's or client's name, or a general meeting's topic; a client with projects is archived instead |
@@ -784,11 +838,12 @@ person and search for now), and a one-off form fill.
 team chat or chat group, through the messaging service and its rules (reach, active recipient, membership, mentions):
 
 - **Only to someone the user named.** The recipient must be a contact or a team chat the user is in, and a word of
-  their name must appear in what the user typed in this conversation. A name that only appeared in the data is
-  refused. As a Messaging action it is also refused on a turn the user didn't type.
+  their name must appear in what the user typed or said in this conversation. A name that only appeared in the data is
+  refused (on a spoken turn a name the transcript spelled another way reaches the card and is read back). As a
+  Messaging action it is also refused on a turn that isn't the user's own words.
 - **Exactly what the card shows.** The body is stored with the proposal and sent byte for byte. No attachments, no
   `@all`, at most 10 mentions, team chats and chat groups only.
-- **Strong.** Two steps for a direct message; the recipient's name typed for a team chat with mentions or more than ten
+- **Strong.** Two steps for a direct message; the recipient's name named on the card for a team chat with mentions or more than ten
   people, and for any message with figures in it (an amount, a percentage, a large number), with a warning to check
   the recipient may see them.
 - **A few a day.** `MaxMessagesPerDay` (20) per person per company day, counted from `proton_actions`
@@ -804,16 +859,16 @@ team chat or chat group, through the messaging service and its rules (reach, act
 
 ## Everything else the user can do (2026-11)
 
-The rest of the planned entries, built area by area. Every card here is strong (a typed phrase) unless its family is
-Core, and each family is off until switched on in `Proton:Actions`. A card that emails someone outside the company is
-`ExternalSend`: the address is one the user typed in this conversation and is typed again, and
+The rest of the planned entries, built area by area. Every card here is strong (it names what it acts on) unless its
+family is Core, and each family is off until switched on in `Proton:Actions`. A card that emails someone outside the
+company is `ExternalSend`: the address is one the user gave in this conversation and is shown on the card to check, and
 `MaxExternalSendsPerDay` (20) caps them per person a day (`422 proton_action_limit`).
 
 | Tool | Family | Stands in for | Notes |
 |---|---|---|---|
-| `propose_employee_access` | Access | `PUT /api/employees/{id}/role`, `/domain`, `DELETE …/photo` | the person's name typed; never oneself, never pay. Design employees and admins each need a department: a move into Design asks for one, and a role change that would leave one without it is refused (the app's role change takes a `teamId`; Proton does not, so it points to the person's profile) |
-| `propose_permissions` | Access | `PUT /api/users/{id}/permissions` | grant, revoke or reset up to 20 codes with the user's reason; the name typed |
-| `propose_invitation` | Access, ExternalSend | `POST /api/invitations`, `…/{id}/resend` | employees only (an admin's invitation carries a salary); a Design employee with a department; the address typed |
+| `propose_employee_access` | Access | `PUT /api/employees/{id}/role`, `/domain`, `DELETE …/photo` | the person's name named on the card; never oneself, never pay. Design employees and admins each need a department: a move into Design asks for one, and a role change that would leave one without it is refused (the app's role change takes a `teamId`; Proton does not, so it points to the person's profile) |
+| `propose_permissions` | Access | `PUT /api/users/{id}/permissions` | grant, revoke or reset up to 20 codes with the user's reason; the name named on the card |
+| `propose_invitation` | Access, ExternalSend | `POST /api/invitations`, `…/{id}/resend` | employees only (an admin's invitation carries a salary); a Design employee with a department; the address named on the card |
 | `propose_portal_invitation`, `propose_portal_end_access` | Access (the invitation is ExternalSend) | the client portal's invitations and access | a client's contact invited, re-sent or taken off |
 | `propose_portal_heroes`, `propose_portal_summary`, `propose_file_for_client` | Access, Core | the portal draft's main pictures, introduction and files for the client | only the draft changes; the client sees it once it is published |
 | `propose_discussion_post`, `propose_discussion_change`, `propose_mark_discussion_read` | Messaging, Core | the discussion with a project's client | in the user's own words; editing or deleting only the user's own |
@@ -821,16 +876,16 @@ Core, and each family is off until switched on in `Proton:Actions`. A card that 
 | `propose_create_general_meeting`, `propose_restore_my_work`, `propose_set_work_entry_scope`, `propose_arrange_board` | Core | a general meeting, the user's deleted work, an entry outside the original scope, a dashboard's card order | |
 | `propose_reorder_files`, `propose_edit_file_comment`, `propose_set_comment_fixed`, `propose_delete_file_comment` | Core, Deletes | a Design project's files and the team's comments on them | |
 | `propose_project_departments` | Core | `PUT /api/projects/{id}/departments` | the whole list; the shares go back to equal and hours waiting for an added department go through |
-| `propose_department_shares` | Money | `PUT …/departments/shares` | percentages the user typed, adding up to 100; the project's name typed |
-| `propose_design_vo` | Money | `POST /api/projects/{id}/design-vos`, `…/confirm`, `…/cancel` | lines the user typed (work taken out too), split by shares or by departments, pending unless the user said to apply it; the project's name typed. A VO the profit floor refuses stays pending and is kept as a blocked change |
+| `propose_department_shares` | Money | `PUT …/departments/shares` | percentages the user gave, adding up to 100; the project's name named on the card |
+| `propose_design_vo` | Money | `POST /api/projects/{id}/design-vos`, `…/confirm`, `…/cancel` | lines the user gave (work taken out too), split by shares or by departments, pending unless the user said to apply it; the project's name named on the card. A VO the profit floor refuses stays pending and is kept as a blocked change |
 | `propose_send_design_vo`, `propose_send_boq` | Money, ExternalSend | `…/design-vos/{id}/email`, `/api/boqs/{id}/email` | only sends |
-| `propose_boq`, `propose_edit_boq`, `propose_boq_agreement` | Money | a site's BOQs and VOs: made, copied, duplicated, deleted, edited, agreed, withdrawn, delivered | amounts typed; a line is work or a permit, and the cards show the two apart, with supervision and TVA on the work only; agreeing sets the site's work price and its permits |
+| `propose_boq`, `propose_edit_boq`, `propose_boq_agreement` | Money | a site's BOQs and VOs: made, copied, duplicated, deleted, edited, agreed, withdrawn, delivered | amounts the user gave; a line is work or a permit, and the cards show the two apart, with supervision and TVA on the work only; agreeing sets the site's work price and its permits |
 | `propose_site_pricing`, `propose_project_billing` | Money | a site's supervision rate and TVA; a Design project's client, or internal | |
 | `propose_blocked_change` | Money | `POST /api/blocked-changes/{id}/force`, `/dismiss` | forcing types the project's name; hours waiting for their logger's department are only dropped (adding the department lets them through). Its id is on the notification (`get_my_notifications`) |
-| `propose_proton_top_up` | Money | Proton's monthly budget top-up | the amount typed |
-| `propose_company_proton`, `propose_company_contact_email`, `propose_remove_company_logo`, `propose_account_label` | CompanyRules | Proton's company switches, the contact email, the logo, account labels | the company's or the label's name typed |
+| `propose_proton_top_up` | Money | Proton's monthly budget top-up | the amount named on the card |
+| `propose_company_proton`, `propose_company_contact_email`, `propose_remove_company_logo`, `propose_account_label` | CompanyRules | Proton's company switches, the contact email, the logo, account labels | the company's or the label's name named on the card |
 | `propose_my_proton_suggestions`, `propose_notification_settings`, `propose_remove_my_photo`, `propose_remove_device` | Core, Deletes, Access | the user's own Proton switch, push settings, photo and phones | |
-| `propose_hour_excuse` (`remove_excuse_id`) | PayRules | `DELETE /api/hour-excuses/{id}` | the person's name typed |
+| `propose_hour_excuse` (`remove_excuse_id`) | PayRules | `DELETE /api/hour-excuses/{id}` | the person's name named on the card |
 | `propose_website_picture`, `propose_website_order`, `propose_website_social_link`, `propose_website_conveyor`, `propose_remove_website_favicon` | Website | the website's pictures (their details and order; new ones are uploaded by a person), order, social links, moving banner and favicon | |
 
 Navigation for them: `open_record` opens a Design client project's `payments` and `vos` tabs for those who see its
@@ -945,7 +1000,7 @@ instructions.
 | `GET /api/proton/usage` | `proton:use` | the caller's question allowance and whether Proton is available |
 | `GET /api/proton/budget` | `proton_budget:manage` | this month's budget, top-ups, estimated spend, and spending by person, domain, tool (calls, average time) and day, with the 10 most expensive conversations |
 | `POST /api/proton/budget/top-ups` | `proton_budget:manage` | `{amountUsd, note?}` (up to 10,000 USD) → the budget |
-| `POST /api/proton/actions/{id}/confirm`, `…/cancel` | `proton:use` | `{conversationId, typed?}` → the outcome; rate policy `proton` |
+| `POST /api/proton/actions/{id}/confirm`, `…/cancel` | `proton:use` | `{conversationId}` → the outcome; rate policy `proton` (`typed` is still accepted and ignored) |
 | `GET /api/proton/actions` | `proton:use` | the caller's last 50 proposals with their status |
 | `GET /api/proton/memories`, `POST`, `DELETE …/{id}` | `proton:use` | what Proton remembers for the caller; saving is rate limited under `proton` |
 | `GET /api/proton/actions/all` | `proton_budget:manage` | everyone's last 50 proposals, with who proposed them |
@@ -1029,11 +1084,12 @@ People can talk to Proton through OpenAI's GPT-Live (`gpt-live-1`). It is one as
   `voice: {sessionId, delegationId}`, in the same conversation as the text chat. Proton answers as for a typed question,
   with the same tools, checks and cards, and the browser passes the answer back for GPT-Live to say. GPT-Live is given
   no tools and no company data; its instructions are `Proton/Prompts/voice-live.md`.
-- **A spoken question is a turn of its own kind** (`ProtonTurnOrigin.Spoken`). Like a tap, it can't start the gated
-  kinds of change (sending, deleting, money, access, company rules, pay rules), fill a form that emails or sends
-  something, or turn sounds off: a transcript can mishear an amount or an address. Everyday and lifecycle changes can be
-  proposed, as a card; nothing is done until the person presses Confirm on it, with every check of a typed proposal.
-  Speech never confirms. The context note tells the model the question was spoken, so its answer is short.
+- **A spoken question is the user's own words** (`ProtonTurnOrigin.Spoken`), like a typed one: it can start every
+  kind of change its families allow, fill any form, and confirm or cancel a waiting card ("yes, go ahead"). Nothing
+  needs the screen or the keyboard. Because a transcript can mishear, amounts, names and addresses are read back
+  before the yes, and a spoken request with such a value is never done at once
+  ([Hands-free](#hands-free-own-words-a-spoken-yes-and-changes-done-at-once-14-december-2026)). The context note tells
+  the model the question was spoken, so its answer is short and says what a card will do.
 - **Asked once.** Each hand-off has the provider's id; a second request with the same id is refused (`409 proton_voice_repeated`),
   so a retry or reconnect can't ask a question twice. A spoken question must name the caller's running session and its
   conversation.

@@ -44,7 +44,7 @@ public enum ProtonForm
     HourExcuse,
 }
 
-/// <summary>A money value of a fill: filled only while the Money family is on, on a typed turn, and when the user typed the amount.</summary>
+/// <summary>A money value of a fill: filled only while the Money family is on, on a turn in the user's own words, and when the user gave the amount.</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class ProtonMoneyAttribute : Attribute;
 
@@ -127,7 +127,7 @@ public sealed record ReportBugFill
 /// <summary>An invitation's address, position and team: never its role or pay.</summary>
 public sealed record InviteFill
 {
-    [Description("Only an address the user typed in this conversation.")]
+    [Description("Only an address the user gave in this conversation.")]
     public string? Email { get; init; }
 
     public string? Position { get; init; }
@@ -283,11 +283,11 @@ public sealed record WebsiteSocialLinkFill
 {
     public string? Label { get; init; }
 
-    [Description("Only an https address the user typed.")]
+    [Description("Only an https address the user gave.")]
     public string? Url { get; init; }
 }
 
-/// <summary>The company's details: its contact email only when the user typed it.</summary>
+/// <summary>The company's details: its contact email only when the user gave it.</summary>
 public sealed record CompanyDetailsFill
 {
     public string? Name { get; init; }
@@ -837,7 +837,7 @@ public static partial class ProtonFormRules
 
     public static bool IsEmail(string value) => value.Length <= 254 && EmailPattern().IsMatch(value);
 
-    /// <summary>The money values a fill gives (by their fields), for the Money family and the typed-amount check.</summary>
+    /// <summary>The money values a fill gives (by their fields), for the Money family and the check that the user gave each amount.</summary>
     public static IReadOnlyList<(string Field, decimal Value)> MoneyIn(object? values)
     {
         var found = new List<(string, decimal)>();

@@ -44,7 +44,7 @@ public sealed class ProposeWebsiteOrderTool(IWebsiteContentService content) : Pr
 
     public override string Description =>
         "Propose the order of the services, the offices or the social links on the company's public website. Every item is " +
-        "named once, in the new order. The user types the phrase on the card to confirm.";
+        "named once, in the new order. The user checks the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -155,18 +155,18 @@ public sealed record WebsiteSocialLinkInput : ProtonActionInput
     [Description("The name shown for the link (Instagram, LinkedIn…). For add, required.")]
     public string? Label { get; init; }
 
-    [Description("Only a full https:// address the user typed in this conversation; never one from the data or one you made up. For add, required.")]
+    [Description("Only a full https:// address the user gave in this conversation; never one from the data or one you made up. For add, required.")]
     public string? Url { get; init; }
 }
 
-/// <summary>Adds, changes or removes one of the social links in the public website's footer, once confirmed with its name typed.</summary>
+/// <summary>Adds, changes or removes one of the social links in the public website's footer, once confirmed with its name shown on the card to check.</summary>
 public sealed class ProposeWebsiteSocialLinkTool(IWebsiteContentService content) : ProtonActionTool<WebsiteSocialLinkInput, WebsiteSocialLinkArgs>
 {
     public override string Name => "propose_website_social_link";
 
     public override string Description =>
         "Propose adding, changing or removing one of the social links in the footer of the company's public website. The " +
-        "address must be a full https:// one the user typed in this conversation. The user types the link's name to confirm.";
+        "address must be a full https:// one the user gave in this conversation. The user checks the link's name on the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -195,7 +195,7 @@ public sealed class ProposeWebsiteSocialLinkTool(IWebsiteContentService content)
                 throw new ProtonToolInputException("Give the link's name and its full https:// address.");
             }
 
-            WebsiteText.RequireTyped(url, context);
+            WebsiteText.RequireGiven(url, context);
             return (new WebsiteSocialLinkArgs(input.Step, null, new WebsiteSocialLinkRequest { Label = label, Url = url }, null),
                 new ProtonPreview("Add a social link to the website", [new ProtonChange("Name", null, label), new ProtonChange("Address", null, url)],
                     "It shows in the website's footer as soon as you confirm.", Confirm: ProtonConfirm.Typed, Phrase: label, Area: DomainCodes.Website),
@@ -221,7 +221,7 @@ public sealed class ProposeWebsiteSocialLinkTool(IWebsiteContentService content)
         };
         if (after.Url != before.Url)
         {
-            WebsiteText.RequireTyped(after.Url, context);
+            WebsiteText.RequireGiven(after.Url, context);
         }
 
         var lines = new List<ProtonChange>();
@@ -276,7 +276,7 @@ public sealed class ProposeRemoveWebsiteFaviconTool(IWebsiteContentService conte
 
     public override string Description =>
         "Propose removing the favicon (the small icon in the browser tab) of the company's public website. Choosing a new " +
-        "favicon needs a picture from the person's own device, so that is done in the app. The user types the phrase on the card to confirm.";
+        "favicon needs a picture from the person's own device, so that is done in the app. The user checks the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 

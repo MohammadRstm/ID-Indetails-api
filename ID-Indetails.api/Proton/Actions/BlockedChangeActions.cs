@@ -42,7 +42,7 @@ public sealed class ProposeBlockedChangeTool(IBlockedChangeService changes) : Pr
     public override string Description =>
         "Propose forcing through, or dropping, a change the profit floor refused (it would take a project's profit to zero or " +
         "below), such as a cost, a payment change or a Design VO that lowers the price. Forcing makes it anyway, once, and the user " +
-        "confirms by typing the project's name; dropping keeps the profit as it is. Hours waiting because their logger's department " +
+        "checks the project's name on the card before confirming; dropping keeps the profit as it is. Hours waiting because their logger's department " +
         "isn't on the project can only be dropped: adding the department (propose_project_departments) lets them through. " +
         "Only when the user asked for one of the two.";
 

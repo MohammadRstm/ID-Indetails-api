@@ -111,7 +111,7 @@ public class ProtonCoverageTests
         // putting a project on the website from its presentation file sits with the other website actions, typed and strong
         ProtonCoverage.FamilyOf(ProposeWebsiteFromDesignTool.ToolName).ShouldBe(ProtonFamily.Website);
         ProtonCoverage.TierOf(ProposeWebsiteFromDesignTool.ToolName).ShouldBe(ProtonTier.Strong);
-        ProtonCoverage.NeedsTypedTurn(ProposeWebsiteFromDesignTool.ToolName).ShouldBeTrue();
+        ProtonCoverage.NeedsOwnWords(ProposeWebsiteFromDesignTool.ToolName).ShouldBeTrue();
     }
 
     [Fact]
@@ -176,10 +176,10 @@ public class ProtonCoverageTests
     {
         foreach (var entry in ProtonCoverage.Entries.Where(e => e.Kind == ProtonCoverageKind.Action))
         {
-            ProtonCoverage.NeedsTypedTurn(entry.Tool!).ShouldBe(entry.Family is not (ProtonFamily.Core or ProtonFamily.Lifecycle), entry.Tool);
+            ProtonCoverage.NeedsOwnWords(entry.Tool!).ShouldBe(entry.Family is not (ProtonFamily.Core or ProtonFamily.Lifecycle), entry.Tool);
         }
 
-        ProtonCoverage.NeedsTypedTurn("propose_something_new").ShouldBeTrue();
+        ProtonCoverage.NeedsOwnWords("propose_something_new").ShouldBeTrue();
     }
 
     /// <summary>

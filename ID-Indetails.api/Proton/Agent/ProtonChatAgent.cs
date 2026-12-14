@@ -106,7 +106,9 @@ public sealed class ProtonChatAgent(
                 caller, userId, new ProtonOrigin(conversation.Id, options.Value.Model, ProtonPrompts.ChatVersion), cancellationToken);
             tools.Context.Remember(conversation.Known.Values);
             tools.Context.Hold(conversation.Datasets, conversation.NextDataset);
-            tools.Context.ActionPending = conversation.HasPendingAction(clock.UtcNow);
+            // from the database, so a card still waits after a restart or a chat picked up from the saved ones
+            var waiting = Actions.ProtonActionService.Waiting(await actions.InConversationAsync(userId, conversation.Id, cancellationToken), clock.UtcNow);
+            tools.Context.ActionPending = waiting.Count > 0;
             tools.Context.MaxFileReads = background?.MaxFileReads;
             // known from the request's shape, never from its text
             tools.Context.Turn = request switch
@@ -130,13 +132,18 @@ public sealed class ProtonChatAgent(
                 { Suggestion: { } index } => Suggested(index, conversation),
                 _ => (request.Text, request.Text),
             };
-            IEnumerable<string> typed = tools.Context.Turn == ProtonTurnOrigin.Typed ? [.. conversation.Typed, text] : conversation.Typed;
-            tools.Context.TypedText = string.Join("\n", typed);
+            // the user's own words, typed or said: a button's text is the app's, and never counts as theirs
+            IEnumerable<string> said = tools.Context.OwnWords ? [.. conversation.Said, text] : conversation.Said;
+            tools.Context.UserWords = string.Join("\n", said);
+            tools.Context.TurnWords = tools.Context.OwnWords ? text : string.Empty;
             var page = request.Page is { } at ? await PageNoteAsync(at, tools.Context, cancellationToken) : null;
             var company = (await companySettings.BrandingAsync(cancellationToken)).Name;
             var notes = new ProtonNotes(page, company, tools.Context.Turn == ProtonTurnOrigin.Suggestion, await memories.NoteAsync(userId, cancellationToken),
                 tools.Context.Turn == ProtonTurnOrigin.Spoken,
-                tools.Context.Turn is ProtonTurnOrigin.Typed or ProtonTurnOrigin.Spoken ? ProtonVisualRequest.Detect(text) : null);
+                tools.Context.OwnWords ? ProtonVisualRequest.Detect(text) : null)
+            {
+                Waiting = waiting, OwnWords = tools.Context.OwnWords,
+            };
             return new ProtonQuestion(caller, userId, access, conversation, tools, request, text, notes, rolledOver, hold) { Shown = shown, Background = background };
         }
         catch
@@ -157,9 +164,15 @@ public sealed class ProtonChatAgent(
         var limits = question.Background ?? new ProtonQuestionLimits(options.Value.MaxToolCallsPerQuestion, options.Value.MaxRoundTrips, options.Value.Files.MaxReadsPerQuestion);
         var turn = await RunTurnAsync(question.Caller, question.Access, conversation, tools, text, question.Notes, listener, limits, timeout.Token);
 
+        var decided = turn.ToolCalls.Select(t => t.Decided).OfType<Actions.ProtonDecidedAction>().ToList();
         if (turn.Outcome == ProtonOutcome.Failed)
         {
             await DropProposalsAsync(turn);
+            // the answer that would have said so is lost, so the next one is told what was already done
+            foreach (var done in decided)
+            {
+                conversation.NoteAction($"While an answer that then failed was being written, \"{done.Action.Preview.Title}\" ended as {done.Status.ToString().ToLowerInvariant()}: {done.Message}");
+            }
         }
 
         var channel = tools.Context.Turn == ProtonTurnOrigin.Spoken ? ProtonChannel.Voice : ProtonChannel.Text;
@@ -179,9 +192,9 @@ public sealed class ProtonChatAgent(
 
         conversation.Messages.AddRange(turn.Messages);
         conversation.RememberExchange(text, turn.Answer);
-        if (tools.Context.Turn == ProtonTurnOrigin.Typed)
+        if (tools.Context.OwnWords)
         {
-            conversation.RememberTyped(text);
+            conversation.RememberSaid(text);
         }
 
         conversation.Questions++;
@@ -234,7 +247,10 @@ public sealed class ProtonChatAgent(
             proposals,
             ok.Select(t => t.Block).OfType<ProtonBlock>().ToList(),
             pending,
-            question.RolledOver);
+            question.RolledOver)
+        {
+            Decided = decided,
+        };
         if (question.Background is null)
         {
             await SaveAsync(question, reply);
@@ -711,8 +727,18 @@ public sealed class ProtonChatAgent(
         {
             note += "\nThe user said this aloud in a voice conversation: it is a transcript and may have misheard words. Your answer is "
                 + "read aloud to them and also shown in the chat, so keep it to a few short sentences, name at most three items "
-                + "(the rest are on screen), and ask when a name or number is unclear. A card you prepare appears on their screen "
-                + "for them to confirm.";
+                + "(the rest are on screen), and ask when a name or number is unclear. They may not be looking at the screen or "
+                + "able to touch it: when you prepare a card, say what it will do with each amount, name and address on it, and "
+                + "ask whether to go ahead. Their spoken yes confirms it.";
+        }
+
+        if (notes.Waiting is { Count: > 0 } waiting)
+        {
+            note += "\nCards waiting for the user's answer: "
+                + string.Join("; ", waiting.Select(w => $"\"{w.Preview.Title}\" (action_id {w.Id})")) + ". "
+                + (notes.OwnWords
+                    ? "If this message says yes or no to one of them, call confirm_action or cancel_action before anything else; if it is about something else, leave them waiting."
+                    : "This message is a button they pressed, which can't answer a card: they say yes in their own words, or press Confirm on it.");
         }
 
         return actions.Count == 0 ? note : note + "\nSince the last message (from the confirmation buttons): " + string.Join(" ", actions);
@@ -727,7 +753,14 @@ public sealed class ProtonChatAgent(
 /// <param name="Memories">What the user asked Proton to remember, framed as their preferences.</param>
 /// <param name="Spoken">The question was said aloud in a voice session.</param>
 /// <param name="Visual">The chart or table the user asked for in their own words, if any.</param>
-internal sealed record ProtonNotes(string? Page, string? Company, bool Suggested = false, string? Memories = null, bool Spoken = false, ProtonVisualAsk? Visual = null);
+internal sealed record ProtonNotes(string? Page, string? Company, bool Suggested = false, string? Memories = null, bool Spoken = false, ProtonVisualAsk? Visual = null)
+{
+    /// <summary>The cards still waiting for the user's yes or no when the question arrived.</summary>
+    public IReadOnlyList<Actions.ProtonPendingAction> Waiting { get; init; } = [];
+
+    /// <summary>The question is the user's own words, typed or said, so it can answer a waiting card.</summary>
+    public bool OwnWords { get; init; }
+}
 
 /// <summary>One question's progress: the messages it adds, the tools it ran, the tokens it used and how it ended.</summary>
 internal sealed class ProtonTurn(string model)

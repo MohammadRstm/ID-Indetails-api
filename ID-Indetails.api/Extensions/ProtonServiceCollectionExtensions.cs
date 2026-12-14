@@ -207,6 +207,11 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, AddUpTool>();
         services.AddScoped<IProtonTool, CalculateTool>(); // any other arithmetic
 
+        // The user's yes or no to a card in their own words, typed or said: the toolbox checks it and runs the same
+        // confirmation the card's buttons run.
+        services.AddScoped<IProtonTool, ConfirmActionTool>();
+        services.AddScoped<IProtonTool, CancelActionTool>();
+
         // Action tools: they only propose; the user's confirmation carries a proposal out (ProtonActionService).
         services.AddScoped<IProtonTool, ProposeAddRequirementTool>();
         services.AddScoped<IProtonTool, ProposeUpdateRequirementTool>();

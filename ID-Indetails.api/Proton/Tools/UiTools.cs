@@ -662,7 +662,7 @@ public sealed class OpenSurfaceTool(
             await context.RequireAsync(endpoint);
         }
 
-        if (spec.EmailsSomeone && context.Turn != ProtonTurnOrigin.Typed)
+        if (spec.EmailsSomeone && !context.OwnWords)
         {
             throw new ProtonToolInputException("This form emails someone, so it opens only when the user asks for it in their own words.");
         }
@@ -796,7 +796,7 @@ public sealed class SetPreferenceTool : ProtonTool<SetPreferenceInput>
         }
 
         // a muted chat can hide a message someone sent: only the person's own words turn the sounds off
-        if (input.Sounds is not null && context.Turn != ProtonTurnOrigin.Typed)
+        if (input.Sounds is not null && !context.OwnWords)
         {
             throw new ProtonToolInputException("Sounds change only when the user asks for it in their own words.");
         }
@@ -951,7 +951,7 @@ public static class ProtonFormSpecs
 /// before), its values typed per form, checked here first. The app fills empty, visible fields only, marks them, and
 /// never submits; Enter in a filled form waits until the user has touched it. Passwords, permissions, roles, bank
 /// details and uploads can't be expressed. Money values only while money actions are on and only amounts the user
-/// typed; the pay forms only while pay-rule actions are on. What reaches clients, the public website or someone's
+/// gave; the pay forms only while pay-rule actions are on. What reaches clients, the public website or someone's
 /// inbox needs the user's own words.
 /// </summary>
 public sealed class FillFormTool(
@@ -963,7 +963,7 @@ public sealed class FillFormTool(
     public override string Description =>
         "Fill a form for the user to check and save: the form opens itself when it isn't open (the record's page, then " +
         "the form). Give only the values for that form, from what the user said or a tool returned; leave out anything you " +
-        "don't know. The user presses Save or Send themselves. Money amounts only when the user typed them. For changes " +
+        "don't know. The user presses Save or Send themselves. Money amounts only when the user gave them. For changes " +
         "you can propose on a card, propose instead unless the user asked for the form.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.List));
@@ -1000,7 +1000,7 @@ public sealed class FillFormTool(
             await context.RequireAsync(endpoint);
         }
 
-        if (spec.TypedOnly && context.Turn != ProtonTurnOrigin.Typed)
+        if (spec.TypedOnly && !context.OwnWords)
         {
             throw new ProtonToolInputException("This form sends something in the user's name or shows it to people outside the company, so it is filled only when they ask in their own words.");
         }
@@ -1022,7 +1022,7 @@ public sealed class FillFormTool(
             case ProtonForm.Client:
                 if (input.Client!.Email is { } clientEmail)
                 {
-                    Typed(clientEmail, context, "an email address");
+                    Given(clientEmail, context, "an email address");
                 }
 
                 if (input.Id is { } clientId)
@@ -1043,7 +1043,7 @@ public sealed class FillFormTool(
                 _ = await Visible(ProtonRefType.Client, newClient, context, cancellationToken);
                 break;
             case ProtonForm.Invite when input.Invite!.Email is { } email:
-                Typed(email, context, "an email address");
+                Given(email, context, "an email address");
                 break;
             case ProtonForm.Message:
                 (record, label) = await RecipientAsync(input.Message!, context, cancellationToken);
@@ -1068,7 +1068,7 @@ public sealed class FillFormTool(
     }
 
     /// <summary>
-    /// Money values only while the Money family is on, on a typed turn, and each an amount the user typed: a figure in
+    /// Money values only while the Money family is on, on a turn in the user's own words, and each an amount the user gave: a figure in
     /// the data (an invoice, a message, a file) never becomes an amount in a form.
     /// </summary>
     private void CheckMoney(ProtonFormFill fill, ProtonToolContext context)
@@ -1084,16 +1084,16 @@ public sealed class FillFormTool(
             throw new ProtonToolInputException("Amounts can't be filled: money isn't switched on for Proton. Fill the rest and leave the amounts to the user.");
         }
 
-        if (context.Turn != ProtonTurnOrigin.Typed)
+        if (!context.OwnWords)
         {
-            throw new ProtonToolInputException("Amounts are filled only when the user types them in their own words.");
+            throw new ProtonToolInputException("Amounts are filled only when the user gives them in their own words.");
         }
 
         // the same reading of the user's figures as a money card ("1,500", "1.5k", "$900"), so a form and a card agree
-        var typed = Actions.MoneyText.TypedFigures(context.TypedText);
-        if (money.FirstOrDefault(m => !typed.Contains(m.Value)) is { Field: not null } missing)
+        var given = Actions.MoneyText.FiguresIn(context.UserWords);
+        if (money.FirstOrDefault(m => !context.FromUser(given.Contains(m.Value), Actions.MoneyText.Phrase(m.Value))) is { Field: not null } missing)
         {
-            throw new ProtonToolInputException($"{missing.Field}: use only an amount the user typed in this conversation; leave it out otherwise.");
+            throw new ProtonToolInputException($"{missing.Field}: use only an amount the user gave in this conversation; leave it out otherwise.");
         }
     }
 
@@ -1166,7 +1166,7 @@ public sealed class FillFormTool(
             {
                 if (fill.WebsiteSocialLink?.Url is { } url)
                 {
-                    Typed(url, context, "an address");
+                    Given(url, context, "an address");
                 }
 
                 if (fill.Id is { } rowId)
@@ -1188,7 +1188,7 @@ public sealed class FillFormTool(
             }
             case ProtonForm.CompanyDetails when fill.CompanyDetails!.ContactEmail is { } contact:
                 await context.RequireAsync(ProtonEndpoint.OfWrite<CompanyController>(nameof(CompanyController.SetContactEmail)));
-                Typed(contact, context, "an email address");
+                Given(contact, context, "an email address");
                 return null;
             case ProtonForm.CompanyExpense:
             {
@@ -1252,12 +1252,13 @@ public sealed class FillFormTool(
     private async Task<ProtonRef> Visible(ProtonRefType type, long id, ProtonToolContext context, CancellationToken cancellationToken)
         => await records.FindAsync(type, id, context, cancellationToken) ?? throw new Exceptions.Base.NotFoundException("Not found.");
 
-    /// <summary>An address or a link reaches outside the company: only one the user typed in this conversation.</summary>
-    private static void Typed(string value, ProtonToolContext context, string what)
+    /// <summary>An address or a link reaches outside the company: only one the user gave in this conversation.</summary>
+    private static void Given(string value, ProtonToolContext context, string what)
     {
-        if (!context.TypedText.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase))
+        var given = value.Trim();
+        if (!context.FromUser(context.UserWords.Contains(given, StringComparison.OrdinalIgnoreCase), given))
         {
-            throw new ProtonToolInputException($"Use {what} only when the user typed it in this conversation; leave it out otherwise.");
+            throw new ProtonToolInputException($"Use {what} only when the user gave it in this conversation; leave it out otherwise.");
         }
     }
 
@@ -1285,7 +1286,7 @@ public sealed class FillFormTool(
                 ?? throw new Exceptions.Base.NotFoundException("Not a department chat this user is in.");
         }
 
-        if (!Actions.MessageText.Named(recipient.Name, context.TypedText))
+        if (!context.FromUser(Actions.MessageText.Named(recipient.Name, context.UserWords), recipient.Name))
         {
             throw new ProtonToolInputException("Draft only to someone the user named: ask them who it is for in their own words.");
         }

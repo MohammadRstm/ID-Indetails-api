@@ -36,7 +36,7 @@ public sealed class ProposeWebsiteConveyorTool(IWebsiteProjectService projects) 
 
     public override string Description =>
         "Propose which projects the company's public website shows in the moving strip (the conveyor) on its home page, and " +
-        "in what order. The whole strip is set, up to 20 published projects. The user types the phrase on the card to confirm.";
+        "in what order. The whole strip is set, up to 20 published projects. The user checks the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -139,7 +139,7 @@ public sealed record WebsitePictureInput : ProtonActionInput
 
 /// <summary>
 /// Changes a picture of a website project's gallery or concept row (its description, removing it, their order), once
-/// confirmed with the project's title typed. The card, page and main pictures are changed in the app.
+/// confirmed with the project's title shown on the card to check. The card, page and main pictures are changed in the app.
 /// </summary>
 public sealed class ProposeWebsitePictureTool(IWebsiteProjectService projects) : ProtonActionTool<WebsitePictureInput, WebsitePictureArgs>
 {
@@ -148,7 +148,7 @@ public sealed class ProposeWebsitePictureTool(IWebsiteProjectService projects) :
     public override string Description =>
         "Propose changing a picture on a project of the company's public website: the description (alt text) of a gallery or " +
         "concept picture, removing it, or the order of the gallery or the concept pictures. Adding a picture, or changing " +
-        "the card, page or main picture, is done in the app. The user types the project's title to confirm.";
+        "the card, page or main picture, is done in the app. The user checks the project's title on the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 

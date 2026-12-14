@@ -33,7 +33,7 @@ public sealed record CompanyProtonInput : ProtonActionInput
 /// <summary>
 /// Switches one of Proton's company-wide settings, through PUT /api/company/proton-suggestions or /proton-files once
 /// confirmed. Reading project files sends their content to Anthropic, Proton's model provider. The company's name is
-/// typed to confirm.
+/// shown on the card to check.
 /// </summary>
 public sealed class ProposeCompanyProtonTool(ICompanySettingsService settings, IEmployeeService employees)
     : ProtonActionTool<CompanyProtonInput, CompanyProtonArgs>
@@ -43,7 +43,7 @@ public sealed class ProposeCompanyProtonTool(ICompanySettingsService settings, I
     public override string Description =>
         "Propose switching one of Proton's own company-wide settings: whether it suggests replies in the discussions with " +
         "clients for everyone, or whether it may read project files (which sends their content to Anthropic, its model " +
-        "provider). The user confirms by typing the company's name.";
+        "provider). The user checks the company's name on the card before confirming.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -101,14 +101,14 @@ public sealed record CompanyContactEmailArgs(CompanyContactEmailRequest Request,
 
 public sealed record CompanyContactEmailInput : ProtonActionInput
 {
-    [Description("The company's email address, exactly as the user typed it in this conversation: never one from the data. An empty string removes it.")]
+    [Description("The company's email address, exactly as the user gave it in this conversation: never one from the data. An empty string removes it.")]
     public required string Email { get; init; }
 }
 
 /// <summary>
 /// Sets the company's own email address, through PUT /api/company/contact-email once confirmed: the website shows it and
-/// its contact form sends to it. The address must be one the user typed in this conversation. The company's name is
-/// typed to confirm.
+/// its contact form sends to it. The address must be one the user gave in this conversation. The company's name is
+/// shown on the card to check.
 /// </summary>
 public sealed class ProposeCompanyContactEmailTool(ICompanySettingsService settings)
     : ProtonActionTool<CompanyContactEmailInput, CompanyContactEmailArgs>
@@ -117,7 +117,7 @@ public sealed class ProposeCompanyContactEmailTool(ICompanySettingsService setti
 
     public override string Description =>
         "Propose setting or removing the company's own email address, which the website shows and its contact form sends " +
-        "to. Use only an address the user typed. The user confirms by typing the company's name.";
+        "to. Use only an address the user gave. The user checks the company's name on the card before confirming.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -129,7 +129,7 @@ public sealed class ProposeCompanyContactEmailTool(ICompanySettingsService setti
         var email = SettingsText.Clean(input.Email);
         if (email is not null)
         {
-            PeopleText.RequireTyped(email, context, "an email address");
+            PeopleText.RequireGiven(email, context, "an email address");
         }
 
         var current = await settings.GetAsync(cancellationToken);
@@ -171,7 +171,7 @@ public sealed class ProposeRemoveCompanyLogoTool(ICompanySettingsService setting
 
     public override string Description =>
         "Propose removing the company's logo (a new one needs a picture from a device: open the company settings for " +
-        "that). The user confirms by typing the company's name.";
+        "that). The user checks the company's name on the card before confirming.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -233,7 +233,7 @@ public sealed record AccountLabelInput : ProtonActionInput
 
 /// <summary>
 /// The company's account labels (what payments and expenses are filed under), through the account-label endpoints once
-/// confirmed. Labels are found by name. Renaming, archiving and deleting need the label's name typed; adding, restoring
+/// confirmed. Labels are found by name. Renaming, archiving and deleting need the label's name shown on the card to check; adding, restoring
 /// and ordering need the second step.
 /// </summary>
 public sealed class ProposeAccountLabelTool(IAccountLabelService labels) : ProtonActionTool<AccountLabelInput, AccountLabelArgs>
@@ -244,7 +244,7 @@ public sealed class ProposeAccountLabelTool(IAccountLabelService labels) : Proto
         "Propose a change to the company's account labels (what payments and site expenses are filed under): add one, " +
         "rename it, archive it (it can no longer be picked; what already carries it keeps it), restore it, reorder the " +
         "pick list, or delete one nothing is filed under (a label in use is archived instead). Labels are named, not numbered. " +
-        "Renaming, archiving and deleting are confirmed by typing the label's name.";
+        "Renaming, archiving and deleting are confirmed on a card that shows the label's name.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -380,7 +380,7 @@ public sealed record ProtonTopUpArgs(TopUpProtonBudgetRequest Request);
 
 public sealed record ProtonTopUpInput : ProtonActionInput
 {
-    [Description("US dollars to add to this month's Proton budget, exactly as the user typed it (at most 10,000).")]
+    [Description("US dollars to add to this month's Proton budget, exactly as the user gave it (at most 10,000).")]
     public required decimal AmountUsd { get; init; }
 
     [Description("A short note kept with the top-up, such as why.")]
@@ -389,7 +389,7 @@ public sealed record ProtonTopUpInput : ProtonActionInput
 
 /// <summary>
 /// Adds to this month's Proton budget, through POST /api/proton/budget/top-ups once confirmed. It is kept, never edited or
-/// taken back. The amount must be one the user typed in this conversation, and is typed again to confirm.
+/// taken back. The amount must be one the user gave in this conversation, and is shown on the card to check.
 /// </summary>
 public sealed class ProposeProtonTopUpTool(ProtonUsageService usage) : ProtonActionTool<ProtonTopUpInput, ProtonTopUpArgs>
 {
@@ -397,7 +397,7 @@ public sealed class ProposeProtonTopUpTool(ProtonUsageService usage) : ProtonAct
 
     public override string Description =>
         "Propose adding to this month's Proton budget (what Proton may spend on its model), in US dollars. It is kept and " +
-        "can't be taken back. Use only an amount the user typed. The user confirms by typing the amount.";
+        "can't be taken back. Use only an amount the user gave. The user checks the amount on the card before confirming.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -406,7 +406,7 @@ public sealed class ProposeProtonTopUpTool(ProtonUsageService usage) : ProtonAct
     protected override async Task<(ProtonTopUpArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
         ProtonTopUpInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
-        MoneyText.RequireTyped(context, input.AmountUsd);
+        MoneyText.RequireGiven(context, input.AmountUsd);
         var budget = await usage.BudgetAsync(cancellationToken);
         var request = new TopUpProtonBudgetRequest { AmountUsd = input.AmountUsd, Note = SettingsText.Clean(input.Note ?? string.Empty) };
         var changes = new List<ProtonChange>
@@ -439,7 +439,7 @@ public sealed class ProposeProtonTopUpTool(ProtonUsageService usage) : ProtonAct
 
 internal static class CompanyAdminText
 {
-    /// <summary>What the user types to confirm a company-wide change: the company's name (its default one until it is set up).</summary>
+    /// <summary>What the user checks to confirm a company-wide change on the card: the company's name (its default one until it is set up).</summary>
     public static string Phrase(CompanySettingsResponse settings) => string.IsNullOrWhiteSpace(settings.Name) ? "company" : settings.Name;
 
     public static bool Switch(CompanySettingsResponse settings, ProtonCompanySwitch setting)

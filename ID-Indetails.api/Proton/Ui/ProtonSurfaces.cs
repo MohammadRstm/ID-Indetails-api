@@ -12,7 +12,7 @@ namespace ID_Indetails.api.Proton.Ui;
 /// <param name="Record">The kind of record the surface is for, when it is for one: its id must be one the user can see.</param>
 /// <param name="OnlyIn">The one business it exists in; null for both, or for a company surface.</param>
 /// <param name="Company">It lives in the company area, not a business.</param>
-/// <param name="EmailsSomeone">Submitting it emails someone outside the app: it opens only on a turn the user typed.</param>
+/// <param name="EmailsSomeone">Submitting it emails someone outside the app: it opens only on a turn the user typed or said.</param>
 public sealed record ProtonSurfaceSpec(
     string Label,
     ProtonEndpoint? Endpoint,

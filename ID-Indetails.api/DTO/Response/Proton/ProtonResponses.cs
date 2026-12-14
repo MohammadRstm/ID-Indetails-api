@@ -27,7 +27,14 @@ public sealed record ProtonReplyResponse(
     IReadOnlyList<ID_Indetails.api.Proton.Actions.ProtonPendingAction> PendingActions,
     IReadOnlyList<ID_Indetails.api.Proton.Ui.ProtonBlock> Blocks,
     ID_Indetails.api.Proton.Actions.ProtonPendingAction? PendingAction = null,
-    bool RolledOver = false);
+    bool RolledOver = false)
+{
+    /// <summary>
+    /// Changes carried out, cancelled or closed while this answer was written: a card the user answered in their own
+    /// words (the app updates it), or an everyday change done at once (the app shows it, already done).
+    /// </summary>
+    public IReadOnlyList<ID_Indetails.api.Proton.Actions.ProtonDecidedAction> Decided { get; init; } = [];
+}
 
 /// <summary>
 /// A person's own Proton allowance this month, in questions — never in money.

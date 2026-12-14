@@ -114,7 +114,7 @@ public sealed class ProtonHistoryService(
             Text = reply.Reply,
             Refs = reply.Refs.Count == 0 ? null : JsonSerializer.Serialize(reply.Refs, ProtonJson.Options),
             Sources = reply.Sources.Count == 0 ? null : JsonSerializer.Serialize(reply.Sources, ProtonJson.Options),
-            ActionIds = reply.PendingActions.Count == 0 ? null : JsonSerializer.Serialize(reply.PendingActions.Select(a => a.Id).ToList(), ProtonJson.Options),
+            ActionIds = ShownWith(reply) is { Count: > 0 } shown ? JsonSerializer.Serialize(shown, ProtonJson.Options) : null,
             Blocks = reply.Blocks.Count == 0 ? null : JsonSerializer.Serialize(reply.Blocks, ProtonJson.Options),
             CreatedAt = now,
         });
@@ -211,6 +211,13 @@ public sealed class ProtonHistoryService(
             }
         }
     }
+
+    /// <summary>
+    /// The cards an answer first showed: the ones it proposed, and the changes it made at once. A card answered in
+    /// words stays with the answer that proposed it.
+    /// </summary>
+    private static List<Guid> ShownWith(ProtonReplyResponse reply)
+        => reply.PendingActions.Select(a => a.Id).Concat(reply.Decided.Where(d => d.AtOnce).Select(d => d.Action.Id)).Distinct().ToList();
 
     private ProtonStoredCardResponse? Card(ProtonAction action)
     {

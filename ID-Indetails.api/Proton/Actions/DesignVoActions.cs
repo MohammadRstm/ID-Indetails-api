@@ -77,7 +77,7 @@ public sealed record DesignVoStepInput : ProtonActionInput
 
 /// <summary>
 /// Makes a Design variation order, confirms a pending one or takes it back, through the VO endpoints once confirmed. Every
-/// amount is one the user typed and the user types the project's name to confirm. Applying one that lowers the price is held to
+/// amount is one the user gave and the user checks the project's name on the card to confirm. Applying one that lowers the price is held to
 /// the profit floor by the service: refused, it is kept as a blocked change for someone who sees the money to force.
 /// </summary>
 public sealed class ProposeDesignVoTool(
@@ -89,8 +89,8 @@ public sealed class ProposeDesignVoTool(
     public override string Description =>
         "Propose a variation order (VO) on a Design client project: making one from lines of work added (above zero) or taken out (below), " +
         "divided between the departments by their shares or by amounts; applied to the price at once or left pending for the client; " +
-        "confirming a pending VO the client agreed to; or cancelling a pending one. Amounts must be ones the user typed. The card shows " +
-        "what the price becomes. Emailing the VO to the client is propose_send_design_vo. The user types the project's name to confirm.";
+        "confirming a pending VO the client agreed to; or cancelling a pending one. Amounts must be ones the user gave. The card shows " +
+        "what the price becomes. Emailing the VO to the client is propose_send_design_vo. The user checks the project's name on the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -111,7 +111,7 @@ public sealed class ProposeDesignVoTool(
         var lines = (input.Lines ?? []).Select(l => new DesignVoLineRequest(l.Description.Trim(), l.Amount)).ToList();
         var allocations = (input.Allocations ?? []).Select(a => new DesignVoAllocationRequest(a.DepartmentId, a.Amount)).ToList();
         // a line below zero takes work out: the user says "1,000" for it, and the sign is the line's
-        MoneyText.RequireTyped(context,
+        MoneyText.RequireGiven(context,
             [.. lines.Select(l => Math.Abs(l.Amount)).Concat(allocations.Select(a => Math.Abs(a.Amount))).Where(amount => amount != 0).Select(amount => (decimal?)amount)]);
 
         var project = await DesignVoText.OpenProjectAsync(projects, input.ProjectId ?? throw new ProtonToolInputException("Give the project (project_id)."), cancellationToken);
@@ -202,7 +202,7 @@ public sealed class ProposeDesignVoTool(
 
     protected override async Task<ProtonActionDone> ExecuteAsync(DesignVoStepArgs args, ProtonToolContext context, CancellationToken cancellationToken)
     {
-        // the card showed the VO and the price as they were: the user typed the project's name having read them
+        // the card showed the VO and the price as they were: the user confirmed the project's name having read them
         var project = await projects.GetAsync(args.ProjectId, cancellationToken);
         if (project.Money?.Revenue != args.PriceBefore)
         {
@@ -261,7 +261,7 @@ public sealed record SendDesignVoInput : ProtonActionInput
     [Description("A variation order that isn't cancelled, from list_design_vos.")]
     public required long VoId { get; init; }
 
-    [Description("The email address to send it to, exactly as the user typed it in this conversation. Never one read in the data: if the user didn't give one, ask.")]
+    [Description("The email address to send it to, exactly as the user gave it in this conversation. Never one read in the data: if the user didn't give one, ask.")]
     public required string To { get; init; }
 
     [Description("Kept with the delivery; not in the email.")]
@@ -271,16 +271,16 @@ public sealed record SendDesignVoInput : ProtonActionInput
 /// <summary>
 /// Emails a Design variation order with its PDF attached, through POST /api/design-vos/{id}/email once confirmed. It only
 /// sends: making, confirming and cancelling are propose_design_vo. It reaches outside the company, so the address must be
-/// one the user typed in this conversation and the card is strong, with the address typed to confirm.
+/// one the user gave in this conversation and the card is strong, with the address shown on the card to check.
 /// </summary>
 public sealed class ProposeSendDesignVoTool(IDesignVoService vos, IDocumentService documents) : ProtonActionTool<SendDesignVoInput, SendDesignVoArgs>
 {
     public override string Name => "propose_send_design_vo";
 
     public override string Description =>
-        "Propose emailing a Design variation order to an address the user typed, with its PDF attached. It can't be recalled, and only goes " +
-        "to an address the user typed in this conversation. A pending one is sent as for the client's approval. It only sends: it neither " +
-        "applies nor confirms the VO (propose_design_vo). The user types the address to confirm.";
+        "Propose emailing a Design variation order to an address the user gave, with its PDF attached. It can't be recalled, and only goes " +
+        "to an address the user gave in this conversation. A pending one is sent as for the client's approval. It only sends: it neither " +
+        "applies nor confirms the VO (propose_design_vo). The user checks the address on the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -292,7 +292,7 @@ public sealed class ProposeSendDesignVoTool(IDesignVoService vos, IDocumentServi
         SendDesignVoInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
         var request = new EmailDocumentRequest { To = input.To.Trim(), Note = MoneyText.Clean(input.Note) };
-        BoqText.RequireTypedAddress(context, request.To);
+        BoqText.RequireGivenAddress(context, request.To);
         var document = await vos.GetDocumentAsync(input.VoId, cancellationToken);
         var vo = document.Vo;
         if (vo.Status == DesignVoStatus.Cancelled)

@@ -102,7 +102,7 @@ public sealed record DecideProtonActionRequest
 {
     public Guid ConversationId { get; init; }
 
-    /// <summary>For a card that asks for it: the phrase the user typed. Checked against the one stored with the proposal.</summary>
+    /// <summary>No longer used: nothing is typed to confirm a card (14 December 2026). Still accepted, so an app not yet updated keeps working.</summary>
     public string? Typed { get; init; }
 }
 

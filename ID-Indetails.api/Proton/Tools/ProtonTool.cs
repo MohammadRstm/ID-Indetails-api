@@ -47,7 +47,7 @@ public abstract class ProtonTool<TInput> : IProtonTool where TInput : class
 
     public virtual int? TimeoutSeconds => null;
 
-    public JsonObject InputSchema => ProtonJson.SchemaOf(typeof(TInput));
+    public virtual JsonObject InputSchema => ProtonJson.SchemaOf(typeof(TInput));
 
     public Task<ProtonToolOutput> RunAsync(JsonElement input, ProtonToolContext context, CancellationToken cancellationToken)
     {

@@ -13,7 +13,7 @@ namespace ID_Indetails.api.Proton.Actions;
 
 /*
  * The Website family: changes to the company's public website, which anyone on the internet sees. Every one is strong
- * (the user types a phrase), only on a turn the user typed, and the family is off until it is switched on
+ * (the card names what it changes), only on a turn the user typed or said, and the family is off until it is switched on
  * (Proton:Actions:Website). Adding a picture or setting the favicon needs a file from the person's own device, so they stay
  * theirs (ProtonCoverage); the moving strip, a picture's description, removal and order, the order of lists, social links
  * and removing the favicon are in WebsitePictureActions and WebsiteListActions.
@@ -65,7 +65,7 @@ public sealed record WebsiteProjectInput : ProtonActionInput
 
 /// <summary>
 /// Adds, changes or deletes one of the website's projects, through the Website area's endpoints once confirmed with its
-/// title typed. A change starts from the project as it is: pictures, the map point and the link stay as they are.
+/// title shown on the card to check. A change starts from the project as it is: pictures, the map point and the link stay as they are.
 /// </summary>
 public sealed class ProposeWebsiteProjectTool(IWebsiteProjectService projects) : ProtonActionTool<WebsiteProjectInput, WebsiteProjectArgs>
 {
@@ -73,7 +73,7 @@ public sealed class ProposeWebsiteProjectTool(IWebsiteProjectService projects) :
 
     public override string Description =>
         "Propose adding, changing or deleting a project on the company's public website (not a Design or Execution " +
-        "project). Only what the user asked to change; pictures stay theirs to add. The user types the project's title to confirm.";
+        "project). Only what the user asked to change; pictures stay theirs to add. The user checks the project's title on the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -196,7 +196,7 @@ public sealed class ProposeUnderConstructionTool(IWebsiteContentService content)
 
     public override string Description =>
         "Propose putting the company's public website under construction (visitors then see only its construction, " +
-        "contact and privacy pages) or bringing it back. The user types a phrase to confirm.";
+        "contact and privacy pages) or bringing it back. The card says which of the two it is, for the user to check.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -248,13 +248,13 @@ public sealed record WebsiteServiceInput : ProtonActionInput
     public string? Description { get; init; }
 }
 
-/// <summary>Adds, changes or removes one of the services the public website lists, once confirmed with its title typed.</summary>
+/// <summary>Adds, changes or removes one of the services the public website lists, once confirmed with its title shown on the card to check.</summary>
 public sealed class ProposeWebsiteServiceTool(IWebsiteContentService content) : ProtonActionTool<WebsiteServiceInput, WebsiteServiceArgs>
 {
     public override string Name => "propose_website_service";
 
     public override string Description =>
-        "Propose adding, changing or removing one of the services the company's public website lists. The user types the service's title to confirm.";
+        "Propose adding, changing or removing one of the services the company's public website lists. The user checks the service's title on the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -363,7 +363,7 @@ public sealed class ProposeWebsiteLocationTool(IWebsiteContentService content) :
 
     public override string Description =>
         "Propose adding, changing or removing one of the offices the company's public website lists (its city, address " +
-        "and phone). The user types the office's city to confirm.";
+        "and phone). The user checks the office's city on the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -466,12 +466,13 @@ internal static class WebsiteText
 {
     public static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-    /// <summary>An address reaches everyone who opens the website: only one the user typed in this conversation (as the website link form requires).</summary>
-    public static void RequireTyped(string address, ProtonToolContext context)
+    /// <summary>An address reaches everyone who opens the website: only one the user gave in this conversation (as the website link form requires).</summary>
+    public static void RequireGiven(string address, ProtonToolContext context)
     {
-        if (!context.TypedText.Contains(address.Trim(), StringComparison.OrdinalIgnoreCase))
+        var given = address.Trim();
+        if (!context.FromUser(context.UserWords.Contains(given, StringComparison.OrdinalIgnoreCase), given))
         {
-            throw new ProtonToolInputException("Use an address only when the user typed it in this conversation; ask them for the full https:// address.");
+            throw new ProtonToolInputException("Use an address only when the user gave it in this conversation; ask them for the full https:// address.");
         }
     }
 

@@ -127,7 +127,7 @@ public sealed record ExchangeRateInput : ProtonActionInput
 /// <summary>
 /// Adds a dated exchange rate, through POST /api/exchange-rates once confirmed: costs, overhead and invoices in that
 /// currency from that day are converted at it every time they are read, so a backdated rate changes past figures.
-/// Payments keep the rate they were recorded at. Rates can't be edited or deleted. The user types the rate.
+/// Payments keep the rate they were recorded at. Rates can't be edited or deleted. The user checks the rate on the card.
 /// </summary>
 public sealed class ProposeExchangeRateTool(IBillingSettingsService settings) : ProtonActionTool<ExchangeRateInput, ExchangeRateArgs>
 {
@@ -137,7 +137,7 @@ public sealed class ProposeExchangeRateTool(IBillingSettingsService settings) : 
         "Propose a new dated exchange rate for a currency against the US dollar. Costs, overhead and invoices in that " +
         "currency from that day convert at it, so a backdated rate changes past figures; payments keep their own rate. " +
         "It can't be edited or deleted afterwards. A public feed adds today's LBP rate automatically each morning, so " +
-        "once a currency has a rate from today a different one can only apply from tomorrow. The user confirms by typing the rate.";
+        "once a currency has a rate from today a different one can only apply from tomorrow. The user checks the rate on the card before confirming.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -146,7 +146,7 @@ public sealed class ProposeExchangeRateTool(IBillingSettingsService settings) : 
     protected override async Task<(ExchangeRateArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
         ExchangeRateInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
-        MoneyText.RequireTyped(context, input.RatePerUsd);
+        MoneyText.RequireGiven(context, input.RatePerUsd);
         var currency = input.Currency.Trim().ToUpperInvariant();
         var latest = (await settings.ListExchangeRatesAsync(new ExchangeRateListQuery { Currency = currency }, cancellationToken))
             .OrderByDescending(r => r.EffectiveFrom).FirstOrDefault();
@@ -201,7 +201,7 @@ public sealed class ProposeProjectMoneyTool(IProjectService projects) : ProtonAc
     public override string Description =>
         "Propose correcting a Design client project's customer payment, with why it changes. It is for fixing a mistake: work " +
         "added or taken out is a variation order (propose_design_vo), which also moves the departments' budgets. An Execution " +
-        "site's price is set by agreeing its BOQ, not here. Locked once the project is completed. The user confirms by typing the new amount.";
+        "site's price is set by agreeing its BOQ, not here. Locked once the project is completed. The user checks the new amount on the card before confirming.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -210,7 +210,7 @@ public sealed class ProposeProjectMoneyTool(IProjectService projects) : ProtonAc
     protected override async Task<(ProjectMoneyArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
         ProjectMoneyInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
-        MoneyText.RequireTyped(context, input.Revenue);
+        MoneyText.RequireGiven(context, input.Revenue);
         var project = await projects.GetAsync(input.ProjectId, cancellationToken);
         var money = project.Money ?? throw new ProtonToolInputException("The user can't see this project's money.");
         if (money.IsLocked)
@@ -305,7 +305,7 @@ public sealed record OverheadInput : ProtonActionInput
 
 /// <summary>
 /// The company's recurring expenses, one-off expenses and categories, through the overhead endpoints once confirmed.
-/// Anything that sets or changes an amount needs the amount typed; cancelling needs the expense's name, and so does
+/// Anything that sets or changes an amount needs the amount shown on the card to check; cancelling needs the expense's name, and so does
 /// removing a one-off.
 /// </summary>
 public sealed class ProposeOverheadTool(IOverheadService overhead) : ProtonActionTool<OverheadInput, OverheadArgs>
@@ -316,7 +316,7 @@ public sealed class ProposeOverheadTool(IOverheadService overhead) : ProtonActio
         "Propose a change to the company's expenses: a recurring one (rent, software…): add one, rename or move it, change " +
         "its monthly amount or currency from a month, cancel or resume it; a one-off (a refrigerator, a repair: paid once, " +
         "dated this month up to today): add, change or remove one of this month; or manage their categories. Amounts are " +
-        "typed to confirm.";
+        "shown on the card to check.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -335,7 +335,7 @@ public sealed class ProposeOverheadTool(IOverheadService overhead) : ProtonActio
     {
         var name = MoneyText.Clean(input.Name);
         var currency = input.Currency?.Trim().ToUpperInvariant();
-        MoneyText.RequireTyped(context, input.Amount);
+        MoneyText.RequireGiven(context, input.Amount);
         switch (input.Step)
         {
             case ProtonOverheadStep.AddGroup or ProtonOverheadStep.RenameGroup or ProtonOverheadStep.RemoveGroup:

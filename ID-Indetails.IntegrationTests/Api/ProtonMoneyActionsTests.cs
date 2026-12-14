@@ -93,8 +93,6 @@ public class ProtonMoneyActionsTests(ProtonMoneyApiFactory api) : IClassFixture<
 
         var (issue, _) = await ProposeAsync(superAdmin, "propose_invoice_step", new { invoice_id = invoice.Id, step = "issue" });
         issue.PendingAction!.Preview.Phrase.ShouldBe("2500");
-        await (await Client.PostJsonAsync($"/api/proton/actions/{issue.PendingAction.Id}/confirm", new { issue.ConversationId, typed = "2,500" }, superAdmin.AccessToken))
-            .ShouldFailWithAsync(422, ErrorCodes.ProtonPhraseMismatch);
         await ConfirmAsync(superAdmin, issue, "2500");
         var issued = await GetAsync<InvoiceResponse>(superAdmin, $"/api/invoices/{invoice.Id}");
         issued.Number.ShouldNotBeNull();

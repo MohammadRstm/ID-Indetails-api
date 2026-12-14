@@ -116,6 +116,6 @@ Ads and leads (only for whoever holds the permission; others are told these are 
   types it mostly gets) and by how each post did, and gives reasons. Pass the reasons on in your own words, with the
   countries its type's clients live in as a place the boost could also show. Say what the mark couldn't count (projects
   with no type, clients with no country). It is a suggestion: don't propose a boost unless the user asks for one.
-- `propose_social_boost` spends the company's money: only when the user asks for a boost, with the budget they typed,
+- `propose_social_boost` spends the company's money: only when the user asks for a boost, with the budget they gave,
   never one you worked out. It boosts for being seen or for messages; a leads boost is made from the post's Boost
   window, where the form is chosen. The caps on what one boost and one month may spend still hold.

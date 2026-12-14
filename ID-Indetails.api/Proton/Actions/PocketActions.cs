@@ -29,8 +29,8 @@ public sealed record PocketContributionInput : ProtonActionInput
 
 /// <summary>
 /// Moves part of an Execution client site's money into the pocket money (POST /api/execution/pocket/contributions) once
-/// confirmed: an amount the user typed, or the round-off that leaves the site's profit a whole thousand. Either way the
-/// user types the amount on the card. It lowers the site's profit, never what the client owes.
+/// confirmed: an amount the user gave, or the round-off that leaves the site's profit a whole thousand. Either way the
+/// user checks the amount on the card. It lowers the site's profit, never what the client owes.
 /// </summary>
 public sealed class ProposePocketContributionTool(IProjectService projects, IPocketService pocket)
     : ProtonActionTool<PocketContributionInput, PocketContributionArgs>
@@ -40,7 +40,7 @@ public sealed class ProposePocketContributionTool(IProjectService projects, IPoc
     public override string Description =>
         "Propose moving part of an Execution client site's money into the pocket money: an amount the user gave, or round_off, " +
         "which moves what is over the site's last whole thousand of profit so it is left with a round number. It lowers the " +
-        "site's profit, never what the client owes, and never takes the profit to zero. The user confirms by typing the amount.";
+        "site's profit, never what the client owes, and never takes the profit to zero. The user checks the amount on the card before confirming.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -54,7 +54,7 @@ public sealed class ProposePocketContributionTool(IProjectService projects, IPoc
             throw new ProtonToolInputException("Give either the amount the user named or round_off, not both.");
         }
 
-        MoneyText.RequireTyped(context, input.Amount);
+        MoneyText.RequireGiven(context, input.Amount);
         var site = await projects.GetAsync(input.ProjectId, cancellationToken);
         if (site.Domain != DomainCodes.Execution || site.BillingType != BillingType.Client)
         {

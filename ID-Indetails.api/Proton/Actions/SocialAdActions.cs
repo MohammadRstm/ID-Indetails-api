@@ -21,10 +21,10 @@ public sealed record SocialBoostActionInput : ProtonActionInput
                  "A leads boost needs one of the Page's forms: send the user to the post's Boost window for it.")]
     public required SocialAdGoal Goal { get; init; }
 
-    [Description("A budget per day, exactly as the user typed it, in the ad account's currency. Give this or totalBudget.")]
+    [Description("A budget per day, exactly as the user gave it, in the ad account's currency. Give this or totalBudget.")]
     public decimal? DailyBudget { get; init; }
 
-    [Description("A budget for the whole boost, exactly as the user typed it. Give this or dailyBudget.")]
+    [Description("A budget for the whole boost, exactly as the user gave it. Give this or dailyBudget.")]
     public decimal? TotalBudget { get; init; }
 
     [Description("How many days it runs from now, 1 to 90.")]
@@ -55,8 +55,8 @@ public sealed record SocialBoostActionInput : ProtonActionInput
 public sealed record SocialBoostArgs(BoostSocialPostRequest Request);
 
 /// <summary>
-/// Spends the company's money on a boost of a published post. A typed confirmation of the amount, by someone who
-/// manages ads (super admins); the amount is one the user typed. The caps and Meta's rules are checked again when it runs.
+/// Spends the company's money on a boost of a published post. The strongest card, naming the amount, for someone who
+/// manages ads (super admins); the amount is one the user gave. The caps and Meta's rules are checked again when it runs.
 /// </summary>
 public sealed class ProposeSocialBoostTool(ISocialPostService posts, ISocialAdsService ads) : ProtonActionTool<SocialBoostActionInput, SocialBoostArgs>
 {
@@ -64,8 +64,8 @@ public sealed class ProposeSocialBoostTool(ISocialPostService posts, ISocialAdsS
 
     public override string Description =>
         "Propose boosting a published Facebook or Instagram post with the company's money: what it is for (being seen or " +
-        "messages), a daily or total budget the user typed, how many days, the countries, ages and platforms. The user " +
-        "confirms by typing the amount. It is a company expense, held to the spending caps. Never propose one the user didn't ask for.";
+        "messages), a daily or total budget the user gave, how many days, the countries, ages and platforms. The user " +
+        "checks the amount on the card before confirming. It is a company expense, held to the spending caps. Never propose one the user didn't ask for.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -81,7 +81,7 @@ public sealed class ProposeSocialBoostTool(ISocialPostService posts, ISocialAdsS
             throw new ProtonToolInputException("Proton boosts for being seen or for messages. A leads boost is made from the post's Boost window, where the form is chosen.");
         }
 
-        MoneyText.RequireTyped(context, input.DailyBudget, input.TotalBudget);
+        MoneyText.RequireGiven(context, input.DailyBudget, input.TotalBudget);
         var post = await posts.GetAsync(input.PostId, cancellationToken);
         var target = post.Targets.FirstOrDefault(t => t.Platform == input.Platform && t.Placement != SocialPlacement.Story && t.Status == SocialTargetStatus.Published)
             ?? throw new ProtonToolInputException($"This post has no published post or reel on {SocialWords.Of(input.Platform)} to boost.");

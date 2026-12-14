@@ -190,7 +190,7 @@ public sealed record HourExcuseInput : ProtonActionInput
 /// <summary>
 /// Excuses some of someone's required hours in a month (sick days, an errand), through POST
 /// /api/employees/{id}/hour-excuses once confirmed, or takes an excuse back off (DELETE /api/hour-excuses/{id}, the
-/// person's name typed). The card says what is excused, never what it is worth.
+/// person's name shown on the card to check). The card says what is excused, never what it is worth.
 /// </summary>
 public sealed class ProposeHourExcuseTool(IEmployeeService employees, IHourExcuseService excuses, ISalaryService salaries)
     : ProtonActionTool<HourExcuseInput, HourExcuseArgs>
@@ -303,7 +303,7 @@ public sealed record DeleteRecordInput : ProtonActionInput
 /// <summary>
 /// Deletes a requirement, a meeting, a client no project uses, or a project file, through its DELETE endpoint once
 /// confirmed. It can't be undone (a file the client has can be brought back until the portal is published again), so
-/// the user types the project's (or the client's) name.
+/// the user checks the project's (or the client's) name on the card.
 /// </summary>
 public sealed class ProposeDeleteRecordTool(
     IProjectService projects, IRequirementService requirements, IMeetingService meetings, IClientService clients, IPortalContentService files)
@@ -313,7 +313,7 @@ public sealed class ProposeDeleteRecordTool(
 
     public override string Description =>
         "Propose deleting a requirement, a meeting, a client no project uses (archive a client instead when it has " +
-        "history), or a Design project's file. It can't be undone; the user types the project's or client's name to confirm.";
+        "history), or a Design project's file. It can't be undone; the user checks the project's or client's name on the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
