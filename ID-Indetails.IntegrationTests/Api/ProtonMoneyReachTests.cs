@@ -67,8 +67,12 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
         response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
     }
 
-    /// <summary>A Design client project of 10,000 before TVA, with <paramref name="departmentIds"/>.</summary>
-    private async Task<ProjectResponse> DesignProjectAsync(AuthResponse superAdmin, params long[] departmentIds)
+    /// <summary>A Design client project of 10,000 before TVA, untaxed, with <paramref name="departmentIds"/>.</summary>
+    private Task<ProjectResponse> DesignProjectAsync(AuthResponse superAdmin, params long[] departmentIds)
+        => TaxedDesignProjectAsync(superAdmin, 0m, departmentIds);
+
+    /// <summary>A Design client project of 10,000 before TVA at <paramref name="tvaRate"/>, with <paramref name="departmentIds"/>.</summary>
+    private async Task<ProjectResponse> TaxedDesignProjectAsync(AuthResponse superAdmin, decimal tvaRate, params long[] departmentIds)
     {
         var client = await Projects.CreateClientAsync(superAdmin.AccessToken, DomainCodes.Design);
         var created = await Client.PostJsonAsync("/api/projects", new
@@ -77,7 +81,7 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
             domainCode = DomainCodes.Design,
             clientId = client.Id,
             revenue = 10000m,
-            tvaRate = 0m,
+            tvaRate,
             departmentIds = departmentIds.Length > 0 ? departmentIds : [await _steps.DesignDepartmentAsync()],
         }, superAdmin.AccessToken);
         ((int)created.StatusCode).ShouldBe(201, await created.Content.ReadAsStringAsync());
@@ -418,6 +422,70 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
         var admin = await DesignAdminAsync(superAdmin, PermissionCodes.FinancialView);
         var (_, refused) = await CallAsync(admin, "propose_project_budget",
             new { project_id = project.Id, lines = new[] { new { category = "expenses", amount = 100m } }, reason = "x" }, "Expenses 100");
+        Status(refused).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task TVA_is_taken_off_a_VO_or_charged_on_it_and_the_price_before_TVA_never_moves()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var project = await TaxedDesignProjectAsync(superAdmin, 0.11m);
+        var vo = await OkAsync<DesignVoResponse>(Client.PostJsonAsync($"/api/projects/{project.Id}/design-vos",
+            new { title = "Terrace", lines = new[] { new { description = "Terrace", amount = 1000m } }, apply = true }, superAdmin.AccessToken));
+        vo.TvaRate.ShouldBe(0.11m);
+        Task<DesignVoResponse> VoAsync() => OkAsync<List<DesignVoResponse>>(Client.GetAsync($"/api/projects/{project.Id}/design-vos", superAdmin.AccessToken))
+            .ContinueWith(t => t.Result.Single(v => v.Id == vo.Id));
+
+        var (off, _) = await CallAsync(superAdmin, "propose_design_vo", new { step = "tva", vo_id = vo.Id, charge_tva = false }, "Take the TVA off the terrace VO");
+        var card = off.PendingAction!.Preview;
+        card.Phrase.ShouldBe(project.Title);
+        card.Changes.Single(c => c.Label == "TVA").ShouldSatisfyAllConditions(c => c.Before.ShouldBe("11%"), c => c.After.ShouldBe("0%"));
+        card.Changes.Single(c => c.Label == "Total with TVA").ShouldSatisfyAllConditions(c => c.Before.ShouldBe("USD 1,110"), c => c.After.ShouldBe("USD 1,000"));
+        card.Note!.ShouldContain("applied");
+        (await VoAsync()).TvaRate.ShouldBe(0.11m);
+
+        await ConfirmAsync(superAdmin, off, project.Title);
+        (await VoAsync()).TvaRate.ShouldBe(0m);
+        (await OkAsync<ProjectResponse>(Client.GetAsync($"/api/projects/{project.Id}", superAdmin.AccessToken))).Money!.Revenue.ShouldBe(11000m);
+
+        // already off: nothing to propose; charging it again is a card of its own
+        var (_, already) = await CallAsync(superAdmin, "propose_design_vo", new { step = "tva", vo_id = vo.Id, charge_tva = false }, "Take the TVA off");
+        Message(already).ShouldContain("already carries no TVA");
+        var (on, _) = await CallAsync(superAdmin, "propose_design_vo", new { step = "tva", vo_id = vo.Id, charge_tva = true }, "Charge TVA on it again");
+        on.PendingAction!.Preview.Changes.Single(c => c.Label == "TVA").After.ShouldBe("11%");
+
+        var admin = await DesignAdminAsync(superAdmin, PermissionCodes.FinancialView);
+        var (_, refused) = await CallAsync(admin, "propose_design_vo", new { step = "tva", vo_id = vo.Id, charge_tva = true }, "Charge TVA on it");
+        Status(refused).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task Progress_is_set_by_hand_to_the_users_percentage_and_put_back_to_its_requirements()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var project = await DesignProjectAsync(superAdmin);
+        Task<ProjectResponse> ProjectAsync() => OkAsync<ProjectResponse>(Client.GetAsync($"/api/projects/{project.Id}", superAdmin.AccessToken));
+
+        var (_, guessed) = await CallAsync(superAdmin, "propose_project_progress", new { project_id = project.Id, progress_pct = 55 }, "Move its progress on");
+        Message(guessed).ShouldContain("didn't give 55");
+
+        var (set, _) = await CallAsync(superAdmin, "propose_project_progress", new { project_id = project.Id, progress_pct = 40 }, "Set its progress to 40%");
+        set.PendingAction!.Preview.Changes.Single().ShouldSatisfyAllConditions(c => c.Before.ShouldBe("0%"), c => c.After.ShouldBe("40% (set by hand)"));
+        (await ProjectAsync()).ProgressSetAt.ShouldBeNull();
+
+        await ConfirmAsync(superAdmin, set);
+        (await ProjectAsync()).ShouldSatisfyAllConditions(p => p.ProgressPct.ShouldBe(40), p => p.ProgressSetAt.ShouldNotBeNull());
+
+        var (back, _) = await CallAsync(superAdmin, "propose_project_progress", new { project_id = project.Id, automatic = true }, "Let its requirements set its progress again");
+        back.PendingAction!.Preview.Changes.Single().After.ShouldBe("follows its requirements");
+        await ConfirmAsync(superAdmin, back);
+        (await ProjectAsync()).ProgressSetAt.ShouldBeNull();
+
+        // an employee doesn't edit projects
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        await OkAsync(Client.PutJsonAsync($"/api/users/{employee.User.Id}/permissions",
+            new { changes = new[] { new { code = PermissionCodes.ProtonUse, action = "grant", reason = "Tries Proton" } } }, superAdmin.AccessToken));
+        var (_, refused) = await CallAsync(employee, "propose_project_progress", new { project_id = project.Id, progress_pct = 40 }, "Set it to 40%");
         Status(refused).ShouldBe("forbidden");
     }
 }

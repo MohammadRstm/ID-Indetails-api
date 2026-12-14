@@ -56,11 +56,11 @@ public class ProtonCoverageTests
     {
         int Count(ProtonCoverageKind kind) => ProtonCoverage.Entries.Count(e => e.Kind == kind);
 
-        Count(ProtonCoverageKind.Action).ShouldBe(189);
-        Count(ProtonCoverageKind.Planned).ShouldBe(10);
+        Count(ProtonCoverageKind.Action).ShouldBe(191);
+        Count(ProtonCoverageKind.Planned).ShouldBe(9);
         ProtonCoverage.Entries.Count(e => e is { Kind: ProtonCoverageKind.Planned, Tier: ProtonTier.Standard }).ShouldBe(3);
         Count(ProtonCoverageKind.Prefill).ShouldBe(0);
-        Count(ProtonCoverageKind.Open).ShouldBe(135);
+        Count(ProtonCoverageKind.Open).ShouldBe(134);
         Count(ProtonCoverageKind.ReadOnly).ShouldBe(4);
         // the demo server's access, forgot and reset are three of them
         Count(ProtonCoverageKind.Elsewhere).ShouldBe(37);
