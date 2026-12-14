@@ -52,7 +52,7 @@ public sealed class LabourService(
             .Union(reported.Keys)
             .OrderByDescending(w => w)
             .Select(week => reported.TryGetValue(week, out var r)
-                ? new LabourWeekSummaryResponse(week, true, Total(r.Week), r.Week.Days.Sum(d => d.Workers),
+                ? new LabourWeekSummaryResponse(week, true, Total(r.Week), r.Week.LumpSum is null ? r.Week.Days.Sum(d => d.Workers) : null,
                     new PersonRefResponse(r.Week.SubmittedById, r.SubmittedByName), r.Week.SubmittedAt)
                 : new LabourWeekSummaryResponse(week, false, null, null, null, null))
             .ToList();
@@ -86,6 +86,10 @@ public sealed class LabourService(
         var days = request.Days.Select(d => new LabourRules.Day(d.Date, d.Workers, d.DailyPay)).ToList();
         Throw(LabourRules.CheckWeek(weekStart, project.StartDate, today));
         Throw(LabourRules.CheckDays(days, weekStart, today));
+        if (request.LumpSum is not null)
+        {
+            Throw(LabourRules.CheckLumpSumWeek(weekStart, today));
+        }
 
         var week = await labour.GetWeekForUpdateAsync(projectId, weekStart, cancellationToken);
         var isNew = week is null;
@@ -97,7 +101,7 @@ public sealed class LabourService(
         var stored = week?.Days.Select(d => new LabourRules.Day(d.WorkDate, d.Workers, d.DailyPay)).ToList() ?? [];
         switch (LabourResubmission.Decide(
             week is not null,
-            LabourResubmission.SameReport(stored, week?.Note, days, request.Note),
+            LabourResubmission.SameReport(stored, week?.LumpSum, week?.Note, days, request.LumpSum, request.Note),
             LabourResubmission.VersionOf(week?.SubmittedAt, week?.UpdatedAt),
             request.ExpectedVersion))
         {
@@ -123,6 +127,7 @@ public sealed class LabourService(
         }
 
         ReplaceDays(week, days);
+        week.LumpSum = request.LumpSum;
         week.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -137,7 +142,7 @@ public sealed class LabourService(
             SubjectId = week.Id,
             Amount = Total(week),
             PrevAmount = previousTotal,
-            Payload = JsonSerializer.Serialize(new { weekStart }),
+            Payload = JsonSerializer.Serialize(new { weekStart, lumpSum = week.LumpSum is not null }),
         });
         await NotifyAsync(project, weekStart, isNew, actor.UserId, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -266,6 +271,7 @@ public sealed class LabourService(
             Days = week.Days.OrderBy(d => d.WorkDate)
                 .Select(d => new LabourDayResponse(d.WorkDate, d.Workers, d.DailyPay, d.Workers * d.DailyPay))
                 .ToList(),
+            LumpSum = week.LumpSum,
             Total = Total(week),
             Currency = Currency,
             Note = week.Note,
@@ -332,8 +338,11 @@ public sealed class LabourService(
     private static bool IsOpen(Project project)
         => SiteRules.CheckOpen(project.DomainCode, project.Status, project.RevenueLockedAt is not null) is null;
 
-    /// <summary>Worked out here rather than read from the generated column, which is only filled in after a save.</summary>
-    private static decimal Total(LabourWeek week) => week.Days.Sum(d => d.Workers * d.DailyPay);
+    /// <summary>
+    /// The week's sum, or its days added up: worked out here rather than read from the generated column, which is only
+    /// filled in after a save.
+    /// </summary>
+    private static decimal Total(LabourWeek week) => week.LumpSum ?? week.Days.Sum(d => d.Workers * d.DailyPay);
 
     private static LabourRules.Defaults ToRule(ProjectLabourDefault d) => new(d.EffectiveFrom, d.Workers, d.DailyPay);
 

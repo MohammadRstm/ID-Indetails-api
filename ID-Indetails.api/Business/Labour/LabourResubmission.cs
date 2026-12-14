@@ -9,7 +9,7 @@ public enum LabourSubmission
     /// <summary>The stored days and note already equal it: nothing is saved, and no event or notification is sent.</summary>
     Unchanged,
 
-    /// <summary>Someone changed the week since the sender loaded it, and the sender's days or note differ (409).</summary>
+    /// <summary>Someone changed the week since the sender loaded it, and the sender's days, sum or note differ (409).</summary>
     Conflict,
 }
 
@@ -38,9 +38,16 @@ public static class LabourResubmission
         return at >= after ? at : after;
     }
 
-    /// <summary>The same days, workers and daily pay, and the same note (blank counts as none).</summary>
-    public static bool SameReport(IReadOnlyCollection<LabourRules.Day> stored, string? storedNote, IReadOnlyCollection<LabourRules.Day> submitted, string? submittedNote)
+    /// <summary>The same days, workers and daily pay (or the same sum for the week), and the same note (blank counts as none).</summary>
+    public static bool SameReport(
+        IReadOnlyCollection<LabourRules.Day> stored,
+        decimal? storedLumpSum,
+        string? storedNote,
+        IReadOnlyCollection<LabourRules.Day> submitted,
+        decimal? submittedLumpSum,
+        string? submittedNote)
         => Note(storedNote) == Note(submittedNote)
+            && storedLumpSum == submittedLumpSum
             && stored.Count == submitted.Count
             && stored.OrderBy(d => d.Date).SequenceEqual(submitted.OrderBy(d => d.Date));
 

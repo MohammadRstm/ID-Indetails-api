@@ -9,6 +9,7 @@ using ID_Indetails.api.DTO.Response.Clients;
 using ID_Indetails.api.DTO.Response.Common;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.DTO.Response.Expenses;
+using ID_Indetails.api.DTO.Response.Labour;
 using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.SiteExpenses;
@@ -499,6 +500,38 @@ public class ProtonMoneyActionsTests(ProtonMoneyApiFactory api) : IClassFixture<
         money.Cost.SiteExpenses.ShouldBe(200m);
         money.Cost.GroundLabour.ShouldBe(75m);
         money.Revenue.ShouldBe(1000m);
+    }
+
+    [Fact]
+    public async Task Proton_reports_a_week_that_is_over_as_one_sum()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var site = await new ProjectTestSteps(_steps).CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        await _steps.ScalarAsync<int>("UPDATE projects SET start_date = DATE_SUB(start_date, INTERVAL 14 DAY) WHERE id = @p; SELECT 1;", ("@p", site.Id));
+        var lastMonday = WorkEntryTestSteps.CompanyDay(DateTime.UtcNow).AddDays(-7);
+        while (lastMonday.DayOfWeek != DayOfWeek.Monday)
+        {
+            lastMonday = lastMonday.AddDays(-1);
+        }
+
+        var (both, _) = await ProposeAsync(superAdmin, "propose_submit_labour_week", new
+        {
+            project_id = site.Id, week_start = lastMonday.ToString("yyyy-MM-dd"), lump_sum = 600m,
+            days = new[] { new { date = lastMonday.ToString("yyyy-MM-dd"), workers = 3, daily_pay = 25m } },
+        }, "last week was 600, 3 workers at 25 on Monday");
+        both.PendingAction.ShouldBeNull();
+
+        var (labour, _) = await ProposeAsync(superAdmin, "propose_submit_labour_week", new
+        {
+            project_id = site.Id, week_start = lastMonday.ToString("yyyy-MM-dd"), lump_sum = 600m,
+        }, "last week's ground labour came to 600 in total");
+        labour.PendingAction!.Preview.Phrase.ShouldBe("600");
+        await ConfirmAsync(superAdmin, labour, "600");
+
+        var week = await GetAsync<LabourWeekResponse>(superAdmin, $"/api/projects/{site.Id}/labour-weeks/{lastMonday:yyyy-MM-dd}");
+        week.LumpSum.ShouldBe(600m);
+        week.Days.ShouldBeEmpty();
+        (await GetAsync<ProjectResponse>(superAdmin, $"/api/projects/{site.Id}")).Money!.Cost.GroundLabour.ShouldBe(600m);
     }
 
     [Fact]

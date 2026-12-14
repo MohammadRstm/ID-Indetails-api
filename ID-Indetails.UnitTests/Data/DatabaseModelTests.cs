@@ -130,6 +130,7 @@ public class DatabaseModelTests
         CheckNames<Conversation>().ShouldContain("ck_conversations_shape");
         CheckNames<ProjectMeeting>().ShouldContain("ck_project_meetings_project_or_domain");
         CheckNames<LabourWeek>().ShouldContain("ck_labour_weeks_starts_on_monday");
+        CheckNames<LabourWeek>().ShouldContain("ck_labour_weeks_lump_sum_non_negative");
         // a site expense's category is one of Execution's expense categories, checked by the API (23 November 2026)
         CheckNames<SiteExpense>().ShouldNotContain("ck_site_expenses_category");
         CheckNames<ProjectFileComment>().ShouldContain("ck_project_file_comments_fixed");

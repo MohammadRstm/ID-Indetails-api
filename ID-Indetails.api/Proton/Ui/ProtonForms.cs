@@ -402,6 +402,10 @@ public sealed record LabourWeekFill
     public DateOnly? Week { get; init; }
 
     public IReadOnlyList<LabourDayFill>? Days { get; init; }
+
+    [Description("The whole week as one sum, in USD, when the user gives no crew or day rate; then leave out days.")]
+    [ProtonMoney]
+    public decimal? LumpSum { get; init; }
 }
 
 public sealed record LabourDayFill
@@ -773,7 +777,13 @@ public static partial class ProtonFormRules
                 break;
             case ProtonForm.LabourWeek when fill.LabourWeek is { } lw:
                 Needs("the project's id", fill.Id);
-                Rows("days", lw.Days?.Count, 7, required: true);
+                if (lw.LumpSum is not null && lw.Days is { Count: > 0 })
+                {
+                    problems.Add("days or lump_sum, not both.");
+                }
+
+                Money("lump_sum", lw.LumpSum);
+                Rows("days", lw.Days?.Count, 7, required: lw.LumpSum is null);
                 foreach (var day in lw.Days ?? [])
                 {
                     if (day.Workers is < 0 or > 1_000)

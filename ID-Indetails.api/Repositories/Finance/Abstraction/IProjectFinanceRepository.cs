@@ -15,7 +15,11 @@ public interface IProjectFinanceRepository
 
     Task<IReadOnlyList<SiteExpenseRow>> SiteExpensesAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken = default);
 
+    /// <summary>The days of ground labour reported day by day.</summary>
     Task<IReadOnlyList<GroundLabourRow>> GroundLabourAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken = default);
+
+    /// <summary>The weeks of ground labour reported as one sum.</summary>
+    Task<IReadOnlyList<LabourLumpSumRow>> LabourLumpSumsAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken = default);
 
     /// <summary>Live payments of one project: the day each was received and its USD value net of TVA.</summary>
     Task<IReadOnlyList<(DateOnly ReceivedOn, decimal AmountUsd)>> PaymentsAsync(long projectId, CancellationToken cancellationToken = default);
@@ -42,3 +46,5 @@ public sealed record ExpenseRow(long ProjectId, string Currency, decimal Amount,
 public sealed record SiteExpenseRow(long ProjectId, string Currency, decimal Total, DateOnly SpentOn);
 
 public sealed record GroundLabourRow(long ProjectId, DateOnly WorkDate, decimal Cost);
+
+public sealed record LabourLumpSumRow(long ProjectId, DateOnly WeekStart, decimal LumpSum);

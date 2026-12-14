@@ -9,6 +9,9 @@ namespace ID_Indetails.api.Business.Labour;
 /// <item>A site week runs Monday to Saturday. Sunday is never a labour day.</item>
 /// <item>Weeks can be reported from the project's first week to the current one, and no day after today.</item>
 /// <item>A day costs workers × daily pay, in USD. Ground labour is never billed to the client.</item>
+/// <item>A week that is over (its Saturday has come) can instead be reported as one sum, with no crew or day rate. Its
+/// cost is split evenly over its six days, in whole cents, the rest on Saturday, so a week across a month end splits
+/// by its days.</item>
 /// <item>Defaults (crew size and day rate) are dated: a week not yet reported starts from the defaults in
 /// force on each of its days. Before the first dated default, the first one applies.</item>
 /// </list>
@@ -50,6 +53,8 @@ public static class LabourRules
 
     public static DateOnly WeekStartOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
+    private static DateOnly SaturdayOf(DateOnly weekStart) => weekStart.AddDays(DaysPerWeek - 1);
+
     /// <summary>Monday to Saturday of the week starting on <paramref name="weekStart"/>.</summary>
     public static IReadOnlyList<DateOnly> WorkDays(DateOnly weekStart)
         => Enumerable.Range(0, DaysPerWeek).Select(weekStart.AddDays).ToList();
@@ -89,6 +94,20 @@ public static class LabourRules
         return days.Any(d => d.Date > today)
             ? RuleDenial.Invalid(ErrorCodes.LabourDayInFuture, "days", "Days after today can't be reported yet.")
             : null;
+    }
+
+    /// <summary>A week is reported as one sum only once it is over: its Saturday has come.</summary>
+    public static RuleDenial? CheckLumpSumWeek(DateOnly weekStart, DateOnly today)
+        => SaturdayOf(weekStart) > today
+            ? RuleDenial.Invalid(ErrorCodes.LabourWeekNotOver, "lumpSum", "A week can be reported as one sum once its Saturday has come.")
+            : null;
+
+    /// <summary>The week's sum split evenly over Monday to Saturday, in whole cents; the cents left over go on Saturday.</summary>
+    public static IReadOnlyList<(DateOnly Date, decimal Cost)> SpreadLumpSum(DateOnly weekStart, decimal lumpSum)
+    {
+        var share = Math.Floor(lumpSum * 100 / DaysPerWeek) / 100;
+        var days = WorkDays(weekStart);
+        return days.Select((day, i) => (Date: day, Cost: i < DaysPerWeek - 1 ? share : lumpSum - share * (DaysPerWeek - 1))).ToList();
     }
 
     public static Defaults? DefaultsAt(IReadOnlyList<Defaults> history, DateOnly day)

@@ -232,6 +232,21 @@ public class SchemaConstraintTests(MigratedDatabaseFixture db) : IClassFixture<M
     }
 
     [Fact]
+    public async Task A_labour_week_s_lump_sum_is_never_negative()
+    {
+        var user = await ActiveUserAsync("execution");
+        var project = await SiteProjectAsync(user);
+
+        await ShouldViolateAsync(
+            "INSERT INTO labour_weeks (project_id, week_start, submitted_at, submitted_by_id, lump_sum) " +
+            $"VALUES ({project}, '2026-09-28', {Now}, {user}, -1)",
+            "ck_labour_weeks_lump_sum_non_negative");
+        (await InsertAsync(
+            "INSERT INTO labour_weeks (project_id, week_start, submitted_at, submitted_by_id, lump_sum) " +
+            $"VALUES ({project}, '2026-09-28', {Now}, {user}, 1200.50)")).ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
     public async Task One_labour_report_per_project_per_week()
     {
         var user = await ActiveUserAsync("execution");

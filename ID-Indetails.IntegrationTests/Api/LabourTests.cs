@@ -160,6 +160,57 @@ public class LabourTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_week_that_is_over_is_reported_as_one_sum_and_can_switch_back_to_days()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
+        // agreed high enough that a week of labour keeps it above zero profit
+        var project = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution, staffIds: [employee.User.Id], projectFee: 50_000m);
+        var (weekStart, today) = await FirstDayAsync(project.Id, superAdmin.AccessToken);
+        await _steps.ScalarAsync<int>("UPDATE projects SET start_date = DATE_SUB(start_date, INTERVAL 14 DAY) WHERE id = @p; SELECT 1;", ("@p", project.Id));
+        var lastWeek = weekStart.AddDays(-7);
+        var url = $"/api/projects/{project.Id}/labour-weeks/{lastWeek:yyyy-MM-dd}";
+
+        var week = await SubmitLumpSumAsync(project.Id, lastWeek, employee.AccessToken, 1000m, note: "Paid in cash");
+        week.LumpSum.ShouldBe(1000m);
+        week.Total.ShouldBe(1000m);
+        week.Days.ShouldBeEmpty();
+        week.CanEdit.ShouldBeTrue();
+        var listed = (await ListAsync(project.Id, superAdmin.AccessToken)).Weeks.Single(w => w.WeekStart == lastWeek);
+        listed.Total.ShouldBe(1000m);
+        listed.WorkerDays.ShouldBeNull();
+        (await MoneyAsync(project.Id, superAdmin.AccessToken)).Cost.GroundLabour.ShouldBe(1000m);
+
+        // sent again unchanged: nothing recorded
+        await SubmitLumpSumAsync(project.Id, lastWeek, employee.AccessToken, 1000m, note: "Paid in cash");
+        (await _steps.ScalarAsync<int>("SELECT COUNT(*) FROM activity_events WHERE project_id = @p AND kind LIKE 'labour_week_%'", ("@p", project.Id)))
+            .ShouldBe(1);
+
+        await (await Client.PutJsonAsync(url, new { lumpSum = 500m, days = new[] { new { date = lastWeek, workers = 1, dailyPay = 1m } } }, employee.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        await (await Client.PutJsonAsync(url, new { lumpSum = -5m }, employee.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+
+        var byDays = await SubmitAsync(project.Id, lastWeek, superAdmin.AccessToken, [new { date = lastWeek, workers = 2, dailyPay = 50m }]);
+        byDays.LumpSum.ShouldBeNull();
+        byDays.Total.ShouldBe(100m);
+        byDays.SubmittedBy!.Id.ShouldBe(employee.User.Id);
+        (await MoneyAsync(project.Id, superAdmin.AccessToken)).Cost.GroundLabour.ShouldBe(100m);
+
+        (await SubmitLumpSumAsync(project.Id, lastWeek, superAdmin.AccessToken, 600m)).Total.ShouldBe(600m);
+        (await _steps.ScalarAsync<int>(
+            "SELECT COUNT(*) FROM labour_week_days d JOIN labour_weeks w ON w.id = d.labour_week_id WHERE w.project_id = @p",
+            ("@p", project.Id))).ShouldBe(0);
+        (await MoneyAsync(project.Id, superAdmin.AccessToken)).Cost.GroundLabour.ShouldBe(600m);
+
+        // the current week takes one sum only once its Saturday has come
+        if (today < weekStart.AddDays(5))
+        {
+            await (await Client.PutJsonAsync($"/api/projects/{project.Id}/labour-weeks/{weekStart:yyyy-MM-dd}", new { lumpSum = 300m }, superAdmin.AccessToken))
+                .ShouldFailWithAsync(400, ErrorCodes.LabourWeekNotOver);
+        }
+    }
+
+    [Fact]
     public async Task A_finalised_site_takes_no_labour_changes_until_reopened_admins_included()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
@@ -223,6 +274,16 @@ public class LabourTests(ApiFactory api) : IClassFixture<ApiFactory>
         ((int)response.StatusCode).ShouldBe(200, await response.Content.ReadAsStringAsync());
         return await response.ReadAsync<LabourWeekResponse>();
     }
+
+    private async Task<LabourWeekResponse> SubmitLumpSumAsync(long projectId, DateOnly weekStart, string accessToken, decimal lumpSum, string? note = null)
+    {
+        var response = await Client.PutJsonAsync($"/api/projects/{projectId}/labour-weeks/{weekStart:yyyy-MM-dd}", new { lumpSum, note }, accessToken);
+        ((int)response.StatusCode).ShouldBe(200, await response.Content.ReadAsStringAsync());
+        return await response.ReadAsync<LabourWeekResponse>();
+    }
+
+    private async Task<ProjectMoneyResponse> MoneyAsync(long projectId, string accessToken)
+        => (await (await Client.GetAsync($"/api/projects/{projectId}", accessToken)).ReadAsync<ProjectResponse>()).Money!;
 
     private async Task<LabourDefaultsResponse> SetDefaultsAsync(long projectId, string accessToken, int workers, decimal dailyPay)
     {
