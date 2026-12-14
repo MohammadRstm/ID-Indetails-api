@@ -174,6 +174,7 @@ Each log is `{ id, project: { id, title }, person: { id, name }, body, voiceNote
 - **Changing a log.** `voiceFileId: null` removes the voice note, the same id keeps it, a new id replaces it. A removed or replaced file is attached to nothing any more, so the cleanup job deletes it later.
 - **`voiceNote`** is the `FileResponse` of the recording (`kind: "audio"`), or null. Lists include it, loaded for the whole page in one query. It is played through `GET /api/files/{id}`, by the log's writer and by holders of `site_log:view_all` who can see Execution; anyone else gets `404`.
 - Proton's `list_site_logs` and `list_my_site_logs` say whether a log has a voice note (`has_voice_note`); Proton can't listen to it.
+- Proton writes the user's own log for today and corrects it on its day (`propose_site_log`, the same rules), and changes a site's staff (`propose_site_staff`), each on a card.
 
 ## Site staff views
 

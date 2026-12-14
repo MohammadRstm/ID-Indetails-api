@@ -260,4 +260,92 @@ public class ProtonExecutionReachTests(ProtonAllActionsApiFactory api) : IClassF
         await ConfirmAsync(superAdmin, remove);
         (await SupervisionTakenAsync(superAdmin, site.Id)).ShouldBeEmpty();
     }
+
+    private async Task<IReadOnlyList<long>> StaffOfAsync(AuthResponse who, long siteId)
+        => ((await OkAsync<ID_Indetails.api.DTO.Response.Projects.ProjectResponse>(Client.GetAsync($"/api/projects/{siteId}", who.AccessToken))).Staff ?? [])
+            .Select(s => s.Id).ToList();
+
+    /// <summary>People are put on and taken off a site by name on the card; a site may be left with none; only active Execution employees oversee one.</summary>
+    [Fact]
+    public async Task A_sites_staff_are_changed_on_a_card_that_names_them()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, staffer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
+        var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var (_, _, designAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        var other = await Projects.SiteStaffAsync();
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution, staffIds: [staffer.User.Id]);
+
+        var (card, _) = await ProposeAsync(superAdmin, "propose_site_staff", new { project_id = site.Id, add = new[] { other }, remove = new[] { staffer.User.Id } });
+        var preview = card.PendingAction.ShouldNotBeNull().Preview;
+        preview.Title.ShouldBe($"Change who oversees {site.Title}");
+        preview.Changes.Single(c => c.Label == "Put on").After.ShouldBe("Site Staff");
+        preview.Changes.Single(c => c.Label == "Taken off").After.ShouldBe("Test employee");
+        preview.Changes.Single(c => c.Label == "Site staff").ShouldSatisfyAllConditions(c => c.Before.ShouldBe("Test employee"), c => c.After.ShouldBe("Site Staff"));
+        (await StaffOfAsync(superAdmin, site.Id)).ShouldBe([staffer.User.Id]);
+
+        await ConfirmAsync(superAdmin, card);
+        (await StaffOfAsync(superAdmin, site.Id)).ShouldBe([other]);
+
+        // only an active Execution employee oversees a site
+        var (_, wrong) = await ProposeAsync(superAdmin, "propose_site_staff", new { project_id = site.Id, add = new[] { designer.User.Id } });
+        wrong["message"]!.GetValue<string>().ShouldContain("isn't an active Execution employee");
+        var (_, already) = await ProposeAsync(superAdmin, "propose_site_staff", new { project_id = site.Id, add = new[] { other } });
+        already["message"]!.GetValue<string>().ShouldContain("already oversees");
+        // a site employee doesn't edit projects; Design's admin doesn't see the site
+        (await CallAsync(staffer, "propose_site_staff", new { project_id = site.Id, remove = new[] { other } }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+        (await CallAsync(designAdmin, "propose_site_staff", new { project_id = site.Id, remove = new[] { other } }))["status"]!.GetValue<string>().ShouldBe("not_found");
+
+        // a site may be left with no staff
+        var (none, _) = await ProposeAsync(superAdmin, "propose_site_staff", new { project_id = site.Id, remove = new[] { other } });
+        none.PendingAction.ShouldNotBeNull().Preview.Changes.Single(c => c.Label == "Site staff").After.ShouldBe("none");
+        await ConfirmAsync(superAdmin, none);
+        (await StaffOfAsync(superAdmin, site.Id)).ShouldBeEmpty();
+    }
+
+    private async Task<IReadOnlyList<SiteLogResponse>> MyLogsAsync(AuthResponse who, long siteId)
+        => (await OkAsync<PagedResponse<SiteLogResponse>>(Client.GetAsync($"/api/me/site-logs?projectId={siteId}", who.AccessToken))).Items;
+
+    /// <summary>
+    /// A daily log is always the user's own: written for today on a site they oversee, corrected only by them until
+    /// midnight of its day, and never on a site they aren't on.
+    /// </summary>
+    [Fact]
+    public async Task A_daily_log_is_written_and_corrected_as_the_users_own_on_its_day()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, staffer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
+        var (_, _, colleague) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
+        var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution, staffIds: [staffer.User.Id, colleague.User.Id]);
+        var elsewhere = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+
+        const string first = "Poured the slab on level 2.";
+        var (card, _) = await ProposeAsync(staffer, "propose_site_log", new { project_id = site.Id, text = first }, "Log that we poured the slab on level 2.");
+        card.PendingAction.ShouldNotBeNull().Preview.ShouldSatisfyAllConditions(
+            p => p.Title.ShouldBe($"Write today's daily log for {site.Title}"),
+            p => p.Changes.Single(c => c.Label == "Log").After.ShouldBe(first));
+        (await MyLogsAsync(staffer, site.Id)).ShouldBeEmpty();
+
+        await ConfirmAsync(staffer, card);
+        var log = (await MyLogsAsync(staffer, site.Id)).ShouldHaveSingleItem();
+        log.Body.ShouldBe(first);
+
+        const string fixedText = "Poured the slab on level 2 and the stairs.";
+        var (fix, _) = await ProposeAsync(staffer, "propose_site_log", new { log_id = log.Id, text = fixedText }, "Add that we did the stairs too.");
+        fix.PendingAction.ShouldNotBeNull().Preview.Changes.Single(c => c.Label == "Log").ShouldSatisfyAllConditions(c => c.Before.ShouldBe(first), c => c.After.ShouldBe(fixedText));
+        await ConfirmAsync(staffer, fix);
+        (await MyLogsAsync(staffer, site.Id)).Single().Body.ShouldBe(fixedText);
+
+        // someone else's log isn't theirs to change, and after its day a log stands
+        var (_, notTheirs) = await ProposeAsync(colleague, "propose_site_log", new { log_id = log.Id, text = "Nothing happened." }, "Say nothing happened.");
+        notTheirs["message"]!.GetValue<string>().ShouldContain("No log the user wrote today has that id");
+        await _steps.ExecuteAsync("UPDATE site_logs SET created_at = DATE_SUB(created_at, INTERVAL 2 DAY) WHERE id = @id", ("@id", log.Id));
+        var (_, stands) = await ProposeAsync(staffer, "propose_site_log", new { log_id = log.Id, text = first }, "Put it back.");
+        stands["message"]!.GetValue<string>().ShouldContain("After that it stands");
+
+        // only a site's own staff write its logs, and Design's staff write none
+        (await CallAsync(staffer, "propose_site_log", new { project_id = elsewhere.Id, text = first }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+        (await CallAsync(designer, "propose_site_log", new { project_id = site.Id, text = first }))["status"]!.GetValue<string>().ShouldBe("forbidden");
+    }
 }
