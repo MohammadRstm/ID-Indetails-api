@@ -637,6 +637,27 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
     }
 
     [Fact]
+    public async Task A_businesss_expense_categories_are_read_by_those_who_see_it_and_not_found_by_others()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var admin = await DesignAdminAsync(superAdmin);
+        // every business keeps its fallback category, whatever another test renamed it to
+        static JsonNode Fallback(JsonNode result) => result["data"]!.AsArray().Single(c => c!["code"]!.GetValue<string>() == "other")!;
+
+        var (_, design) = await CallAsync(admin, "list_expense_categories", new { domain = "design" }, "What can a Design expense be filed under?");
+        Fallback(design)["name"]!.GetValue<string>().ShouldNotBeNullOrWhiteSpace();
+        // whether one can be removed is only for those who may change the list
+        design["data"]!.AsArray().ShouldAllBe(c => c!["removable"] == null);
+
+        var (_, forOwner) = await CallAsync(superAdmin, "list_expense_categories", new { domain = "execution" }, "And a site expense?");
+        Fallback(forOwner)["removable"]!.GetValue<bool>().ShouldBeFalse();
+
+        // Execution is a business a Design admin doesn't see
+        var (_, hidden) = await CallAsync(admin, "list_expense_categories", new { domain = "execution" }, "And a site expense?");
+        Status(hidden).ShouldBe("not_found");
+    }
+
+    [Fact]
     public async Task My_meetings_are_only_the_ones_the_user_set()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();

@@ -34,6 +34,8 @@ public sealed record ProtonEndpoint(string Name, IReadOnlyList<string> Policies,
         "TimeOff.Away",
         // the company's working week, its project types and the reopened months: every signed-in person reads them
         "Company.GetWorkingTime", "ProjectTypes.List", "ReopenedMonths.Open",
+        // a business's expense categories, as its expense forms list them: its service answers 404 for a business the user can't see
+        "ExpenseCategories.List",
         // the person's own saved card order for a dashboard
         "BoardLayouts.Get",
         // the person's own phones and push settings: their service reads only the caller's

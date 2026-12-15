@@ -132,11 +132,12 @@ POST /api/proton/messages
 | `get_money_by_month` | `GET /api/finance/{domain}/monthly` | received, expected revenue, cost by source and `period_cash_profit` month by month (2–36 months); heavy |
 | `get_finance_projects` | `GET /api/finance/{domain}/projects` | ranked by agreed revenue, cost, profit against it, margin or hours (all time); unknown margins rank last both ways |
 | `get_money_attention` | `GET /api/finance/{domain}/attention` | |
-| `get_billing_overview` | `GET /api/finance/{domain}/billing` | Financials' billing tab, TVA included: the position, aging, invoiced against collected by month, the 15 clients billed most, payments by method and the 25 open invoices due soonest |
+| `get_billing_overview` | `GET /api/finance/{domain}/billing` | heavy. Financials' billing tab, TVA included: the position, aging, invoiced against collected by month, the 15 clients billed most, payments by method and the 25 open invoices due soonest |
+| `list_expense_categories` | `GET /api/expense-categories` | a business's expense categories in their order, by name and code, for anyone who sees the business; whether each can be removed only for those who may change the list |
 | `get_domain_costs` | `GET /api/finance/{domain}/costs` | Financials' costs tab for a period: cost by source, expenses by category and the 12 biggest expenses; without labour by person (a person's labour cost is their pay) |
 | `list_invoices` / `list_payments` | `GET /api/invoices`, `/api/payments` | by the period issued or received; paid in USD, balance in the invoice's currency; each payment's rate, account label, whether it is initial and why a voided one was voided; up to 100 matching rows as a dataset for `add_up` |
 | `get_company_overview` | `GET /api/company/overview` | received, project cost and `period_cash_profit` (the overview's gross profit), recurring overhead by calendar days and the one-off expenses (`one_off_expenses`, each at its day's rate); and advertising (what the company's ads spent); without the fixed salaries, paid leave, overtime premium, the total of expenses (which holds the salaries) and net profit |
-| `get_company_by_month` | `GET /api/company/overview/monthly` | both domains month by month (2–36 months, or a year): received, project cost by source, overhead, one-off expenses, advertising, profit before and after overhead; without the fixed salaries, paid leave, overtime premium, advance write-offs and net profit |
+| `get_company_by_month` | `GET /api/company/overview/monthly` | heavy. Both domains month by month (2–36 months, or a year): received, project cost by source, overhead, one-off expenses, advertising, profit before and after overhead; without the fixed salaries, paid leave, overtime premium, advance write-offs and net profit |
 | `get_company_cash` | `GET /api/company/cash/{year}` | the cash book's year (from 2027): its opening (set with a reason, or last year's closing) and the money put in or taken out by hand; money in and out by month stays in the annual report |
 | `list_overhead` | `GET /api/company/overhead`, `/groups` and `/one-offs` | the company's recurring expenses still running (or every one, `include_ended`), with their category, this month's amount and amount changes, the categories, and a month's one-off expenses (`one_off_month`, this month by default) with a total per currency and whether the user may change each: the ids `propose_overhead` and the `company_expense` form need |
 | `present_data` | — (open to whoever may list projects) | shows a dataset a tool returned as a chart, a table or headline figures; reads nothing |
@@ -1069,9 +1070,9 @@ the user's (`MoneyText.RequireGiven`), and a card made before what it shows chan
 
 An expense card checks its category before it is made (`ExpenseCategoryRules.CheckKnown`), by code or by the name the user
 said, for a site expense, its correction and a Design project expense alike; an unknown one is sent back with the list.
-There is no read tool for the categories: `GET /api/expense-categories` has no permission of its own (anyone who sees
-the business reads them), so a tool would need it on `ProtonEndpoint.RuleBased`, which is left for now; the cards and
-that refusal name them.
+`list_expense_categories` reads a business's categories in their order (name, code, and for those who may change the
+list whether each can be removed). `GET /api/expense-categories` has no permission of its own (anyone who sees the
+business reads them), so it is on `ProtonEndpoint.RuleBased`: its service answers 404 for a business the user can't see.
 
 ## The blob (client, Stage 5 Phase 2)
 

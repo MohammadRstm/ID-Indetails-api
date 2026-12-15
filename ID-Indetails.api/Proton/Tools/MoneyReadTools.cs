@@ -10,6 +10,7 @@ using ID_Indetails.api.Enums;
 using ID_Indetails.api.Services.Boa.Abstraction;
 using ID_Indetails.api.Services.Clients.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
+using ID_Indetails.api.Services.Expenses.Abstraction;
 using ID_Indetails.api.Services.MoneySummaries.Abstraction;
 using ID_Indetails.api.Services.Projects.Abstraction;
 using ID_Indetails.api.Validators.Finance;
@@ -157,6 +158,9 @@ public sealed class GetBillingOverviewTool(IDomainFinanceService finance) : Prot
         "A domain's billing and collections today, in USD, TVA included as the client is billed: the billing position, " +
         "what clients owe by age past the due date, invoiced against collected by month, each client's billing (most " +
         "billed first), payments by method, and the open invoices soonest due first.";
+
+    // every invoice and payment of the business: one of the few larger reads a question may make
+    public override bool Heavy => true;
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<FinanceController>(nameof(FinanceController.Billing));
 
@@ -386,6 +390,9 @@ public sealed class GetCompanyByMonthTool(ICompanyOverviewService overview) : Pr
         "the overhead charged to the month, one-off company expenses, advertising, profit before overhead and profit after " +
         "overhead and one-off expenses. Salaries and net profit aren't available here.";
 
+    // both businesses' money, month after month, like get_money_by_month for one of them
+    public override bool Heavy => true;
+
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<CompanyOverviewController>(nameof(CompanyOverviewController.Monthly));
 
     protected override async Task<ProtonToolOutput> RunAsync(CompanyByMonthInput input, ProtonToolContext context, CancellationToken cancellationToken)
@@ -464,4 +471,34 @@ internal static class MoneyReadText
 {
     /// <summary>A stored rate (0.11) as a percentage (11).</summary>
     public static decimal? Pct(decimal? rate) => rate is { } r ? Math.Round(r * 100, 2) : null;
+}
+
+public sealed record ExpenseCategoriesInput
+{
+    [Description("design or execution: each business keeps its own categories.")]
+    public required ProtonDomain Domain { get; init; }
+}
+
+/// <param name="Code">What an expense is filed under: it stays the same when the category is renamed.</param>
+/// <param name="Removable">Only for those who may change the list: false while an expense uses it, and always for "Other".</param>
+public sealed record ExpenseCategoryRow(long Id, string Code, string Name, bool? Removable);
+
+/// <summary>
+/// A business's expense categories in their order, as GET /api/expense-categories returns them: anyone who sees the
+/// business reads them (the expense forms list them), and its service answers 404 for a business the user can't see.
+/// </summary>
+public sealed class ListExpenseCategoriesTool(IExpenseCategoryService categories) : ProtonTool<ExpenseCategoriesInput>
+{
+    public override string Name => "list_expense_categories";
+
+    public override string Description =>
+        "A business's expense categories, in their order, by name and code: what a Design project's expense or an Execution " +
+        "site's expense can be filed under. Read it before proposing an expense when the user's category isn't one you know, " +
+        "and before changing the list (propose_expense_category).";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfRuleBased<ExpenseCategoriesController>(nameof(ExpenseCategoriesController.List));
+
+    protected override async Task<ProtonToolOutput> RunAsync(ExpenseCategoriesInput input, ProtonToolContext context, CancellationToken cancellationToken)
+        => ProtonToolOutput.Of((await categories.ListAsync(input.Domain.Code(), cancellationToken))
+            .Select(c => new ExpenseCategoryRow(c.Id, c.Code, c.Name, c.Removable)).ToList());
 }

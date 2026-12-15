@@ -160,6 +160,8 @@ public class ProtonToolCatalogTests
         Tools.Where(t => ui.Contains(t.Name)).ShouldAllBe(t => !t.Endpoint.Writes && !t.Heavy);
         Tools.Where(t => t.Heavy).Select(t => t.Name)
             .ShouldBe(["compare_money", "get_money_by_month", "review_project", "get_company_summary", "get_attention",
+                // a business's whole billing, and both businesses' money month by month
+                "get_billing_overview", "get_company_by_month",
                 // a file, a discussion or the website's visitors: each can be large, or asks Google
                 "read_project_file", "read_discussion", "get_website_analytics",
                 // Financial Intelligence across a domain: every project's money, every expense, or every hour priced
