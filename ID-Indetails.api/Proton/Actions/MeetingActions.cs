@@ -248,6 +248,92 @@ public sealed class ProposeUpdateMeetingTool(IProjectService projects, IMeetingS
     }
 }
 
+/// <param name="ProjectId">Null for a general meeting, on no project.</param>
+/// <param name="Before">The notes when proposed: if they changed since, the change is refused.</param>
+public sealed record MeetingNotesArgs(long? ProjectId, long MeetingId, SaveMeetingNotesRequest Request, string? Before);
+
+public sealed record MeetingNotesInput : ProtonActionInput
+{
+    [Description("The project the meeting is on. Leave out for a general meeting (on no project).")]
+    public long? ProjectId { get; init; }
+
+    [Description("From list_meetings.")]
+    public required long MeetingId { get; init; }
+
+    [Description("The notes in full, replacing those there are now: what was discussed, what was decided, and what comes next and who does it. Only what the user told you or agreed to, in their words; nothing guessed. An empty string removes the notes.")]
+    public required string Notes { get; init; }
+}
+
+/// <summary>Writes, changes or removes a meeting's notes, through PUT /api/meetings/{id}/notes once confirmed.</summary>
+public sealed class ProposeMeetingNotesTool(IProjectService projects, IMeetingService meetings, IClock clock)
+    : ProtonActionTool<MeetingNotesInput, MeetingNotesArgs>
+{
+    public override string Name => "propose_meeting_notes";
+
+    public override string Description =>
+        "Propose writing a meeting's notes after it, from what the user told you: what was discussed, what was decided, and " +
+        "what comes next and who does it. They replace the notes it has (list_meetings shows them). Whoever set the meeting, " +
+        "the people in it, or someone who manages meetings may write them. Nothing is saved until the user confirms the card.";
+
+    public override ProtonActionRisk Risk => ProtonActionRisk.Low;
+
+    protected override string? OpensLabel(MeetingNotesArgs args, ProtonRef? target) => MeetingText.OpensLabel(target);
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfWrite<MeetingsController>(nameof(MeetingsController.SaveNotes));
+
+    protected override async Task<(MeetingNotesArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
+        MeetingNotesInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var project = input.ProjectId is { } projectId ? await projects.GetAsync(projectId, cancellationToken) : null;
+        var current = await MeetingText.FindAsync(meetings, project?.Id, input.MeetingId, cancellationToken);
+        if (!current.CanWriteNotes)
+        {
+            throw new ProtonToolInputException("Only whoever set this meeting, the people in it, or someone who manages meetings can write its notes.");
+        }
+
+        if (project is not null)
+        {
+            MeetingRules.CheckProject(project.Status).ThrowIfDenied();
+        }
+
+        var notes = MeetingText.Clean(input.Notes);
+        if (notes?.Length > MeetingRules.MaxNotesLength)
+        {
+            throw new ProtonToolInputException($"Notes are at most {MeetingRules.MaxNotesLength} characters: shorten them.");
+        }
+
+        if (notes == current.Notes)
+        {
+            throw new ProtonToolInputException(notes is null ? "The meeting has no notes to remove." : "The notes would stay the same.");
+        }
+
+        var name = current.Topic ?? MeetingText.When(clock, MeetingText.RequestOf(current));
+        return (new MeetingNotesArgs(project?.Id, current.Id, new SaveMeetingNotesRequest { Notes = notes }, current.Notes),
+            new ProtonPreview(
+                notes is null ? $"Remove the notes of the meeting {name}" : $"Write the notes of the meeting {name}",
+                [new ProtonChange("Notes", current.Notes, notes ?? "none")],
+                "Everyone who sees the meeting reads its notes."),
+            project is null ? null : ProjectText.Ref(project));
+    }
+
+    protected override object RequestOf(MeetingNotesArgs args) => args.Request;
+
+    protected override async Task<ProtonActionDone> ExecuteAsync(MeetingNotesArgs args, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var current = await MeetingText.FindAsync(meetings, args.ProjectId, args.MeetingId, cancellationToken);
+        if (current.Notes != args.Before)
+        {
+            throw new BusinessRuleException(ErrorCodes.ProtonActionStale, "The meeting's notes changed since Proton proposed this. Ask again.");
+        }
+
+        var meeting = await meetings.SaveNotesAsync(current.Id, args.Request, cancellationToken);
+        var name = meeting.Topic ?? MeetingText.When(clock, MeetingText.RequestOf(meeting));
+        return await MeetingText.DoneAsync(
+            projects, args.ProjectId, meeting.Notes is null ? $"Removed the notes of the meeting {name}." : $"Saved the notes of the meeting {name}.",
+            meeting.Id, cancellationToken);
+    }
+}
+
 /// <param name="Request">What the endpoint takes; its attendees are everyone chosen but the user.</param>
 public sealed record GeneralMeetingArgs(SaveGeneralMeetingRequest Request);
 

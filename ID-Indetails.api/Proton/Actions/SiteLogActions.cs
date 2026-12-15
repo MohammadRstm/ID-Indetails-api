@@ -75,7 +75,13 @@ public sealed class ProposeSiteLogTool(ISiteLogService siteLogs) : ProtonActionT
             var request = new SaveSiteLogRequest { Body = text, VoiceFileId = log.VoiceNote?.Id };
             return (new SiteLogArgs(log.Project.Id, log.Project.Title, log.Id, request, log.Body),
                 new ProtonPreview($"Correct your daily log for {log.Project.Title}", [new ProtonChange("Log", log.Body, text)],
-                    log.VoiceNote is null ? "It can be changed until midnight." : "Its voice note stays. It can be changed until midnight."),
+                    (log.VoiceNote is null, log.Photos.Count == 0) switch
+                    {
+                        (true, true) => "It can be changed until midnight.",
+                        (false, true) => "Its voice note stays. It can be changed until midnight.",
+                        (true, false) => "Its photos stay. It can be changed until midnight.",
+                        _ => "Its voice note and photos stay. It can be changed until midnight.",
+                    }),
                 Ref(log.Project.Id, log.Project.Title));
         }
 

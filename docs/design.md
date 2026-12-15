@@ -141,6 +141,7 @@ Everything is calculated from the entries on each request (`Business/WorkEntries
 | `POST /api/meetings` | `meeting:manage` | A general meeting: `{ startsAt, endsAt, topic, description, domain, attendeeIds }`. Returns `201` |
 | `PUT /api/meetings/{id}` | `meeting:manage`, or `meeting:create` for your own | Moves, resizes or renames a meeting (the same body); `attendeeIds` replaces a general meeting's people or a project meeting's invitees (left out, they stay) |
 | `DELETE /api/meetings/{id}` | `meeting:manage`, or `meeting:create` for your own | Soft delete (`deleted_at`). Returns `204` |
+| `PUT /api/meetings/{id}/notes` | `project:view`; whoever set it, its invitees or attendees, or `meeting:manage` | `{ notes }`: what the meeting agreed, up to 4000 characters, saved trimmed; blank clears them. Returns the meeting |
 
 Rules (`Business/Meetings/MeetingRules.cs`):
 
@@ -161,6 +162,8 @@ Rules (`Business/Meetings/MeetingRules.cs`):
 - **Time off:** nobody is put in a meeting on a company day they are off (`422 meeting_attendee_off`), neither when it is created, when attendees are added, nor when a meeting they attend is moved onto such a day. Meetings they were already in stay ([time-off.md](time-off.md)).
 - **Notifications** to attendees, from whoever acted: `meeting_invited` when added (on creation or an edit), `meeting_moved` when its time changes (to those who stay), `meeting_cancelled` when it is deleted or they are taken out.
 - Tables: `project_meetings.project_id` is null and `domain_code` set (or null company-wide) for a general meeting; `meeting_attendees` holds its people, and a project meeting's invitees.
+
+**Notes** (15 Dec 2026): a meeting keeps what was agreed (`notes`, with `notesUpdatedAt` and `notesUpdatedBy`; `canWriteNotes` says whether the caller may write them). Whoever set it, the people in it (a project meeting's invitees, a general meeting's attendees) and holders of `meeting:manage` who see it write them (`403` for anyone else who sees it); everyone who sees the meeting reads them. A project meeting's notes change while its project is open (`422 project_closed` otherwise). Each save replaces them and keeps who wrote them last. Proton writes them on a card (`propose_meeting_notes`) and reads them with the meeting.
 
 **Who sets meetings:** everyone holds `meeting:create` by default, in both domains, so employees set meetings and move or remove the ones they set (someone else's is `403`). `meeting:manage` (admins and super admins) covers every meeting. When someone without `meeting:manage` sets a meeting, the active people of the domain who hold it (not the setter) get a `meeting_scheduled` notification with the setter's name, the project, topic and times, as in the prototype.
 

@@ -20,6 +20,7 @@ public enum ProtonCompanySwitch
 {
     ReplySuggestions,
     ProjectFiles,
+    VoiceTranscripts,
 }
 
 /// <param name="Before">The switch when proposed: if it changed since, the change is refused.</param>
@@ -27,16 +28,16 @@ public sealed record CompanyProtonArgs(ProtonCompanySwitch Setting, CompanyProto
 
 public sealed record CompanyProtonInput : ProtonActionInput
 {
-    [Description("reply_suggestions (Proton suggests replies in the discussions with clients, for everyone) or project_files (Proton may read project files).")]
+    [Description("reply_suggestions (Proton suggests replies in the discussions with clients, for everyone), project_files (Proton may read project files and look at photos), or voice_transcripts (daily logs' voice notes are written out in words by OpenAI).")]
     public required ProtonCompanySwitch Setting { get; init; }
 
     public required bool Enabled { get; init; }
 }
 
 /// <summary>
-/// Switches one of Proton's company-wide settings, through PUT /api/company/proton-suggestions or /proton-files once
-/// confirmed. Reading project files sends their content to Anthropic, Proton's model provider. The company's name is
-/// shown on the card to check.
+/// Switches one of Proton's company-wide settings, through PUT /api/company/proton-suggestions, /proton-files or
+/// /voice-transcripts once confirmed. Reading project files sends their content to Anthropic, Proton's model provider;
+/// writing voice notes out sends the recordings to OpenAI. The company's name is shown on the card to check.
 /// </summary>
 public sealed class ProposeCompanyProtonTool(ICompanySettingsService settings, IEmployeeService employees)
     : ProtonActionTool<CompanyProtonInput, CompanyProtonArgs>
@@ -45,8 +46,9 @@ public sealed class ProposeCompanyProtonTool(ICompanySettingsService settings, I
 
     public override string Description =>
         "Propose switching one of Proton's own company-wide settings: whether it suggests replies in the discussions with " +
-        "clients for everyone, or whether it may read project files (which sends their content to Anthropic, its model " +
-        "provider). The user checks the company's name on the card before confirming.";
+        "clients for everyone, whether it may read project files and look at photos (which sends their content to Anthropic, " +
+        "its model provider), or whether daily logs' voice notes are written out in words (which sends the recordings to " +
+        "OpenAI). The user checks the company's name on the card before confirming.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -58,18 +60,15 @@ public sealed class ProposeCompanyProtonTool(ICompanySettingsService settings, I
     {
         var current = await settings.GetAsync(cancellationToken);
         var before = CompanyAdminText.Switch(current, input.Setting);
-        var files = input.Setting == ProtonCompanySwitch.ProjectFiles;
+        var (name, title, label, note) = Wording(input.Setting);
         if (before == input.Enabled)
         {
-            throw new ProtonToolInputException($"{(files ? "Reading project files" : "Reply suggestions")} is already {SettingsText.OnOff(before).ToLowerInvariant()} for the company.");
+            throw new ProtonToolInputException($"{name} is already {SettingsText.OnOff(before).ToLowerInvariant()} for the company.");
         }
 
-        var note = files
-            ? "Reading a project file sends its content to Anthropic, Proton's model provider. It applies to everyone who asks Proton about a project."
-            : "Proton suggests replies in the discussions with clients for everyone; each person can still turn it off for themselves.";
         return (new CompanyProtonArgs(input.Setting, new CompanyProtonSwitchRequest { Enabled = input.Enabled }, before),
-            new ProtonPreview(files ? "Change whether Proton reads project files" : "Change Proton's reply suggestions",
-                [new ProtonChange(files ? "Proton reads project files" : "Proton's reply suggestions (company-wide)", SettingsText.OnOff(before), SettingsText.OnOff(input.Enabled))],
+            new ProtonPreview(title,
+                [new ProtonChange(label, SettingsText.OnOff(before), SettingsText.OnOff(input.Enabled))],
                 note, Confirm: ProtonConfirm.Typed, Phrase: CompanyAdminText.Phrase(current), Area: "company",
                 Reach: await SettingsText.ReachAsync(employees, null, cancellationToken)),
             null);
@@ -84,20 +83,28 @@ public sealed class ProposeCompanyProtonTool(ICompanySettingsService settings, I
             throw new BusinessRuleException(ErrorCodes.ProtonActionStale, "The company's setting changed since Proton proposed this. Ask again.");
         }
 
-        var files = args.Setting == ProtonCompanySwitch.ProjectFiles;
-        if (files)
+        await (args.Setting switch
         {
-            await settings.SetProtonFilesAsync(args.Request, cancellationToken);
-        }
-        else
-        {
-            await settings.SetProtonSuggestionsAsync(args.Request, cancellationToken);
-        }
+            ProtonCompanySwitch.ProjectFiles => settings.SetProtonFilesAsync(args.Request, cancellationToken),
+            ProtonCompanySwitch.VoiceTranscripts => settings.SetVoiceTranscriptsAsync(args.Request, cancellationToken),
+            _ => settings.SetProtonSuggestionsAsync(args.Request, cancellationToken),
+        });
 
         return new ProtonActionDone(
-            $"{(files ? "Reading project files" : "Reply suggestions")} is {SettingsText.OnOff(args.Request.Enabled).ToLowerInvariant()} for the company.",
+            $"{Wording(args.Setting).Name} is {SettingsText.OnOff(args.Request.Enabled).ToLowerInvariant()} for the company.",
             "company_settings", 1, []);
     }
+
+    /// <summary>What a switch is called in a refusal, on the card and in its row, and what the card says about it.</summary>
+    private static (string Name, string Title, string Label, string Note) Wording(ProtonCompanySwitch setting) => setting switch
+    {
+        ProtonCompanySwitch.ProjectFiles => ("Reading project files", "Change whether Proton reads project files", "Proton reads project files",
+            "Reading a project file or looking at a photo sends its content to Anthropic, Proton's model provider. It applies to everyone who asks Proton about a project."),
+        ProtonCompanySwitch.VoiceTranscripts => ("Writing voice notes out", "Change whether daily logs' voice notes are written out", "Voice notes written out in words",
+            "Each daily log's voice note is sent to OpenAI to be written out in words, from the last few days on; the words show on the log and Proton reads them."),
+        _ => ("Reply suggestions", "Change Proton's reply suggestions", "Proton's reply suggestions (company-wide)",
+            "Proton suggests replies in the discussions with clients for everyone; each person can still turn it off for themselves."),
+    };
 }
 
 public sealed record CompanyContactEmailArgs(CompanyContactEmailRequest Request, string? Before);
@@ -630,8 +637,12 @@ internal static class CompanyAdminText
     /// <summary>What the user checks to confirm a company-wide change on the card: the company's name (its default one until it is set up).</summary>
     public static string Phrase(CompanySettingsResponse settings) => string.IsNullOrWhiteSpace(settings.Name) ? "company" : settings.Name;
 
-    public static bool Switch(CompanySettingsResponse settings, ProtonCompanySwitch setting)
-        => setting == ProtonCompanySwitch.ProjectFiles ? settings.ProtonReadsFiles : settings.ProtonReplySuggestions;
+    public static bool Switch(CompanySettingsResponse settings, ProtonCompanySwitch setting) => setting switch
+    {
+        ProtonCompanySwitch.ProjectFiles => settings.ProtonReadsFiles,
+        ProtonCompanySwitch.VoiceTranscripts => settings.VoiceTranscripts,
+        _ => settings.ProtonReplySuggestions,
+    };
 
     /// <summary>The labels and their order: if any of it differs at Confirm, a label changed since the card.</summary>
     public static string Signature(IEnumerable<AccountLabelResponse> labels)

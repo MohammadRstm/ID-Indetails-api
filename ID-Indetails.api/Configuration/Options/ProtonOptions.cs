@@ -301,6 +301,23 @@ public sealed class ProtonVoiceOptions
     public int CloseWaitSeconds { get; init; } = 15;
 
     public bool IsOn => Enabled && !string.IsNullOrWhiteSpace(ApiKey);
+
+    /// <summary>
+    /// The model that writes daily logs' voice notes out in words (<c>POST {BaseUrl}audio/transcriptions</c>), with the
+    /// same key, while the company allows it (<c>company_settings.voice_transcripts</c>).
+    /// </summary>
+    [Required]
+    public string TranscriptionModel { get; init; } = "gpt-4o-transcribe";
+
+    /// <summary>Off in tests, which run the transcripts themselves.</summary>
+    public bool TranscriptWorkerEnabled { get; init; } = true;
+
+    /// <summary>Voice notes older than this are left as they are: switching transcripts on doesn't send old recordings.</summary>
+    [Range(1, 90)]
+    public int TranscriptMaxAgeDays { get; init; } = 7;
+
+    /// <summary>A voice note is written out only with a key to send it with.</summary>
+    public bool CanTranscribe => !string.IsNullOrWhiteSpace(ApiKey);
 }
 
 /// <summary>

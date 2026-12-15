@@ -1143,6 +1143,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("use_24_hour_time");
 
+                    b.Property<bool>("VoiceTranscripts")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("voice_transcripts");
+
                     b.Property<string>("Website")
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)")
@@ -6391,6 +6395,20 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("datetime(3)")
                         .HasColumnName("ends_at");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(255)
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<DateTime?>("NotesUpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("notes_updated_at");
+
+                    b.Property<long?>("NotesUpdatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("notes_updated_by_id");
+
                     b.Property<long?>("ProjectId")
                         .HasColumnType("bigint")
                         .HasColumnName("project_id");
@@ -6422,6 +6440,9 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.HasIndex("DomainCode")
                         .HasDatabaseName("ix_project_meetings_domain_code");
+
+                    b.HasIndex("NotesUpdatedById")
+                        .HasDatabaseName("ix_project_meetings_notes_updated_by_id");
 
                     b.HasIndex("UpdatedById")
                         .HasDatabaseName("ix_project_meetings_updated_by_id");
@@ -8727,6 +8748,16 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("voice_file_id");
 
+                    b.Property<DateTime?>("VoiceTranscribedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("voice_transcribed_at");
+
+                    b.Property<string>("VoiceTranscript")
+                        .HasMaxLength(255)
+                        .HasColumnType("text")
+                        .HasColumnName("voice_transcript");
+
                     b.HasKey("Id")
                         .HasName("pk_site_logs");
 
@@ -8740,6 +8771,29 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasDatabaseName("ix_site_logs_user_id_created_at");
 
                     b.ToTable("site_logs", (string)null);
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SiteLogPhoto", b =>
+                {
+                    b.Property<long>("SiteLogId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("site_log_id");
+
+                    b.Property<long>("FileId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("file_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int")
+                        .HasColumnName("position");
+
+                    b.HasKey("SiteLogId", "FileId")
+                        .HasName("pk_site_log_photos");
+
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_site_log_photos_file_id");
+
+                    b.ToTable("site_log_photos", (string)null);
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialAccount", b =>
@@ -14045,6 +14099,12 @@ namespace ID_Indetails.api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_project_meetings_domains_domain_code");
 
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("NotesUpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_project_meetings_users_notes_updated_by_id");
+
                     b.HasOne("ID_Indetails.api.Models.Project", "Project")
                         .WithMany("Meetings")
                         .HasForeignKey("ProjectId")
@@ -14428,6 +14488,27 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SiteLogPhoto", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.StoredFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_site_log_photos_files_file_id");
+
+                    b.HasOne("ID_Indetails.api.Models.SiteLog", "SiteLog")
+                        .WithMany("Photos")
+                        .HasForeignKey("SiteLogId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_site_log_photos_site_logs_site_log_id");
+
+                    b.Navigation("File");
+
+                    b.Navigation("SiteLog");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialAccountBreakdown", b =>
@@ -15322,6 +15403,11 @@ namespace ID_Indetails.api.Data.Migrations
             modelBuilder.Entity("ID_Indetails.api.Models.SalaryAdvance", b =>
                 {
                     b.Navigation("Repayments");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SiteLog", b =>
+                {
+                    b.Navigation("Photos");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialPlanRun", b =>
