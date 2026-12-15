@@ -201,6 +201,15 @@ Each log is `{ id, project: { id, title }, person: { id, name }, body, voiceNote
 - **Records** (`Business/Execution/SiteRecords.cs`): the site expenses a person added (kept as `materials` in the JSON, dated by when they were added, not by the day spent) and the labour weeks they submitted (dated by when they were submitted, valued at the week's total), on sites the caller can see. The response has the totals, this calendar quarter's value, the days with anything recorded, the last 16 weeks (oldest first, ending with the current one), a row per site (most recently recorded first) and the 20 latest records.
 - **Proton** reads them as counts (`get_site_records`, `get_my_site_records`): what was recorded, where and when, without the amounts, since a row about one person never carries money; it reads a site's money week by week with `get_site_money_timeline`.
 
+## Site staff workload
+
+The Workload page (`GET /api/reports/workload/execution`, `report:view`) reads each site staff member from the sites
+they oversee: 4 or more active sites is overloaded on its own, 3 a sign; a requirement past its deadline, 3 or more due
+in the next 2 weeks, or 2 or more of their sites due (target date) in the next 2 weeks are signs too; at most one
+active site and nothing due shows room. Sites on hold are listed, never counted. Site staff log no hours, so there is
+no pace or overtime, and daily logs, labour and site expenses say nothing about anyone's load. The rules and levels are
+Design's ([design.md](design.md#workload)); Proton reads it with `analyze_team_workload`.
+
 ## Site money
 
 A site's money (received, cost by source, site cash profit as `cashProfit`, expected profit as `profit`, owed or paid ahead) is on `GET /api/projects/{id}` for callers with `financial:view`, from the shared finance calculator. Over time:

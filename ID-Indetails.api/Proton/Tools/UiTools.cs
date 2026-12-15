@@ -241,6 +241,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
             [ProtonPage.Activity] = (ProtonEndpoint.Of<ActivityController>(nameof(ActivityController.List)), DomainCodes.Design, false, "activity"),
             [ProtonPage.Reports] = (ProtonEndpoint.Of<ReportsController>(nameof(ReportsController.Work)), DomainCodes.Design, false, "reports"),
             [ProtonPage.NotLogging] = (ProtonEndpoint.Of<ReportsController>(nameof(ReportsController.NotLogging)), DomainCodes.Design, false, "who isn't logging"),
+            [ProtonPage.Workload] = (ProtonEndpoint.Of<ReportsController>(nameof(ReportsController.Workload)), null, false, "the workload"),
             [ProtonPage.CompanyOverview] = (ProtonEndpoint.Of<CompanyOverviewController>(nameof(CompanyOverviewController.Get)), null, true, "the company overview"),
             [ProtonPage.CompanyExpenses] = (ProtonEndpoint.Of<OverheadController>(nameof(OverheadController.Get)), null, true, "company expenses"),
             [ProtonPage.Settings] = (null, null, false, "settings"),
@@ -384,7 +385,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
         "(optionally a tab: overview, projects, clients, billing, costs, or insights, its projects' financial risks, its " +
         "spending's trends and anomalies and Design's labour cost), meetings, activity, reports (Design; optionally a tab: overview, " +
         "projects, people, utilization, each Design employee's logged against expected hours, money or entries), not_logging (Design: " +
-        "who logged nothing this week), settings, notifications, messages, help (optionally on a topic), my_advances (the user's own salary advances), " +
+        "who logged nothing this week), workload (Design or Execution: who is overloaded and who has room), settings, notifications, messages, help (optionally on a topic), my_advances (the user's own salary advances), " +
         "assistant (the user's saved chats with you), change_password, and in the company area " +
         "the overview, expenses, schedules, salaries, project pay, Proton's budget, company settings, the profile, the " +
         "start page, time_off (everyone's time off, for those who decide it), company_reports (the monthly or annual reports, " +

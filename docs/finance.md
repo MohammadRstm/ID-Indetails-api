@@ -377,7 +377,7 @@ The settings are in `Proton:Forecast` (`ProtonForecastOptions`):
 
 ### Thresholds
 
-The owner's thresholds live in configuration, in the `Proton:Insights` section (`ProtonInsightOptions`), with Proton's own rules for notable and unusual changes ([proton.md](proton.md)). The owner set them on 9 Nov (Q10, Q16) and on 10 Nov (the runway and repeated entries, and how Q16 reads).
+The owner's thresholds live in configuration, in the `Proton:Insights` section (`ProtonInsightOptions`), with Proton's own rules for notable and unusual changes ([proton.md](proton.md)). The owner set them on 9 Nov (Q10, Q16) and on 10 Nov (the runway and repeated entries, and how Q16 reads). The workload's thresholds (the `Load*` keys) sit in the same section and are listed with its rules ([design.md](design.md#workload)).
 
 | Key | Default | Range | Used by |
 |---|---|---|---|

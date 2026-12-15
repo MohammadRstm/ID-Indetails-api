@@ -77,6 +77,23 @@ public sealed class MeetingRepository(IdIndetailsDbContext db) : IMeetingReposit
             db.ProjectMeetings.Where(m => m.DeletedAt == null && m.StartsAt > after && m.StartsAt <= by && m.Attendees.Any()),
             cancellationToken);
 
+    public async Task<IReadOnlyList<MeetingTime>> AttendingAsync(
+        IReadOnlyCollection<long> userIds, string domain, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default)
+    {
+        var ids = userIds.ToList();
+        return await db.MeetingAttendees
+            .AsNoTracking()
+            .Where(a => ids.Contains(a.UserId)
+                && a.Meeting.DeletedAt == null
+                && a.Meeting.StartsAt < toUtc
+                && a.Meeting.EndsAt > fromUtc
+                && (a.Meeting.ProjectId != null
+                    ? a.Meeting.Project!.DomainCode == domain
+                    : a.Meeting.DomainCode == null || a.Meeting.DomainCode == domain))
+            .Select(a => new MeetingTime(a.UserId, a.Meeting.StartsAt, a.Meeting.EndsAt))
+            .ToListAsync(cancellationToken);
+    }
+
     public void Add(ProjectMeeting meeting) => db.ProjectMeetings.Add(meeting);
 
     private async Task<IReadOnlyList<MeetingView>> ViewsAsync(IQueryable<ProjectMeeting> meetings, CancellationToken cancellationToken)

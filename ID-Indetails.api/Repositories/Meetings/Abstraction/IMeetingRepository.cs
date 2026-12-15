@@ -46,6 +46,9 @@ public sealed record MeetingSearch(
 /// <param name="DomainCode">Null for a super admin.</param>
 public sealed record MeetingInvitee(long Id, string? DomainCode);
 
+/// <summary>A meeting someone is in (invited or attending), by its times only.</summary>
+public sealed record MeetingTime(long UserId, DateTime StartsAt, DateTime EndsAt);
+
 public interface IMeetingRepository
 {
     /// <summary>Oldest first. Not tracked.</summary>
@@ -65,6 +68,14 @@ public interface IMeetingRepository
 
     /// <summary>Live meetings with invitees or attendees that start after <paramref name="after"/> and by <paramref name="by"/>. Not tracked.</summary>
     Task<IReadOnlyList<MeetingView>> StartingAsync(DateTime after, DateTime by, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The live meetings these people are in (invited or attending) that overlap [<paramref name="fromUtc"/>,
+    /// <paramref name="toUtc"/>): those of the domain's projects, and general meetings of the domain or the whole
+    /// company. One row per person and meeting.
+    /// </summary>
+    Task<IReadOnlyList<MeetingTime>> AttendingAsync(
+        IReadOnlyCollection<long> userIds, string domain, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
 
     void Add(ProjectMeeting meeting);
 }

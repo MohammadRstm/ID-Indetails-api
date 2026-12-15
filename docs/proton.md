@@ -107,6 +107,7 @@ POST /api/proton/messages
 | `analyze_expense_trends` | `GET /api/finance/insights/{domain}/expenses` | `financial:view`: a domain's spending by category month by month (`months`, 1–24, 12 by default, through the endpoint's validator), in USD at each expense's day, with each category's `baseline`; the anomalies a rule called unusual (at most 15, newest first, with how many more), each with its kind, day, category, project, item, USD, baseline, percentage above, expense ids, fact and rule; spending with no exchange rate, apart. No supplier and no one who added an expense. Datasets: spending by month with a column per category that had any (columns or line), and the anomalies as a table. Heavy; deferred |
 | `forecast_company_cash` | `GET /api/finance/insights/company/forecast` | `financial:view` and `company:view`: the company's cash this month and the next 1 to 6 months (`months`, 3 by default) in three cases, what clients owe, and the outlook to look up for the company's country; the salary total only for `salary:view`. Heavy; in the core set ([Forecasts and advice](#forecasts-and-advice-15-december-2026)) |
 | `analyze_labor_costs` | `GET /api/finance/insights/design/labour` | `financial:view`, Design only (Execution logs no hours, so there is no business to choose): Design's labour month by month (`months`, 1–24, 12 by default, through the endpoint's validator), in USD at each day's rate: totals, each month (this one so far), the costliest projects (at most 15, internal ones included, with how many more) and every department, each with its cost, hours, outside-scope cost and hours, and its share; labour with no exchange rate, apart. Never a person: no field names anyone, and the catalogue test keeps it so. Datasets: labour by month (columns), by department and by project (bar or table). Heavy; deferred |
+| `analyze_team_workload` | `GET /api/reports/workload/{domain}` | `report:view` and the business (`domain`, chosen for someone who sees one): who is overloaded and who has room, each person's level with the signs that fired (their facts and rules), what shows room, caveats (away, too few hours) and `room_rank` (1 = most room); Design employees' hours over the 4 weeks to yesterday (logged, hours to log, overtime, pace), their open projects of the last 2 weeks (at most 5) and target dates, requirements overdue and due, meetings in the next 7 days and time off ahead; site staff's sites. `department_id` or `person_id` narrow it. Hours only, never pay; admins aren't read ([design.md](design.md#workload)). Dataset: a table by person (department, level, overtime and pace or active sites, things due, room rank). Heavy; deferred |
 | `analyze_employee_utilization` | `GET /api/reports/utilization` | `report:view`, Design only: each Design employee's month (`month`, any of its days, this month by default; a future month is refused): logged, expected, excused and available hours, overtime as employees see it, utilization (logged ÷ (expected − excused)) and their top 5 projects with their share; each department and the whole studio. Hours only: no pay, rate, cost, shortfall, made-up hours or paid overtime (the owner allowed per-person hours to `report:view` holders, 11 Nov 2026). Datasets: a table by person (name, department, logged and expected hours, utilization) and one by department. Heavy; deferred |
 | `get_project_budget` | `GET /api/projects/{id}/budget` | `financial:view`, either business, internal projects too: the current version's lines (a Design project's departments and expenses; a site's expense categories and ground labour), each with its amount, cost so far, what is left and `over` (cost above the amount, the only rule that calls a line over budget); `uncovered` (cost no line holds); costs with no exchange rate, apart; and every version (number, date, reason, total), newest first. A version never says who set it (no one beside an amount; the catalogue test keeps it so). Not a department's share of the price (`get_project_departments`). Dataset: the lines (table). Deferred |
 | `get_site_summary` | `GET /api/projects/site-summary` | Execution only: how many site expenses and labour weeks, their cost for those who see money |
@@ -917,6 +918,26 @@ Proton reads the work itself, not only its numbers (roadmap item 4).
   `open_record`, `open_page` and `open_surface`.
 
 Not built yet: emails with clients (left for later, 15 Dec 2026); voice notes on chat messages are still not written out.
+
+## Who is overloaded (15 December 2026)
+
+Roadmap item 5: an owner asks "who is overloaded?", "who has room for a new project?" or "is Rami stretched?", and the
+answer is worked out in code. `analyze_team_workload` reads the Workload endpoint (`report:view`, the business): each
+person's level comes from the stated rules alone ([design.md](design.md#workload)), with each sign's fact and rule,
+and `room_rank` orders who has the most room.
+
+- **How Proton answers** (`insights.md`, "Who is overloaded, and who has room"): it says a level with its signs' facts
+  and rules, never a sign or score of its own; asked who could take something on, it recommends one person by
+  `room_rank` (in the department asked about), with why, the trade-off and what would change its mind, as its other
+  advice. Logging under the hours may mean room or hours not logged, and it says both. Someone away soon never has
+  room. Meetings are shown, never a sign.
+- **Never a judgement or pay:** it says how much is on someone's plate, never how well they work, never ranks people
+  as better or worse, never links it to pay and never advises on anyone's employment. The output carries hours, counts
+  and rules only (`ProtonToolCatalogTests`).
+- **Opening:** `open_page` `workload` with the business opens the Workload page (`report:view`).
+
+Not built yet: admins' and super admins' load (they log no hours), an employee's view of their own load, meetings as a
+sign, and the phone app's page.
 
 ## Controlled actions (Stage 2)
 
