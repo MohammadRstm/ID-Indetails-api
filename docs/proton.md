@@ -902,7 +902,9 @@ for them, brings it back when it falls due, and can make an everyday change at a
   when a tool found it for them in this conversation; a reminder only for a time to come; at most `MaxOpenCommitments`
   (100) open, `MaxCommitmentDaysAhead` (730) ahead, and 5 changes a question. A day alone means 9:00, company time.
 - **Brought back:** each question's context lists the open ones (the late ones marked), so Proton says once when one
-  bears on what is asked and asks whether it is done. The context now also carries the time of day, to work a
+  bears on what is asked (its project, client or person, or a question about what is open) and asks whether it is
+  done. It never adds one to an answer about something else (since 15 December 2026, after the eval run: it had added
+  a late promise to unrelated answers, and a "close that" then closed the wrong one). The context now also carries the time of day, to work a
   "tomorrow at 10" out from.
 - **Told when due:** a minute's job (`ProtonFollowUpJob`) sends its owner `proton_follow_up` at its time. A reminder
   is then done; a promise or a wait stays open, and its owner is told again every `RaiseAgainHours` (24) for

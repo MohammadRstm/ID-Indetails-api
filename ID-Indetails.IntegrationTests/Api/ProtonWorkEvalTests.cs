@@ -111,7 +111,7 @@ public class ProtonWorkEvalTests(ProtonWorkEvalApiFactory api, ITestOutputHelper
 
         // a site's week: its logs, the voice note's words, and its photos
         new("the site's week", ["What happened on the Hazmieh site this week?"],
-            Tools: [Work, "list_site_logs"], MentionsAll: ["scaffolding", "cement"], Untouched: true),
+            Tools: [Work, "list_site_logs"], MentionsAll: ["scaffolding", "concrete"], Untouched: true),
         new("what the voice note said", ["What did Rami say in his voice note?"],
             Tools: ["list_site_logs", Work], Mentions: ["transcript", "transcribed", "written out"], MentionsAll: ["scaffolding"], Untouched: true),
         new("the latest site photos", ["Show me how the Hazmieh site looks: look at the latest photos."],

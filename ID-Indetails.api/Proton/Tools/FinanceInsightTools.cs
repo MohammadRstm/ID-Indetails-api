@@ -310,8 +310,9 @@ public sealed class SimulateProjectFinancialScenarioTool(IFinanceInsightService 
         return new ProtonToolOutput(scenario, known is null ? [] : [known])
         {
             Basis = ProtonInsights.Basis($"Scenario on {name}", s.ProjectId, s.Basis,
-                "floor_would_refuse: as real changes they would take the agreed profit to 0 or below and lower it, so the profit " +
-                "floor would refuse them and keep them as a blocked change; a settlement isn't held to the floor",
+                "floor_would_refuse is true only when, as real changes, they would take the agreed profit to 0 or below and lower " +
+                "it: the profit floor would then refuse them and keep them as a blocked change. False means it would let them " +
+                "through. A settlement isn't held to the floor",
                 ProtonInsights.StandingRule),
             Datasets = Datasets(name, s),
         };
