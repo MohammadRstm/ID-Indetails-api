@@ -467,6 +467,7 @@ being public; a push never does.
 | `social_connection_problem` | Holders of `social:publish`, once a day while the daily look finds something | `problems` (how many) |
 | `social_posts_scheduled_by_proton` | Holders of `social:manage` or `social:publish`, except whoever asked: once for all the posts of one request | `count`, `campaign`, `caption`, `postIds`, `day`, `time` |
 | `social_plan_done` | Whoever started a "Plan with Proton" run, when it ends, unless they stopped it themselves. The subject is the run (`social_plan_run`); the client links it to the Calendar. Shown only while the reader holds `social:publish`. Never its cost | `status` (`done`, `failed`, `stopped`), `postsScheduled`, `campaigns` (how many), `failed` (how many campaigns failed) |
+| `social_generation_done` | Whoever asked Higgsfield for something, when it is done, failed or was refused. The subject is the job (`social_generation`); the client links it to the library. Shown only while the reader holds `social:manage`. Never its cost | `status` (`done`, `failed`, `refused`), `kind`, `name` (the picture it was made from) |
 
 - **Pushes** are their own category, `social`, which a person can mute ([notifications.md](notifications.md#categories-mutes-and-quiet-hours)).
   The phone app has no `social` Android channel yet, and a push on a channel a phone doesn't have is never shown, so
@@ -550,6 +551,103 @@ Both read the files **through the project files service itself** (`IPortalConten
 a project's files lives in one place: someone who can't open them there is refused here the same way (`403`, or `404`
 for a project they can't see). Social media's own staff don't see Design, so for them this is the super admins' and
 Design's people's tool; the website's pictures are theirs to take ([The library](#the-library)).
+
+## Made with Higgsfield
+
+Many projects have too few pictures for a post, or none in a shape or a light that makes a good one. Higgsfield
+(an AI image and video API, docs.higgsfield.ai) makes media **from library pictures**, and what it makes lands in the
+library as an item of its own, with source `generated`:
+
+| Kind | What it makes | Presets |
+|---|---|---|
+| `animate` | A 5 or 10 second video of one picture, the camera moving through it | `push_in`, `orbit`, `pan`, `rise`, `gentle_life` |
+| `transition` | A 5 or 10 second video from one picture to another: a render to the photo of the built house | `smooth` |
+| `relight` | The same picture in another light | `golden_hour`, `dusk`, `night`, `overcast`, `rain` |
+| `stage` | The same room furnished and lived in | `contemporary`, `warm_minimal`, `classic`, `mediterranean` |
+
+Videos go to Kling 3.0 (`kling-video/v3.0/std/image-to-video`, with `sound: off`) and pictures to Qwen Image 3 Edit
+(`alibaba/qwen-image-3/edit`, at 2K, in the shape nearest the picture's); both are settings. Every prompt is built by
+`SocialGenerationRules`: what the preset asks, then a fixed line that keeps the architecture exactly as it is (its
+proportions, openings, materials and lines), then what may change (only the camera, the light, or the furniture), no
+people, text or logos, and last the person's own note (up to 300 characters).
+
+**Decisions** (15 December 2026, [business-rules-review.md](business-rules-review.md) S21 to S26):
+- Any picture already in Hourline may be sent: consent was given when it was added.
+- Imagined scenes of the company's own designs (a staged room, a render at dusk) are allowed, as visualisations, and
+  never captioned as built work.
+- The month's spending is capped at **$50** (`Social:Higgsfield:MonthlyCapUsd`), counted per calendar month in company
+  time: what the month's jobs cost, plus the estimates of those still queued or being made, plus the new one. A job
+  past it is refused with `422 social_generation_cap_exceeded`, decided under a lock so two at once can't both fit.
+- Prices in dollars show only to whoever can make media (`social:manage`), which super admins always hold.
+- Proton can't ask for media yet: it costs money, so it is asked for in the library's **Make** window, where the price
+  and the month show.
+- Anything made with AI carries Instagram's AI label by default ([The AI label](#the-ai-label)).
+
+**How a job runs** (`SocialGenerationRunner`, worker `SocialGenerationWorker`):
+1. It is queued with Higgsfield's price for its kind and length (asked once an hour, `POST /estimate/{model}`), and a
+   key of its own.
+2. The worker sends it with short-lived signed links to the pictures' working copies (`PictureLinkMinutes`), the key as
+   `Idempotency-Key` (sent again after a restart, it is the same job, made and charged once) and `Hf-Expires-After`
+   (Higgsfield deletes its copies after a day at most). When Higgsfield's queue is full (`429`) it waits as long as
+   Higgsfield asks; when it can't be reached, a minute.
+3. It asks how the job is going every 10 seconds. Once done, the file is downloaded **over https from
+   `ResultHosts` only, following no redirect and sending no key**, held to the library's size limits, and checked by its
+   first bytes (an MP4, or a JPEG, PNG or WebP). Only then is it stored and made a library item (`processing`, named
+   like "Villa front (animated)", uploaded by whoever asked, with the source's project and credit), which the library's
+   worker prepares like any other.
+4. Higgsfield's copies of the pictures and of the result are deleted (`DELETE /requests/{id}`).
+5. Its cost is its estimate. A job that failed or was refused (`nsfw`) costs nothing. One still unfinished after 30
+   minutes is given up on and keeps its estimate as its cost, since Higgsfield may still charge it.
+6. Whoever asked is told (`social_generation_done`).
+
+A picture can be sent while it is in the library, a picture (not a video), prepared and still in storage; otherwise
+`422 social_generation_source_not_ready`. A made picture can be the source of another job (relight, then animate).
+Higgsfield is off while `Demo:Enabled` is on, so a demo never spends anything, and needs the content store; while it
+can't be used, making answers `503 social_generation_unavailable` and the list says `available: false`. A local content
+store also needs `Social:Publishing:PublicBaseUrl`, as publishing does, for Higgsfield to download the pictures.
+
+Higgsfield's Console has an **Exclude data from training** switch that is off by default: switch it on.
+
+### The AI label
+
+Since 2 December 2026 Instagram stops recommending realistic AI content that isn't disclosed, and a profile that does it
+often. A post's `ai_label` is null by default: Hourline decides, and the label is **on whenever any of its media was made
+with Higgsfield**. A person can take it off, or put it on for a picture made with AI outside Hourline:
+`PUT /api/social/posts/{id}/ai-label` `{ on }` (`social:manage`; `null` gives the choice back to Hourline). It is a
+change like any other: refused once the post has started going out, and a scheduled post changed by someone who doesn't
+publish waits for approval again. While it is off on a post with generated media that goes to Instagram, the post
+carries the warning "The AI label is off, though a picture was made with AI. Instagram may stop recommending this post,
+and the whole profile if it happens often."
+
+When the post goes out, Instagram's container gets `is_ai_generated=true`: a single picture, a reel, a story, and a
+carousel's parent (never its items). Facebook's Graph API has no such field, so nothing is sent there. The post's
+response carries `aiLabel { on, automatic, setBy, setAt }`, and each of its media `madeFrom`.
+
+### Generation endpoints
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `GET /api/social/generations` | any of the area's | The newest 50 jobs, the kinds and presets, the lengths, `available`, `canMake`, and `month { usedUsd, capUsd }` for those who see prices |
+| `GET /api/social/generations/estimate?kind=&durationSeconds=` | `social:manage` | `{ usd, month, fits }` |
+| `GET /api/social/generations/{id}` | any of the area's | One job. `estimateUsd` and `costUsd` are null for those who don't see prices |
+| `POST /api/social/generations` | `social:manage` | `{ kind, sourceAssetId, secondAssetId?, preset, durationSeconds?, note? }`: `201` with the queued job |
+
+A library item Higgsfield made has `madeFrom { generationId, kind, preset, source { id, name }, sourceThumbnailUrl, byProton }`.
+
+### Configuration (`Social:Higgsfield`)
+
+| Setting | Default | Notes |
+|---|---|---|
+| `Enabled` | `false` | Off until the key is set |
+| `KeyId`, `KeySecret` | | **Secret.** The API key from Higgsfield's Console: user secrets locally, `Social__Higgsfield__KeyId` and `Social__Higgsfield__KeySecret` on the server. Sent only in the `Authorization` header, never stored or logged |
+| `BaseUrl` | `https://api.higgsfield.ai` | |
+| `TimeoutSeconds` | `30` | How long one call may take |
+| `MonthlyCapUsd` | `50` | The most spent in a calendar month |
+| `WorkerEnabled` | `true` | The integration tests switch it off and run it by hand |
+| `VideoModel`, `EditModel` | Kling 3.0, Qwen Image 3 Edit | The models each kind is sent to |
+| `ResultHosts` | `higgsfield.ai` | The hosts (and their sub-domains) a made file may be downloaded from |
+| `ExpiresAfterSeconds` | `86400` | When Higgsfield deletes a job's files at the latest (at least 3600) |
+| `PictureLinkMinutes` | `60` | How long Higgsfield has to download a picture |
 
 ## Proton
 
