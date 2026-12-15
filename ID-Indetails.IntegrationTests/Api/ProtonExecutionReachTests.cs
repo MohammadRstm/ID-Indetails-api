@@ -462,4 +462,49 @@ public class ProtonExecutionReachTests(ProtonAllActionsApiFactory api) : IClassF
         (await CallAsync(siteAdmin, "get_my_site_records", new { }))["data"]!["site_expenses"]!.GetValue<int>().ShouldBe(1);
         (await CallAsync(designAdmin, "get_site_records", new { person_id = siteAdmin.User.Id }))["status"]!.GetValue<string>().ShouldBe("forbidden");
     }
+
+    /// <summary>
+    /// An internal draft is its author's: Proton submits it to the site, keeps what a pricing manager changed in it, and
+    /// takes it back, each on a card; another person's draft doesn't exist for them, and an empty one or a client BOQ is refused.
+    /// </summary>
+    [Fact]
+    public async Task An_internal_draft_is_submitted_kept_and_taken_back_by_its_author_on_cards()
+    {
+        var (_, _, author) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, manager) = await _steps.ActiveSuperAdminAsync();
+        var site = await Projects.CreateProjectAsync(author.AccessToken, DomainCodes.Execution);
+        var boqSteps = new BoqTestSteps(_steps);
+        var draft = await boqSteps.CreateAsync(author.AccessToken, site.Id, kind: "internal");
+        await boqSteps.SaveAsync(author.AccessToken, draft.Id, [BoqTestSteps.Line("Excavation", 10, 5), BoqTestSteps.Line("Concrete", 4, 80)], title: draft.Title);
+
+        (await CallAsync(manager, "propose_boq", new { step = "submit", boq_id = draft.Id }))["status"]!.GetValue<string>().ShouldBe("not_found");
+        var (submit, _) = await ProposeAsync(author, "propose_boq", new { step = "submit", boq_id = draft.Id });
+        submit.PendingAction.ShouldNotBeNull().Preview.Title.ShouldBe($"Submit the internal draft ({draft.Title}) to {site.Title}");
+        await ConfirmAsync(author, submit);
+        (await boqSteps.GetAsync(author.AccessToken, draft.Id)).SubmittedAt.ShouldNotBeNull();
+
+        var (_, nothing) = await ProposeAsync(author, "propose_boq", new { step = "keep", boq_id = draft.Id });
+        nothing["message"]!.GetValue<string>().ShouldContain("nothing to keep");
+        var current = await boqSteps.GetAsync(manager.AccessToken, draft.Id);
+        await boqSteps.SaveAsync(manager.AccessToken, draft.Id,
+            [BoqTestSteps.Line("Excavation", 12, 5, id: current.Lines[0].Id), BoqTestSteps.Line("Concrete", 4, 80, id: current.Lines[1].Id)],
+            title: current.Title, updatedAt: current.UpdatedAt);
+        var (keep, _) = await ProposeAsync(author, "propose_boq", new { step = "keep", boq_id = draft.Id });
+        keep.PendingAction.ShouldNotBeNull().Preview.Changes.ShouldHaveSingleItem().After.ShouldContain("Excavation");
+        await ConfirmAsync(author, keep);
+        (await boqSteps.GetAsync(author.AccessToken, draft.Id)).Changes.ShouldBeEmpty();
+
+        var (withdraw, _) = await ProposeAsync(author, "propose_boq", new { step = "withdraw_submission", boq_id = draft.Id });
+        await ConfirmAsync(author, withdraw);
+        (await boqSteps.GetAsync(author.AccessToken, draft.Id)).SubmittedAt.ShouldBeNull();
+        var (_, again) = await ProposeAsync(author, "propose_boq", new { step = "keep", boq_id = draft.Id });
+        again["message"]!.GetValue<string>().ShouldContain("isn't submitted");
+
+        var empty = await boqSteps.CreateAsync(author.AccessToken, site.Id, kind: "internal");
+        var (_, none) = await ProposeAsync(author, "propose_boq", new { step = "submit", boq_id = empty.Id });
+        none["message"]!.GetValue<string>().ShouldContain("at least one line");
+        var client = await boqSteps.CreateAsync(author.AccessToken, site.Id);
+        var (_, notInternal) = await ProposeAsync(author, "propose_boq", new { step = "submit", boq_id = client.Id });
+        notInternal["message"]!.GetValue<string>().ShouldContain("Only an internal draft");
+    }
 }

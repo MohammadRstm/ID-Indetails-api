@@ -25,6 +25,9 @@ public enum ProtonBoqStep
     Duplicate,
     CopyLines,
     Delete,
+    Submit,
+    WithdrawSubmission,
+    Keep,
 }
 
 /// <param name="UpdatedAt">The BOQ as the card read it (duplicate, copy, delete): if it was saved since, the step is refused.</param>
@@ -35,13 +38,16 @@ public sealed record BoqStepArgs(
 
 public sealed record BoqStepInput : ProtonActionInput
 {
-    [Description("create a new BOQ; duplicate one as a new draft; copy_lines into a draft from another BOQ of the same site; delete a draft.")]
+    [Description(
+        "create a new BOQ; duplicate one as a new draft; copy_lines into a draft from another BOQ of the same site; delete a draft; " +
+        "and, for the user's own internal draft: submit it to the site, withdraw_submission to make it private again, or keep " +
+        "the changes others made to it once submitted.")]
     public required ProtonBoqStep Step { get; init; }
 
     [Description("For create: the Execution site (from find or list_boqs).")]
     public long? ProjectId { get; init; }
 
-    [Description("For duplicate, copy_lines (the BOQ that receives the lines) and delete: from list_boqs.")]
+    [Description("For every step but create (for copy_lines, the BOQ that receives the lines): from list_boqs.")]
     public long? BoqId { get; init; }
 
     [Description("For create: internal (a private working draft), client (the BOQ the client agrees to) or vo (a variation order, once the client BOQ is agreed).")]
@@ -73,7 +79,9 @@ public sealed class ProposeBoqTool(IProjectService projects, IBoqService boqs) :
     public override string Description =>
         "Propose starting a BOQ on an Execution site (an internal draft, the client BOQ, or a variation order, optionally with the lines of " +
         "another), duplicating one as a new draft, copying lines of one BOQ into a draft of the same site, or deleting a draft. Changing " +
-        "a BOQ's lines is propose_edit_boq; agreeing it is propose_boq_agreement. Deleting can't be undone: the user checks its title on the card.";
+        "a BOQ's lines is propose_edit_boq; agreeing it is propose_boq_agreement. Deleting can't be undone: the user checks its title on the card. " +
+        "An internal draft is its author's: only they submit it to the site's pricing managers and owner (who are told, and may " +
+        "then change it), withdraw it, or keep what others changed.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -82,6 +90,21 @@ public sealed class ProposeBoqTool(IProjectService projects, IBoqService boqs) :
     // Create, Duplicate, CopyLines and Delete share their policies (boq:create or project:pricing_manage); the service checks the kind.
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfWrite<BoqsController>(nameof(BoqsController.Create));
 
+    // a draft's submit, withdraw and keep need boq:create itself, and are its author's alone
+    private static readonly ProtonEndpoint Submit = ProtonEndpoint.OfWrite<BoqsController>(nameof(BoqsController.Submit));
+    private static readonly ProtonEndpoint WithdrawSubmission = ProtonEndpoint.OfWrite<BoqsController>(nameof(BoqsController.WithdrawSubmission));
+    private static readonly ProtonEndpoint Keep = ProtonEndpoint.OfWrite<BoqsController>(nameof(BoqsController.Keep));
+
+    public override IReadOnlyList<ProtonEndpoint> StepEndpoints { get; } = [Submit, WithdrawSubmission, Keep];
+
+    protected override ProtonEndpoint? StepOf(BoqStepArgs args) => args.Step switch
+    {
+        ProtonBoqStep.Submit => Submit,
+        ProtonBoqStep.WithdrawSubmission => WithdrawSubmission,
+        ProtonBoqStep.Keep => Keep,
+        _ => null,
+    };
+
     protected override Task<(BoqStepArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
         BoqStepInput input, ProtonToolContext context, CancellationToken cancellationToken)
         => input.Step switch
@@ -89,8 +112,65 @@ public sealed class ProposeBoqTool(IProjectService projects, IBoqService boqs) :
             ProtonBoqStep.Create => CreateAsync(input, context, cancellationToken),
             ProtonBoqStep.Duplicate => DuplicateAsync(input, context, cancellationToken),
             ProtonBoqStep.CopyLines => CopyLinesAsync(input, context, cancellationToken),
-            _ => DeleteAsync(input, context, cancellationToken),
+            ProtonBoqStep.Delete => DeleteAsync(input, context, cancellationToken),
+            _ => DraftStepAsync(input, context, cancellationToken),
         };
+
+    /// <summary>Submit, withdraw or keep: the author's own internal draft, on an open site (as the service checks).</summary>
+    private async Task<(BoqStepArgs, ProtonPreview, ProtonRef?)> DraftStepAsync(BoqStepInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var boq = await boqs.GetAsync(input.BoqId ?? throw new ProtonToolInputException("Give the internal draft (boq_id)."), cancellationToken);
+        if (boq.Kind == BoqKind.Internal && boq.Author.Id != context.Access.UserId)
+        {
+            // another person's draft is theirs alone, as the endpoint has it
+            throw new NotFoundException("BOQ not found.");
+        }
+
+        var project = await BoqText.OpenSiteAsync(projects, boq.ProjectId, cancellationToken);
+        var name = BoqText.Name(boq);
+        var submitted = boq.SubmittedAt is not null;
+        var args = new BoqStepArgs(input.Step, project.Id, project.Title, boq.Id, boq.UpdatedAt, null, null, null);
+        if (input.Step == ProtonBoqStep.Submit)
+        {
+            BoqRules.CheckSubmittable(boq.Kind, submitted, boq.LineCount).ThrowIfDenied();
+            return (args,
+                new ProtonPreview($"Submit {name} to {project.Title}",
+                    [
+                        new ProtonChange("Draft", "private", "submitted to the site's pricing managers and owner"),
+                        new ProtonChange("Lines", null, boq.LineCount.ToString(CultureInfo.InvariantCulture)),
+                        new ProtonChange("Total", null, BoqText.Usd(boq.TotalUsd)),
+                    ],
+                    "They are told, and may change it; you can then only read it, see what they changed, and keep it or take it back."),
+                ProjectText.Ref(project));
+        }
+
+        BoqRules.CheckSubmitted(boq.Kind, submitted).ThrowIfDenied();
+        var changed = (boq.Changes ?? [])
+            .Select(c => new ProtonChange($"Line {c.Kind}", null, c.Fields.Count == 0
+                ? c.Description
+                : $"{c.Description}: " + string.Join(", ", c.Fields.Select(f => $"{f.Field} from {f.Before ?? "none"} to {f.After ?? "none"}"))))
+            .ToList();
+        if (input.Step == ProtonBoqStep.WithdrawSubmission)
+        {
+            return (args,
+                new ProtonPreview($"Take {name} back from {project.Title}",
+                    [new ProtonChange("Draft", "submitted", "private again")],
+                    changed.Count == 0
+                        ? "Only you see it again, and can change it."
+                        : $"Only you see it again, and can change it. Its lines stay as they are, with the {changed.Count} change(s) others made."),
+                ProjectText.Ref(project));
+        }
+
+        if (changed.Count == 0)
+        {
+            throw new ProtonToolInputException("Nobody changed it since it was submitted or last kept: there is nothing to keep.");
+        }
+
+        return (args,
+            new ProtonPreview($"Keep the changes made to {name}", BoqText.Capped(changed, MaxRows),
+                "The lines as they are now become what later changes are compared against."),
+            ProjectText.Ref(project));
+    }
 
     private async Task<(BoqStepArgs, ProtonPreview, ProtonRef?)> CreateAsync(BoqStepInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
@@ -229,10 +309,22 @@ public sealed class ProposeBoqTool(IProjectService projects, IBoqService boqs) :
                 await BoqText.UnchangedAsync(boqs, args.Copy!.FromBoqId, args.SourceUpdatedAt, cancellationToken);
                 var filled = await boqs.CopyLinesAsync(args.BoqId.Value, args.Copy, cancellationToken);
                 return BoqText.Done($"Copied the lines into {BoqText.Name(filled)}: total {BoqText.Usd(filled.TotalUsd)}.", filled.Id, project);
-            default:
+            case ProtonBoqStep.Delete:
                 await BoqText.UnchangedAsync(boqs, args.BoqId!.Value, args.UpdatedAt, cancellationToken);
                 await boqs.DeleteAsync(args.BoqId.Value, cancellationToken);
                 return BoqText.Done("Deleted the BOQ.", args.BoqId.Value, project);
+            case ProtonBoqStep.Submit:
+                await BoqText.UnchangedAsync(boqs, args.BoqId!.Value, args.UpdatedAt, cancellationToken);
+                var sent = await boqs.SubmitAsync(args.BoqId.Value, cancellationToken);
+                return BoqText.Done($"Submitted {BoqText.Name(sent)} to the site.", sent.Id, project);
+            case ProtonBoqStep.WithdrawSubmission:
+                var back = await boqs.WithdrawSubmissionAsync(args.BoqId!.Value, cancellationToken);
+                return BoqText.Done($"Took {BoqText.Name(back)} back: it is private again.", back.Id, project);
+            default:
+                // the changes the card listed, and no later ones
+                await BoqText.UnchangedAsync(boqs, args.BoqId!.Value, args.UpdatedAt, cancellationToken);
+                var kept = await boqs.KeepAsync(args.BoqId.Value, cancellationToken);
+                return BoqText.Done($"Kept the changes made to {BoqText.Name(kept)}.", kept.Id, project);
         }
     }
 }
