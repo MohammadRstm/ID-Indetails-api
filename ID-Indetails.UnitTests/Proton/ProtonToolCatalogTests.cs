@@ -171,7 +171,11 @@ public class ProtonToolCatalogTests
                 // every Design employee's hours ledger for a month
                 "analyze_employee_utilization",
                 // up to four of the social media library's pictures or videos, read from storage and sent to the model
-                "look_at_social_pictures"], ignoreOrder: true);
+                "look_at_social_pictures",
+                // a work entry's attached file, and up to six of a site's daily log photos, read from storage and sent to the model
+                "read_work_entry_file", "look_at_site_photos",
+                // a project's recent work, requirements, files, client discussion and meetings together
+                "get_project_work"], ignoreOrder: true);
     }
 
     [Fact]

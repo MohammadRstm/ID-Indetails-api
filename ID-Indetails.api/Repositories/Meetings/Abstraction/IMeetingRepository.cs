@@ -25,7 +25,10 @@ public sealed record MeetingView(
     DateTime? UpdatedAt,
     string? ProjectIcon,
     string? ProjectTint,
-    IReadOnlyList<MeetingPerson> Attendees);
+    IReadOnlyList<MeetingPerson> Attendees,
+    string? Notes = null,
+    DateTime? NotesUpdatedAt = null,
+    MeetingPerson? NotesUpdatedBy = null);
 
 /// <summary>
 /// Live meetings of projects in <paramref name="Domains"/>, and the general meetings <paramref name="Viewer"/> may see

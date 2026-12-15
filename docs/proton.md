@@ -889,6 +889,35 @@ and `tab: forecast` (refused without `financial:view`).
 Not built yet: a forecast per business; new work expected from leads or quotes (the pipeline is item 6); the cash
 book's balance as a starting point; and looking things up online in the other steps (item 10).
 
+## Knowing the work (15 December 2026)
+
+Proton reads the work itself, not only its numbers (roadmap item 4).
+
+- **Where the work stands.** `get_project_work` (heavy, the `ProjectsController.Get` access) answers "where are we on X"
+  in one call: the last 14 days (up to 60) of work entries on Design, with their attached files' names, or of daily logs
+  on Execution, with their transcripts and photo counts; the open requirements, soonest deadline first; files added on
+  Design; the client discussion's last message and whether the client is waiting on the team; and the last meeting
+  with its notes and the next one. Each part is read only when the person could read it on its own (`work_entry:view_all`,
+  `site_log:view_all`, `requirement:view`, the files tab, taking part in the discussion, `project:view`); what is left out
+  is named in `omitted`. It says nothing about money: `review_project` does.
+- **Meeting notes.** `list_meetings` shows each meeting's notes, who wrote them and whether the user may write them;
+  `propose_meeting_notes` writes them on a card, in the user's words, replacing what was there ([design.md](design.md#meetings)).
+- **Daily logs.** `list_site_logs` and `list_my_site_logs` show the voice note's transcript, when the company has turned
+  transcripts on, and the photo count ([execution.md](execution.md#site-staff-and-daily-logs)). Proton calls a transcript
+  a transcript: it may mishear. `look_at_site_photos` (heavy, Execution, `site_log:view_all`) shows the model up to six
+  of a site's latest photos, or those of the logs named, shrunk to 1568 pixels, each labelled with its log, writer and day.
+- **Work entry files.** `list_work_entries` and `get_work_entry` name an entry's attached file; `read_work_entry_file`
+  (heavy, Design, the `WorkEntriesController.Get` access and the file's own) reads it as `read_project_file` reads a
+  project file: PDFs 20 pages at a time, pictures, Word, Excel, PowerPoint and text. DWG and other drawings can't be read.
+- **What is sent where.** Photos and files reach Anthropic, Proton's model provider, so `look_at_site_photos` and
+  `read_work_entry_file` run only while the company lets Proton read files (`protonReadsFiles`), and count toward the
+  two files a question. Voice notes reach OpenAI only through the company's own `voiceTranscripts` switch, which Proton
+  can change on a strong card (`propose_company_proton`, `voice_transcripts`).
+- **Opening.** The project's Meetings tab, everyone's daily logs and the user's own daily log page were already open to
+  `open_record`, `open_page` and `open_surface`.
+
+Not built yet: emails with clients (left for later, 15 Dec 2026); voice notes on chat messages are still not written out.
+
 ## Controlled actions (Stage 2)
 
 | Tool | Risk | Stands in for (its policies are required to propose *and* to confirm) | Notes |
@@ -1385,7 +1414,7 @@ one question per campaign, in the background, as the person who started the run:
 | `Visuals` | on, 3 a reply, 15 minutes | `Enabled` (off: `present_data` stays listed but refuses), `MaxBlocksPerAnswer`, `DatasetMinutes` |
 | `Forecast` | Lebanon; 6 and 3 months; 0.7, 0.4; 90 days | `Country`, `ReceiptsMonths`, `CostMonths`, `CautiousIncome`, `WorseIncome`, `CautiousOverdueDays`: the cash forecast's settings ([finance.md](finance.md#the-companys-cash-forecast)) |
 | `Web` | off | `Enabled`, `MaxSearchesPerQuestion` (5, 1–20), `MaxFetchesPerQuestion` (3, 0–20): see [Looking things up online](#looking-things-up-online) |
-| `Voice` | off | `Enabled`, `ApiKey` (an OpenAI project key: user secrets locally, `Proton__Voice__ApiKey` / `PROTON_VOICE_API_KEY` in production; required when enabled), `Model` (`gpt-live-1`), `Voice` (`marin`), `BaseUrl` (`https://api.openai.com/v1/`), `PricePerMinuteUsd` (0.05), `MaxSessionMinutes` (10), `CloseWaitSeconds` (15) |
+| `Voice` | off | `Enabled`, `ApiKey` (an OpenAI project key: user secrets locally, `Proton__Voice__ApiKey` / `PROTON_VOICE_API_KEY` in production; required when enabled), `Model` (`gpt-live-1`), `Voice` (`marin`), `BaseUrl` (`https://api.openai.com/v1/`), `PricePerMinuteUsd` (0.05), `MaxSessionMinutes` (10), `CloseWaitSeconds` (15). The same key writes daily logs' voice notes out when the company allows it, `Enabled` or not: `TranscriptionModel` (`gpt-4o-transcribe`), `TranscriptWorkerEnabled` (`true`), `TranscriptMaxAgeDays` (7) |
 
 `RateLimiting:ProtonPermitsPerMinute` (default 10) limits questions per person per minute.
 

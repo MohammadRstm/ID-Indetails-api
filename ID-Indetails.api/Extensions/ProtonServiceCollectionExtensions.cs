@@ -90,6 +90,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetSiteSummaryTool>();
         services.AddScoped<IProtonTool, ListWorkEntriesTool>();
         services.AddScoped<IProtonTool, GetWorkEntryTool>();
+        services.AddScoped<IProtonTool, ReadWorkEntryFileTool>();
         services.AddScoped<IProtonTool, ListMyWorkTool>();
         services.AddScoped<IProtonTool, ListMyDeletedWorkTool>();
         services.AddScoped<IProtonTool, GetMyBoardLayoutTool>();
@@ -147,6 +148,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ListDesignVosTool>();
         services.AddScoped<IProtonTool, GetLabourTool>();
         services.AddScoped<IProtonTool, ListSiteLogsTool>();
+        services.AddScoped<IProtonTool, LookAtSitePhotosTool>();
         services.AddScoped<IProtonTool, ListMySiteLogsTool>();
         services.AddScoped<IProtonTool, ListMySitesTool>();
         services.AddScoped<IProtonTool, GetSiteAccountTool>();
@@ -162,6 +164,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, CompareWorkTool>();
         services.AddScoped<IProtonTool, CompareMoneyTool>();
         services.AddScoped<IProtonTool, ReviewProjectTool>();
+        services.AddScoped<IProtonTool, GetProjectWorkTool>();
         services.AddScoped<IProtonTool, GetCompanySummaryTool>();
         services.AddScoped<IProtonTool, SummarizeChangesTool>();
         services.AddScoped<IProtonTool, GetAttentionTool>();
@@ -275,6 +278,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeSetClientArchivedTool>();
         services.AddScoped<IProtonTool, ProposeScheduleMeetingTool>();
         services.AddScoped<IProtonTool, ProposeUpdateMeetingTool>();
+        services.AddScoped<IProtonTool, ProposeMeetingNotesTool>();
         services.AddScoped<IProtonTool, ProposeCreateTeamTool>();
         services.AddScoped<IProtonTool, ProposeRenameTeamTool>();
         services.AddScoped<IProtonTool, ProposeUpdateMyProfileTool>();
