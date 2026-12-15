@@ -24,32 +24,23 @@ public sealed class DemoController(IDemoService demo, IDemoAccessService access)
 {
     /// <summary>That this is the demo server, and whether this browser has entered the access code.</summary>
     [HttpGet]
-    public async Task<DemoStatusResponse> Status(CancellationToken cancellationToken)
-        => new(Enabled: true, Access: await access.HasAccessAsync(DemoAccessCookie.Read(Request), cancellationToken));
+    public DemoStatusResponse Status()
+        => new(Enabled: true, Access: access.HasAccess(DemoAccessCookie.Read(Request)));
 
     /// <summary>The access code: right, it sets the access cookie for <c>Demo:AccessDays</c>.</summary>
     [HttpPost("access")]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
-    public async Task<DemoStatusResponse> Access(DemoAccessRequest request, CancellationToken cancellationToken)
+    public DemoStatusResponse Access(DemoAccessRequest request)
     {
-        var (token, expiresAt) = await access.EnterAsync(request.Code, cancellationToken);
+        var (token, expiresAt) = access.Enter(request.Code);
         DemoAccessCookie.Write(Response, token, expiresAt);
         return new DemoStatusResponse(Enabled: true, Access: true);
     }
 
-    /// <summary>"Forgot the code": a new one is emailed to the owner. The old one works until the new one is first used.</summary>
-    [HttpPost("access/forgot")]
-    [EnableRateLimiting(RateLimitPolicies.Demo)]
-    public async Task<IActionResult> Forgot(CancellationToken cancellationToken)
-    {
-        await access.SendNewCodeAsync(cancellationToken);
-        return NoContent();
-    }
-
     /// <summary>For the web server in front (Caddy's forward_auth on Mailpit's /mail): 204 with access, 401 without.</summary>
     [HttpGet("access/check")]
-    public async Task<IActionResult> Check(CancellationToken cancellationToken)
-        => await access.HasAccessAsync(DemoAccessCookie.Read(Request), cancellationToken)
+    public IActionResult Check()
+        => access.HasAccess(DemoAccessCookie.Read(Request))
             ? NoContent()
             : throw new UnauthenticatedException(ErrorCodes.DemoAccessRequired, "Enter the demo's access code first.");
 

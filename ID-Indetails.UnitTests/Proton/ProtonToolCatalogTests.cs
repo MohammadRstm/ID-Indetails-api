@@ -65,7 +65,8 @@ public class ProtonToolCatalogTests
     {
         foreach (var tool in Tools)
         {
-            tool.Endpoint.Writes.ShouldBe(tool is IProtonActionTool, tool.Name);
+            // besides the actions, only the user's own yes or no to a card, which stand in for its two buttons
+            tool.Endpoint.Writes.ShouldBe(tool is IProtonActionTool or IProtonDecisionTool, tool.Name);
             // a tool that runs at once proposes nothing, so it isn't named as if it did
             (tool is IProtonActionTool).ShouldBe(tool.Name.StartsWith("propose_") || tool is IProtonActionTool { RunsAtOnce: true }, tool.Name);
             (tool.Name.StartsWith("propose_") && tool is IProtonActionTool { RunsAtOnce: true }).ShouldBeFalse(tool.Name);
@@ -74,7 +75,7 @@ public class ProtonToolCatalogTests
         // only what the owner decided needs no card: scheduling social media posts, with a notice (business-rules-review S11)
         var atOnce = Tools.OfType<IProtonActionTool>().Where(t => t.RunsAtOnce).ToList();
         atOnce.Select(t => t.Name).ShouldBe(["schedule_social_posts", "schedule_social_campaign"], ignoreOrder: true);
-        atOnce.ShouldAllBe(t => ProtonCoverage.FamilyOf(t.Name) == ProtonFamily.Social && ProtonCoverage.NeedsTypedTurn(t.Name));
+        atOnce.ShouldAllBe(t => ProtonCoverage.FamilyOf(t.Name) == ProtonFamily.Social && ProtonCoverage.NeedsOwnWords(t.Name));
 
         string[] money =
         [
@@ -104,6 +105,46 @@ public class ProtonToolCatalogTests
         }
     }
 
+    /// <summary>
+    /// A card is answered in the user's own words through exactly two tools, held to the Confirm and Cancel endpoints'
+    /// own policies and never behind a search: a yes is acted on before anything else is read.
+    /// </summary>
+    [Fact]
+    public void A_card_is_answered_in_words_through_its_two_buttons_endpoints()
+    {
+        var decisions = Tools.OfType<IProtonDecisionTool>().ToList();
+        decisions.Select(d => (d.Name, d.Confirms, d.Endpoint.Name)).ShouldBe(
+            [(ConfirmActionTool.ToolName, true, "Proton.Confirm"), (CancelActionTool.ToolName, false, "Proton.Cancel")], ignoreOrder: true);
+        decisions.ShouldAllBe(d => ProtonToolSearch.Core.Contains(d.Name));
+        decisions.ShouldAllBe(d => d.Endpoint.Policies.SequenceEqual(new[] { AuthorizationPolicies.PermissionPrefix + PermissionCodes.ProtonUse }));
+        // the words that answer are the user's, quoted: both tools ask for them
+        decisions.ShouldAllBe(d => d.InputSchema["properties"]!.AsObject().ContainsKey("user_said"));
+    }
+
+    /// <summary>
+    /// Proton may weigh a change as small enough to do with no card (do_now) only where the server would let it: the
+    /// everyday actions. A tool that sends, deletes, moves money or changes access or rules doesn't even offer it.
+    /// </summary>
+    [Fact]
+    public void Only_everyday_actions_offer_to_run_with_no_card()
+    {
+        foreach (var action in Tools.OfType<IProtonActionTool>())
+        {
+            var offers = action.InputSchema["properties"]!.AsObject().ContainsKey("do_now");
+            offers.ShouldBe(ProtonCoverage.MayRunWithoutCard(action.Name), action.Name);
+            if (offers)
+            {
+                ProtonCoverage.FamilyOf(action.Name).ShouldBe(ProtonFamily.Core, action.Name);
+                ProtonCoverage.TierOf(action.Name).ShouldBe(ProtonTier.Standard, action.Name);
+                ProtonCoverage.SendsOutside(action.Name).ShouldBeFalse(action.Name);
+            }
+        }
+
+        Tools.OfType<IProtonActionTool>().Count(a => ProtonCoverage.MayRunWithoutCard(a.Name)).ShouldBeGreaterThan(20);
+        // a tool nobody classified is strong: it never runs without a card
+        ProtonCoverage.MayRunWithoutCard("propose_something_new").ShouldBeFalse();
+    }
+
     /// <summary>The analytical tools are reads like the rest; the ones loading every project's money count against the per-question limit.</summary>
     [Fact]
     public void The_analytical_tools_only_read_and_the_heavy_ones_are_marked()
@@ -119,6 +160,8 @@ public class ProtonToolCatalogTests
         Tools.Where(t => ui.Contains(t.Name)).ShouldAllBe(t => !t.Endpoint.Writes && !t.Heavy);
         Tools.Where(t => t.Heavy).Select(t => t.Name)
             .ShouldBe(["compare_money", "get_money_by_month", "review_project", "get_company_summary", "get_attention",
+                // a business's whole billing, and both businesses' money month by month
+                "get_billing_overview", "get_company_by_month",
                 // a file, a discussion or the website's visitors: each can be large, or asks Google
                 "read_project_file", "read_discussion", "get_website_analytics",
                 // Financial Intelligence across a domain: every project's money, every expense, or every hour priced

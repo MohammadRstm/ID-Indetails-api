@@ -411,6 +411,7 @@ public static class ErrorCodes
     public const string ProtonActionsOff = "proton_actions_off";
     public const string ProtonTooManyPending = "proton_too_many_pending";
     public const string ProtonActionLimit = "proton_action_limit";
+    /// <summary>A strong card was answered in words that hold no plain yes: only Proton sees it, and asks the user for one.</summary>
     public const string ProtonPhraseMismatch = "proton_phrase_mismatch";
 
     /// <summary>Voice is switched off, the provider refused the session, or the session asked about isn't running.</summary>
@@ -629,6 +630,4 @@ public static class ErrorCodes
     /// <summary>401. The demo server's access code was wrong.</summary>
     public const string DemoAccessCodeWrong = "demo_access_code_wrong";
 
-    /// <summary>503. The demo server has no mail account to send a new access code with.</summary>
-    public const string DemoAccessMailUnavailable = "demo_access_mail_unavailable";
 }

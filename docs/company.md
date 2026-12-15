@@ -95,6 +95,10 @@ them in Settings. The pictures are uploads like the logo ([files.md](files.md)):
 that is replaced or removed goes with the next cleanup. The install icons, favicon and installed app's name are not
 settings: they come with the client's build.
 
+**Proton** (15 Dec 2026) changes the theme and orb, or removes the sign-in picture or the background mark, through
+`propose_company_branding` (CompanyRules, strong; removing a picture is typed with the company's name). New pictures and
+the logo need an upload from a device, which Proton doesn't have ([proton.md](proton.md)).
+
 ## Account labels
 
 One company-wide list of labels (`account_labels`: Concrete, Finishing and Permits are seeded) that payments and expenses are filed under. Super admins edit it in Settings; everyone signed in can read it. `Business/Company/AccountLabelRules.cs`:
@@ -116,6 +120,9 @@ the account labels (`Business/Company/ProjectTypeRules.cs`):
   it last.
 - Only a type no project has can be deleted (`422 project_type_in_use`); one in use can only be archived.
 - A new order lists every type that can be picked, once (`422 project_type_order_stale`).
+- **Proton** (15 Dec 2026) reads them (`list_project_types`) and changes them through `propose_project_type`
+  (CompanyRules, strong): types are named, not numbered, and renaming, archiving and deleting need the type's name typed
+  on the card ([proton.md](proton.md)).
 
 A project's type and area say what the company mostly builds. The social media area ranks the posts worth boosting by
 it ([social-media.md](social-media.md#worth-boosting)), and Financial Intelligence will compare projects of the same type
@@ -143,7 +150,7 @@ Days the whole company has off with pay (decided 2 December 2026). Super admins 
 - **What people see.** `GET /api/me/schedule` says the day isn't a working day and carries the holiday's name (`day.holiday`); the salary detail lists the month's holidays on the person's working days (`holidays: [{ day, name }]`). Every change writes a `holiday_changed` activity event (company level, the change, name and days in the payload).
 - **Who is told.** Adding, changing or removing a holiday tells every active staff member (each domain's people and every super admin) but whoever made the change: `holiday_added`, `holiday_changed` and `holiday_removed`, with the name and days ([notifications.md](notifications.md)). Clients are never told and never see holidays. In the web app the notification opens the staff Calendar, or the company calendar on the holiday's month for super admins; on the phone it opens the notifications list.
 - **A day can start at an hour** (decided 10 December 2026): `starts: [{ day, minute }]`, minutes after midnight on the quarter hour, for some of the holiday's days (`400 validation_failed` otherwise); the others are whole days. Before the hour it is a normal working day; from it, the part of each person's own schedule left is paid holiday hours (`PersonCalendar.HolidayMinutesOn`). With a 1 PM start, a 9 to 5 works 9 to 1 (no break: it is under six hours) and has 4 hours paid; 8 to 2 has one hour; a day ending before 1 PM has none and one starting after it is all holiday. The holiday hours are never short, count toward the overtime threshold and are paid leave. The ledger expects the day until the hour (`ExpectedHoursOn`), so time off and hand excuses that day cover only that part (unpaid time off deducts only it); the day can be excused by hand. Hours reaching past the hour wait for approval and are marked as overtime when the holiday is added, and an entry approved as overtime is overtime only from the hour (`Overtime.Of`). Changing a day's hour re-marks its hours. The holiday's response, notifications, activity and the salary detail's holidays carry the start (`starts`, `startMinute`).
-- **Proton** reads the holidays (`list_holidays`) and opens the company calendar (`open_surface holidays`); it doesn't set them ([proton.md](proton.md)).
+- **Proton** reads the holidays (`list_holidays`) and the company calendar (`get_company_calendar`), opens it (`open_surface holidays`), and since 15 Dec 2026 adds, changes and removes holidays through `propose_holiday` for holders of `working_time:manage`: a strong card naming the holiday, with how many people already logged hours on the days that change ([proton.md](proton.md)).
 - **Cache.** The holidays are cached for 10 minutes and dropped on every change (`HolidayCalendar`).
 - **The phone app (follow-up).** The phone app's Today card doesn't show holidays yet. `GET /api/me/schedule` already carries them (`day.isWorkingDay` false and `day.holiday` the holiday's name), so the phone can say a holiday expects nothing and keep the log reminder away, as the web Today card does; a holiday push opens the notifications list until the phone has a calendar to open. Nothing is changed in the phone repo for this.
 

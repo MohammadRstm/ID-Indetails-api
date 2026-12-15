@@ -111,6 +111,8 @@ public sealed class ProtonOptions
     public ProtonSuggestionOptions Suggestions { get; init; } = new();
 
     public ProtonSocialPlanningOptions SocialPlanning { get; init; } = new();
+
+    public ProtonMemoryFileOptions MemoryFile { get; init; } = new();
 }
 
 /// <summary>
@@ -449,4 +451,17 @@ public sealed class ProtonPrices
 
     [Range(0, 1_000)]
     public decimal LongCacheWritePerMillion { get; init; } = 0.625m;
+}
+
+/// <summary>The memory file Proton keeps for each person who holds <c>proton_memory:use</c> (docs/proton.md, "The memory file").</summary>
+public sealed class ProtonMemoryFileOptions
+{
+    /// <summary>Off: nothing is read or saved, and the files already on disk are left as they are.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>
+    /// The folder the files are kept in, relative to the app's content root unless absolute. Empty (the default): a
+    /// <c>proton-memory</c> folder inside the file storage's root, so it is on the same volume. Never a served folder.
+    /// </summary>
+    public string RootPath { get; init; } = string.Empty;
 }

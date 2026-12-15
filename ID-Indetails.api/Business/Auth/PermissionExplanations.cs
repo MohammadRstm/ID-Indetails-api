@@ -120,5 +120,6 @@ public static class PermissionExplanations
         // Proton
         [PermissionCodes.ProtonUse] = "Ask Proton about the company and have it prepare changes. It sees only what this person could see in Hourline themselves, and changes nothing until they confirm.",
         [PermissionCodes.ProtonBudgetManage] = "See what Proton costs and who uses it, and top up its monthly budget.",
+        [PermissionCodes.ProtonMemoryUse] = "Proton keeps a small memory file about this person: notes it takes by itself from what they tell it, read in their later chats. It says so each time it saves one, and they can read and delete them.",
     };
 }

@@ -321,6 +321,8 @@ The `HolidayStartTimes` migration (10 Dec 2026) adds `company_holiday_days.start
 
 The `CompanyBranding` migration (11 Dec 2026) adds the company's look to `company_settings` ([company.md](company.md#branding)): `brand_theme` (`varchar(20)`, `default` or `monochrome`, checked by `ck_company_settings_brand_theme`), `orb_style` (`varchar(20)`, `colour` or `greyscale`, checked by `ck_company_settings_orb_style`), and two nullable foreign keys to `files` (RESTRICT, indexed): `sign_in_picture_file_id` and `background_mark_file_id`. The existing row takes `default`, `colour` and no pictures, which is today's look. `Down` drops the keys, indexes, checks and columns.
 
+The `ProtonMemoryFile` migration (14 Dec 2026) seeds the permission `proton_memory:use` for super admins and adds `proton_conversation_messages.memory` (nullable `json`): what Proton saved to or removed from the person's memory file with an answer, as it was shown ([proton.md](proton.md#the-memory-file-14-december-2026)). The memory files themselves are on the server's disk, not in the database. No existing row changes; `Down` removes grants of the permission made to people, the permission and the column.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

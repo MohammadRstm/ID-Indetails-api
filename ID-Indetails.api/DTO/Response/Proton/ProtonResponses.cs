@@ -27,7 +27,20 @@ public sealed record ProtonReplyResponse(
     IReadOnlyList<ID_Indetails.api.Proton.Actions.ProtonPendingAction> PendingActions,
     IReadOnlyList<ID_Indetails.api.Proton.Ui.ProtonBlock> Blocks,
     ID_Indetails.api.Proton.Actions.ProtonPendingAction? PendingAction = null,
-    bool RolledOver = false);
+    bool RolledOver = false)
+{
+    /// <summary>
+    /// Changes carried out, cancelled or closed while this answer was written: a card the user answered in their own
+    /// words (the app updates it), or an everyday change done at once (the app shows it, already done).
+    /// </summary>
+    public IReadOnlyList<ID_Indetails.api.Proton.Actions.ProtonDecidedAction> Decided { get; init; } = [];
+
+    /// <summary>
+    /// What Proton saved to or removed from the person's memory file while it wrote this answer: the app shows each
+    /// under the answer, and a voice conversation says it.
+    /// </summary>
+    public IReadOnlyList<ID_Indetails.api.Proton.Memory.ProtonMemoryChange> Memory { get; init; } = [];
+}
 
 /// <summary>
 /// A person's own Proton allowance this month, in questions — never in money.
@@ -120,6 +133,13 @@ public sealed record ProtonBriefingItem(ProtonRef? Project, string? Domain, IRea
 /// <summary>Something Proton remembers for the person, in their words.</summary>
 public sealed record ProtonMemoryResponse(long Id, string Text, DateTime CreatedAt);
 
+/// <summary>The memory file Proton keeps about the person: the notes it took by itself, and how full the file is.</summary>
+/// <param name="UsedChars">The notes' length together, against <paramref name="MaxChars"/>.</param>
+/// <param name="Enabled">Proton reads and adds to the file now. Off: it is kept as it is, and can still be read and deleted here.</param>
+public sealed record ProtonMemoryFileResponse(IReadOnlyList<ProtonMemoryNoteResponse> Notes, int MaxNotes, int MaxChars, int UsedChars, bool Enabled);
+
+public sealed record ProtonMemoryNoteResponse(string Id, string Text, DateTime SavedAt);
+
 public sealed record ProtonActionSummaryResponse(
     Guid Id,
     string Tool,
@@ -160,7 +180,11 @@ public sealed record ProtonStoredMessageResponse(
     IReadOnlyList<ProtonSourceResponse> Sources,
     IReadOnlyList<ProtonStoredCardResponse> Cards,
     IReadOnlyList<ID_Indetails.api.Proton.Ui.ProtonBlock> Blocks,
-    DateTime CreatedAt);
+    DateTime CreatedAt)
+{
+    /// <summary>What Proton saved to or removed from the person's memory file with the answer, as it was shown.</summary>
+    public IReadOnlyList<ID_Indetails.api.Proton.Memory.ProtonMemoryChange> Memory { get; init; } = [];
+}
 
 /// <param name="Message">What the change came to, when it failed.</param>
 public sealed record ProtonStoredCardResponse(

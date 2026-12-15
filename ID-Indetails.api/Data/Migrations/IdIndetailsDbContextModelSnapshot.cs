@@ -4456,6 +4456,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             Code = "proton_budget:manage",
                             Description = "See Proton's costs and usage, and top up its monthly budget"
+                        },
+                        new
+                        {
+                            Code = "proton_memory:use",
+                            Description = "Have Proton keep a memory file about them: notes it takes from what they tell it, to use in later chats"
                         });
                 });
 
@@ -7082,6 +7087,11 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("datetime(3)")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("Memory")
+                        .HasMaxLength(255)
+                        .HasColumnType("json")
+                        .HasColumnName("memory");
+
                     b.Property<string>("Origin")
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)")
@@ -7978,6 +7988,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             RoleCode = "super_admin",
                             PermissionCode = "proton_budget:manage"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
+                            PermissionCode = "proton_memory:use"
                         },
                         new
                         {

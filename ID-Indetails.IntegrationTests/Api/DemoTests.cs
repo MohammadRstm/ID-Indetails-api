@@ -1,11 +1,7 @@
 using System.Net;
 using ID_Indetails.api.Business.Demo;
 using ID_Indetails.api.DTO.Response.Demo;
-using ID_Indetails.api.Services.Demo.Abstraction;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MySqlConnector;
 using Shouldly;
@@ -111,7 +107,7 @@ public class DemoTests(ApiFactory api) : IClassFixture<ApiFactory>
 /// The API with Demo:Enabled on. Its database is the test's own, so by default Demo:DatabaseName is set to that name;
 /// with <see cref="MatchDatabase"/> false it keeps the demo's default name. One parameterless constructor, as xUnit's class
 /// fixtures need. Its clients carry a valid access cookie
-/// (<see cref="CreateClientWithoutAccess"/> doesn't), and the new access codes it would email land in <see cref="AccessCodes"/>.
+/// (<see cref="CreateClientWithoutAccess"/> doesn't).
 /// </summary>
 public class DemoApiFactory : ApiFactory, IAsyncLifetime
 {
@@ -125,10 +121,8 @@ public class DemoApiFactory : ApiFactory, IAsyncLifetime
 
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>The demo's own state (the access code, the reset's files), deleted with it.</summary>
+    /// <summary>The demo's own state (the reset's files), deleted with it.</summary>
     public string StateRoot { get; } = Path.Combine(Path.GetTempPath(), $"idi_test_demo_{Guid.NewGuid():N}");
-
-    public CapturingDemoAccessMailer AccessCodes { get; } = new();
 
     /// <summary>A client of the demo that hasn't entered the access code.</summary>
     public HttpClient CreateClientWithoutAccess()
@@ -179,11 +173,6 @@ public class DemoApiFactory : ApiFactory, IAsyncLifetime
             builder.UseSetting("Demo:DatabaseName", new MySqlConnectionStringBuilder(Database.ConnectionString).Database);
         }
 
-        builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<IDemoAccessMailer>();
-            services.AddSingleton<IDemoAccessMailer>(AccessCodes);
-        });
     }
 
     public new async Task DisposeAsync()
@@ -193,21 +182,5 @@ public class DemoApiFactory : ApiFactory, IAsyncLifetime
         {
             Directory.Delete(StateRoot, recursive: true);
         }
-    }
-}
-
-/// <summary>The new access codes the demo would have emailed the owner.</summary>
-public sealed class CapturingDemoAccessMailer : IDemoAccessMailer
-{
-    public List<string> Sent { get; } = [];
-
-    public Task SendAsync(string code, CancellationToken cancellationToken = default)
-    {
-        lock (Sent)
-        {
-            Sent.Add(code);
-        }
-
-        return Task.CompletedTask;
     }
 }

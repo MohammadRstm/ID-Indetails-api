@@ -30,6 +30,7 @@ public sealed class ProtonController(
     ProtonUsageService usage,
     ProtonBriefingService briefing,
     ProtonMemoryService memories,
+    ProtonMemoryFileService memoryFile,
     ProtonVoiceService voice,
     ProtonHistoryService history,
     ProtonReplySuggester suggester,
@@ -126,6 +127,33 @@ public sealed class ProtonController(
     public async Task<IActionResult> Forget(long id, CancellationToken cancellationToken)
     {
         await memories.ForgetAsync(currentUser.Id, id, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>The memory file Proton keeps about the caller: the notes it took by itself from what they told it.</summary>
+    [HttpGet("memory-file")]
+    [HasPermission(PermissionCodes.ProtonUse)]
+    [HasPermission(PermissionCodes.ProtonMemoryUse)]
+    public Task<ProtonMemoryFileResponse> MemoryFile(CancellationToken cancellationToken)
+        => memoryFile.MineAsync(currentUser.Id, cancellationToken);
+
+    /// <summary>The caller deletes one of the notes Proton keeps about them.</summary>
+    [HttpDelete("memory-file/notes/{noteId:regex(^[[a-z0-9]]{{1,12}}$)}")]
+    [HasPermission(PermissionCodes.ProtonUse)]
+    [HasPermission(PermissionCodes.ProtonMemoryUse)]
+    public async Task<IActionResult> ForgetMemoryNote(string noteId, CancellationToken cancellationToken)
+    {
+        await memoryFile.ForgetAsync(currentUser.Id, noteId, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>The caller empties the memory file Proton keeps about them.</summary>
+    [HttpDelete("memory-file")]
+    [HasPermission(PermissionCodes.ProtonUse)]
+    [HasPermission(PermissionCodes.ProtonMemoryUse)]
+    public async Task<IActionResult> ClearMemoryFile(CancellationToken cancellationToken)
+    {
+        await memoryFile.ClearAsync(currentUser.Id, cancellationToken);
         return NoContent();
     }
 

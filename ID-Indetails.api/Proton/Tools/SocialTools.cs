@@ -776,9 +776,10 @@ public sealed class GetSocialOutcomesTool(ISocialOutcomesService outcomes, ICloc
 }
 
 /// <param name="Kind">trend, strategy, underperformance, boost or schedule.</param>
+/// <param name="Tone">good (good news), try (something to try) or look (something to look at), as the page groups them.</param>
 /// <param name="Sample">The posts behind it; null when it stands on the account's days.</param>
 public sealed record SocialFindingLine(
-    string Kind, string Code, string Platform, string What, string Why, string Do, IReadOnlyList<SocialFindingFigureResponse> Figures, int? Sample,
+    string Kind, string Tone, string Code, string Platform, string What, string Why, string Do, IReadOnlyList<SocialFindingFigureResponse> Figures, int? Sample,
     string? Confidence, long? PostId);
 
 public sealed record SocialFindingsReport(DateOnly From, DateOnly To, string? LastRead, bool Stale, IReadOnlyList<SocialFindingLine> Findings);
@@ -809,7 +810,7 @@ public sealed class GetSocialFindingsTool(ISocialFindingsService findings, ICloc
             new SocialFindingsReport(
                 report.From, report.To, report.LastReadAt is { } read ? clock.Local(read) : null, report.Stale,
                 report.Findings.Select(f => new SocialFindingLine(
-                    SocialWords.Of(f.Kind), f.Code, SocialWords.Of(f.Platform), f.What, f.Why, f.Do, f.Figures, f.Sample,
+                    SocialWords.Of(f.Kind), SocialWords.Of(f.Tone), f.Code, SocialWords.Of(f.Platform), f.What, f.Why, f.Do, f.Figures, f.Sample,
                     f.Confidence is { } confidence ? SocialWords.Of(confidence) : null, f.PostId)).ToList()),
             []);
     }

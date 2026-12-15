@@ -17,7 +17,9 @@ Code:
   `social_post_media`, `social_post_targets`, `social_renders`, `social_campaigns`, `social_published_items`,
   `social_post_metrics`, `social_account_metrics`, `social_account_breakdowns`, `social_audience_snapshots`,
   `social_follower_hours`, `social_ad_breakdowns` and `social_metric_checks`;
-- Proton's part: `Proton/Tools/SocialTools.cs`, `Proton/Actions/SocialActions.cs` and `Proton/Prompts/social.md`.
+- Proton's part: `Proton/Tools/SocialTools.cs` and `SocialAdTools.cs` (reads), `Proton/Actions/SocialActions.cs`,
+  `SocialSchedulingActions.cs`, `SocialAdActions.cs`, `SocialContactActions.cs` and `SocialManageActions.cs` (cards and the
+  two scheduling tools), and `Proton/Prompts/social.md`.
 
 The website's footer links (`website_social_links`, "social links") are a different thing: they belong to the Website
 area ([website.md](website.md)).
@@ -565,6 +567,12 @@ sends a post out on the spot.
 | `get_social_library` | The library's pictures: names, source, size, whether a post uses them, when they go |
 | `get_social_campaign` | A campaign's brief and its posts in order |
 | `get_social_material` | A published website project's own description, concept and pictures: the material to plan its posts from |
+| `get_social_ads` / `get_social_ad` | The ads' spend and results over a span; one ad in full: budget, audience, each day, Meta's reason when it failed, and what can be done with it now (`social_ads:manage`) |
+| `get_social_leads` / `get_social_lead` | The people who filled in the ad forms; one in full with its note (`social_leads:view`) |
+| `get_social_enquiries` / `get_social_enquiry` | The website's contact form messages; one whole, with the day it is deleted unless linked to a client (`social_enquiries:view`) |
+| `get_social_post_figures` | One post's figures place by place, as its Analytics window shows them: the latest reading, what its kind adds, how it stands against its format, and its reach at days 1, 3, 7 and 28 beside their usual (`social_analytics:view`) |
+| `get_social_metric_checks` | Which figures the platforms give Hourline, as of the last check; it never asks them (`social_analytics:view`) |
+| `get_social_plan_run` | A "Plan with Proton" run, the one going on or just ended by default: where it stands and what it scheduled per campaign |
 | `look_at_social_pictures` | Shows the model up to 4 library pictures (their working copy, at most 1568 px), to say what they show and write their descriptions. Heavy. It sends pictures to the model provider, so it runs only while the company's "Let Proton read project files" switch is on |
 
 **Pages** it opens: `social_calendar`, `social_posts`, `social_library`, `social_campaigns`, `social_accounts`.
@@ -577,6 +585,14 @@ only on a turn the user typed):
 | `propose_social_post` | `SocialPosts.Create`, `SocialPosts.Update` | Saves a draft, or changes one: its text, pictures with their descriptions, places with their own text, the time asked for |
 | `propose_social_campaign` | `SocialCampaigns.Create` | A campaign and 1 to 12 draft posts, saved together |
 | `propose_social_submit` | `SocialPosts.Submit` | Sends a draft for approval |
+| `propose_social_campaign_change` | `SocialCampaigns.Update`, `SocialCampaigns.SetPostCampaign` | A campaign's name, brief and what it is about, or which campaign a post is in; its posts are not touched |
+| `propose_social_library_item` | `SocialAssets.Update` | A library item's name, note and credit |
+| `propose_social_contact_status` | `SocialEnquiries.Update`, `SocialLeads.Update` | How a lead or an enquiry was handled (contacted, became a client with the client linked, not interested, back to new) and its note; a lead needs `social_leads:view` on top, which the area's admins don't hold by default |
+| `propose_delete_social_item` | `SocialCampaigns.Delete`, `SocialPosts.Delete`, `SocialAssets.Delete` | The `Deletes` family: a campaign (its posts stay), a **draft** post (one past that is refused on the card) or a library item no post uses; each named on its card and confirmed strongly |
+| `propose_social_ad_step` | `SocialAds.Pause`, `.Resume`, `.Stop`, `.Retry` | The `Money` family (`social_ads:manage` is a money permission): pauses, resumes, stops or retries an ad, its card naming the ad, its budget and what it spent so far. The service gives no remaining budget, so the card shows none |
+
+Proton still never approves, schedules (other than with a notice, below), sends, retries, returns or takes back a post,
+never boosts for leads and never sets the spending caps: those wait for the owner's decision and stay on the pages.
 
 **Scheduling tools** (the same `Social` family and switch; only on a turn the user typed; they run at once):
 
@@ -653,8 +669,8 @@ area's admins and the super admins are told, and they can move the posts back to
   fewer than 3 such campaigns it is `Proton:SocialPlanning:FallbackUsdPerCampaign` (0.12 USD) each and `basedOnRuns`
   is 0.
 - **Not for Proton itself:** the chat can't start or stop a run (`ProtonCoverage`: `Open`): a person starts one after
-  seeing what it takes. Proton has no read tool for runs either: the Calendar shows the run, and the posts it scheduled
-  are read with the usual tools.
+  seeing what it takes. It reads a run with `get_social_plan_run` (15 Dec 2026), and the posts it scheduled with the
+  usual tools.
 
 | Endpoint | | |
 |---|---|---|
@@ -940,6 +956,14 @@ figures it stands on already in words, the posts behind it with their confidence
 account's days), and an action (`open_content`, `open_publishing`, `plan_posts`, `open_post`, `boost_post`, the last
 two with the post).
 
+- **Tone:** each finding is `good` (`reach_up`, `format_leads`), `try` (`worth_boosting`, `best_window`) or `look`
+  (the rest), and the page groups them as Going well, Try this and Needs a look.
+- **Bars:** two figures to draw side by side, the finding's own first: this span against the one before, the leading
+  format against the trailing one, a post against its usual at the same age, the best window against the usual (1).
+  The silent span and the long gap have none.
+- **Times, not percentages:** a reach that grew to twice its span before or more is said in times ("16 times what it
+  was"), since "up 1500%" from a small start reads like a mistake. The percentage stays among its figures.
+
 | Kind | Code | Speaks when |
 |---|---|---|
 | Trend | `reach_up`, `reach_down` | An account's reach was read in both spans and moved 20% or more |
@@ -1010,7 +1034,8 @@ check:
 
 - The Page's own figures are asked with the Page's own token; when that token can't be had, each of the Page's
   figures is `refused` with Meta's reason.
-- Proton can't start a check (`ProtonCoverage`: `Open`).
+- Proton can't start a check (`ProtonCoverage`: `Open`). It reads the last one with `get_social_metric_checks`
+  (15 Dec 2026), to say why a figure is missing.
 
 - **Interactions** are likes, comments, shares and saves added up (`SocialAnalyticsRules`). Hourline adds nothing else
   to what the platforms report: no score, no rate of its own.
@@ -1096,7 +1121,8 @@ is also kept in `website_enquiries`, with the tags of the address its visitor ar
 | `GET /api/social/enquiries/{id}` | One enquiry with its whole message |
 | `PATCH /api/social/enquiries/{id}` | Its status, a note, and the client it became |
 
-Proton reads them with `get_social_enquiries` and changes nothing: an enquiry is marked on its page.
+Proton reads them with `get_social_enquiries` and `get_social_enquiry`, and marks one through a card
+(`propose_social_contact_status`, 15 Dec 2026), never on its own.
 
 ### The funnel
 
@@ -1239,6 +1265,9 @@ how many arrived and from which campaign (`social_lead_received`).
 | `GET /api/social/leads/{id}` | One lead with its answers |
 | `PATCH /api/social/leads/{id}` | Its status, a note, and the client it became |
 
+Proton reads one with `get_social_lead` and marks it through a card (`propose_social_contact_status`) for someone who
+holds `social_leads:view`.
+
 ## Worth boosting
 
 Which published posts are most worth boosting (`GET /api/social/ads/suggestions`, `social_ads:manage`). A suggestion
@@ -1370,4 +1399,6 @@ marked "to settle" will be settings, not constants, and the first real posts set
 | 8. Permission-request PDF | A letter asking a client's permission to share their project, to download or email; never required | **API built** |
 | 9. Analytics | Each account's followers and each post's reach, views and interactions read from the platforms once a day, shown by span and by post, with a Proton tool | **API built** (ahead of video and the permission letter, which don't depend on it) |
 
-**Proton** reads the area and makes drafts ([Proton](#proton)); it never schedules or publishes.
+**Proton** reads the area, makes and keeps drafts, campaigns and the library in order through cards, marks leads and
+enquiries, moves an ad on a strong card, and schedules with a notice when asked ([Proton](#proton)); it never approves
+or publishes.

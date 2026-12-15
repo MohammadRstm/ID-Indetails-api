@@ -22,7 +22,9 @@ Read this section first, in every new session, before planning or changing anyth
 
 ID InDetails is a company of architectural engineers. This repository is the API of its internal system, codenamed
 **Hourline**. Staff log hours, run projects and clients, and see the money. Clients follow their projects in a portal.
-**Proton**, the AI assistant, answers questions and fills in forms.
+**Proton**, the AI assistant, answers questions, fills in forms and does what the person signed in may do: each change is
+a card they answer with a yes, said or clicked. It never reads or writes pay, and keeps a short memory file for each
+super admin ([proton.md](docs/proton.md)).
 
 - **Domains** are the company's businesses, and almost everything belongs to one:
   - **Design** runs on logged hours: work entries and overtime, priced from each person's monthly salary.
@@ -180,7 +182,9 @@ Feature work usually touches the API and the client together: one `MR-<Topic>` b
   - `Business/Auth/PermissionExplanations.cs`;
   - a migration for the seed;
   - the client's `P.*` codes and personas.
-- **A new write endpoint:** an entry in `Proton/Actions/ProtonCoverage.cs`: `Action(...)` when Proton does it, or `Open`, `ReadOnly`, `Elsewhere`, `Own` or `Planned` with a reason.
+- **A new write endpoint:** an entry in `Proton/Actions/ProtonCoverage.cs`: `Action(...)` with its card in the same PR, or
+  `Open`, `ReadOnly`, `Elsewhere` or `Own` with the reason it stays with a person. Nothing is left `Planned`
+  (15 December 2026).
 - **A new feature or a changed one:** besides its `ProtonCoverage` entry, Proton's read tool for it, a way to open its
   page, tab or window, and its wording in the tool descriptions and `Proton/Prompts`, or a note in
   [docs/proton.md](docs/proton.md) of what is left out and why.
@@ -234,6 +238,8 @@ This file is how every new session learns the project, so keep it true:
   so no cost slips past profit and the profit floor. A daily feed (`ExchangeRateFeedJob`, ExchangeRate-API) adds today's
   LBP rate each morning unless the currency already has one from today, and skips a rate more than 10% from the last.
   Rates stay append-only, so a correction applies from tomorrow.
+- **Proton's memory file:** one JSON file per holder of `proton_memory:use` (super admins by default), in `proton-memory`
+  under `FileStorage:RootPath`, capped at 40 notes. It never holds pay, secrets or an order to skip confirmations.
 - **Meta (social media):** Hourline publishes with one company access token set on the server (`Social:Meta`), never
   stored in the database or logged. Tests use `FakeMeta`; nothing in a test calls Meta.
 
