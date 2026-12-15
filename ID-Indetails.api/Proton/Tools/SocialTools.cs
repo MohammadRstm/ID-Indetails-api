@@ -1,16 +1,19 @@
 using System.ComponentModel;
 using System.Text.Json;
 using ID_Indetails.api.Business.Social;
+using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Social;
 using ID_Indetails.api.DTO.Response.Social;
 using ID_Indetails.api.Enums;
+using ID_Indetails.api.Proton.Files;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
 using ID_Indetails.api.Services.Files.Implementation;
 using ID_Indetails.api.Services.Social.Abstraction;
 using ID_Indetails.api.Services.Website.Abstraction;
+using Microsoft.Extensions.Options;
 
 namespace ID_Indetails.api.Proton.Tools;
 
@@ -219,8 +222,8 @@ public sealed class GetSocialLibraryTool(ISocialAssetService library, ISocialGen
         "where it came from (upload, website, project, or generated: made with AI by Higgsfield, with the picture it was made from), " +
         "its size in pixels, a video's length, whether a post uses it and the day it is deleted otherwise, its note and credit. " +
         "Also what Higgsfield is making now or made lately, whether the user can make media, and, for those who see prices, this " +
-        "month's Higgsfield spending against its cap. Media is made in the library's Make window. Use look_at_social_pictures to see " +
-        "what pictures show; a video can't be looked at.";
+        "month's Higgsfield spending against its cap. Propose making media with propose_social_media_make. Use look_at_social_pictures " +
+        "to see what pictures and videos show.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAssetsController>(nameof(SocialAssetsController.List));
 
@@ -404,19 +407,26 @@ public sealed class GetSocialMaterialTool(IWebsiteProjectService website, ISocia
 
 public sealed record LookAtSocialPicturesInput
 {
-    [Description("Up to 4 library picture ids, from get_social_library or a post's pictures.")]
+    [Description("Up to 4 library item ids, pictures or videos, from get_social_library or a post's pictures.")]
     public required IReadOnlyList<long> LibraryIds { get; init; }
 }
 
 public sealed record SocialPicturesSeen(IReadOnlyList<string> Pictures, IReadOnlyList<string> NotRead);
 
 /// <summary>
-/// Shows the model library pictures, so it can say what they show and suggest descriptions. Like read_project_file, it
-/// sends the pictures to the model provider, so it runs only while the company's "Proton reads files" switch is on.
+/// Shows the model library pictures, and pictures taken through library videos, so it can say what they show, suggest
+/// descriptions and check what Higgsfield made against its source. Like read_project_file, it sends them to the model
+/// provider, so it runs only while the company's "Proton reads files" switch is on, and a video larger than Proton reads
+/// a file is left out.
 /// </summary>
-public sealed class LookAtSocialPicturesTool(ISocialAssetService library, ICompanySettingsService company) : ProtonTool<LookAtSocialPicturesInput>
+public sealed class LookAtSocialPicturesTool(
+    ISocialAssetService library, ICompanySettingsService company, ProtonVideoFrames frames, IOptions<ProtonOptions> options)
+    : ProtonTool<LookAtSocialPicturesInput>
 {
     private const int MaxPictures = 4;
+
+    /// <summary>Pictures taken through each video: a library clip is short, and four of them stay cheap to look at.</summary>
+    private const int FramesPerVideo = 6;
 
     /// <summary>The longest side a picture is sent at: enough to read a sign or see a face, and cheap to look at.</summary>
     private const int Edge = 1568;
@@ -424,9 +434,11 @@ public sealed class LookAtSocialPicturesTool(ISocialAssetService library, ICompa
     public override string Name => "look_at_social_pictures";
 
     public override string Description =>
-        "Look at up to 4 pictures of the Social media library yourself, to say what they show, judge whether they suit a post, " +
+        "Look at up to 4 pictures or videos of the Social media library yourself, to say what they show, judge whether they suit a post, " +
         "notice what to check before posting (faces, number plates, a house number) and write the description read out to people " +
-        "who can't see them. Works only while the company lets Proton read files.";
+        "who can't see them. A video is seen as a few pictures taken through it, without its sound. Look at what Higgsfield made beside " +
+        "the picture it was made from: if the building's lines bend, windows multiply or materials change, say so and don't use it. " +
+        "Works only while the company lets Proton read files.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAssetsController>(nameof(SocialAssetsController.Get));
 
@@ -434,7 +446,7 @@ public sealed class LookAtSocialPicturesTool(ISocialAssetService library, ICompa
 
     public override bool Heavy => true;
 
-    public override int? TimeoutSeconds => 45;
+    public override int? TimeoutSeconds => 90;
 
     protected override async Task<ProtonToolOutput> RunAsync(LookAtSocialPicturesInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
@@ -457,9 +469,15 @@ public sealed class LookAtSocialPicturesTool(ISocialAssetService library, ICompa
         foreach (var id in ids)
         {
             var picture = await library.ReadWorkingCopyAsync(id, cancellationToken);
-            if (picture is null || Pictures.IsTooLarge(picture.Data))
+            if (picture is null)
             {
-                notRead.Add($"Picture {id} has no file to look at (it is a video, it is still being prepared, or its files have left storage).");
+                await VideoAsync(id, seen, names, notRead, cancellationToken);
+                continue;
+            }
+
+            if (Pictures.IsTooLarge(picture.Data))
+            {
+                notRead.Add($"Picture {id} is too large to look at.");
                 continue;
             }
 
@@ -470,6 +488,36 @@ public sealed class LookAtSocialPicturesTool(ISocialAssetService library, ICompa
         }
 
         return new ProtonToolOutput(new SocialPicturesSeen(names, notRead), []) { Attachments = seen };
+    }
+
+    private async Task VideoAsync(long id, List<ProtonAttachment> seen, List<string> names, List<string> notRead, CancellationToken cancellationToken)
+    {
+        var maxBytes = options.Value.Files.MaxBytes;
+        var video = await library.ReadWorkingVideoAsync(id, maxBytes, cancellationToken);
+        if (video is null)
+        {
+            notRead.Add($"Item {id} has no file to look at (it is still being prepared, or its files have left storage).");
+            return;
+        }
+
+        if (video.Data is null)
+        {
+            notRead.Add($"Video {id} is {video.Bytes / 1_000_000.0:0.#} MB, more than the {maxBytes / 1_000_000.0:0.#} MB Proton reads.");
+            return;
+        }
+
+        try
+        {
+            var taken = await frames.TakeAsync(video.Data, video.Name, FramesPerVideo, cancellationToken);
+            var label = $"Library video {id}: {video.Name}";
+            seen.AddRange(taken.Pictures.Select((p, i) => new ProtonAttachment(ProtonAttachmentKind.Image, "image/jpeg", p, $"{label}, picture {i + 1} of {taken.Pictures.Count}")));
+            names.Add($"{label} ({taken.Pictures.Count} pictures through it, no sound)");
+        }
+        catch (ProtonToolInputException e)
+        {
+            // one video ffmpeg can't read, or reading videos isn't set up here: the others are still looked at
+            notRead.Add($"Video {id}: {e.Message}");
+        }
     }
 }
 
