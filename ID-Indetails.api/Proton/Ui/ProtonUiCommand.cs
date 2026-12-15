@@ -216,6 +216,8 @@ public enum ProtonCompanyTab
     Teams,
     /// <summary>Everyone's meetings, for those who manage them.</summary>
     Meetings,
+    /// <summary>The company's cash ahead in three cases, for those who see the money.</summary>
+    Forecast,
 }
 
 /// <summary>The topics of Help, as the app lists them.</summary>

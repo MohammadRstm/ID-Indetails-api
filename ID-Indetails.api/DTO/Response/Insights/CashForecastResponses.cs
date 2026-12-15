@@ -1,4 +1,5 @@
 using ID_Indetails.api.Business.Finance.Intelligence;
+using ID_Indetails.api.Enums;
 
 namespace ID_Indetails.api.DTO.Response.Insights;
 
@@ -27,7 +28,7 @@ public sealed record ForecastOwedResponse(decimal Overdue, decimal OverdueLong, 
 
 /// <summary>How each case differs from the recent pace.</summary>
 /// <param name="Income">Money in as a share of the recent pace.</param>
-public sealed record ForecastCaseResponse(CashForecastRules.Case Case, decimal Income, string Means);
+public sealed record ForecastCaseResponse(ForecastCase Case, decimal Income, string Means);
 
 /// <param name="SalariesIncluded">Whether the company's salary total is in the money out: only for holders of salary:view.</param>
 /// <param name="Country">The country whose economy, news and security decide which case to expect.</param>

@@ -869,6 +869,8 @@ the phone app's list; and a commitment Proton finds on its own in a document or 
 Proton looks ahead and advises, from figures worked out in code. `forecast_company_cash` (`GET
 /api/finance/insights/company/forecast`, `financial:view` and `company:view`, heavy, in the core set) gives this
 month's landing and the next 1 to 6 months in three cases, and what clients owe ([finance.md](finance.md#the-companys-cash-forecast)).
+The app shows it on the company overview's Forecast tab, which Proton opens with `open_surface company_overview_tab`
+and `tab: forecast` (refused without `financial:view`).
 
 - **The salary total** is the one exception to Proton never reading pay: the company's total, in the forecast, only
   for holders of `salary:view`. Never one person's pay, and never split. Without the permission the forecast is

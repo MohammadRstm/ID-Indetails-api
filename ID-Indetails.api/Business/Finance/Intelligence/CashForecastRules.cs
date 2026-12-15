@@ -1,3 +1,5 @@
+using ID_Indetails.api.Enums;
+
 namespace ID_Indetails.api.Business.Finance.Intelligence;
 
 /// <summary>
@@ -8,13 +10,6 @@ namespace ID_Indetails.api.Business.Finance.Intelligence;
 /// </summary>
 public static class CashForecastRules
 {
-    public enum Case
-    {
-        Expected,
-        Cautious,
-        Worse,
-    }
-
     /// <summary>A month as the company overview counts it, in USD.</summary>
     /// <param name="Payroll">Everything paid as salaries: Design's labour, fixed salaries, paid leave and the overtime premium.</param>
     /// <param name="ProjectCosts">Project costs that aren't salaries: expenses, site expenses and ground labour.</param>
@@ -53,10 +48,10 @@ public static class CashForecastRules
         return last.Count == 0 ? 0 : Math.Round(last.Sum(of) / last.Count, 2);
     }
 
-    public static decimal IncomeShare(Case @case, Settings settings) => @case switch
+    public static decimal IncomeShare(ForecastCase @case, Settings settings) => @case switch
     {
-        Case.Cautious => settings.CautiousIncome,
-        Case.Worse => settings.WorseIncome,
+        ForecastCase.Cautious => settings.CautiousIncome,
+        ForecastCase.Worse => settings.WorseIncome,
         _ => 1m,
     };
 
@@ -85,7 +80,7 @@ public static class CashForecastRules
         var outToDate = row is null ? 0 : (salaries ? row.Payroll : 0) + row.ProjectCosts + row.Overhead + row.Advertising;
         var daysInMonth = DateTime.DaysInMonth(today.Year, today.Month);
         var shareLeft = Math.Round((decimal)(daysInMonth - today.Day) / daysInMonth, 4);
-        Figures Landing(Case @case)
+        Figures Landing(ForecastCase @case)
         {
             var @in = Math.Round(receivedToDate + pace.Received * IncomeShare(@case, settings) * shareLeft, 2);
             var @out = Math.Round(outToDate + outPerMonth * shareLeft, 2);
@@ -94,19 +89,19 @@ public static class CashForecastRules
             return new Figures(@in, @out, @in - @out, rest);
         }
 
-        var thisMonth = new ThisMonth(current, receivedToDate, outToDate, shareLeft, Landing(Case.Expected), Landing(Case.Cautious), Landing(Case.Worse));
+        var thisMonth = new ThisMonth(current, receivedToDate, outToDate, shareLeft, Landing(ForecastCase.Expected), Landing(ForecastCase.Cautious), Landing(ForecastCase.Worse));
 
         var ahead = new List<AheadMonth>();
-        var running = new Dictionary<Case, decimal>
+        var running = new Dictionary<ForecastCase, decimal>
         {
-            [Case.Expected] = thisMonth.Expected.Cumulative,
-            [Case.Cautious] = thisMonth.Cautious.Cumulative,
-            [Case.Worse] = thisMonth.Worse.Cumulative,
+            [ForecastCase.Expected] = thisMonth.Expected.Cumulative,
+            [ForecastCase.Cautious] = thisMonth.Cautious.Cumulative,
+            [ForecastCase.Worse] = thisMonth.Worse.Cumulative,
         };
         for (var i = 1; i <= monthsAhead; i++)
         {
             var month = current.AddMonths(i);
-            Figures Month(Case @case)
+            Figures Month(ForecastCase @case)
             {
                 var @in = Math.Round(pace.Received * IncomeShare(@case, settings), 2);
                 running[@case] += @in - outPerMonth;
@@ -115,7 +110,7 @@ public static class CashForecastRules
 
             var due = open.Where(o => o.DueOn is { } d && d >= today && d.Year == month.Year && d.Month == month.Month).Sum(o => o.Balance);
             ahead.Add(new AheadMonth(month, pace.Payroll, pace.ProjectCosts, pace.Overhead, pace.Advertising, due,
-                Month(Case.Expected), Month(Case.Cautious), Month(Case.Worse)));
+                Month(ForecastCase.Expected), Month(ForecastCase.Cautious), Month(ForecastCase.Worse)));
         }
 
         var end = current.AddMonths(monthsAhead + 1);

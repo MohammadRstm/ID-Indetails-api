@@ -6,6 +6,7 @@ using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Request.Finance;
 using ID_Indetails.api.DTO.Request.Insights;
 using ID_Indetails.api.DTO.Response.Insights;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Services.Auth.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
@@ -13,7 +14,6 @@ using ID_Indetails.api.Services.Insights.Abstraction;
 using ID_Indetails.api.Services.MoneySummaries.Abstraction;
 using ID_Indetails.api.Validators.Insights;
 using Microsoft.Extensions.Options;
-using Case = ID_Indetails.api.Business.Finance.Intelligence.CashForecastRules.Case;
 
 namespace ID_Indetails.api.Services.Insights.Implementation;
 
@@ -95,10 +95,10 @@ public sealed class CashForecastService(
                 m.InvoicedDue, ForecastFiguresResponse.Of(m.Expected), ForecastFiguresResponse.Of(m.Cautious), ForecastFiguresResponse.Of(m.Worse))).ToList(),
             new ForecastOwedResponse(o.Overdue, o.OverdueLong, settings.CautiousOverdueDays, o.DueAhead, o.DueLater, o.AtRiskCautious, o.AtRiskWorse),
             [
-                new ForecastCaseResponse(Case.Expected, 1m, "Money comes in at the recent pace and clients pay as they have lately."),
-                new ForecastCaseResponse(Case.Cautious, settings.CautiousIncome,
+                new ForecastCaseResponse(ForecastCase.Expected, 1m, "Money comes in at the recent pace and clients pay as they have lately."),
+                new ForecastCaseResponse(ForecastCase.Cautious, settings.CautiousIncome,
                     $"Less work and slower payments: money in at {settings.CautiousIncome:P0} of the recent pace, and invoices overdue over {settings.CautiousOverdueDays} days taken as lost."),
-                new ForecastCaseResponse(Case.Worse, settings.WorseIncome,
+                new ForecastCaseResponse(ForecastCase.Worse, settings.WorseIncome,
                     $"A hard turn (the economy, security): money in at {settings.WorseIncome:P0} of the recent pace, and every overdue invoice taken as lost."),
             ],
             new InsightBasisResponse(

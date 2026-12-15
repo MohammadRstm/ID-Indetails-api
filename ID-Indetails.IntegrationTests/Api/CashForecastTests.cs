@@ -2,8 +2,11 @@ using System.Net;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Business.Finance.Intelligence;
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Insights;
 using ID_Indetails.api.DTO.Response.Proton;
+using ID_Indetails.api.Enums;
+using ID_Indetails.api.Proton.Ui;
 using Shouldly;
 
 namespace ID_Indetails.IntegrationTests.Api;
@@ -34,13 +37,31 @@ public class CashForecastTests(ProtonApiFactory api) : IClassFixture<ProtonApiFa
         forecast.Pace.Payroll.ShouldNotBeNull();
         forecast.Ahead.ShouldAllBe(m => m.Payroll != null);
         forecast.Country.ShouldBe("Lebanon");
-        forecast.Cases.Select(c => c.Case).ShouldBe([CashForecastRules.Case.Expected, CashForecastRules.Case.Cautious, CashForecastRules.Case.Worse]);
+        forecast.Cases.Select(c => c.Case).ShouldBe([ForecastCase.Expected, ForecastCase.Cautious, ForecastCase.Worse]);
         // costs go on whatever comes in, so the worse case never ends above the expected one
         forecast.Ahead.ShouldAllBe(m => m.Worse.Cumulative <= m.Expected.Cumulative && m.Worse.Out == m.Expected.Out);
         forecast.Owed.AtRiskWorse.ShouldBe(forecast.Owed.Overdue);
 
         (await (await Client.GetAsync(Url, superAdmin.AccessToken)).ReadAsync<CashForecastResponse>()).Ahead.Count.ShouldBe(3);
         (await Client.GetAsync($"{Url}?months=7", superAdmin.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    private async Task GrantAsync(AuthResponse superAdmin, AuthResponse who, string code)
+    {
+        var granted = await Client.PutJsonAsync($"/api/users/{who.User.Id}/permissions",
+            new { changes = new[] { new { code, action = "grant", reason = "Test" } } }, superAdmin.AccessToken);
+        granted.IsSuccessStatusCode.ShouldBeTrue(await granted.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>Proton asked to open the company overview's forecast tab: what it opened, and its tool's result.</summary>
+    private async Task<(ProtonUiCommand? Opened, JsonNode Result)> OpenForecastTabAsync(AuthResponse who)
+    {
+        api.Anthropic.Reset();
+        api.Anthropic.Reply(FakeAnthropic.ToolUse("open_surface", new { surface = "company_overview_tab", tab = "forecast" }), FakeAnthropic.Text("Done."));
+        var response = await Client.PostJsonAsync("/api/proton/messages", new { text = "Open the forecast" }, who.AccessToken);
+        response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
+        var reply = await response.ReadAsync<ProtonReplyResponse>();
+        return (reply.UiCommands.SingleOrDefault(), JsonNode.Parse(api.Anthropic.ToolResults(1).Single()["content"]!.GetValue<string>())!);
     }
 
     [Fact]
@@ -51,19 +72,18 @@ public class CashForecastTests(ProtonApiFactory api) : IClassFixture<ProtonApiFa
 
         (await Client.GetAsync(Url, admin.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
-        var granted = await Client.PutJsonAsync($"/api/users/{admin.User.Id}/permissions",
-            new
-            {
-                changes = new[]
-                {
-                    new { code = PermissionCodes.CompanyView, action = "grant", reason = "Test" },
-                    new { code = PermissionCodes.FinancialView, action = "grant", reason = "Test" },
-                },
-            }, superAdmin.AccessToken);
-        granted.IsSuccessStatusCode.ShouldBeTrue(await granted.Content.ReadAsStringAsync());
+        // the company without the money: still no forecast, and Proton won't open its tab
+        await GrantAsync(superAdmin, admin, PermissionCodes.CompanyView);
+        (await Client.GetAsync(Url, admin.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var refused = await OpenForecastTabAsync(admin);
+        refused.Opened.ShouldBeNull();
+        refused.Result["status"]!.GetValue<string>().ShouldBe("invalid");
+
+        await GrantAsync(superAdmin, admin, PermissionCodes.FinancialView);
         var reply = await Client.GetAsync(Url, admin.AccessToken);
         reply.StatusCode.ShouldBe(HttpStatusCode.OK, await reply.Content.ReadAsStringAsync());
         var forecast = await reply.ReadAsync<CashForecastResponse>();
+        (await OpenForecastTabAsync(admin)).Opened.ShouldNotBeNull().CompanyTab.ShouldBe(ProtonCompanyTab.Forecast);
 
         forecast.SalariesIncluded.ShouldBeFalse();
         forecast.Pace.Payroll.ShouldBeNull();

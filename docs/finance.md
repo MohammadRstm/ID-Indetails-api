@@ -323,7 +323,8 @@ Judgements and simulations on one project or a whole domain, kept apart from the
 
 ### The company's cash forecast
 
-`GET /api/finance/insights/company/forecast?months=3` (decided 15 December 2026) looks ahead for the whole company. It
+`GET /api/finance/insights/company/forecast?months=3` (decided 15 December 2026) looks ahead for the whole company; the
+app shows it on the company overview's Forecast tab. It
 needs `financial:view` and `company:view` (`403` without either); `months` is 1 to 6, 3 by default (`400
 validation_failed` outside it). It is a forecast from the recent pace, never a promise, and nothing is saved.
 
