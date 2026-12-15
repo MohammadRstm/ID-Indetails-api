@@ -100,6 +100,9 @@ public sealed class ProtonOptions
     /// <summary>Looking things up online with the model provider's own web search and fetch. Off unless switched on.</summary>
     public ProtonWebOptions Web { get; init; } = new();
 
+    /// <summary>The company's cash forecast: its pace, its cases, and the country whose outlook Proton looks up.</summary>
+    public ProtonForecastOptions Forecast { get; init; } = new();
+
     public ProtonVoiceOptions Voice { get; init; } = new();
 
     public ProtonHistoryOptions History { get; init; } = new();
@@ -371,6 +374,37 @@ public sealed class ProtonActionOptions
 /// Financial Intelligence's risks and expense anomalies (docs/finance.md, "Financial Intelligence"). Without one of
 /// these rules firing, nothing is called notable, unusual or at risk.
 /// </summary>
+/// <summary>
+/// The company's cash forecast (<c>Proton:Forecast</c>): the months its pace is taken over and how far each case
+/// falls short of it. The cases are the owner's: Proton only says which one the country's outlook supports.
+/// </summary>
+public sealed class ProtonForecastOptions
+{
+    /// <summary>The country the company works in, whose economy, news and security Proton looks up online.</summary>
+    [Required, StringLength(80)]
+    public string Country { get; init; } = "Lebanon";
+
+    /// <summary>The full months before this one that money in is averaged over.</summary>
+    [Range(1, 24)]
+    public int ReceiptsMonths { get; init; } = 6;
+
+    /// <summary>The full months before this one that costs are averaged over.</summary>
+    [Range(1, 24)]
+    public int CostMonths { get; init; } = 3;
+
+    /// <summary>Money in, in the cautious case, as a share of the recent pace.</summary>
+    [Range(0, 1)]
+    public decimal CautiousIncome { get; init; } = 0.7m;
+
+    /// <summary>Money in, in the worse case, as a share of the recent pace.</summary>
+    [Range(0, 1)]
+    public decimal WorseIncome { get; init; } = 0.4m;
+
+    /// <summary>In the cautious case, invoices overdue longer than this many days are taken as at risk; in the worse case, all of them.</summary>
+    [Range(1, 3650)]
+    public int CautiousOverdueDays { get; init; } = 90;
+}
+
 public sealed class ProtonInsightOptions
 {
     [Range(1, 1_000)]

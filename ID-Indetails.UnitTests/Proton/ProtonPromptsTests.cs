@@ -125,4 +125,15 @@ public class ProtonPromptsTests
         ProtonPrompts.Chat.ShouldContain("show the closest form that fits");
         ProtonPrompts.Chat.ShouldContain("never a table drawn in");
     }
+
+    /// <summary>The future comes from the forecast's cases and the country's outlook, and a question asking for advice gets it.</summary>
+    [Fact]
+    public void Proton_forecasts_only_from_its_cases_weighs_the_countrys_outlook_and_advises()
+    {
+        ProtonPrompts.Chat.ShouldContain("`forecast_company_cash`");
+        ProtonPrompts.Chat.ShouldContain("It is the only source of a figure about the future");
+        ProtonPrompts.Chat.ShouldContain("economy, the news and the security situation");
+        ProtonPrompts.Chat.ShouldContain("Recommend one option and say why");
+        ProtonPrompts.Chat.ShouldContain("work out or hint at anyone's pay");
+    }
 }

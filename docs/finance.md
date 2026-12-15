@@ -92,7 +92,7 @@ Each business keeps its own list (23 Nov 2026, `Business/Expenses/ExpenseCategor
 
 ## Financial Intelligence
 
-Judgements and simulations on one project or a whole domain, kept apart from the Financials page's established figures (`Controllers/FinanceInsightsController.cs`, `Services/Insights`: `FinanceInsightService` for a project, `DomainInsightService` for a domain). Their rules live in `Business/Finance/Intelligence` (`ProjectBridgeRules`, `ProjectScenarioRules`, `ProjectRiskRules`, `ExpenseTrendRules`, `LabourInsightRules`): pure, with no EF and no HTTP. They build only on the shared calculator (`IProjectFinanceService`, `ProjectFinance`) and on the rules the real changes and pages use (`ExecutionPricing`, `Tva`, `ProfitFloorRules`, the site money timeline's `LabourRules.ProjectZero`). There is no second formula ([proton-financial-intelligence-plan.md](proton-financial-intelligence-plan.md), principle 1). Nothing is cached and nothing is saved.
+Judgements and simulations on one project or a whole domain, kept apart from the Financials page's established figures (`Controllers/FinanceInsightsController.cs`, `Services/Insights`: `FinanceInsightService` for a project, `DomainInsightService` for a domain, `CashForecastService` for the company's cash ahead). Their rules live in `Business/Finance/Intelligence` (`ProjectBridgeRules`, `ProjectScenarioRules`, `ProjectRiskRules`, `ExpenseTrendRules`, `LabourInsightRules`, `CashForecastRules`): pure, with no EF and no HTTP. They build only on the shared calculator (`IProjectFinanceService`, `ProjectFinance`) and on the rules the real changes and pages use (`ExecutionPricing`, `Tva`, `ProfitFloorRules`, the site money timeline's `LabourRules.ProjectZero`). There is no second formula ([proton-financial-intelligence-plan.md](proton-financial-intelligence-plan.md), principle 1). Nothing is cached and nothing is saved.
 
 | Method and path | Needs | Purpose |
 |---|---|---|
@@ -101,6 +101,7 @@ Judgements and simulations on one project or a whole domain, kept apart from the
 | `GET /api/finance/insights/{domain}/risks` | `financial:view` | The domain's client projects with a financial risk, most pressing first, each risk with the rule that fired |
 | `GET /api/finance/insights/{domain}/expenses?months=12` | `financial:view` | The domain's spending by category, month by month in USD, and what the owner's rules call unusual in it |
 | `GET /api/finance/insights/{domain}/labour?months=12` | `financial:view` | Design's labour cost and hours by month, project and department, with the part logged outside the agreed scope. Never a person |
+| `GET /api/finance/insights/company/forecast?months=3` | `financial:view` and `company:view` | The company's cash this month and the next 1 to 6 months, in three cases, and what clients owe. The salary total only for `salary:view` |
 
 - Without `financial:view` every one answers `403`; the services check it again.
 - A project in a domain the caller can't see answers `404`, like one that doesn't exist.
@@ -319,6 +320,51 @@ Judgements and simulations on one project or a whole domain, kept apart from the
 - `basis`: `method` (the calculator's pricing, added up by month, project and department, never by person; internal projects included), `assumptions` (a department is the one the hours were logged in; outside-scope cost is the worked time; this month runs to today) and `leftOut` (the company costs above, and the unconverted labour).
 
 **Errors:** `400 validation_failed` when `months` is outside 1 to 24; `422 not_for_this_domain` for `execution`.
+
+### The company's cash forecast
+
+`GET /api/finance/insights/company/forecast?months=3` (decided 15 December 2026) looks ahead for the whole company; the
+app shows it on the company overview's Forecast tab. It
+needs `financial:view` and `company:view` (`403` without either); `months` is 1 to 6, 3 by default (`400
+validation_failed` outside it). It is a forecast from the recent pace, never a promise, and nothing is saved.
+
+- **Its months** come from the company overview (`ICompanyOverviewService.MonthlyAsync`), the same figures as the
+  overview page, and only full months count: this month runs to today.
+  - **Money in** is the average received over the last `ReceiptsMonths` full months.
+  - **Money out** is the average of the last `CostMonths` full months' project costs (expenses, site expenses, ground
+    labour) and advertising, this whole month's overhead from the lines in force (a line added this month counts), and the company's salary total (labour,
+    fixed salaries, paid leave, the overtime premium) for holders of `salary:view`. Without it the forecast is before
+    salaries: `salariesIncluded` is false, `payroll` is null everywhere and `basis.leftOut` says so. It is never split
+    by person.
+- **This month** (`thisMonth`) is what already happened (received and spent to today) plus the rest of the month at the
+  pace (`shareLeft` of a month).
+- **Each month ahead** (`ahead[]`) has its costs and, per case, money in, money out, what is left (`net`) and the
+  running total from today (`cumulative`). That total is not a bank balance: the forecast doesn't know what is in the
+  bank (the cash book is left out). `invoicedDue` is what open invoices fall due in the month: it is already in the
+  money in, never added to it.
+- **The three cases** (`cases[]`): `expected` at the recent pace; `cautious`, money in at `CautiousIncome` (70%) of it,
+  with invoices overdue over `CautiousOverdueDays` (90) days taken as lost; `worse`, money in at `WorseIncome` (40%),
+  with every overdue invoice taken as lost. Costs are the same in every case: salaries, overhead and running projects
+  go on whatever comes in.
+- **What clients owe** (`owed`) is from each business's open invoices (`IDomainFinanceService.BillingAsync`), TVA
+  included as billed: `overdue`, `overdueLong` (past `longDays`), `dueAhead` (within the forecast), `dueLater` (after it,
+  or with no due day), and what each case takes as at risk. A business the caller can't see is left out and named in
+  `basis.leftOut`, as are open invoices with no exchange rate.
+- **`country`** is the company's country (`Proton:Forecast:Country`, Lebanon): Proton looks up its economy, news and
+  security online to say which case to expect ([proton.md](proton.md#forecasts-and-advice-15-december-2026)).
+- **Left out**: one-off company expenses and written-off advances (they don't repeat), the cash book's balance, and new
+  work not yet invoiced beyond what the pace already holds.
+
+The settings are in `Proton:Forecast` (`ProtonForecastOptions`):
+
+| Key | Default | Range | |
+|---|---|---|---|
+| `Country` | Lebanon | up to 80 characters | the country whose outlook decides the case |
+| `ReceiptsMonths` | 6 | 1 to 24 | full months money in is averaged over |
+| `CostMonths` | 3 | 1 to 24 | full months costs are averaged over |
+| `CautiousIncome` | 0.7 | 0 to 1 | money in, as a share of the pace, in the cautious case |
+| `WorseIncome` | 0.4 | 0 to 1 | the same in the worse case |
+| `CautiousOverdueDays` | 90 | 1 to 3,650 | overdue past this many days is at risk in the cautious case |
 
 ### Left out of the domain endpoints
 

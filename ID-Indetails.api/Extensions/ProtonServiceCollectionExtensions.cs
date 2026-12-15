@@ -172,6 +172,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetProjectFinancialSummaryTool>();
         services.AddScoped<IProtonTool, SimulateProjectFinancialScenarioTool>();
         services.AddScoped<IProtonTool, DetectProjectFinancialRisksTool>();
+        services.AddScoped<IProtonTool, ForecastCompanyCashTool>();
         services.AddScoped<IProtonTool, AnalyzeExpenseTrendsTool>();
         services.AddScoped<IProtonTool, AnalyzeLaborCostsTool>();
         // a project's cost budget against its cost so far, without who set each version

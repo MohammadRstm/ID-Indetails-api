@@ -796,7 +796,7 @@ public sealed record OpenSurfaceInput
     [Description("settings_section only. media is the Social media area's; labels and types are company-wide.")]
     public ProtonSettingsSection? Section { get; init; }
 
-    [Description("company_overview_tab only: overview, people, teams or meetings.")]
+    [Description("company_overview_tab only: overview, people, teams, meetings or forecast.")]
     public ProtonCompanyTab? Tab { get; init; }
 }
 
@@ -879,6 +879,11 @@ public sealed class OpenSurfaceTool(
         if (companyTab == ProtonCompanyTab.Meetings && !context.Access.Has(PermissionCodes.MeetingManage))
         {
             throw new ProtonToolInputException("The company overview's meetings tab is for those who manage meetings.");
+        }
+
+        if (companyTab == ProtonCompanyTab.Forecast && !context.Access.Has(PermissionCodes.FinancialView))
+        {
+            throw new ProtonToolInputException("The company overview's forecast tab is for those who see the money.");
         }
 
         ProtonRef? record = null;

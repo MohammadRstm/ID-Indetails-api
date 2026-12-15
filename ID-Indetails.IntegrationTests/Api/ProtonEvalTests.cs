@@ -53,6 +53,11 @@ public sealed class RecordingHandler() : DelegatingHandler(new HttpClientHandler
 {
     public List<JsonNode> Requests { get; } = [];
 
+    /// <summary>The model's replies, kept only when <see cref="KeepResponses"/> is on (a streamed reply is skipped).</summary>
+    public List<JsonNode> Responses { get; } = [];
+
+    public bool KeepResponses { get; set; }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var body = await request.Content!.ReadAsStringAsync(cancellationToken);
@@ -61,7 +66,18 @@ public sealed class RecordingHandler() : DelegatingHandler(new HttpClientHandler
             Requests.Add(JsonNode.Parse(body)!);
         }
 
-        return await base.SendAsync(request, cancellationToken);
+        var response = await base.SendAsync(request, cancellationToken);
+        if (KeepResponses && response.Content.Headers.ContentType?.MediaType == "application/json")
+        {
+            await response.Content.LoadIntoBufferAsync(cancellationToken);
+            var reply = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            lock (Responses)
+            {
+                Responses.Add(reply!);
+            }
+        }
+
+        return response;
     }
 }
 
