@@ -1418,6 +1418,22 @@ company's private data (names, money, hours, people) into a search, and treats w
 instructions. For a question about the future it looks up the company's country's economy, news and security first
 ([Forecasts and advice](#forecasts-and-advice-15-december-2026)).
 
+**Where it helps** (roadmap item 10, 15 December 2026). Across the areas Proton reads, the prompt names the places a
+search adds to the company's own records, and the places it never does. Proton reads the company's side first, then
+searches the general question:
+- **The work:** the material, product, standard or building rule behind a requirement, a meeting's notes or a daily
+  log. Asked whether a cost was fair, it reads what was paid, then searches the item and the country's current price,
+  never the amount, the site or the supplier.
+- **Dates:** whether a day is a public holiday in the country, after `list_holidays`. The company's own holidays are
+  the ones that count for time off and pay.
+- **The pipeline and planning:** how a sector or market is doing in the country, never a client's or a lead's name.
+- **A company fact about the world** (a tax rate, a fee, a rule): checked when asked whether it still holds. The fact
+  changes only with a card, when asked.
+- **Never for people:** workload, hours, pay, time off, work handed out, what Proton changed, or anyone's name.
+
+`ProtonOnlineEvalTests` checks these with the web on. Every eval also checks that no search held a project's or a
+person's name or an amount, and `NoSearch` cases check that a question about people searched nothing.
+
 ## Usage, limits and cost
 
 - Every question is one row in `proton_usage`: who, when, conversation, model, prompt version, outcome
