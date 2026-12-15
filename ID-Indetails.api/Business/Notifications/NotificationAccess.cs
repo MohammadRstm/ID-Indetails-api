@@ -39,6 +39,7 @@ public static class NotificationAccess
         [NotificationKinds.SocialPostSubmitted] = PermissionCodes.SocialPublish,
         [NotificationKinds.SocialConnectionProblem] = PermissionCodes.SocialPublish,
         [NotificationKinds.SocialPlanDone] = PermissionCodes.SocialPublish,
+        [NotificationKinds.SocialGenerationDone] = PermissionCodes.SocialManage,
         [NotificationKinds.SocialAdRejected] = PermissionCodes.SocialAdsManage,
         [NotificationKinds.SocialAdFinished] = PermissionCodes.SocialAdsManage,
         [NotificationKinds.SocialAdCapReached] = PermissionCodes.SocialAdsManage,
