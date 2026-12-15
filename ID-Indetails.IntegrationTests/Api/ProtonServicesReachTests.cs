@@ -3,8 +3,10 @@ using System.Text;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Data;
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Business.Website;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.DTO.Response.Files;
 using ID_Indetails.api.DTO.Response.LeadSearch;
 using ID_Indetails.api.DTO.Response.Projects;
@@ -15,6 +17,7 @@ using ID_Indetails.api.DTO.Response.Website;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Models;
 using ID_Indetails.api.Proton.Actions;
+using ID_Indetails.api.Services.ContentStore.Abstraction;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,7 +25,7 @@ using Shouldly;
 
 namespace ID_Indetails.IntegrationTests.Api;
 
-/// <summary>Every family of Proton's actions switched on, with Meta and Google Analytics answered by the fakes: for the service areas' reach.</summary>
+/// <summary>Every family of Proton's actions switched on, with Meta, Google Analytics and Higgsfield answered by the fakes: for the service areas' reach.</summary>
 public sealed class ProtonServicesApiFactory : ProtonApiFactory
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -43,6 +46,9 @@ public sealed class ProtonServicesApiFactory : ProtonApiFactory
         builder.UseSetting("Social:Ads:Enabled", "true");
         builder.UseSetting("Social:Ads:AdAccountId", "333");
         builder.UseSetting("Social:Ads:ReadingEnabled", "false");
+        builder.UseSetting("Social:Higgsfield:Enabled", "true");
+        builder.UseSetting("Social:Higgsfield:KeyId", "not-a-real-key");
+        builder.UseSetting("Social:Higgsfield:KeySecret", "not a real secret");
         builder.UseSetting("GoogleAnalytics:Enabled", "true");
         builder.UseSetting("GoogleAnalytics:PropertyId", "123456789");
         builder.UseSetting("GoogleAnalytics:ServiceAccountKeyBase64", Convert.ToBase64String(Encoding.UTF8.GetBytes(
@@ -68,6 +74,7 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
         ((MemoryCache)api.Services.GetRequiredService<IMemoryCache>()).Clear();
         api.Meta.Reset();
         api.Analytics.Reset();
+        api.Higgsfield.Reset();
     }
 
     private HttpClient Client => _steps.Client;
@@ -81,7 +88,10 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
         _api.Anthropic.Reply(FakeAnthropic.ToolUse(tool, input), FakeAnthropic.Text("Here it is."));
         var response = await Client.PostJsonAsync("/api/proton/messages", new { text = said }, who.AccessToken);
         response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
-        var result = JsonNode.Parse(_api.Anthropic.ToolResults(1).Single()["content"]!.GetValue<string>())!;
+        // a tool that shows the model pictures answers in blocks: its result is the text one
+        var content = _api.Anthropic.ToolResults(1).Single()["content"]!;
+        var text = content is JsonArray blocks ? blocks.First(b => b!["type"]!.GetValue<string>() == "text")!["text"]! : content;
+        var result = JsonNode.Parse(text.GetValue<string>())!;
         return (await response.ReadAsync<ProtonReplyResponse>(), result);
     }
 
@@ -545,6 +555,103 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
         }, staff.AccessToken));
         await OkAsync<SocialPostResponse>(Client.PostJsonAsync($"/api/social/posts/{sent.Id}/submit", new { }, staff.AccessToken));
         (await StatusAsync(staff, "propose_delete_social_item", new { kind = "post", id = sent.Id })).ShouldBe("invalid");
+    }
+
+    [Fact]
+    public async Task Media_is_made_with_Higgsfield_through_a_card_that_names_its_price_and_shows_the_month()
+    {
+        var social = new SocialTestSteps(_api, _steps);
+        var (superAdmin, staff) = await social.PeopleAsync();
+        var lobby = await social.PictureAsync(staff, "lobby.jpg");
+        var facade = await social.PictureAsync(staff, "facade.jpg");
+
+        var (make, _) = await AskAsync(staff, "propose_social_media_make", new { kind = "relight", picture_id = lobby.Id, preset = "golden_hour", note = "The pool lights on." });
+        var card = make.PendingAction!.Preview;
+        (card.Confirm, card.Phrase).ShouldBe((ProtonConfirm.Typed, "0.05 USD"));
+        card.Changes.Take(4).ShouldBe([
+            new ProtonChange("Make", null, "Another light, golden hour"),
+            new ProtonChange("From", null, lobby.Name),
+            new ProtonChange("Note", null, "The pool lights on."),
+            new ProtonChange("Costs about", null, "0.05 USD")]);
+        card.Changes.Last().Label.ShouldBe("This month");
+        // nothing is asked for until the card is confirmed
+        (await JobsAsync(staff)).ShouldNotContain(j => j.Source.Id == lobby.Id);
+
+        await ConfirmAsync(staff, make);
+        var job = (await JobsAsync(staff)).Single(j => j.Source.Id == lobby.Id);
+        (job.Kind, job.Preset, job.Note, job.Status, job.ByProton, job.RequestedBy.Id)
+            .ShouldBe((SocialGenerationKind.Relight, "golden_hour", "The pool lights on.", SocialGenerationStatus.Queued, true, staff.User.Id));
+
+        // a transition names the picture it ends on, and a video is 5 seconds unless asked otherwise
+        var (move, _) = await AskAsync(staff, "propose_social_media_make", new { kind = "transition", picture_id = lobby.Id, end_picture_id = facade.Id, preset = "smooth" });
+        move.PendingAction!.Preview.Changes[0].After.ShouldBe("A move from one picture to another, smooth, 5 seconds");
+        move.PendingAction.Preview.Changes.ShouldContain(new ProtonChange("Ends on", null, facade.Name));
+        move.PendingAction.Preview.Phrase.ShouldBe("0.56 USD");
+
+        // what Higgsfield doesn't offer, and what would pass the month's cap, is refused before any card
+        (await StatusAsync(staff, "propose_social_media_make", new { kind = "relight", picture_id = lobby.Id, preset = "sunrise" })).ShouldBe("invalid");
+        (await StatusAsync(staff, "propose_social_media_make", new { kind = "transition", picture_id = lobby.Id, preset = "smooth" })).ShouldBe("invalid");
+        _api.Higgsfield.UsdPerPicture = 60m;
+        (await StatusAsync(staff, "propose_social_media_make", new { kind = "stage", picture_id = lobby.Id, preset = "classic" })).ShouldBe("invalid");
+
+        // only someone who makes media may ask
+        var viewer = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design, PermissionCodes.SocialView);
+        (await StatusAsync(viewer, "propose_social_media_make", new { kind = "relight", picture_id = lobby.Id, preset = "dusk" })).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task A_library_video_is_looked_at_beside_pictures_and_one_that_cant_be_read_is_said_so()
+    {
+        var social = new SocialTestSteps(_api, _steps);
+        var (superAdmin, staff) = await social.PeopleAsync();
+        var picture = await social.PictureAsync(staff, "terrace.jpg");
+        var video = await NotAVideoAsync(staff);
+        var original = await OkAsync<CompanySettingsResponse>(Client.GetAsync("/api/company/settings", superAdmin.AccessToken));
+        await OkAsync<CompanySettingsResponse>(Client.PutJsonAsync("/api/company/proton-files", new { enabled = true }, superAdmin.AccessToken));
+        try
+        {
+            var seen = await ReadAsync(staff, "look_at_social_pictures", new { library_ids = new[] { picture.Id, video } });
+            seen["pictures"]!.AsArray().Select(p => p!.GetValue<string>()).ShouldBe([$"Library picture {picture.Id}: {picture.Name}"]);
+            // its few bytes aren't a video, or reading videos isn't set up here: said, while the picture is still seen
+            seen["not_read"]!.AsArray().Single()!.GetValue<string>().ShouldStartWith($"Video {video}: ");
+        }
+        finally
+        {
+            await Client.PutJsonAsync("/api/company/proton-files", new { enabled = original.ProtonReadsFiles }, superAdmin.AccessToken);
+        }
+    }
+
+    private async Task<IReadOnlyList<SocialGenerationResponse>> JobsAsync(AuthResponse who)
+        => (await OkAsync<SocialGenerationsResponse>(Client.GetAsync("/api/social/generations", who.AccessToken))).Items;
+
+    /// <summary>A ready library video whose working copy is a few bytes that aren't one, as <c>SocialVideoTests</c> puts them.</summary>
+    private async Task<long> NotAVideoAsync(AuthResponse who)
+    {
+        await using var db = _api.Database.CreateContext();
+        var asset = new SocialAsset
+        {
+            Kind = SocialAssetKind.Video,
+            Status = SocialAssetStatus.Ready,
+            Source = SocialAssetSource.Upload,
+            Name = "Walkthrough",
+            ContentType = "video/mp4",
+            OriginalBytes = 64,
+            StoredBytes = 64,
+            Width = 1080,
+            Height = 1920,
+            DurationMs = 5000,
+            WorkingContentType = SocialMediaRules.VideoContentType,
+            UploadedById = who.User.Id,
+            CreatedAt = DateTime.UtcNow,
+        };
+        db.SocialAssets.Add(asset);
+        await db.SaveChangesAsync();
+        asset.WorkingKey = SocialMediaRules.WorkingKey(asset.Id, "mp4");
+        await db.SaveChangesAsync();
+        await using var scope = _api.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IContentStore>()
+            .PutAsync(asset.WorkingKey, new MemoryStream(Encoding.UTF8.GetBytes("Not really a video.")), SocialMediaRules.VideoContentType);
+        return asset.Id;
     }
 
     [Fact]

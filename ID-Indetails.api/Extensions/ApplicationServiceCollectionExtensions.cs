@@ -397,6 +397,26 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISocialPlanRunService, SocialPlanRunService>();
         services.AddScoped<ISocialPlanRunner, SocialPlanRunner>();
         services.AddHostedService<SocialPlanWorker>();
+        services.AddOptions<HiggsfieldOptions>().BindConfiguration(HiggsfieldOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(o => o.Problem() is null, "Social:Higgsfield needs its key id, key secret, models and result hosts when it is enabled.")
+            .ValidateOnStart();
+        // nothing about its requests is logged by the client factory: each carries the key in its Authorization header
+        services.AddHttpClient<HiggsfieldClient>((provider, client) =>
+                // each call is held to its own limit (HiggsfieldClient.SendAsync); the client's only has to outlast it
+                client.Timeout = TimeSpan.FromSeconds(provider.GetRequiredService<IOptions<HiggsfieldOptions>>().Value.TimeoutSeconds + 5))
+            .RemoveAllLoggers();
+        // made files are fetched with no key and no redirects, so a link can't lead anywhere but the allowed hosts
+        services.AddHttpClient(HiggsfieldClient.ResultsClient, client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers();
+        services.AddTransient<IHiggsfieldClient>(sp => sp.GetRequiredService<HiggsfieldClient>());
+        services.AddScoped<SocialMediaLinks>();
+        services.AddSingleton<SocialGenerationSignal>();
+        services.AddScoped<ISocialGenerationRepository, SocialGenerationRepository>();
+        services.AddScoped<ISocialGenerationService, SocialGenerationService>();
+        services.AddScoped<ISocialGenerationRunner, SocialGenerationRunner>();
+        services.AddHostedService<SocialGenerationWorker>();
         services.AddScoped<ITalentRepository, TalentRepository>();
         services.AddScoped<TalentCvStore>();
         services.AddScoped<TalentIntake>();

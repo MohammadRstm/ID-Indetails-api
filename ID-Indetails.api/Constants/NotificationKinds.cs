@@ -348,6 +348,12 @@ public static class NotificationKinds
     /// </summary>
     public const string SocialPlanDone = "social_plan_done";
 
+    /// <summary>
+    /// Something asked of Higgsfield ended (subject: the job). To whoever asked for it. Payload: <c>status</c> (done,
+    /// failed or refused), <c>kind</c>, <c>name</c> (the picture it was made from). Never money.
+    /// </summary>
+    public const string SocialGenerationDone = "social_generation_done";
+
     // Social media ads (subject: the ad campaign). Never a lead's name, phone or answers.
 
     /// <summary>Meta refused a boost's ad (payload <c>name</c>). To whoever manages ads.</summary>

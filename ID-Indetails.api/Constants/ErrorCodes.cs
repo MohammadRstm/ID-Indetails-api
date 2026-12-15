@@ -576,6 +576,15 @@ public static class ErrorCodes
     /// <summary>422. A boost would spend more than the cap per boost or the month's cap allows.</summary>
     public const string SocialAdCapExceeded = "social_ad_cap_exceeded";
 
+    /// <summary>422. Making this with Higgsfield would take the month's spending past its cap.</summary>
+    public const string SocialGenerationCapExceeded = "social_generation_cap_exceeded";
+
+    /// <summary>503. Higgsfield isn't set up on this server, or can't be reached.</summary>
+    public const string SocialGenerationUnavailable = "social_generation_unavailable";
+
+    /// <summary>422. A picture can't be sent to Higgsfield: it is still being prepared, it is a video, or its files are gone.</summary>
+    public const string SocialGenerationSourceNotReady = "social_generation_source_not_ready";
+
     /// <summary>422. Only a post's place that went out can be boosted, with a goal and audience that suit it.</summary>
     public const string SocialAdNotBoostable = "social_ad_not_boostable";
 

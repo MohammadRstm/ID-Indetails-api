@@ -45,8 +45,9 @@ public enum ProtonFamily
     /// <summary>The company's public website, which anyone on the internet sees.</summary>
     Website,
     /// <summary>
-    /// Social media: writing a draft, planning a campaign, sending a draft for approval, and scheduling posts with a
-    /// notice to the area's admins and the super admins. Never sending a post out on the spot.
+    /// Social media: writing a draft, planning a campaign, sending a draft for approval, scheduling posts with a notice
+    /// to the area's admins and the super admins, and having Higgsfield make media within the month's cap. Never sending
+    /// a post out on the spot.
     /// </summary>
     Social,
 }
@@ -485,6 +486,8 @@ public static class ProtonCoverage
         Action("SocialAssets.Delete", "propose_delete_social_item", T2, ProtonFamily.Deletes),
         Open("SocialAssets.ImportWebsitePictures", "website pictures are brought in from the library"),
         Open("SocialAssets.ImportProjectPictures", "a project's pictures are brought in from the library"),
+        // Higgsfield (docs/social-media.md, "Made with Higgsfield"): it spends money, so a person asks for it where its price shows
+        Action("SocialGenerations.Create", ProposeSocialMediaMakeTool.ToolName, T2, ProtonFamily.Social),
         Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.CreateScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.AddScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
@@ -502,6 +505,7 @@ public static class ProtonCoverage
         Open("SocialPosts.SaveRender", "a picture is edited in the image editor, which works on the person's own screen"),
         Open("SocialPosts.RemoveRender", "an edit is undone from the composer, which fits the picture automatically again"),
         Open("SocialPosts.SaveVideo", "a video is cut in its own window, where the person watches what is kept"),
+        Open("SocialPosts.SetAiLabel", "a person decides about Instagram's AI label on the post, after its warning"),
         Open("SocialPosts.RemoveVideo", "a cut is undone from the composer, which sends the video whole again"),
         Action("SocialPosts.Submit", "propose_social_submit", T2, ProtonFamily.Social),
         Action("SocialPosts.ScheduleWithNotice", "schedule_social_posts", T2, ProtonFamily.Social),
