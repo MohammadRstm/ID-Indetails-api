@@ -124,7 +124,7 @@ POST /api/proton/messages
 | `get_person_work` | `GET /api/employees/{id}/work-summary` | Design only |
 | `list_people_activity` | `GET /api/work/people` | recent logging and inactivity; no rates or labour cost |
 | `get_recent_activity` | `GET /api/activity` | reads pages newest first until the period starts (3 pages at most) |
-| `list_meetings` | `GET /api/meetings` | at most 92 days |
+| `list_meetings` | `GET /api/meetings` | at most 92 days; `mine` keeps only the meetings the user set |
 | `get_domain_dashboard` | `GET /api/dashboard/{domain}` + deadlines | |
 | `list_clients` / `get_client` | `GET /api/clients`, `/{id}` | |
 | `get_clients_overview` | `GET /api/clients/overview` | the client list's header figures (clients, archived, with work going on, without projects, added this month, the newest) and the clients on the books month by month, by domain or all the user sees |

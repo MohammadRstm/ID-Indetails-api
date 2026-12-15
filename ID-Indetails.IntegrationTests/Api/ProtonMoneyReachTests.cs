@@ -637,6 +637,32 @@ public class ProtonMoneyReachTests(ProtonAllActionsApiFactory api) : IClassFixtu
     }
 
     [Fact]
+    public async Task My_meetings_are_only_the_ones_the_user_set()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var admin = await DesignAdminAsync(superAdmin);
+        var project = await DesignProjectAsync(superAdmin);
+        // 11:00 in Beirut, the day after tomorrow
+        var start = DateTime.SpecifyKind(DateTime.UtcNow.Date.AddDays(2).AddHours(8), DateTimeKind.Utc);
+        var mine = await OkAsync<MeetingResponse>(Client.PostJsonAsync($"/api/projects/{project.Id}/meetings",
+            new { startsAt = start, endsAt = start.AddHours(1), topic = "Site walk" }, superAdmin.AccessToken));
+        var theirs = await OkAsync<MeetingResponse>(Client.PostJsonAsync($"/api/projects/{project.Id}/meetings",
+            new { startsAt = start.AddHours(2), endsAt = start.AddHours(3), topic = "Drawings review" }, admin.AccessToken));
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        object Ask(bool? own) => new { project_id = project.Id, period = "custom", from = today.ToString("yyyy-MM-dd"), to = today.AddDays(7).ToString("yyyy-MM-dd"), mine = own };
+        static long[] Ids(JsonNode result) => result["data"]!["meetings"]!.AsArray().Select(m => m!["id"]!.GetValue<long>()).Order().ToArray();
+
+        var (_, all) = await CallAsync(superAdmin, "list_meetings", Ask(null), "Which meetings does this project have this week?");
+        Ids(all).ShouldBe(new[] { mine.Id, theirs.Id }.Order().ToArray());
+
+        var (_, own) = await CallAsync(superAdmin, "list_meetings", Ask(true), "Which meetings did I set on it?");
+        Ids(own).ShouldBe([mine.Id]);
+
+        var (_, admins) = await CallAsync(admin, "list_meetings", Ask(true), "Which meetings did I set on it?");
+        Ids(admins).ShouldBe([theirs.Id]);
+    }
+
+    [Fact]
     public async Task The_client_form_is_filled_with_its_tag_country_source_and_a_WhatsApp_contact()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
