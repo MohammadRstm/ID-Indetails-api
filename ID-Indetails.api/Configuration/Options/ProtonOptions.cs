@@ -159,6 +159,17 @@ public sealed class ProtonSocialPlanningOptions
     /// <summary>Fewer planned campaigns than this, and the estimate uses <see cref="FallbackUsdPerCampaign"/>.</summary>
     [Range(1, 100)]
     public int FallbackRunsNeeded { get; init; } = 3;
+
+    /// <summary>
+    /// How long a run given money for media waits for what Higgsfield is making for a campaign before planning its posts
+    /// with what is ready. A clip takes a few minutes.
+    /// </summary>
+    [Range(0, 1800)]
+    public int MediaWaitSeconds { get; init; } = 600;
+
+    /// <summary>How often that wait looks whether the media is ready.</summary>
+    [Range(1, 60)]
+    public int MediaCheckSeconds { get; init; } = 10;
 }
 
 /// <summary>Replies Proton suggests in the discussions with clients: how many a person gets a day, and how much each reads and writes.</summary>

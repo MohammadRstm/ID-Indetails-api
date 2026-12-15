@@ -12,6 +12,6 @@ public enum SocialGenerationKind
     /// <summary>The same picture in another light: golden hour, dusk, night, an overcast day, rain.</summary>
     Relight,
 
-    /// <summary>The same room furnished and lived in.</summary>
+    /// <summary>The same room, lightly furnished.</summary>
     Stage,
 }

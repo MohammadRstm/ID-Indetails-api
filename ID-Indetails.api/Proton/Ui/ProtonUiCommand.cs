@@ -99,6 +99,8 @@ public enum ProtonPage
     WebsiteSettings,
     TalentSettings,
     TalentStaff,
+    /// <summary>The company area: what Higgsfield spends making media for social posts, and its monthly cap.</summary>
+    HiggsfieldBudget,
 }
 
 /// <summary>
