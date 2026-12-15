@@ -104,6 +104,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("NotificationScheduler:CleanupEnabled", "false");
         builder.UseSetting("ExchangeRateFeed:Enabled", "false");
         builder.UseSetting("Proton:History:CleanupEnabled", "false");
+        // the tests run the minute's check themselves, on their own rows
+        builder.UseSetting("Proton:FollowUps:JobEnabled", "false");
         builder.UseSetting("FileStorage:RootPath", FilesRoot);
         builder.UseSetting("FileStorage:CleanupEnabled", "false");
         builder.UseSetting("ContentStore:Provider", "Local");

@@ -571,6 +571,8 @@ public static class ProtonCoverage
         Own("Proton.RenameConversation"),
         Own("Proton.NextOffer"),
         Own("Proton.AnswerOffer"),
+        Own("Proton.CloseCommitment"),
+        Own("Proton.CancelScheduled"),
         Own("Proton.StartVoice"),
         Own("Proton.EndVoice"),
         Action("Proton.TopUp", "propose_proton_top_up", T2, ProtonFamily.Money),

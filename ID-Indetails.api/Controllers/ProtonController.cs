@@ -5,6 +5,7 @@ using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.Proton.Actions;
 using ID_Indetails.api.Proton.Agent;
 using ID_Indetails.api.Proton.Analysis;
+using ID_Indetails.api.Proton.FollowUps;
 using ID_Indetails.api.Proton.Memory;
 using ID_Indetails.api.Proton.Offers;
 using ID_Indetails.api.Proton.Suggestions;
@@ -31,6 +32,8 @@ public sealed class ProtonController(
     ProtonUsageService usage,
     ProtonBriefingService briefing,
     ProtonOfferService offers,
+    ProtonCommitmentService commitments,
+    ProtonScheduledChangeService scheduled,
     ProtonMemoryService memories,
     ProtonMemoryFileService memoryFile,
     ProtonVoiceService voice,
@@ -214,6 +217,30 @@ public sealed class ProtonController(
     {
         await offers.AnswerAsync(currentUser.Id, offerId, request, cancellationToken);
         return NoContent();
+    }
+
+    /// <summary>
+    /// What Proton is keeping track of for the caller (their promises, what they wait for from others, their reminders)
+    /// and the changes they confirmed for a later time, soonest first. Their own only.
+    /// </summary>
+    [HttpGet("follow-ups")]
+    [HasPermission(PermissionCodes.ProtonUse)]
+    public async Task<ProtonFollowUpsResponse> FollowUps(CancellationToken cancellationToken)
+        => new(await commitments.MineAsync(currentUser.Id, cancellationToken), await scheduled.MineAsync(currentUser.Id, cancellationToken));
+
+    /// <summary>The caller marks one of their own commitments done, or drops it. Anyone else's is not found.</summary>
+    [HttpPost("commitments/{commitmentId:long}/close")]
+    [HasPermission(PermissionCodes.ProtonUse)]
+    public Task<ProtonCommitmentResponse> CloseCommitment(long commitmentId, CloseProtonCommitmentRequest request, CancellationToken cancellationToken)
+        => commitments.CloseMineAsync(currentUser.Id, commitmentId, request.Done == true, cancellationToken);
+
+    /// <summary>The caller cancels a change they confirmed for later, before it runs. Nothing in Hourline changes.</summary>
+    [HttpPost("scheduled/{actionId:guid}/cancel")]
+    [HasPermission(PermissionCodes.ProtonUse)]
+    public async Task<ProtonActionOutcomeResponse> CancelScheduled(Guid actionId, CancellationToken cancellationToken)
+    {
+        var cancelled = await scheduled.CancelAsync(currentUser.Id, actionId, inWords: false, cancellationToken);
+        return new ProtonActionOutcomeResponse(actionId, cancelled.Status, cancelled.Message, [], []);
     }
 
     /// <summary>The caller's question allowance this month. Never money.</summary>

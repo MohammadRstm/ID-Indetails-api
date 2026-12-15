@@ -40,7 +40,57 @@ public sealed record ProtonReplyResponse(
     /// under the answer, and a voice conversation says it.
     /// </summary>
     public IReadOnlyList<ID_Indetails.api.Proton.Memory.ProtonMemoryChange> Memory { get; init; } = [];
+
+    /// <summary>
+    /// What Proton started or stopped keeping track of for the person while it wrote this answer: the app shows each
+    /// under the answer, with a way to take it back.
+    /// </summary>
+    public IReadOnlyList<ProtonCommitmentChange> Commitments { get; init; } = [];
 }
+
+/// <summary>
+/// Something Proton keeps track of for the person: a promise of theirs, something they wait for, or a reminder.
+/// </summary>
+/// <param name="DueAt">When it is due, or when to be reminded (UTC); null for one with no time.</param>
+/// <param name="Overdue">Open and past its time.</param>
+/// <param name="Project">What it is linked to, left out when the person can no longer see it.</param>
+public sealed record ProtonCommitmentResponse(
+    long Id,
+    ID_Indetails.api.Enums.ProtonCommitmentKind Kind,
+    string Text,
+    DateTime? DueAt,
+    bool Overdue,
+    ID_Indetails.api.Enums.ProtonCommitmentStatus Status,
+    DateTime CreatedAt,
+    ProtonRef? Project,
+    ProtonRef? Client,
+    ProtonRef? Person);
+
+/// <summary>What became of a commitment while an answer was written.</summary>
+public enum ProtonCommitmentChangeKind
+{
+    Kept,
+    Changed,
+    Done,
+    Dropped,
+}
+
+public sealed record ProtonCommitmentChange(ProtonCommitmentChangeKind Kind, ProtonCommitmentResponse Commitment);
+
+/// <summary>A change the person confirmed for a later time, still waiting for it.</summary>
+/// <param name="Changes">What its card showed.</param>
+public sealed record ProtonScheduledChangeResponse(
+    Guid Id,
+    string Tool,
+    string Title,
+    IReadOnlyList<ID_Indetails.api.Proton.Actions.ProtonChange> Changes,
+    DateTime RunAt,
+    DateTime ConfirmedAt);
+
+/// <summary>What Proton is keeping track of and will do later for the person, soonest first.</summary>
+public sealed record ProtonFollowUpsResponse(
+    IReadOnlyList<ProtonCommitmentResponse> Commitments,
+    IReadOnlyList<ProtonScheduledChangeResponse> Scheduled);
 
 /// <summary>
 /// A person's own Proton allowance this month, in questions — never in money.

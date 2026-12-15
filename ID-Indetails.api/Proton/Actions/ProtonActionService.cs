@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using FluentValidation;
+using ID_Indetails.api.Business.Proton;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Request.Proton;
 using ID_Indetails.api.DTO.Response.Proton;
@@ -75,6 +76,33 @@ public sealed class ProtonActionService(
         {
             await actions.CloseAsync(actionId, ProtonActionStatus.Superseded, now, cancellationToken);
             throw new ConflictException(ErrorCodes.ProtonActionNotPending, "Your access changed since I proposed this. Ask me again.");
+        }
+
+        // Asked for a later time: the yes schedules it. It runs then, once, if their access is still what it is now.
+        var followUps = options.Value.FollowUps;
+        if (action.RunAt is { } runAt && !ProtonScheduleRules.RunsOnConfirm(runAt, now, followUps.ScheduleLimits))
+        {
+            if (!followUps.Enabled)
+            {
+                throw new BusinessRuleException(ErrorCodes.ProtonActionsOff, "Scheduling changes is switched off for Proton now. Ask me again to do it now, or make it in the app.");
+            }
+
+            if (await actions.CountScheduledAsync(userId, cancellationToken) >= followUps.MaxScheduled)
+            {
+                throw new BusinessRuleException(ErrorCodes.ProtonActionLimit,
+                    $"You already have {followUps.MaxScheduled} changes scheduled, the most there can be. Cancel one first.");
+            }
+
+            if (!await actions.TryScheduleAsync(actionId, userId, now, cancellationToken))
+            {
+                throw NotPending(await actions.FindAsync(actionId, cancellationToken));
+            }
+
+            var when = ProtonScheduleRules.When(clock.ToCompanyTime(runAt));
+            Note(userId, action, $"The user confirmed \"{Title(action)}\" for {when}: it is scheduled and has not been done yet.", tell: !inWords);
+            _log.LogInformation("Proton action {ActionId} ({Tool}), confirmed {How}, is scheduled for {RunAt:o}.",
+                actionId, action.Tool, inWords ? "in words" : "on its card", runAt);
+            return new ProtonActionOutcomeResponse(actionId, ProtonActionStatus.Scheduled, $"Scheduled for {when}. I'll do it then and tell you how it went.", [], []);
         }
 
         // From here on it can never run twice: only one request moves it out of pending.
@@ -250,6 +278,7 @@ public sealed class ProtonActionService(
 
     private static ConflictException NotPending(ProtonAction? action) => new(ErrorCodes.ProtonActionNotPending, action?.Status switch
     {
+        ProtonActionStatus.Scheduled => "This change is already scheduled. You can cancel it before it runs.",
         ProtonActionStatus.Executing => "This proposal is already being carried out.",
         ProtonActionStatus.Succeeded => "This proposal was already carried out.",
         ProtonActionStatus.Failed => "This proposal was already tried and failed. Ask me again if you want another go.",
@@ -269,7 +298,7 @@ public sealed class ProtonActionService(
         conversation?.Decided(action.PublicId);
     }
 
-    private static ProtonCall? CallOf(ProtonAction action)
+    internal static ProtonCall? CallOf(ProtonAction action)
     {
         try
         {
@@ -285,7 +314,7 @@ public sealed class ProtonActionService(
     public static ProtonPreview? Preview(ProtonAction action)
         => System.Text.Json.JsonSerializer.Deserialize<ProtonPreview>(action.Preview, ProtonJson.Options);
 
-    private static string Title(ProtonAction action) => Preview(action)?.Title ?? action.Tool;
+    internal static string Title(ProtonAction action) => Preview(action)?.Title ?? action.Tool;
 
-    private static string Short(string message) => message.Length <= 500 ? message : message[..500];
+    internal static string Short(string message) => message.Length <= 500 ? message : message[..500];
 }

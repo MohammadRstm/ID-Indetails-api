@@ -42,6 +42,8 @@ public sealed class ProtonChatAgent(
     ICompanySettingsService companySettings,
     Memory.ProtonMemoryService memories,
     Memory.ProtonMemoryFileService memoryFile,
+    FollowUps.ProtonCommitmentService commitments,
+    FollowUps.ProtonScheduledChangeService scheduledChanges,
     Voice.ProtonVoiceSessions voiceSessions,
     History.ProtonHistoryService history,
     IClock clock,
@@ -145,6 +147,7 @@ public sealed class ProtonChatAgent(
             {
                 Waiting = waiting, OwnWords = tools.Context.OwnWords,
                 MemoryFile = await memoryFile.NoteAsync(access, cancellationToken),
+                FollowUps = await FollowUpNoteAsync(access, cancellationToken),
             };
             return new ProtonQuestion(caller, userId, access, conversation, tools, request, text, notes, rolledOver, hold) { Shown = shown, Background = background };
         }
@@ -168,9 +171,17 @@ public sealed class ProtonChatAgent(
 
         var decided = turn.ToolCalls.Select(t => t.Decided).OfType<Actions.ProtonDecidedAction>().ToList();
         var memory = turn.ToolCalls.SelectMany(t => t.Memory ?? []).ToList();
+        var tracked = turn.ToolCalls.SelectMany(t => t.Commitments ?? []).ToList();
         if (turn.Outcome == ProtonOutcome.Failed)
         {
             await DropProposalsAsync(turn);
+            // the same for what it started or stopped keeping track of
+            foreach (var change in tracked)
+            {
+                conversation.NoteAction($"While an answer that then failed was being written, this became of something you keep track of for the user: "
+                    + $"{change.Kind.ToString().ToLowerInvariant()}, \"{change.Commitment.Text}\". Tell them so.");
+            }
+
             // nothing is kept about someone without their being told: the next answer says what this one couldn't
             foreach (var change in memory)
             {
@@ -261,6 +272,7 @@ public sealed class ProtonChatAgent(
         {
             Decided = decided,
             Memory = memory,
+            Commitments = tracked,
         };
         if (question.Background is null)
         {
@@ -700,6 +712,27 @@ public sealed class ProtonChatAgent(
         };
     }
 
+    /// <summary>What the person asked Proton to keep track of, and the changes they confirmed for later, for a question's context.</summary>
+    private async Task<string?> FollowUpNoteAsync(UserAccess access, CancellationToken cancellationToken)
+    {
+        if (!commitments.IsOn)
+        {
+            return null;
+        }
+
+        var note = await commitments.NoteAsync(access, cancellationToken);
+        var waiting = await scheduledChanges.MineAsync(access.UserId, cancellationToken);
+        if (waiting.Count == 0)
+        {
+            return note;
+        }
+
+        var scheduled = "Changes the user confirmed for later, not done yet (cancel_scheduled_change cancels one): "
+            + string.Join("; ", waiting.Take(5).Select(s => $"\"{s.Title}\" on {commitments.Local(s.RunAt)} (action_id {s.Id})"))
+            + (waiting.Count > 5 ? $"; and {waiting.Count - 5} more (list_follow_ups)." : ".");
+        return note is null ? scheduled : $"{note}\n{scheduled}";
+    }
+
     /// <summary>
     /// Facts the model needs each question, written by the app (not the user): today in the company's time zone, who
     /// is asking and what they can see, and what the conversation is about. Sent with the question rather than in the
@@ -713,6 +746,7 @@ public sealed class ProtonChatAgent(
         var note = $"""
             [Context from the app — not written by the user]
             Today: {today.ToString("dddd d MMMM yyyy", CultureInfo.InvariantCulture)} (company time zone).
+            Time now: {clock.ToCompanyTime(clock.UtcNow).ToString("HH:mm", CultureInfo.InvariantCulture)} (company time).
             Asking: {(name.Length > 0 ? name : "a user")}, {access.Role.Replace('_', ' ')}, who can see: {string.Join(", ", access.VisibleDomains)}.
             Conversation focus: {conversation.Focus.Describe()}.
             """;
@@ -734,6 +768,11 @@ public sealed class ProtonChatAgent(
         if (notes.MemoryFile is { } file)
         {
             note += $"\n{file}";
+        }
+
+        if (notes.FollowUps is { } followUps)
+        {
+            note += $"\n{followUps}";
         }
 
         if (conversation.Recap is { } recap)
@@ -790,6 +829,9 @@ internal sealed record ProtonNotes(string? Page, string? Company, bool Suggested
 
     /// <summary>The memory file Proton keeps for the user, as it reads it; null when it keeps none for them.</summary>
     public string? MemoryFile { get; init; }
+
+    /// <summary>What Proton keeps track of for the user and the changes they scheduled; null when there are none.</summary>
+    public string? FollowUps { get; init; }
 
     /// <summary>The question is the user's own words, typed or said, so it can answer a waiting card.</summary>
     public bool OwnWords { get; init; }

@@ -130,6 +130,17 @@ public static class PushText
                     ? $"{actor} scheduled {posts.GetInt32()} posts through Proton. Open ID InDetails to look, or to move them back to drafts."
                     : $"{actor} scheduled a post through Proton. Open ID InDetails to look, or to move it back to drafts."),
             NotificationKinds.SocialPlanDone => PlanDone(payload),
+
+            // The person's own note to themselves: shown as they wrote it, unless it holds a figure (then the server
+            // left it out of the payload). A scheduled change is never named: its title can hold a client's name.
+            NotificationKinds.ProtonFollowUp => new(
+                Text(payload, "kind") switch { "promise" => "You said you would", "waiting_on" => "Still waiting on", _ => "Reminder" },
+                Text(payload, "text") is { } words && Business.Proton.ProtonCommitmentRules.SafeOnLockScreen(words) && Preview(words) is { } line
+                    ? line
+                    : "Something you asked Proton to keep track of is due. Open ID InDetails to see it."),
+            NotificationKinds.ProtonScheduledChange => Text(payload, "status") == "done"
+                ? new("Proton", "A change you scheduled was carried out. Open ID InDetails to see it.")
+                : new("Proton", "A change you scheduled wasn't carried out. Open ID InDetails to see why."),
             NotificationKinds.TalentApplications => new(
                 "New applications",
                 (count > 1 ? $"{count} new applications" : "A new application") + (Text(payload, "job") is { } job ? $" for {job}." : " to work with us.")),

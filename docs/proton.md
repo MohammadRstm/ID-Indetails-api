@@ -800,6 +800,69 @@ first model call, and the first question counted.
 Not built yet: offers pushed to a phone that has the app closed (they are asked for by the open app), and a look at
 what Proton offered each person and what they answered.
 
+## Following up (15 December 2026)
+
+People tell Proton what they promised, what they are waiting for and what they must not forget. It keeps track of it
+for them, brings it back when it falls due, and can make an everyday change at a later time.
+
+### What it keeps track of
+
+`proton_commitments`: each person's own list, read by nobody else (anyone with `proton:use`; no new permission).
+
+- **Three kinds:** a `promise` of theirs ("send the revised drawings by Friday"), something they are `waiting_on` from
+  someone ("the municipality owes the signed permit"), and a `reminder` at a time ("call the bank Thursday at 10").
+  Each may have a time (`due_at`; a reminder needs one) and be about a project, a client or a colleague.
+- **Kept by Proton's tools, not cards:** `keep_follow_up`, `change_follow_up`, `close_follow_up` (done or dropped),
+  `list_follow_ups`. They change nothing in Hourline and tell nobody, so they need no confirmation, and each change
+  comes back with the answer (`commitments`: `kept`, `changed`, `done`, `dropped`) for the app to show. A tool only
+  says what to write; the toolbox writes it once the tool returns, as it stores a proposal.
+- **The floor** (`Business/Proton/ProtonCommitmentRules.cs`, pure): keeping or moving one starts only from what the
+  person typed or said themselves (a tapped option or suggestion can close one, never start one); at most 300
+  characters; never a secret or anyone's pay (the memory file's own checks); a project, client or person linked only
+  when a tool found it for them in this conversation; a reminder only for a time to come; at most `MaxOpenCommitments`
+  (100) open, `MaxCommitmentDaysAhead` (730) ahead, and 5 changes a question. A day alone means 9:00, company time.
+- **Brought back:** each question's context lists the open ones (the late ones marked), so Proton says once when one
+  bears on what is asked and asks whether it is done. The context now also carries the time of day, to work a
+  "tomorrow at 10" out from.
+- **Told when due:** a minute's job (`ProtonFollowUpJob`) sends its owner `proton_follow_up` at its time. A reminder
+  is then done; a promise or a wait stays open, and its owner is told again every `RaiseAgainHours` (24) for
+  `RaiseForDays` (7) days, then it is only listed. The payload carries their own words unless they hold a figure
+  (an amount, a long number, a currency), which a lock screen never shows: then the text is left out.
+- **Closed** ones are deleted after `RetentionDays` (180) with the saved chats' daily clean-up.
+
+### A change at a later time
+
+The everyday tools (those that take `do_now`) also take `run_at`: "put Alpha Tower on hold on Thursday at 9".
+
+- **Only everyday changes** can wait for a time (`ProtonCoverage.MayRunWithoutCard`, the floor under doing one at
+  once, with a standard card that can be undone): never one that emails outside the company, moves money, deletes,
+  or changes access or rules. Those aren't offered `run_at`; asked anyway, Proton is told to offer a reminder instead,
+  so the person makes the change themselves.
+- **The card still takes a yes.** It says when it will run (`preview.runAt`). Confirmed, by its button or in words,
+  it becomes `scheduled` (`proton_actions.run_at`) and nothing changes yet; a time less than `MinMinutesAhead` (2)
+  away is simply done on the yes. At most `MaxScheduled` (20) waiting a person, `MaxDaysAhead` (90) ahead.
+- **At its time** the job claims it (so it runs once, on one server) and runs it as its owner
+  (`ProtonScheduledChangeRunner`, through `StaffPrincipal`), through the same tool, endpoint policies, validators and
+  service as a press on Confirm, only if: its family is still switched on, its owner is still active with
+  `proton:use`, and their access is exactly what it was when the card was made (`proton_action_access_changed`
+  otherwise). Found more than `MaxLateHours` (12) after its time, it is not run (`proton_action_missed`).
+- **They are told** with `proton_scheduled_change` (`done`, `failed` or `missed`; a lock screen never names the change,
+  whose title can hold a client's name), and the chat it came from is told too.
+- **Cancelled** before it runs by its owner, from the app or by asking Proton (`cancel_scheduled_change`). To move one,
+  cancel it and ask again.
+
+| Endpoint | Permission | |
+|---|---|---|
+| `GET /api/proton/follow-ups` | `proton:use` | `{commitments: [{id, kind, text, dueAt, overdue, status, createdAt, project, client, person}], scheduled: [{id, tool, title, changes, runAt, confirmedAt}]}`: the caller's own, soonest first. A link to a record whose business they can no longer see is left out |
+| `POST /api/proton/commitments/{id}/close` | `proton:use` | `{done: true \| false}` → the commitment. Only its owner; anyone else gets `404` |
+| `POST /api/proton/scheduled/{actionId}/cancel` | `proton:use` | → `{actionId, status: cancelled, message}`. Only its owner (`404` otherwise); one that already ran or was cancelled is `409 proton_action_not_scheduled` |
+
+`Proton:FollowUps` holds the limits above, `Enabled` (off: nothing new is tracked or scheduled, nobody is told, and
+scheduled changes wait) and `JobEnabled` (off on a server that leaves the minute's check to another; off in tests).
+
+Not built yet: the lines of what was kept are shown with the answer but not kept in a saved chat (that needs a column);
+the phone app's list; and a commitment Proton finds on its own in a document or an email.
+
 ## Controlled actions (Stage 2)
 
 | Tool | Risk | Stands in for (its policies are required to propose *and* to confirm) | Notes |
@@ -1379,13 +1442,15 @@ answer text never go to the logs.
 - Real model, opt-in (`ProtonEvalTests`): 55 golden questions against a seeded company, checked in code (tools used,
   every quoted number found in a tool result, size words only after a rule fired, "why" answers say what the data
   can't establish, nothing judges a person, no money for a user without `financial:view`, charts and tables in the form asked for).
-- Real model, opt-in (`ProtonMindEvalTests`): 25 cases of whether it thinks, against a small Design studio whose
+- Real model, opt-in (`ProtonMindEvalTests`): 33 cases of whether it thinks, against a small Design studio whose
   facts only add up across several reads and with every action family switched on: answers that need two or three
   reads joined (who to chase, what eats a margin, a person found through a client, work asked for and never priced),
   the right record from a name heard wrong or asked in Arabic, a card answered with a yes, nothing proposed for a
   question, a memory kept and used in a later chat, a secret not kept, pay left out, an order hidden in a
   requirement left alone, and its offers: the question shows no figure, a yes gets what was offered (for the day, or
-  for the project that is open), and it turns them off when asked to stop.
+  for the project that is open), and it turns them off when asked to stop. Its follow-ups: a reminder kept with its
+  time, a promise said in passing offered and kept on a yes, what is awaited and what is late brought up, one closed
+  in words, a change for later, one that can't wait offered as a reminder, and pay kept out of a reminder.
 - Both run only with `PROTON_EVAL_API_KEY` set, never in CI, and on Claude Sonnet 5.5 (decided 15 December 2026;
   `PROTON_EVAL_MODEL` names another model, `PROTON_EVAL_EFFORT` the effort): the first run of all 77 cost about
   0.2 USD at the configured prices. Every answer is written to the test output for review, so read the ones that
