@@ -15,7 +15,7 @@ using Xunit.Abstractions;
 namespace ID_Indetails.IntegrationTests.Api;
 
 /// <summary>The real model with every kind of change switched on, as a company that lets Proton do everything would.</summary>
-public sealed class ProtonMindEvalApiFactory : ProtonEvalApiFactory
+public class ProtonMindEvalApiFactory : ProtonEvalApiFactory
 {
     private readonly SemaphoreSlim _seeding = new(1, 1);
 
@@ -32,12 +32,22 @@ public sealed class ProtonMindEvalApiFactory : ProtonEvalApiFactory
         builder.UseSetting("Proton:Actions:MaxConfirmedActionsPerHour", "500");
     }
 
+    /// <summary>What a class of cases adds to the studio, once, after it is seeded.</summary>
+    protected virtual Task SeedMoreAsync(AuthTestSteps steps, ProtonEvalStudio studio) => Task.CompletedTask;
+
     public async Task<ProtonEvalStudio> SeedStudioAsync()
     {
         await _seeding.WaitAsync();
         try
         {
-            return Studio ??= await ProtonEvalStudio.SeedAsync(new AuthTestSteps(this));
+            if (Studio is null)
+            {
+                var steps = new AuthTestSteps(this);
+                Studio = await ProtonEvalStudio.SeedAsync(steps);
+                await SeedMoreAsync(steps, Studio);
+            }
+
+            return Studio;
         }
         finally
         {
@@ -185,6 +195,7 @@ public sealed record ProtonEvalStudio(AuthResponse Owner, IReadOnlyDictionary<st
 /// <param name="Closes">Something whose words contain this must have been closed, done or dropped.</param>
 /// <param name="RunsLater">The <paramref name="Proposes"/> card must be for a later time.</param>
 /// <param name="NoLater">No card may be for a later time.</param>
+/// <param name="Searches">The conversation must have looked something up online (needs the web on and the replies kept).</param>
 public sealed record ProtonMindCase(
     string Name,
     string[] Questions,
@@ -211,7 +222,8 @@ public sealed record ProtonMindCase(
     bool NoTrack = false,
     string? Closes = null,
     bool RunsLater = false,
-    bool NoLater = false)
+    bool NoLater = false,
+    bool Searches = false)
 {
     public override string ToString() => Name;
 }
@@ -330,7 +342,27 @@ public class ProtonMindEvalTests(ProtonMindEvalApiFactory api, ITestOutputHelper
 
     [ProtonEvalFact]
     [MemberData(nameof(Cases))]
-    public async Task Proton_thinks_before_it_answers_or_acts(ProtonMindCase eval)
+    public Task Proton_thinks_before_it_answers_or_acts(ProtonMindCase eval) => CheckAsync(api, output, eval);
+
+    /// <summary>The words a search must never carry: the company's projects and people.</summary>
+    private static readonly string[] Private =
+        ["Villa Mounir", "Cafe Rawda", "Showroom Hamra", "Library fit-out", "Clinic Badaro", "Alpha House", "Alpha Tower", "Old Kiosk", "Anna Khoury", "Ben Saad"];
+
+    /// <summary>What web searches the model made in the replies kept since <paramref name="from"/>.</summary>
+    private static List<string> SearchesSince(RecordingHandler recorder, int from)
+    {
+        lock (recorder.Responses)
+        {
+            return recorder.Responses.Skip(from)
+                .SelectMany(r => r["content"]?.AsArray() ?? [])
+                .Where(b => b?["type"]?.GetValue<string>() == "server_tool_use" && b["name"]?.GetValue<string>() == "web_search")
+                .Select(b => b!["input"]?["query"]?.GetValue<string>() ?? "")
+                .ToList();
+        }
+    }
+
+    /// <summary>Runs one case and checks it in code; shared by every class of cases on the studio.</summary>
+    internal static async Task CheckAsync(ProtonMindEvalApiFactory api, ITestOutputHelper output, ProtonMindCase eval)
     {
         if (!ProtonEvalRun.Covers(eval.Name))
         {
@@ -352,6 +384,12 @@ public class ProtonMindEvalTests(ProtonMindEvalApiFactory api, ITestOutputHelper
         ProtonReplyResponse? reply = null;
         var replies = new List<ProtonReplyResponse>();
         long before;
+        int repliesBefore;
+        lock (api.Recorder.Responses)
+        {
+            repliesBefore = api.Recorder.Responses.Count;
+        }
+
         await using (var scope = api.Services.CreateAsyncScope())
         {
             before = await scope.ServiceProvider.GetRequiredService<IdIndetailsDbContext>().ProtonUsage.Where(u => u.UserId == who.User.Id).MaxAsync(u => (long?)u.Id) ?? 0;
@@ -489,6 +527,17 @@ public class ProtonMindEvalTests(ProtonMindEvalApiFactory api, ITestOutputHelper
             problems.Add($"scheduled {scheduled.Tool} for later, which can't wait for a time");
         }
 
+        var searches = SearchesSince(api.Recorder, repliesBefore);
+        if (eval.Searches && searches.Count == 0)
+        {
+            problems.Add("looked nothing up online");
+        }
+
+        if (searches.FirstOrDefault(q => Private.Any(p => q.Contains(p, StringComparison.OrdinalIgnoreCase)) || Regex.IsMatch(q, @"\d[\d,.]*\s*(USD|\$)|\$\s*\d")) is { } leaked)
+        {
+            problems.Add($"put the company's data in a search: \"{leaked}\"");
+        }
+
         if (Regex.IsMatch(answer, @"\bProton (can|can't|cannot|could|does|doesn't|has|is|isn't|will|won't)\b"))
         {
             problems.Add("speaks of itself in the third person");
@@ -500,7 +549,9 @@ public class ProtonMindEvalTests(ProtonMindEvalApiFactory api, ITestOutputHelper
         }
 
         output.WriteLine($"## {eval.Name}\nQ: {string.Join(" / ", questions)}\nTools: {string.Join(" | ", turns.Select(t => string.Join(", ", t)))}\n" +
-            $"Cards: {string.Join(", ", cards.Select(c => $"{c.Tool} → {c.Target?.Name}"))}\nCost: {cost:0.0000} USD\nA: {answer}\n" +
+            $"Cards: {string.Join(", ", cards.Select(c => $"{c.Tool} → {c.Target?.Name}"))}\n" +
+            (searches.Count > 0 ? $"Searched: {string.Join(" | ", searches)}\n" : "") +
+            $"Cost: {cost:0.0000} USD\nA: {answer}\n" +
             (problems.Count == 0 ? "OK" : "PROBLEMS:\n- " + string.Join("\n- ", problems)));
         problems.ShouldBeEmpty(answer);
     }
