@@ -309,6 +309,19 @@ public class ProtonToolCatalogTests
     /// The pipeline mirrors its endpoint (financial:view and company:view), reads both businesses so it is heavy and found
     /// through tool search, and takes nothing.
     /// </summary>
+    /// <summary>The work the user handed out: their own requirements given to others, for those who hand work out.</summary>
+    [Fact]
+    public void The_handed_out_tool_mirrors_its_endpoint_and_is_deferred()
+    {
+        var tool = Tools.Single(t => t.Name == "read_handed_out_work");
+
+        tool.Endpoint.Name.ShouldBe($"MyWork.{nameof(MyWorkController.HandedOut)}");
+        tool.Endpoint.Policies.ShouldBe([AuthorizationPolicies.PermissionPrefix + PermissionCodes.RequirementManage]);
+        tool.Endpoint.Writes.ShouldBeFalse();
+        tool.Heavy.ShouldBeFalse();
+        ProtonToolSearch.Core.ShouldNotContain(tool.Name);
+    }
+
     [Fact]
     public void The_pipeline_tool_mirrors_its_endpoint_and_is_deferred_and_heavy()
     {

@@ -169,6 +169,17 @@ public class ProtonPromptsTests
     }
 
     [Fact]
+    public void The_chat_prompt_says_how_to_hand_out_work_and_report_back()
+    {
+        ProtonPrompts.Chat.ShouldContain("## You hand out work, and report back");
+        ProtonPrompts.Chat.ShouldContain("`propose_add_requirement`");
+        ProtonPrompts.Chat.ShouldContain("look first (`analyze_team_workload`)");
+        ProtonPrompts.Chat.ShouldContain("(`propose_send_message`)");
+        ProtonPrompts.Chat.ShouldContain("`read_handed_out_work`");
+        ProtonPrompts.Chat.ShouldContain("`open_page` `handed_out`");
+    }
+
+    [Fact]
     public void The_chat_prompt_says_company_facts_are_background_and_saved_with_a_card()
     {
         ProtonPrompts.Chat.ShouldContain("## Company facts");
