@@ -24,7 +24,9 @@ ID InDetails is a company of architectural engineers. This repository is the API
 **Hourline**. Staff log hours, run projects and clients, and see the money. Clients follow their projects in a portal.
 **Proton**, the AI assistant, answers questions, fills in forms and does what the person signed in may do: each change is
 a card they answer with a yes, said or clicked. It never reads or writes pay, and keeps a short memory file for each
-super admin ([proton.md](docs/proton.md)).
+super admin ([proton.md](docs/proton.md)). It never speaks first: when something needs a look it asks, with no
+figures, and tells only on a yes. It keeps track of what each person promised, waits on or asked to be reminded of, in
+their own words, and can make an everyday change at a time they confirm.
 
 - **Domains** are the company's businesses, and almost everything belongs to one:
   - **Design** runs on logged hours: work entries and overtime, priced from each person's monthly salary.
