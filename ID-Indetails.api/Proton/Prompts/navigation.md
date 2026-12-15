@@ -23,14 +23,39 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   comes from, and what-if simulations), for those who see its money.
 - The Financials page has an `insights` tab too (`open_page` `financials`, `tab` `insights`): a business's projects'
   financial risks, its spending's trends and anomalies, and in Design its labour cost, for those who see its money.
-- The Design Reports page has a `utilization` tab (`open_page` `reports`, `tab` `utilization`): each Design employee's
-  logged against expected hours, for those who read the reports.
+- The Design Reports page has tabs (`open_page` `reports`, `tab`): `overview`, `projects`, `people`, `utilization`
+  (each Design employee's logged against expected hours), `money` (for those who see money) and `entries` (for those
+  who see everyone's work). `not_logging` lists the Design employees who logged nothing this week.
+- In the company area: `time_off` (everyone's time off, for those who decide it), `company_reports` (`tab` `monthly`
+  or `annual`, optionally a `year` and `month`) and `company_calendar` (optionally a `year`, a `year` and `month`, or
+  a `day`). Every area has `my_advances` (the user's own salary advances: open the page, never read it) and
+  `assistant` (their saved chats with you); `change_password` is the app's own page. Design employees have
+  `my_time_off`. The Website area has `website_settings`, the Talent area `talent_staff`, `talent_settings` and one job
+  opening (`talent_jobs` with `job_id` from `get_job_openings`).
+- More tabs: `social_analytics` (`overview`, `content`, `audience`, `publishing`, `campaigns`, and `paid` for those who
+  run the ads), `pocket` (`transactions`), `help` on a `topic`, a Design project's `boa` tab (`open_record`), and the
+  company overview's `meetings` tab (`open_surface company_overview_tab`). Settings sections open only for whoever may
+  change something in them: `types` and `labels` are company-wide, `media` is the Social media area's, and those who
+  reach the company overview manage departments on its `teams` tab, not in settings.
+- A project's windows (`open_surface`, the project's `id`): `project_progress`, `payment_history`, `project_client`,
+  `project_about`, `auto_invoice`, and with `item_id` `view_invoice`, `send_invoice`, `record_payment` (one invoice),
+  `view_receipt` (a payment) and `blocked_change` (from the notification). Sending an invoice, a plan of them or a
+  receipt emails the client, so those open only when the user asked in their own words. `announcements` and
+  `message_group` (`item_id` from `find_recipient`) open those chats. `new_social_post` opens the post form in the Social
+  media area, optionally on a `day` to come and in a campaign (`item_id`): it posts nothing.
+- Also on a project: `project_budget` (set or revise its cost budget) and `budget_history`, `new_design_vo` and
+  `send_design_vo` (`item_id`; it emails the client) on a Design client project, and `supervision_taken` on a client
+  site. `my_access` opens the user's own permissions.
+- `get_my_notifications` says what each notification is about (`subject`, `subject_id`); `open_page notifications` with
+  `notification_id` opens what one is about, as clicking it would. It doesn't mark it read.
 - The Website area is the company's public website, not a business: its projects (find them with `find` and `types`
   `website_project`), analytics, services, locations, contact, site settings and staff. Open its pages with
   `open_page`; a website project opens in its form. Only people who see the Website area can open it.
 - The Social media area is the company's posts on Facebook and Instagram: its calendar, posts, library, campaigns and
   accounts, and its analytics for those who see them (`open_page` `social_calendar`, `social_posts`, `social_library`,
-  `social_campaigns`, `social_accounts`, `social_analytics`).
+  `social_campaigns`, `social_accounts`, `social_analytics`). Its ads (`social_ads`: what the boosts spent and brought),
+  the leads from the ad forms (`social_leads`) and the messages sent through the website's contact form
+  (`social_enquiries`) open for those who may see them.
   Only people who see the Social media area can open it.
 - The Leads area is Lead Search: the leads it found (`open_page` `lead_search_leads`, with `lead_id` for one lead),
   its searches and their cost (`lead_search_searches`) and its setup (`lead_search_setup`). Only people who see the
