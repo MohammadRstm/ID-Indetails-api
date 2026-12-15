@@ -576,6 +576,9 @@ public static class ErrorCodes
     /// <summary>422. A boost would spend more than the cap per boost or the month's cap allows.</summary>
     public const string SocialAdCapExceeded = "social_ad_cap_exceeded";
 
+    /// <summary>409. The recipe already has a saved Higgsfield prompt of this name, whatever its case.</summary>
+    public const string SocialPromptNameTaken = "social_prompt_name_taken";
+
     /// <summary>422. Making this with Higgsfield would take the month's spending past its cap.</summary>
     public const string SocialGenerationCapExceeded = "social_generation_cap_exceeded";
 
