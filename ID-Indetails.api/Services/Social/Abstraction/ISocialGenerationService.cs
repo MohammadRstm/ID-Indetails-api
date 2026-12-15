@@ -30,6 +30,12 @@ public interface ISocialGenerationService
 
     Task<SocialGenerationsResponse> ListAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>This month's spending against its cap, where it went, the last 12 months and every cap set.</summary>
+    Task<HiggsfieldBudgetResponse> BudgetAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the monthly cap from this month on, and gives back the spending as it now stands.</summary>
+    Task<HiggsfieldBudgetResponse> SetCapAsync(long setById, SetHiggsfieldCapRequest request, CancellationToken cancellationToken = default);
+
     Task<SocialGenerationResponse> GetAsync(long id, CancellationToken cancellationToken = default);
 }
 
