@@ -23,6 +23,7 @@ public class SocialGenerationConfiguration : IEntityTypeConfiguration<SocialGene
 
         builder.Property(x => x.Preset).HasMaxLength(40);
         builder.Property(x => x.Note).HasMaxLength(SocialGenerationRules.MaxNoteLength);
+        builder.Property(x => x.Prompt).HasMaxLength(SocialGenerationRules.MaxPromptLength);
         builder.Property(x => x.EndpointId).HasMaxLength(120);
         builder.Property(x => x.ExternalRequestId).HasMaxLength(120);
         builder.Property(x => x.EstimateUsd).HasPrecision(12, 6);

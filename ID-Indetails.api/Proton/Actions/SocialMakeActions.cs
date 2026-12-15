@@ -29,14 +29,24 @@ public sealed record SocialMakeInput : ProtonActionInput
     [Description("A video's length: 5 or 10 seconds. Leave out for 5, and for a picture.")]
     public int? Seconds { get; init; }
 
-    [Description("Anything else to ask for, in the user's own words, at most 300 characters. Higgsfield is always told to keep the building as it is.")]
+    [Description("Anything else to ask for, in the user's own words, at most 300 characters. Higgsfield is always told to keep the building as it is. Not with the preset own.")]
     public string? Note { get; init; }
+
+    [Description("With the preset own: the whole prompt, at most 1,000 characters: what to make and how the camera, light or furniture " +
+                 "should be, in the user's words or yours. The line that keeps the building exactly as it is, and no people, text " +
+                 "or logos, is still added. Not in a Plan with Proton run, which uses presets and saved prompts only.")]
+    public string? Prompt { get; init; }
+
+    [Description("With the preset own: a prompt someone saved for this recipe (its id from get_social_library's saved_prompts), " +
+                 "in place of prompt.")]
+    public long? SavedPromptId { get; init; }
 
     /// <summary>Every kind's presets, as <see cref="SocialGenerationRules"/> offers them; a test keeps the two together.</summary>
     public const string PresetWords =
         "The camera move, light or style. animate: push_in, orbit (a short arc), pan, rise (a short lift) or gentle_life (the camera stays still, only nature moves). " +
         "transition: smooth (one slow camera move), day_to_night (the camera locked, the light changing) or empty_to_furnished (the camera locked, the furniture appearing). " +
-        "relight: golden_hour, dusk, night, overcast or rain. stage: contemporary, warm_minimal, classic or mediterranean.";
+        "relight: golden_hour, dusk, night, overcast or rain. stage: contemporary, warm_minimal, classic or mediterranean. " +
+        "Or own, for any recipe, with prompt or saved_prompt_id.";
 }
 
 public sealed record SocialMakeArgs(CreateSocialGenerationRequest Request);
@@ -46,7 +56,7 @@ public sealed record SocialMakeArgs(CreateSocialGenerationRequest Request);
 /// the price and the month's spending, and names the price to check. Only for someone who makes media (social:manage),
 /// with the Social family on. The cap is checked again when it runs, and it is made in the background.
 /// </summary>
-public sealed class ProposeSocialMediaMakeTool(ISocialAssetService assets, ISocialGenerationService generations)
+public sealed class ProposeSocialMediaMakeTool(ISocialAssetService assets, ISocialGenerationService generations, ISocialPromptService prompts)
     : ProtonActionTool<SocialMakeInput, SocialMakeArgs>
 {
     public const string ToolName = "propose_social_media_make";
@@ -58,7 +68,8 @@ public sealed class ProposeSocialMediaMakeTool(ISocialAssetService assets, ISoci
         "picture to another, the picture in another light, or an empty room furnished. It costs money: the card shows the price " +
         "and this month's spending against the cap, and the user checks the price before confirming. It is made in the " +
         "background in a few minutes and lands in the library marked as made with AI; the user is told when it's ready. Prefer " +
-        "animating or relighting real pictures to imagining new ones, and never caption a furnished room or a render as built work.";
+        "animating or relighting real pictures to imagining new ones, and never caption a furnished room or a render as built work. " +
+        "Beside the presets, the preset own takes a prompt the user or you write, or one someone saved; the card shows it in full.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -69,7 +80,7 @@ public sealed class ProposeSocialMediaMakeTool(ISocialAssetService assets, ISoci
     protected override async Task<(SocialMakeArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
         SocialMakeInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
-        var (request, source, end, estimate) = await SocialMaking.CheckAsync(input, context, assets, generations, cancellationToken);
+        var (request, source, end, estimate, saved) = await SocialMaking.CheckAsync(input, context, assets, generations, prompts, cancellationToken);
         var kind = request.Kind!.Value;
         if (SocialGenerationRules.CheckCap(estimate.Month.UsedUsd, estimate.Usd, estimate.Month.CapUsd) is { } over)
         {
@@ -93,6 +104,11 @@ public sealed class ProposeSocialMediaMakeTool(ISocialAssetService assets, ISoci
             changes.Add(new ProtonChange("Note", null, note));
         }
 
+        if (request.Prompt is { } own)
+        {
+            changes.Add(new ProtonChange(saved is null ? "Prompt" : $"Prompt (saved: {saved})", null, own));
+        }
+
         changes.Add(new ProtonChange("Costs about", null, price));
         changes.Add(new ProtonChange("This month", null,
             $"{MoneyText.Phrase(estimate.Month.UsedUsd)} of {MoneyText.Phrase(estimate.Month.CapUsd)} USD spent; {MoneyText.Phrase(left)} USD left after this"));
@@ -105,6 +121,7 @@ public sealed class ProposeSocialMediaMakeTool(ISocialAssetService assets, ISoci
                 "Make with Higgsfield",
                 changes,
                 "Higgsfield makes it in the background in a few minutes, and it lands in the library marked as made with AI. " +
+                (request.Prompt is null ? "" : "The line that keeps the building exactly as it is is added to the prompt. ") +
                 $"Nothing is charged if it fails or is refused.{made}",
                 Confirm: ProtonConfirm.Typed, Phrase: price, Area: DomainCodes.Social),
             null);
@@ -127,12 +144,15 @@ internal static class SocialMaking
 {
     /// <summary>
     /// The request from the model's input, validated like the endpoint's, its pictures (ready photos only) and Higgsfield's
-    /// price with the month so far. Refuses, in the model's words, a choice Higgsfield doesn't offer and a server without it.
+    /// price with the month so far, with the saved prompt's name when one was used. Refuses, in the model's words, a
+    /// choice Higgsfield doesn't offer and a server without it.
     /// </summary>
-    public static async Task<(CreateSocialGenerationRequest Request, SocialAssetResponse Source, SocialAssetResponse? End, SocialGenerationEstimateResponse Estimate)> CheckAsync(
-        SocialMakeInput input, ProtonToolContext context, ISocialAssetService assets, ISocialGenerationService generations, CancellationToken cancellationToken)
+    public static async Task<(CreateSocialGenerationRequest Request, SocialAssetResponse Source, SocialAssetResponse? End, SocialGenerationEstimateResponse Estimate, string? SavedName)> CheckAsync(
+        SocialMakeInput input, ProtonToolContext context, ISocialAssetService assets, ISocialGenerationService generations,
+        ISocialPromptService prompts, CancellationToken cancellationToken)
     {
         var kind = input.Kind;
+        var (prompt, savedName) = await OwnPromptAsync(input, prompts, cancellationToken);
         var request = new CreateSocialGenerationRequest
         {
             Kind = kind,
@@ -141,9 +161,11 @@ internal static class SocialMaking
             Preset = input.Preset.Trim(),
             DurationSeconds = SocialGenerationRules.IsVideo(kind) ? input.Seconds ?? SocialGenerationRules.Durations[0] : input.Seconds,
             Note = MoneyText.Clean(input.Note),
+            Prompt = prompt,
         };
         await context.ValidateAsync(request, cancellationToken);
-        if (SocialGenerationRules.CheckChoice(kind, request.Preset, request.DurationSeconds, request.SecondAssetId.HasValue) is { } wrong)
+        if (SocialGenerationRules.CheckChoice(kind, request.Preset, request.DurationSeconds, request.SecondAssetId.HasValue, request.Prompt, request.Note)
+            is { } wrong)
         {
             throw new ProtonToolInputException(wrong.Message);
         }
@@ -154,7 +176,27 @@ internal static class SocialMaking
         // also refuses, with its own words, while Higgsfield isn't set up
         var estimate = await generations.EstimateAsync(
             new SocialGenerationEstimateQuery { Kind = kind, DurationSeconds = request.DurationSeconds }, cancellationToken);
-        return (request, source, end, estimate);
+        return (request, source, end, estimate, savedName);
+    }
+
+    /// <summary>The prompt written, or the saved one's text and name; a saved prompt must be the recipe's own.</summary>
+    private static async Task<(string? Prompt, string? SavedName)> OwnPromptAsync(
+        SocialMakeInput input, ISocialPromptService prompts, CancellationToken cancellationToken)
+    {
+        if (input.SavedPromptId is not { } savedId)
+        {
+            return (MoneyText.Clean(input.Prompt), null);
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.Prompt))
+        {
+            throw new ProtonToolInputException("Give prompt or saved_prompt_id, not both.");
+        }
+
+        var saved = await prompts.GetAsync(savedId, cancellationToken);
+        return saved.Kind == input.Kind
+            ? (saved.Text, saved.Name)
+            : throw new ProtonToolInputException($"The saved prompt \"{saved.Name}\" is for {SocialWords.Of(saved.Kind)}, not {SocialWords.Of(input.Kind)}.");
     }
 
     /// <summary>A ready photo of the library; Higgsfield makes nothing from a video.</summary>
@@ -176,7 +218,8 @@ internal static class SocialMaking
             SocialGenerationKind.Relight => "Another light",
             _ => "The room furnished",
         };
-        return $"{what}, {preset.Replace('_', ' ')}{(seconds is { } s ? $", {s} seconds" : "")}";
+        var how = preset == SocialGenerationRules.OwnPrompt ? "own prompt" : preset.Replace('_', ' ');
+        return $"{what}, {how}{(seconds is { } s ? $", {s} seconds" : "")}";
     }
 }
 
@@ -185,7 +228,7 @@ internal static class SocialMaking
 /// who started the run gave it money for media, and each job is held to that and to the month's cap. Only inside such
 /// a run's first question; in the chat it refuses and points to the card (docs/business-rules-review.md S26).
 /// </summary>
-public sealed class MakeSocialMediaTool(ISocialAssetService assets, ISocialGenerationService generations)
+public sealed class MakeSocialMediaTool(ISocialAssetService assets, ISocialGenerationService generations, ISocialPromptService prompts)
     : ProtonActionTool<SocialMakeInput, MakeSocialMediaArgs>
 {
     public const string ToolName = "make_social_media";
@@ -217,7 +260,14 @@ public sealed class MakeSocialMediaTool(ISocialAssetService assets, ISocialGener
                 "Here, propose it with propose_social_media_make, so the user sees the price first.");
         }
 
-        var (request, source, end, estimate) = await SocialMaking.CheckAsync(input, context, assets, generations, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(input.Prompt))
+        {
+            throw new ProtonToolInputException(
+                "In a Plan with Proton run, make media with a preset or a saved prompt (saved_prompt_id), never a prompt of your own: " +
+                "no one sees a card here.");
+        }
+
+        var (request, source, end, estimate, saved) = await SocialMaking.CheckAsync(input, context, assets, generations, prompts, cancellationToken);
         var kind = request.Kind!.Value;
         if (SocialGenerationRules.CheckCap(estimate.Month.UsedUsd, estimate.Usd, estimate.Month.CapUsd) is { } over)
         {
@@ -233,6 +283,11 @@ public sealed class MakeSocialMediaTool(ISocialAssetService assets, ISocialGener
         if (end is not null)
         {
             changes.Add(new ProtonChange("Ends on", null, end.Name));
+        }
+
+        if (saved is not null)
+        {
+            changes.Add(new ProtonChange("Saved prompt", null, saved));
         }
 
         changes.Add(new ProtonChange("Costs about", null, price));
