@@ -163,6 +163,9 @@ public sealed record MeetingsInput
     public long? ProjectId { get; init; }
 
     public ProtonDomain? Domain { get; init; }
+
+    [Description("True for only the meetings the user set themselves (\"my meetings\", \"the ones I booked\").")]
+    public bool? Mine { get; init; }
 }
 
 /// <param name="Project">Null for a general meeting, which is about no project.</param>
@@ -179,14 +182,15 @@ public sealed class ListMeetingsTool(IMeetingService meetings, IClock clock) : P
     public override string Name => "list_meetings";
 
     public override string Description =>
-        "Meetings in a period (past or upcoming), for a project or domain: project meetings, and general meetings (no project) the user is in or manages.";
+        "Meetings in a period (past or upcoming), for a project or domain: project meetings, and general meetings (no project) the user is in or manages. " +
+        "mine keeps only the ones the user set.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<MeetingsController>(nameof(MeetingsController.List));
 
     protected override async Task<ProtonToolOutput> RunAsync(MeetingsInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
         var range = context.Period(input.Period, input.From, input.To, ProtonPeriod.ThisWeek, maxDays: 92);
-        var query = new MeetingListQuery { From = range.From, To = range.To, ProjectId = input.ProjectId, Domain = input.Domain.Code() };
+        var query = new MeetingListQuery { From = range.From, To = range.To, ProjectId = input.ProjectId, Domain = input.Domain.Code(), Mine = input.Mine == true };
         await context.ValidateAsync(query, cancellationToken);
         var list = await meetings.ListAsync(query, cancellationToken);
 

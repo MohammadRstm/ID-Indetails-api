@@ -411,6 +411,7 @@ public static class ErrorCodes
     public const string ProtonActionsOff = "proton_actions_off";
     public const string ProtonTooManyPending = "proton_too_many_pending";
     public const string ProtonActionLimit = "proton_action_limit";
+    /// <summary>A strong card was answered in words that hold no plain yes: only Proton sees it, and asks the user for one.</summary>
     public const string ProtonPhraseMismatch = "proton_phrase_mismatch";
 
     /// <summary>Voice is switched off, the provider refused the session, or the session asked about isn't running.</summary>

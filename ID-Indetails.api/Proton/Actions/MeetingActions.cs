@@ -20,7 +20,8 @@ namespace ID_Indetails.api.Proton.Actions;
 
 /// <param name="Before">The meeting as it was when proposed, for an update: if it changed since, the update is refused.</param>
 /// <param name="ProjectId">Null for a general meeting, on no project.</param>
-public sealed record MeetingArgs(long? ProjectId, long? MeetingId, SaveMeetingRequest Request, SaveMeetingRequest? Before);
+/// <param name="WasAttendees">An update that replaces who is invited: the people invited when proposed, for the same check.</param>
+public sealed record MeetingArgs(long? ProjectId, long? MeetingId, SaveMeetingRequest Request, SaveMeetingRequest? Before, string? WasAttendees = null);
 
 public sealed record ScheduleMeetingInput : ProtonActionInput
 {
@@ -116,17 +117,21 @@ public sealed record UpdateMeetingInput : ProtonActionInput
     public string? Topic { get; init; }
 
     public string? Description { get; init; }
+
+    [Description("Who is invited from now on, replacing those invited now, besides the user (ids from find). A project meeting: each someone who sees the project, or an empty list for nobody. A general meeting: at least one active person. Leave out to keep them.")]
+    public IReadOnlyList<long>? InviteeIds { get; init; }
 }
 
-/// <summary>Moves, resizes or renames a meeting, through PUT /api/meetings/{id} once confirmed.</summary>
-public sealed class ProposeUpdateMeetingTool(IProjectService projects, IMeetingService meetings, IClock clock)
+/// <summary>Moves, resizes, renames or changes who is invited to a meeting, through PUT /api/meetings/{id} once confirmed.</summary>
+public sealed class ProposeUpdateMeetingTool(IProjectService projects, IMeetingService meetings, IEmployeeService employees, IClock clock)
     : ProtonActionTool<UpdateMeetingInput, MeetingArgs>
 {
     public override string Name => "propose_update_meeting";
 
     public override string Description =>
-        "Propose moving a meeting to another day or time, changing its length, or renaming it, on a project or a general " +
-        "meeting (use list_meetings for its id). A general meeting keeps its people. Nothing changes until the user confirms the card.";
+        "Propose moving a meeting to another day or time, changing its length, renaming it, or changing who is invited " +
+        "(the people the user named, replacing those invited now), on a project or a general meeting (use list_meetings for " +
+        "its id). Those added and those taken off are told in the app. Nothing changes until the user confirms the card.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Low;
 
@@ -174,14 +179,58 @@ public sealed class ProposeUpdateMeetingTool(IProjectService projects, IMeetingS
             changes.Add(new ProtonChange("Description", ProtonText.Cut(before.Description, 200) ?? "none", ProtonText.Cut(after.Description, 200) ?? "none"));
         }
 
+        string? note = null;
+        if (input.InviteeIds is { } ids)
+        {
+            var invited = await InvitedAsync(project?.Id, ids, context, cancellationToken);
+            if (!invited.Ids.ToHashSet().SetEquals(current.Attendees.Select(a => a.Id)))
+            {
+                changes.Add(new ProtonChange(project is null ? "With" : "Invited", MeetingText.Names(current.Attendees.Select(a => a.Name)), MeetingText.Names(invited.Names)));
+                after = after with { AttendeeIds = invited.Ids };
+                note = "Those added are told in the app, and those taken off are told it no longer includes them; no invitation is emailed.";
+            }
+        }
+
         if (changes.Count == 0)
         {
             throw new ProtonToolInputException("Nothing would change: say what should be different.");
         }
 
-        return (new MeetingArgs(project?.Id, current.Id, after, before),
-            new ProtonPreview($"Change the meeting {current.Topic ?? MeetingText.When(clock, before)}", changes),
+        return (new MeetingArgs(project?.Id, current.Id, after, before, after.AttendeeIds is null ? null : MeetingText.Signature(current)),
+            new ProtonPreview($"Change the meeting {current.Topic ?? MeetingText.When(clock, before)}", changes, note),
             project is null ? null : ProjectText.Ref(project));
+    }
+
+    /// <summary>The people to invite, besides the user: on a project, those who see it; for a general meeting, at least one active person.</summary>
+    private async Task<(IReadOnlyList<long> Ids, IReadOnlyList<string> Names)> InvitedAsync(
+        long? projectId, IReadOnlyList<long> ids, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        if (projectId is { } project)
+        {
+            var invitees = await MeetingText.InviteesAsync(meetings, project, ids, context.Access.UserId, cancellationToken);
+            return (invitees.Select(p => p.Id).ToList(), invitees.Select(p => p.Name).ToList());
+        }
+
+        var chosen = ids.Distinct().Where(id => id != context.Access.UserId).ToList();
+        if (chosen.Count == 0)
+        {
+            throw new ProtonToolInputException("A general meeting is with at least one person besides the user (ids from find).");
+        }
+
+        var names = new List<string>();
+        foreach (var id in chosen)
+        {
+            // someone out of the user's reach reads as not found
+            var person = await employees.GetAsync(id, cancellationToken);
+            if (person.Status != UserStatus.Active)
+            {
+                throw new ProtonToolInputException($"{MeetingText.NameOf(person)} isn't active, so can't be invited.");
+            }
+
+            names.Add(MeetingText.NameOf(person));
+        }
+
+        return (chosen, names);
     }
 
     protected override object RequestOf(MeetingArgs args) => args.Request;
@@ -189,7 +238,7 @@ public sealed class ProposeUpdateMeetingTool(IProjectService projects, IMeetingS
     protected override async Task<ProtonActionDone> ExecuteAsync(MeetingArgs args, ProtonToolContext context, CancellationToken cancellationToken)
     {
         var current = await MeetingText.FindAsync(meetings, args.ProjectId, args.MeetingId!.Value, cancellationToken);
-        if (MeetingText.RequestOf(current) != args.Before)
+        if (MeetingText.RequestOf(current) != args.Before || (args.WasAttendees is not null && MeetingText.Signature(current) != args.WasAttendees))
         {
             throw new BusinessRuleException(ErrorCodes.ProtonActionStale, "The meeting changed since Proton proposed this. Ask again.");
         }
@@ -352,6 +401,11 @@ internal static class MeetingText
             ?? throw new NotFoundException("Meeting not found.");
 
     public static string NameOf(EmployeeResponse person) => $"{person.FirstName} {person.LastName}".Trim();
+
+    public static string Names(IEnumerable<string> names) => string.Join(", ", names) is { Length: > 0 } list ? list : "nobody";
+
+    /// <summary>Who a meeting has, to tell whether that changed since a card.</summary>
+    public static string Signature(MeetingResponse meeting) => string.Join(",", meeting.Attendees.Select(a => a.Id).Order());
 
     /// <summary>The people chosen but the user, each someone who sees the project (the meeting service's own list).</summary>
     public static async Task<IReadOnlyList<MeetingInviteeResponse>> InviteesAsync(

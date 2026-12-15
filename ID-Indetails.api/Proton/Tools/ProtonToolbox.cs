@@ -46,6 +46,9 @@ public sealed record ProtonToolResult(
     /// <summary>Set when an action tool proposed a change: it now waits for the user's confirmation.</summary>
     public ProtonPendingAction? Pending { get; init; }
 
+    /// <summary>Set when this call carried a change out, cancelled it or found its card closed: done at once, or answered in the user's words.</summary>
+    public ProtonDecidedAction? Decided { get; init; }
+
     public ProtonBasis? Basis { get; init; }
 
     public Ui.ProtonUiCommand? UiCommand { get; init; }
@@ -60,6 +63,9 @@ public sealed record ProtonToolResult(
 
     /// <summary>A file's pictures or pages, sent to the model with <see cref="Content"/>.</summary>
     public IReadOnlyList<ProtonAttachment>? Attachments { get; init; }
+
+    /// <summary>What this call saved to or removed from the user's memory file.</summary>
+    public IReadOnlyList<Memory.ProtonMemoryChange>? Memory { get; init; }
 }
 
 /// <summary>What the model is told of a dataset a tool returned: enough to show it, none of its values (they are in data).</summary>
@@ -75,7 +81,8 @@ public sealed record ProtonOrigin(Guid ConversationId, string Model, string Prom
 /// The shared tool layer every Proton interface uses. It offers a caller only the tools whose endpoints they may call,
 /// and runs each call read-only, inside the existing services and their authorization, with a time limit. An action
 /// tool's proposal is stored here as a pending action; it runs only through <see cref="ProtonToolSession.ExecuteAsync"/>,
-/// which only the user's confirmation reaches.
+/// which three things reach: the user's Confirm on the card, their yes in their own words (<see cref="DecideAsync"/>),
+/// and an everyday change they plainly asked for, done at once (<see cref="MayRunNow"/>).
 /// </summary>
 public sealed class ProtonToolbox(
     IEnumerable<IProtonTool> tools,
@@ -123,19 +130,22 @@ public sealed class ProtonToolbox(
     {
         var watch = Stopwatch.StartNew();
         var tool = session.Tools.FirstOrDefault(t => t.Name == name);
+        session.Context.BeginCall();
         ProtonToolResult result;
         if (tool is null || !await session.Context.CanCallAsync(tool.Endpoint))
         {
             result = Fail(name, input, ProtonToolStatus.Forbidden, "This tool isn't available to this user.", watch);
         }
-        else if (tool is IProtonActionTool && session.Context.Turn != ProtonTurnOrigin.Typed && ProtonCoverage.NeedsTypedTurn(name))
+        else if (tool is IProtonDecisionTool decision)
+        {
+            result = await DecideAsync(session, decision, input, watch);
+        }
+        else if (tool is IProtonActionTool && !session.Context.OwnWords && ProtonCoverage.NeedsOwnWords(name))
         {
             // A click or a suggested reply can't start a send, a delete, a money or an access change: text in the data
-            // could have steered the option, so the user asks for it in their own words. Nor can speech: a transcript
-            // can mishear an amount, a name or an address.
-            result = Fail(name, input, ProtonToolStatus.Refused, session.Context.Turn == ProtonTurnOrigin.Spoken
-                ? "This kind of change can't be asked for by voice. Ask the user to type what they want in the chat."
-                : "This kind of change needs the user to ask for it in their own words. Ask them to type what they want.", watch);
+            // could have steered the option, so the user asks for it in their own words, typed or said aloud.
+            result = Fail(name, input, ProtonToolStatus.Refused,
+                "This kind of change needs the user to ask for it in their own words. Ask them to say or type what they want.", watch);
         }
         else if (tool is IProtonActionTool && (ProtonCoverage.FamilyOf(name) is not { } family || !options.Value.Actions.IsOn(family)))
         {
@@ -212,11 +222,109 @@ public sealed class ProtonToolbox(
             }
         }
 
+        if (tool is not IProtonDecisionTool)
+        {
+            session.Context.CallsSoFar++;
+        }
+
         var level = result.Status is ProtonToolStatus.Forbidden ? LogLevel.Warning : LogLevel.Information;
         _log.Log(level, "Proton tool {Tool} {Status} in {ElapsedMs} ms with {Input}.",
             name, result.Status, result.ElapsedMs, ProtonInputSummary.Of(input));
         return result;
     }
+
+    /// <summary>
+    /// The user's yes or no to a card, in their own words instead of its buttons. The model passes the answer on; what
+    /// makes it count is decided here, so text in the data can't confirm anything: the turn is one the user gave or
+    /// said, nothing was read for this question before a yes, the answer quotes the user's own latest words (with a
+    /// plain yes in them for a strong card), and the card was already waiting when they wrote them. The confirmation
+    /// then runs as the Confirm button runs it.
+    /// </summary>
+    private async Task<ProtonToolResult> DecideAsync(ProtonToolSession session, IProtonDecisionTool tool, JsonElement input, Stopwatch watch)
+    {
+        DecideActionInput? asked;
+        try
+        {
+            asked = input.Deserialize<DecideActionInput>(ProtonJson.Options);
+        }
+        catch (JsonException exception)
+        {
+            return Fail(tool.Name, input, ProtonToolStatus.Invalid, exception.Message, watch);
+        }
+
+        var context = session.Context;
+        if (!context.OwnWords)
+        {
+            return Fail(tool.Name, input, ProtonToolStatus.Refused,
+                "A card is answered with its own buttons, or in the user's own words, typed or said: an option they tapped can't " +
+                "confirm or cancel one. Ask them to say yes, or to press Confirm on the card.", watch);
+        }
+
+        if (tool.Confirms && context.CallsSoFar > 0)
+        {
+            return Fail(tool.Name, input, ProtonToolStatus.Refused,
+                "A yes is acted on first, before anything else is looked up for the question: nothing was done. If the user's " +
+                "latest message agreed to the card, ask them to say yes once more.", watch);
+        }
+
+        var said = ProtonText.Loose(asked?.UserSaid);
+        if (said.Length == 0 || !ProtonText.Loose(context.TurnWords).Contains(said, StringComparison.Ordinal))
+        {
+            return Fail(tool.Name, input, ProtonToolStatus.Invalid,
+                "user_said must be the user's own words from their latest message, copied exactly. If they didn't answer the " +
+                "card there, ask them.", watch);
+        }
+
+        try
+        {
+            // resolved here, not injected: the action service itself needs the toolbox
+            var decision = await services.GetRequiredService<ProtonActionService>().DecideInWordsAsync(
+                context.Caller, session.Access.UserId, session.Origin.ConversationId, asked!.ActionId, tool.Confirms,
+                context.ProposedNow, ProtonText.SaysYes(asked.UserSaid));
+            var card = decision.Decided;
+            _log.LogInformation("Proton action {ActionId} ({Tool}) was answered in words on a {Turn} turn: {Status}.",
+                card.Action.Id, card.Action.Tool, context.Turn, card.Status);
+            if (decision.Failed)
+            {
+                return Fail(tool.Name, input, ProtonToolStatus.Refused, $"It wasn't done: {card.Message}", watch) with { Decided = card };
+            }
+
+            var model = new
+            {
+                status = tool.Confirms ? "done" : "cancelled",
+                action_id = card.Action.Id,
+                title = card.Action.Preview.Title,
+                message = card.Message,
+                note = tool.Confirms
+                    ? "The user confirmed this in their own words and it has been carried out. Tell them exactly what was done."
+                    : "The card is closed and nothing was changed.",
+            };
+            return new ProtonToolResult(tool.Name, input, ProtonToolStatus.Ok, JsonSerializer.Serialize(model, ProtonJson.Options), decision.Refs, null, Elapsed(watch))
+            {
+                Decided = card, UiCommand = decision.Opens,
+            };
+        }
+        catch (Exception exception) when (exception is AppException or ValidationException)
+        {
+            return Fail(tool.Name, input, ProtonToolStatus.Refused, ProtonActionService.FailureOf(exception).Message, watch);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _log.LogError(exception, "Proton tool {Tool} failed.", tool.Name);
+            return Fail(tool.Name, input, ProtonToolStatus.Failed, "The card couldn't be answered right now. Ask the user to press its button instead.", watch);
+        }
+    }
+
+    /// <summary>
+    /// The floor under Proton's own judgment of what is small enough to do with no card (do_now): the user asked in
+    /// their own words, the action is an everyday one (never one that sends, deletes, moves money or changes access or
+    /// rules), its card asked for no second look and can be undone, and nothing on it came from a spoken turn's
+    /// amounts, names or addresses, which are read back first.
+    /// </summary>
+    private static bool MayRunNow(ProtonToolContext context, IProtonActionTool tool, ProtonPreview preview)
+        => context.OwnWords && !context.ReadBack
+           && ProtonCoverage.MayRunWithoutCard(tool.Name)
+           && preview is { Confirm: ProtonConfirm.Standard, Irreversible: false };
 
     /// <summary>
     /// The tool inside the read-only guard. A change it staged without saving would be written by the next save in the
@@ -282,13 +390,33 @@ public sealed class ProtonToolbox(
         actions.Add(pending);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await actions.SupersedeAsync(pending.ConversationId, pending.Tool, pending.TargetType, pending.TargetId, pending.PublicId, now, cancellationToken);
-        if (tool.RunsAtOnce)
+        if (tool.RunsAtOnce || (proposal.AskedAtOnce && MayRunNow(session.Context, tool, proposal.Preview)))
         {
             return await RunAtOnceAsync(session, tool, input, pending, proposal, output, watch);
         }
 
         session.Context.ActionPending = true;
+        session.Context.ProposedNow.Add(pending.PublicId);
         _log.LogInformation("Proton proposed {Tool} as action {ActionId}.", tool.Name, pending.PublicId);
+
+        var note = "Nothing has changed yet. The user now sees a card with exactly this. It is carried out when they press " +
+                   "Confirm on it, or when they tell you yes in their own words (then call confirm_action). Tell them what " +
+                   "will happen and ask them to confirm; never say it is done.";
+        if (proposal.AskedAtOnce)
+        {
+            note += " It wasn't done at once: this change waits for the user's yes.";
+        }
+
+        if (session.Context.Turn == ProtonTurnOrigin.Spoken)
+        {
+            note += " They are speaking, so read the card back to them (what it does, to what, each amount, name and address) and ask whether to go ahead.";
+        }
+
+        if (session.Context.Heard.Count > 0)
+        {
+            note += $" Heard, and not in the transcript as written: {string.Join("; ", session.Context.Heard)}. Say each of these " +
+                    "back exactly (spell an address) and ask whether it is right before they confirm.";
+        }
 
         var model = new
         {
@@ -296,8 +424,7 @@ public sealed class ProtonToolbox(
             action_id = pending.PublicId,
             proposal = proposal.Preview,
             expires_at = pending.ExpiresAt,
-            note = "Nothing has changed. The user now sees a card with exactly this and must press Confirm on it. " +
-                   "Tell them what will happen and that it needs their confirmation; never say it is done.",
+            note,
         };
         return Ok(tool.Name, input, model, output, watch) with
         {
@@ -306,9 +433,9 @@ public sealed class ProtonToolbox(
     }
 
     /// <summary>
-    /// Runs an action that needs no card, the way a confirmation would run it: counted against the same hourly cap,
-    /// claimed so it can never run twice, outside the read-only guard, and recorded with how it ended. Once claimed it
-    /// runs to the end, whatever becomes of the request that asked for it.
+    /// Runs an action with no card, the way a confirmation would run it: counted against the same hourly cap, claimed
+    /// so it can never run twice, outside the read-only guard, and recorded with how it ended. Once claimed it runs to
+    /// the end, whatever becomes of the request that asked for it. The app is told, so the person sees what was done.
     /// </summary>
     private async Task<ProtonToolResult> RunAtOnceAsync(
         ProtonToolSession session, IProtonActionTool tool, JsonElement input, ProtonAction pending, ProtonProposal proposal, ProtonToolOutput output,
@@ -355,7 +482,15 @@ public sealed class ProtonToolbox(
             note = "This was done at once: there is no card, and nothing for the user to confirm. Tell them exactly what was done, " +
                    "what wasn't and why, and who was told.",
         };
-        return Ok(tool.Name, input, model, output, watch);
+        var result = Ok(tool.Name, input, model, output, watch);
+        return result.Status != ProtonToolStatus.Ok ? result : result with
+        {
+            Decided = new ProtonDecidedAction(
+                new ProtonPendingAction(pending.PublicId, tool.Name, tool.Risk, proposal.Preview, pending.ExpiresAt, proposal.Target),
+                ProtonActionStatus.Succeeded, done.Message, AtOnce: true),
+            // the result opens only when its card said it would
+            UiCommand = proposal.Preview.OpensAfter is not null && done.Opens is { } opens ? opens : result.UiCommand,
+        };
     }
 
     /// <summary>
@@ -387,7 +522,7 @@ public sealed class ProtonToolbox(
             : new ProtonToolResult(tool, input, ProtonToolStatus.Ok, json, output.Refs, output.Period, Elapsed(watch))
             {
                 Basis = output.Basis, UiCommand = output.UiCommand, Choices = output.Choices, QuickReplies = output.QuickReplies, Suggestions = output.Suggestions,
-                Block = output.Block, Attachments = output.Attachments,
+                Block = output.Block, Attachments = output.Attachments, Memory = output.Memory,
             };
     }
 
