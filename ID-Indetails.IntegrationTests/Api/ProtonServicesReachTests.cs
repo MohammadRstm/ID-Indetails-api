@@ -88,7 +88,10 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
         _api.Anthropic.Reply(FakeAnthropic.ToolUse(tool, input), FakeAnthropic.Text("Here it is."));
         var response = await Client.PostJsonAsync("/api/proton/messages", new { text = said }, who.AccessToken);
         response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
-        var result = JsonNode.Parse(_api.Anthropic.ToolResults(1).Single()["content"]!.GetValue<string>())!;
+        // a tool that shows the model pictures answers in blocks: its result is the text one
+        var content = _api.Anthropic.ToolResults(1).Single()["content"]!;
+        var text = content is JsonArray blocks ? blocks.First(b => b!["type"]!.GetValue<string>() == "text")!["text"]! : content;
+        var result = JsonNode.Parse(text.GetValue<string>())!;
         return (await response.ReadAsync<ProtonReplyResponse>(), result);
     }
 
