@@ -575,9 +575,10 @@ people, text or logos, and last the person's own note (up to 300 characters).
 - Any picture already in Hourline may be sent: consent was given when it was added.
 - Imagined scenes of the company's own designs (a staged room, a render at dusk) are allowed, as visualisations, and
   never captioned as built work.
-- The month's spending is capped at **$50** (`Social:Higgsfield:MonthlyCapUsd`), counted per calendar month in company
-  time: what the month's jobs cost, plus the estimates of those still queued or being made, plus the new one. A job
-  past it is refused with `422 social_generation_cap_exceeded`, decided under a lock so two at once can't both fit.
+- The month's spending is capped, at **$50** (`Social:Higgsfield:MonthlyCapUsd`) until a cap is set in the app
+  ([Spending and the cap](#spending-and-the-cap)), counted per calendar month in company time: what the month's jobs
+  cost, plus the estimates of those still queued or being made, plus the new one. A job past it is refused with
+  `422 social_generation_cap_exceeded`, decided under a lock so two at once can't both fit.
 - Prices in dollars show only to whoever can make media (`social:manage`), which super admins always hold.
 - It is asked for in the library's **Make** window, or through Proton's card `propose_social_media_make` (the `Social`
   family); both show the price and the month first ([Proton](#proton)).
@@ -623,6 +624,37 @@ When the post goes out, Instagram's container gets `is_ai_generated=true`: a sin
 carousel's parent (never its items). Facebook's Graph API has no such field, so nothing is sent there. The post's
 response carries `aiLabel { on, automatic, setBy, setAt }`, and each of its media `madeFrom`.
 
+### Spending and the cap
+
+What Higgsfield spends is followed in the company area, on the **Higgsfield** page beside Proton's budget, by holders of
+`higgsfield_budget:manage` (super admins by default; a money permission the area's admins never get by default).
+Making media still needs `social:manage`: the permission only shows the spending and sets the cap.
+
+- **The cap is kept in versions** (`social_generation_caps`: the month it starts from, the amount in dollars, 0 to
+  10,000 with at most two decimals, a note of up to 200 characters, who set it and when). Rows are never edited: a change
+  applies from this month on, under the same lock as a new job, and a cap below what the month already used holds every
+  new job. A month's cap is the newest row starting on or before it, else the server's `MonthlyCapUsd` ($50). Every
+  reader of the cap follows it: the Make window, the estimate, Proton's `get_social_library` and its cards, and a "Plan
+  with Proton" run's media limit.
+- **A job takes from the month it was asked for in** (company time): what it was charged once it ended, or its estimate
+  while it is queued or being made. A failed or refused job costs nothing, unless Higgsfield took too long and kept its
+  estimate.
+- **The page shows** this month against its cap (spent, still being made, used, left, the share used), the jobs still
+  being made, the last 12 months with each month's own cap, and where this month went: by kind, by person (with how many
+  Proton asked for), by hand or by Proton (in a chat, or in a "Plan with Proton" run), each plan run with its limit,
+  and every cap set.
+- **It is a company expense:** what this month's ended jobs were charged is the company overview's **AI media** line,
+  taken off the net profit and never put on a project ([company.md](company.md#company-overview)).
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `GET /api/social/generations/budget` | `higgsfield_budget:manage` | `{ month, available, capUsd, configuredCapUsd, cap, spentUsd, makingUsd, usedUsd, remainingUsd, usedPct, jobs, unsuccessful, making, months, byKind, byPerson, bySource, planRuns, caps }`. `bySource` always has `by_hand`, `proton` and `plan_run`; `cap` is null while the server's own cap is in force |
+| `POST /api/social/generations/budget/caps` | `higgsfield_budget:manage` | `{ amountUsd, note? }`: `201` with the page as it now stands |
+
+Proton reads it with `get_higgsfield_budget` (people are named with their number of jobs only, never what they spent)
+and changes the cap on a typed card, `propose_higgsfield_cap` in the **Money** family, whose amount must be in the
+user's own words ([proton.md](proton.md)).
+
 ### Generation endpoints
 
 | Endpoint | Permission | What |
@@ -631,6 +663,8 @@ response carries `aiLabel { on, automatic, setBy, setAt }`, and each of its medi
 | `GET /api/social/generations/estimate?kind=&durationSeconds=` | `social:manage` | `{ usd, month, fits }` |
 | `GET /api/social/generations/{id}` | any of the area's | One job. `estimateUsd` and `costUsd` are null for those who don't see prices |
 | `POST /api/social/generations` | `social:manage` | `{ kind, sourceAssetId, secondAssetId?, preset, durationSeconds?, note? }`: `201` with the queued job |
+| `GET /api/social/generations/budget` | `higgsfield_budget:manage` | The spending page ([Spending and the cap](#spending-and-the-cap)) |
+| `POST /api/social/generations/budget/caps` | `higgsfield_budget:manage` | `{ amountUsd, note? }`: sets the cap from this month on; `201` with the page |
 
 A library item Higgsfield made has `madeFrom { generationId, kind, preset, source { id, name }, sourceThumbnailUrl, byProton }`.
 
@@ -642,7 +676,7 @@ A library item Higgsfield made has `madeFrom { generationId, kind, preset, sourc
 | `KeyId`, `KeySecret` | | **Secret.** The API key from Higgsfield's Console: user secrets locally, `Social__Higgsfield__KeyId` and `Social__Higgsfield__KeySecret` on the server. Sent only in the `Authorization` header, never stored or logged |
 | `BaseUrl` | `https://api.higgsfield.ai` | |
 | `TimeoutSeconds` | `30` | How long one call may take |
-| `MonthlyCapUsd` | `50` | The most spent in a calendar month |
+| `MonthlyCapUsd` | `50` | The most spent in a calendar month, until a cap is set in the app |
 | `WorkerEnabled` | `true` | The integration tests switch it off and run it by hand |
 | `VideoModel`, `EditModel` | Kling 3.0, Qwen Image 3 Edit | The models each kind is sent to |
 | `ResultHosts` | `higgsfield.ai` | The hosts (and their sub-domains) a made file may be downloaded from |
@@ -691,7 +725,9 @@ only on a turn the user typed):
 | `propose_social_ad_step` | `SocialAds.Pause`, `.Resume`, `.Stop`, `.Retry` | The `Money` family (`social_ads:manage` is a money permission): pauses, resumes, stops or retries an ad, its card naming the ad, its budget and what it spent so far. The service gives no remaining budget, so the card shows none |
 
 Proton still never approves, schedules (other than with a notice, below), sends, retries, returns or takes back a post,
-never boosts for leads and never sets the spending caps: those wait for the owner's decision and stay on the pages.
+never boosts for leads and never sets the ads' spending caps: those wait for the owner's decision and stay on the pages.
+Higgsfield's monthly cap is different: it is a company matter, changed on a typed `Money` card for holders of
+`higgsfield_budget:manage` ([Spending and the cap](#spending-and-the-cap)).
 
 **Scheduling tools** (the same `Social` family and switch; only on a turn the user typed; they run at once):
 
