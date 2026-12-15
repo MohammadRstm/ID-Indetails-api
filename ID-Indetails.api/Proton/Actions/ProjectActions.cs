@@ -73,6 +73,13 @@ public sealed class ProposeChangeProjectStatusTool(IProjectService projects, IPr
 
     protected override object? RequestOf(ProjectStatusArgs args) => null;
 
+    protected override ChangeProjectStatusInput? UndoOf(ProjectStatusArgs args) => args.Action switch
+    {
+        ProjectStatusRules.Action.Hold => new() { ProjectId = args.ProjectId, Change = ProtonStatusChange.Resume },
+        ProjectStatusRules.Action.Resume => new() { ProjectId = args.ProjectId, Change = ProtonStatusChange.Hold },
+        _ => null,
+    };
+
     protected override async Task<ProtonActionDone> ExecuteAsync(ProjectStatusArgs args, ProtonToolContext context, CancellationToken cancellationToken)
     {
         var project = await statuses.ChangeAsync(args.ProjectId, args.Action, cancellationToken);
@@ -146,6 +153,11 @@ public sealed class ProposeProjectProgressTool(IProjectService projects, IProjec
     }
 
     protected override object RequestOf(ProjectProgressArgs args) => args.Request;
+
+    // back to the progress it had: by hand at that percentage, or following its requirements again
+    protected override ProjectProgressInput UndoOf(ProjectProgressArgs args) => args.WasByHand
+        ? new() { ProjectId = args.ProjectId, ProgressPct = args.WasPct }
+        : new() { ProjectId = args.ProjectId, Automatic = true };
 
     protected override async Task<ProtonActionDone> ExecuteAsync(ProjectProgressArgs args, ProtonToolContext context, CancellationToken cancellationToken)
     {

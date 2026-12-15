@@ -762,6 +762,33 @@ decisions they made and why, their routines, who and what they rely on.
 Someone who leaves keeps their file on disk until it is deleted by hand: nothing reads it once their account can't
 sign in.
 
+## What Proton changed, and putting it back (15 December 2026)
+
+Roadmap item 9. Everyone who uses Proton sees the changes made through it for them, and puts one back with one card.
+
+- **The list:** `GET /api/proton/changes?days=30` (`proton:use`) gives the caller's changes made through Proton in
+  the last days (1 to 90), newest first, each as its card showed it (title, before and after, area). Changes
+  confirmed for a later time and still waiting come first. With `everyone=true`, for `proton_budget:manage`, it gives
+  everyone's, with whose they are.
+- **Putting one back:** `POST /api/proton/changes/{id}/undo` proposes the reverse card in the conversation the change
+  came from, and nothing changes there. It is confirmed with `actions/{id}/confirm` like any card, so the hourly
+  cap, the family switches, the permissions and the access check all apply again.
+  - The reverse is the same tool the other way, worked out in code from the stored request (`UndoInput`), never by a
+    model. Its values come from the card that was confirmed, so they count as the user's words.
+  - Its own checks refuse a record that moved on since (`proton_undo_unavailable`, 422).
+  - Only one's own change can be put back; anyone else's reads as not found.
+- **What can be put back today:**
+  - ticking or reopening a requirement;
+  - editing a requirement (its text, deadline and people go back);
+  - putting a project on hold or resuming it;
+  - setting a project's progress (back to the old percentage, or to following its requirements).
+- **What has no card back:** the other changes say so. Each tool can add its reverse with `UndoOf`.
+- **In the chat:** `list_proton_changes` gives the same list, with `undo_tool` and `undo_input` for the changes that
+  can be put back. Proton proposes that card only when asked (prompt: `actions.md`, "What you changed, and putting
+  it back"). A value the user didn't say is refused there as for any card, and the page's Undo button still works.
+- **The page:** the assistant page's "What I changed" view (`?view=changes`), which Proton opens with `open_page`
+  `proton_changes`.
+
 ## Handing out work (15 December 2026)
 
 Roadmap item 8. Proton hands work to the team and reports back, with what the app already has:
@@ -1421,6 +1448,8 @@ instructions. For a question about the future it looks up the company's country'
 | `GET /api/proton/actions` | `proton:use` | the caller's last 50 proposals with their status |
 | `GET /api/proton/memories`, `POST`, `DELETE …/{id}` | `proton:use` | what Proton remembers for the caller; saving is rate limited under `proton` |
 | `GET /api/proton/memory-file`, `DELETE …/notes/{noteId}`, `DELETE /api/proton/memory-file` | `proton:use` and `proton_memory:use` | the [memory file](#the-memory-file-14-december-2026) Proton keeps about the caller: `{notes: [{id, text, savedAt}], maxNotes, maxChars, usedChars, enabled}`; deleting one note, or all of them |
+| `GET /api/proton/changes` | `proton:use` (`everyone`: `proton_budget:manage`) | [what was changed through Proton](#what-proton-changed-and-putting-it-back-15-december-2026), read by `list_proton_changes` |
+| `POST /api/proton/changes/{id}/undo` | `proton:use` | proposes the card that puts one of the caller's changes back; confirmed with `actions/{id}/confirm` |
 | `GET /api/me/handed-out` | `requirement:manage` | the [work the caller handed out](#handing-out-work-15-december-2026), read by `read_handed_out_work` |
 | `GET /api/proton/company-facts`, `POST /api/proton/company-facts`, `DELETE …/company-facts/{factId}` | `proton:use` or `company_settings:manage` to read; `company_settings:manage` to save and remove | the [company facts](#company-facts-15-december-2026): `{facts: [{id, text, audience, domain, savedBy, savedAt}], maxFacts, maxChars, usedChars, canManage}`; saving `{text, audience, domain?, replaces?}` (201), removing one (204) |
 | `GET /api/proton/actions/all` | `proton_budget:manage` | everyone's last 50 proposals, with who proposed them |

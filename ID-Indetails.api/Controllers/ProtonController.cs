@@ -29,6 +29,7 @@ public sealed class ProtonController(
     ProtonChatAgent agent,
     ProtonStreamingService streaming,
     ProtonActionService actions,
+    ProtonChangesService changes,
     ProtonUsageService usage,
     ProtonBriefingService briefing,
     ProtonOfferService offers,
@@ -114,6 +115,25 @@ public sealed class ProtonController(
     [HasPermission(PermissionCodes.ProtonBudgetManage)]
     public Task<IReadOnlyList<ProtonActionSummaryResponse>> AllActions(CancellationToken cancellationToken)
         => actions.AllAsync(cancellationToken);
+
+    /// <summary>
+    /// What Proton changed: the caller's changes made through Proton in the last days (everyone's, with whose, for those
+    /// who manage Proton), with those scheduled for later first, and which of their own a card can put back.
+    /// </summary>
+    [HttpGet("changes")]
+    [HasPermission(PermissionCodes.ProtonUse)]
+    public Task<ProtonChangesResponse> Changes([FromQuery] ProtonChangesQuery query, CancellationToken cancellationToken)
+        => changes.ListAsync(currentUser.Id, query, cancellationToken);
+
+    /// <summary>
+    /// Proposes the card that puts one of the caller's changes back, in the conversation it came from; it is confirmed
+    /// like any other card (actions/{id}/confirm). Nothing changes here.
+    /// </summary>
+    [HttpPost("changes/{actionId:guid}/undo")]
+    [HasPermission(PermissionCodes.ProtonUse)]
+    [EnableRateLimiting(RateLimitPolicies.Proton)]
+    public Task<ProtonUndoResponse> UndoChange(Guid actionId, CancellationToken cancellationToken)
+        => changes.UndoAsync(User, currentUser.Id, actionId, cancellationToken);
 
     /// <summary>What Proton remembers for the caller between conversations, in their words.</summary>
     [HttpGet("memories")]

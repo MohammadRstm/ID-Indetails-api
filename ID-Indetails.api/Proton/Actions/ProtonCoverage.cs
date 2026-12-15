@@ -589,6 +589,8 @@ public static class ProtonCoverage
         Own("Proton.AnswerOffer"),
         Own("Proton.CloseCommitment"),
         Own("Proton.CancelScheduled"),
+        // it only proposes the reverse card; the change itself goes through Proton.Confirm
+        Own("Proton.UndoChange"),
         Own("Proton.StartVoice"),
         Own("Proton.EndVoice"),
         Action("Proton.TopUp", "propose_proton_top_up", T2, ProtonFamily.Money),

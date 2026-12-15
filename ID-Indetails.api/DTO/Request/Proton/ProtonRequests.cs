@@ -157,3 +157,11 @@ public sealed record CloseProtonCommitmentRequest
     /// <summary>True when it was kept or what was waited for arrived; false to drop it because it no longer matters.</summary>
     public bool? Done { get; init; }
 }
+
+/// <summary>What Proton changed: the caller's own changes, or everyone's for those who manage Proton.</summary>
+public sealed class ProtonChangesQuery
+{
+    public bool Everyone { get; init; }
+
+    public int Days { get; init; } = 30;
+}

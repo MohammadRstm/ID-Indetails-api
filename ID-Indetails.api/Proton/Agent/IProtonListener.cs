@@ -38,6 +38,7 @@ public static class ProtonStatus
         ["forecast_company_cash"] = "Working out the months ahead…",
         ["read_pipeline"] = "Going through the pipeline…",
         ["read_handed_out_work"] = "Checking the work you handed out…",
+        ["list_proton_changes"] = "Looking at what I changed…",
         ["analyze_expense_trends"] = "Going through the spending month by month…",
         ["analyze_labor_costs"] = "Adding up the labour by month and department…",
         ["analyze_employee_utilization"] = "Comparing logged hours with expected hours…",

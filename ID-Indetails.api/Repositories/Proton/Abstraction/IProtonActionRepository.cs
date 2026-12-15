@@ -47,6 +47,12 @@ public interface IProtonActionRepository
     /// <summary>Everyone's proposals, newest first, with who proposed them: for those who manage Proton.</summary>
     Task<IReadOnlyList<(ProtonAction Action, string Who)>> AllAsync(int take, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The changes made through Proton since then (one person's, or everyone's when null), newest first, and those
+    /// confirmed for a later time still waiting, with whose they are.
+    /// </summary>
+    Task<IReadOnlyList<(ProtonAction Action, string Who)>> ChangesAsync(long? userId, DateTime since, int take, CancellationToken cancellationToken = default);
+
     /// <summary>Pending → executing for its own proposer before it expires. False when another request got there first.</summary>
     Task<bool> TryClaimAsync(Guid publicId, long userId, DateTime at, CancellationToken cancellationToken = default);
 

@@ -262,3 +262,27 @@ public sealed record ProtonStoredCardResponse(
     ID_Indetails.api.Proton.Actions.ProtonPendingAction Card,
     ID_Indetails.api.Enums.ProtonActionStatus Status,
     string? Message);
+
+/// <summary>
+/// A change made through Proton, as its card showed it. <paramref name="At"/> is when it was made, or for a scheduled
+/// one when it will run. <paramref name="CanUndo"/>: it is the caller's own, and a card can put it back.
+/// </summary>
+/// <param name="Who">Whose change it was; only when everyone's are listed.</param>
+public sealed record ProtonChangeResponse(
+    Guid Id,
+    string Tool,
+    string Title,
+    IReadOnlyList<ID_Indetails.api.Proton.Actions.ProtonChange> Changes,
+    string? Area,
+    ProtonActionStatus Status,
+    DateTime? At,
+    string? ResultType,
+    long? ResultId,
+    string? Who,
+    bool CanUndo);
+
+/// <summary>The changes made through Proton in the last <paramref name="Days"/> days, newest first; scheduled ones first of all.</summary>
+public sealed record ProtonChangesResponse(int Days, IReadOnlyList<ProtonChangeResponse> Items);
+
+/// <summary>The card that puts a change back, waiting for a yes in the conversation the change came from.</summary>
+public sealed record ProtonUndoResponse(Guid ConversationId, ID_Indetails.api.Proton.Actions.ProtonPendingAction Card);
