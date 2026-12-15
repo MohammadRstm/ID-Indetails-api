@@ -40,6 +40,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Meta, answered by the tests: social media's connection never reaches Facebook or Instagram.</summary>
     public FakeMeta Meta { get; } = new();
 
+    /// <summary>Higgsfield, answered by the tests: making media never reaches it, and never spends anything.</summary>
+    public FakeHiggsfield Higgsfield { get; } = new();
+
     public CapturingLivePublisher Live { get; } = new();
 
     /// <summary>Pushes are never sent to Expo or a browser's push service from tests; they land here when <see cref="PushEnabled"/>.</summary>
@@ -112,6 +115,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ContentStore:Local:RootPath", ContentStoreRoot);
         builder.UseSetting("PortalContent:JobsEnabled", "false");
         builder.UseSetting("Social:Media:WorkerEnabled", "false");
+        builder.UseSetting("Social:Higgsfield:WorkerEnabled", "false");
         // "Plan with Proton" runs stay queued unless a test turns the worker on (SocialPlanRunsTests)
         builder.UseSetting("Proton:SocialPlanning:WorkerEnabled", "false");
         builder.UseSetting("Social:Media:CleanupEnabled", "false");
@@ -135,6 +139,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IGoogleAnalyticsClient>(Analytics);
             services.RemoveAll<IMetaClient>();
             services.AddSingleton<IMetaClient>(Meta);
+            services.RemoveAll<IHiggsfieldClient>();
+            services.AddSingleton<IHiggsfieldClient>(Higgsfield);
             services.RemoveAll<IPlaceDirectory>();
             services.AddSingleton<IPlaceDirectory>(TestPlaces.Directory());
             services.RemoveAll<ILivePublisher>();

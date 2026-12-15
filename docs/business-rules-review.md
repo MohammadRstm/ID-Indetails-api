@@ -202,6 +202,12 @@ The company asked for one place to plan and publish its posts. The full rules ar
 | S18 | **Project types are a list super admins edit** in Settings (seeded: Villa, Apartment building, Apartment, Commercial, Hospitality, Interior, Landscape, Renovation, Other), with an optional area in m² on each project. |
 | S19 | **Clients keep where they live and how they found us**, not their nationality or a bio: Meta targets ads by country, never by nationality, and a bio can't be counted. A client a lead is linked to gets the source `lead_ad`. |
 | S20 | **Website enquiries are kept** (decided 11 Dec 2026): each contact-form message is stored beside its email, with the tags of the link its visitor arrived by, so a campaign can be followed to an enquiry and a client. Social media's admins and super admins see them (`social_enquiries:view`). One no client came of is deleted after 12 months; the website's privacy page says so. |
+| S21 | **Higgsfield makes post media from library pictures** (decided 15 Dec 2026): a short video of a picture, a move from one picture to another, a picture in another light, a room furnished. Every prompt keeps the building exactly as it is. Imagined scenes of the company's own designs are allowed, as visualisations, and never captioned as built work. |
+| S22 | **Any picture already in Hourline may be sent to Higgsfield** (decided 15 Dec 2026): consent was given when it was added. Higgsfield's copies are deleted once a job ends. |
+| S23 | **Higgsfield spending is capped at $50 a calendar month** (decided 15 Dec 2026), a setting (`Social:Higgsfield:MonthlyCapUsd`), not a column. A job that would pass it is refused. |
+| S24 | **Higgsfield's prices show to whoever can make media** (`social:manage`) **and always to super admins** (decided 15 Dec 2026). |
+| S25 | **Media made with AI carries Instagram's AI label by default** (decided 15 Dec 2026). A person can take it off; the post then carries a warning that Instagram may stop recommending it, and the profile if it happens often. Facebook has no such field. |
+| S26 | **Proton and Higgsfield** (decided 15 Dec 2026): Proton proposes making media on a strong card in its **Social** family (`propose_social_media_make`), which shows the price and the month's spending and names the price to check, only when asked. A "Plan with Proton" run may spend on media within a limit set when it starts, counted against the month's cap. |
 
 ## Open questions
 
