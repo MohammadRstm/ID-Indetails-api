@@ -10,12 +10,13 @@ namespace ID_Indetails.api.Controllers;
 /// <summary>
 /// Making videos and pictures from library pictures with Higgsfield: a short video of a picture, a move from one picture
 /// to another, a picture in another light, a room furnished. What is made lands in the library. Reading needs any of the
-/// area's permissions; making and its prices need <c>social:manage</c>. The month's spending is held to a cap
-/// (<c>Social:Higgsfield:MonthlyCapUsd</c>). See docs/social-media.md, "Made with Higgsfield".
+/// area's permissions; making and its prices need <c>social:manage</c>. The month's spending is held to a cap, set
+/// from the app by holders of <c>higgsfield_budget:manage</c> (else <c>Social:Higgsfield:MonthlyCapUsd</c>). See
+/// docs/social-media.md, "Made with Higgsfield" and "Spending and the cap".
 /// </summary>
 [ApiController]
 [Route("api/social/generations")]
-public sealed class SocialGenerationsController(ISocialGenerationService generations) : ControllerBase
+public sealed class SocialGenerationsController(ISocialGenerationService generations, ICurrentUser currentUser) : ControllerBase
 {
     /// <summary>The newest jobs, what can be made, and the month's spending for those who see prices.</summary>
     [HttpGet]
@@ -27,6 +28,17 @@ public sealed class SocialGenerationsController(ISocialGenerationService generat
     [HasPermission(PermissionCodes.SocialManage)]
     public Task<SocialGenerationEstimateResponse> Estimate([FromQuery] SocialGenerationEstimateQuery query, CancellationToken cancellationToken)
         => generations.EstimateAsync(query, cancellationToken);
+
+    /// <summary>This month's spending against its cap, where it went, the last 12 months and every cap set.</summary>
+    [HttpGet("budget")]
+    [HasPermission(PermissionCodes.HiggsfieldBudgetManage)]
+    public Task<HiggsfieldBudgetResponse> Budget(CancellationToken cancellationToken) => generations.BudgetAsync(cancellationToken);
+
+    /// <summary>Sets the monthly cap from this month on. It is kept, never edited; jobs already asked for go on.</summary>
+    [HttpPost("budget/caps")]
+    [HasPermission(PermissionCodes.HiggsfieldBudgetManage)]
+    public async Task<ActionResult<HiggsfieldBudgetResponse>> SetCap(SetHiggsfieldCapRequest request, CancellationToken cancellationToken)
+        => StatusCode(StatusCodes.Status201Created, await generations.SetCapAsync(currentUser.Id, request, cancellationToken));
 
     [HttpGet("{id:long}")]
     [HasAnyPermission(PermissionCodes.SocialView, PermissionCodes.SocialManage, PermissionCodes.SocialPublish)]

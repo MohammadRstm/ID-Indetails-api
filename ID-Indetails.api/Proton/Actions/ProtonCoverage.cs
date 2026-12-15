@@ -489,6 +489,8 @@ public static class ProtonCoverage
         Open("SocialAssets.ImportProjectPictures", "a project's pictures are brought in from the library"),
         // Higgsfield (docs/social-media.md, "Made with Higgsfield"): it spends money, so a person asks for it where its price shows
         Action("SocialGenerations.Create", ProposeSocialMediaMakeTool.ToolName, T2, ProtonFamily.Social),
+        // the monthly cap, a company matter for holders of higgsfield_budget:manage, typed like Proton's own top-up
+        Action("SocialGenerations.SetCap", "propose_higgsfield_cap", T2, ProtonFamily.Money),
         Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.CreateScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.AddScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),

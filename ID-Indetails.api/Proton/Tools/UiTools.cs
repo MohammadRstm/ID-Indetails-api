@@ -257,6 +257,7 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
             [ProtonPage.Salaries] = (ProtonEndpoint.Of<SalariesController>(nameof(SalariesController.List)), null, true, "salaries"),
             [ProtonPage.ProjectPay] = (ProtonEndpoint.Of<ProjectPayController>(nameof(ProjectPayController.Get)), null, true, "project pay"),
             [ProtonPage.ProtonBudget] = (ProtonEndpoint.Of<ProtonController>(nameof(ProtonController.Budget)), null, true, "Proton's budget"),
+            [ProtonPage.HiggsfieldBudget] = (ProtonEndpoint.Of<SocialGenerationsController>(nameof(SocialGenerationsController.Budget)), null, true, "Higgsfield's spending"),
             [ProtonPage.CompanySettings] = (null, null, true, "company settings"),
             [ProtonPage.CompanyProfile] = (null, null, true, "your profile"),
             [ProtonPage.Launcher] = (null, null, true, "the start page"),
