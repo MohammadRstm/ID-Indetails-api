@@ -580,6 +580,9 @@ public static class ProtonCoverage
         Own("Proton.Forget"),
         Own("Proton.ForgetMemoryNote"),
         Own("Proton.ClearMemoryFile"),
+        // a standing fact everyone it is for is told: a company rule, strong, in the user's own words
+        Action("Proton.SaveCompanyFact", "propose_company_fact", T2, ProtonFamily.CompanyRules),
+        Action("Proton.ForgetCompanyFact", "propose_forget_company_fact", T2, ProtonFamily.CompanyRules),
         Own("Proton.DeleteConversation"),
         Own("Proton.RenameConversation"),
         Own("Proton.NextOffer"),

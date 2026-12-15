@@ -36,6 +36,7 @@ public sealed class ProtonController(
     ProtonScheduledChangeService scheduled,
     ProtonMemoryService memories,
     ProtonMemoryFileService memoryFile,
+    ProtonCompanyFactsService companyFacts,
     ProtonVoiceService voice,
     ProtonHistoryService history,
     ProtonReplySuggester suggester,
@@ -159,6 +160,30 @@ public sealed class ProtonController(
     public async Task<IActionResult> ClearMemoryFile(CancellationToken cancellationToken)
     {
         await memoryFile.ClearAsync(currentUser.Id, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// The company's standing facts that Proton tells the caller: those for everyone, the money ones only to those who
+    /// see the money, an area's only to those who see it. Those who manage the company's settings get all of them.
+    /// </summary>
+    [HttpGet("company-facts")]
+    [HasAnyPermission(PermissionCodes.ProtonUse, PermissionCodes.CompanySettingsManage)]
+    public Task<ProtonCompanyFactsResponse> CompanyFacts(CancellationToken cancellationToken)
+        => companyFacts.ListAsync(cancellationToken);
+
+    /// <summary>Saves a standing fact about the company for Proton, taking the place of those it replaces.</summary>
+    [HttpPost("company-facts")]
+    [HasPermission(PermissionCodes.CompanySettingsManage)]
+    public async Task<IActionResult> SaveCompanyFact(SaveCompanyFactRequest request, CancellationToken cancellationToken)
+        => StatusCode(StatusCodes.Status201Created, await companyFacts.SaveAsync(request, cancellationToken));
+
+    /// <summary>Removes a company fact: Proton no longer tells it to anyone.</summary>
+    [HttpDelete("company-facts/{factId:regex(^[[a-z0-9]]{{1,12}}$)}")]
+    [HasPermission(PermissionCodes.CompanySettingsManage)]
+    public async Task<IActionResult> ForgetCompanyFact(string factId, CancellationToken cancellationToken)
+    {
+        await companyFacts.ForgetAsync(factId, cancellationToken);
         return NoContent();
     }
 

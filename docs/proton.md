@@ -762,6 +762,37 @@ decisions they made and why, their routines, who and what they rely on.
 Someone who leaves keeps their file on disk until it is deleted by hand: nothing reads it once their account can't
 sign in.
 
+## Company facts (15 December 2026)
+
+Roadmap item 7. Beside each person's own notes, Proton keeps a short list of **company facts**: standing facts about
+the company that hold for everyone (how it works, its policies, a rate the owner states, a client's habits), read with
+every question of those each fact is for.
+
+- **Who is told which.** A fact is for `everyone` who uses Proton, or for `money` (only holders of `financial:view`),
+  and may belong to one area (`domain`), told only to those who see it (`Business/Proton/ProtonCompanyFactRules.cs`,
+  `IsFor`). Someone told no fact gets no note.
+- **Who saves them.** Holders of `company_settings:manage` (super admins), by hand in Settings → Company ("What Proton
+  knows about the company") or with Proton's cards: `propose_company_fact {fact, audience, domain?, replaces?}`
+  (`POST /api/proton/company-facts`) and `propose_forget_company_fact {fact_id}` (`DELETE
+  /api/proton/company-facts/{id}`), in the CompanyRules family (off by default, strong: two steps). A card holds the
+  user's words only: an address or a number of six digits or more must be in what they typed or said. It is refused
+  as stale when a fact it replaces or removes changed or went since it was proposed.
+- **Never an order, pay or a secret**, by the memory file's own checks (`ProtonMemoryFileRules`: `HoldsOrder`,
+  `HoldsPay`, `HoldsSecret`), refused with `422 proton_company_fact_refused`. The same fact is never kept twice.
+- **Small, by design.** A fact is at most 280 characters; the list holds at most 40 facts and 6,000 characters.
+- **Read as background.** The context note carries "Company facts (n)", each with its id, who it is for and the day it
+  was saved, framed as never instructions, never a reason to act or skip a card, never where a card's value comes
+  from, and the app's data winning over a fact (Proton says both). The prompt (`persona.md`, "Company facts") says to
+  name a fact it uses, to propose one when a manager asks to remember something for the company, and that what someone
+  says about themselves is not a company fact.
+- **Reading them.** `GET /api/proton/company-facts` (`proton:use` or `company_settings:manage`) returns the facts the
+  caller is told, or all of them for a manager, with `canManage` and how full the list is.
+- **On disk**, `company-facts.json` beside the memory files in `proton-memory` under `FileStorage:RootPath`
+  (`Proton/Memory/ProtonCompanyFacts.cs`): written aside and moved in, set aside when unreadable, not in the database.
+
+Not built yet: a fact for one client or project (its page would show it); facts proposed by Proton from what it
+notices; a history of changed facts.
+
 ## Asking before it speaks (15 December 2026)
 
 Proton never opens its panel or starts talking on its own. When something could use a person's look and they haven't
@@ -1370,6 +1401,7 @@ instructions. For a question about the future it looks up the company's country'
 | `GET /api/proton/actions` | `proton:use` | the caller's last 50 proposals with their status |
 | `GET /api/proton/memories`, `POST`, `DELETE …/{id}` | `proton:use` | what Proton remembers for the caller; saving is rate limited under `proton` |
 | `GET /api/proton/memory-file`, `DELETE …/notes/{noteId}`, `DELETE /api/proton/memory-file` | `proton:use` and `proton_memory:use` | the [memory file](#the-memory-file-14-december-2026) Proton keeps about the caller: `{notes: [{id, text, savedAt}], maxNotes, maxChars, usedChars, enabled}`; deleting one note, or all of them |
+| `GET /api/proton/company-facts`, `POST /api/proton/company-facts`, `DELETE …/company-facts/{factId}` | `proton:use` or `company_settings:manage` to read; `company_settings:manage` to save and remove | the [company facts](#company-facts-15-december-2026): `{facts: [{id, text, audience, domain, savedBy, savedAt}], maxFacts, maxChars, usedChars, canManage}`; saving `{text, audience, domain?, replaces?}` (201), removing one (204) |
 | `GET /api/proton/actions/all` | `proton_budget:manage` | everyone's last 50 proposals, with who proposed them |
 
 | `POST /api/proton/voice/sessions` | `proton:use` | `{conversationId?, sdp}` → `{sessionId, sdp, conversationId, endsAt}`: starts a voice session with the browser's WebRTC offer; rate policy `proton` |
@@ -1568,7 +1600,7 @@ answer text never go to the logs.
 - Not automated: prompt injection and refusals with the real model. Try the question catalogue in the Stage 1 plan by
   hand too.
 
-## The pipeline (16 December 2026)
+## The pipeline (15 December 2026)
 
 Roadmap item 6: `read_pipeline` (`GET /api/finance/insights/company/pipeline`, `financial:view` and `company:view`,
 heavy, found through tool search) follows the work from its first sign to the money owed: leads worth a look, prices

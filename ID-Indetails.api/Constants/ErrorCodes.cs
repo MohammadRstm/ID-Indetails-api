@@ -440,6 +440,7 @@ public static class ErrorCodes
 
     /// <summary>Not something Proton may remember: not the person's own words, a full list, or not a preference.</summary>
     public const string ProtonMemoryRefused = "proton_memory_refused";
+    public const string ProtonCompanyFactRefused = "proton_company_fact_refused";
 
     // Client portal
     /// <summary>No invitation matches the link.</summary>

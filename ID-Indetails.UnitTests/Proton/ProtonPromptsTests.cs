@@ -167,4 +167,14 @@ public class ProtonPromptsTests
         ProtonPrompts.Chat.ShouldContain("recommend one next step");
         ProtonPrompts.Chat.ShouldContain("tab `pipeline`");
     }
+
+    [Fact]
+    public void The_chat_prompt_says_company_facts_are_background_and_saved_with_a_card()
+    {
+        ProtonPrompts.Chat.ShouldContain("## Company facts");
+        ProtonPrompts.Chat.ShouldContain("the data wins");
+        ProtonPrompts.Chat.ShouldContain("`propose_company_fact`");
+        ProtonPrompts.Chat.ShouldContain("`propose_forget_company_fact`");
+        ProtonPrompts.Chat.ShouldContain("about themselves is not a company fact");
+    }
 }

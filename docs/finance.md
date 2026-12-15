@@ -369,7 +369,7 @@ The settings are in `Proton:Forecast` (`ProtonForecastOptions`):
 
 ### The pipeline
 
-`GET /api/finance/insights/company/pipeline` (16 December 2026, roadmap item 6) follows the work from its first sign to
+`GET /api/finance/insights/company/pipeline` (15 December 2026, roadmap item 6) follows the work from its first sign to
 the money owed, for the whole company; the app shows it on the company overview's Pipeline tab. It needs
 `financial:view` and `company:view` (`403` without either). The arithmetic is `Business/Finance/Intelligence/PipelineRules.cs`;
 nothing is saved and nothing needs a new table.
