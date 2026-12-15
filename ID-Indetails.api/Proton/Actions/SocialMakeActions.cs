@@ -13,14 +13,14 @@ namespace ID_Indetails.api.Proton.Actions;
 public sealed record SocialMakeInput : ProtonActionInput
 {
     [Description("What to make: animate (a short video of the picture: the camera moves slowly, or only nature moves), " +
-                 "transition (one continuous move from this picture to a second, such as a render to the house as built), " +
+                 "transition (one continuous shot from this picture to a second taken from about the same place: day to night, an empty room furnished, a render to the house as built), " +
                  "relight (the same picture in another light) or stage (an empty room furnished: it shows what the room could be, never built work).")]
     public required SocialGenerationKind Kind { get; init; }
 
     [Description("The library picture it is made from (get_social_library): a ready photo, never a video.")]
     public required long PictureId { get; init; }
 
-    [Description("For a transition only: the library picture it ends on.")]
+    [Description("For a transition only: the library picture it ends on, taken from about the same place. For day_to_night, this picture's dusk or night relight; for empty_to_furnished, this room staged.")]
     public long? EndPictureId { get; init; }
 
     [Description(PresetWords)]
@@ -34,7 +34,8 @@ public sealed record SocialMakeInput : ProtonActionInput
 
     /// <summary>Every kind's presets, as <see cref="SocialGenerationRules"/> offers them; a test keeps the two together.</summary>
     public const string PresetWords =
-        "The camera move, light or style. animate: push_in, orbit, pan, rise or gentle_life (the camera stays still). transition: smooth. " +
+        "The camera move, light or style. animate: push_in, orbit (a short arc), pan, rise (a short lift) or gentle_life (the camera stays still, only nature moves). " +
+        "transition: smooth (one slow camera move), day_to_night (the camera locked, the light changing) or empty_to_furnished (the camera locked, the furniture appearing). " +
         "relight: golden_hour, dusk, night, overcast or rain. stage: contemporary, warm_minimal, classic or mediterranean.";
 }
 
