@@ -58,9 +58,9 @@ POST /api/proton/messages
   - a change a tool staged without saving is dropped, and the call is refused, so the next save in the request (a
     proposal row) can't write it.
 - **Every write endpoint is on a checked list.** `Proton/Actions/ProtonCoverage.cs` says how Proton handles each of the
-  388 write endpoints. Proton is to do everything the person signed in can do, so there is no "never", and since
+  391 write endpoints. Proton is to do everything the person signed in can do, so there is no "never", and since
   15 December 2026 nothing is left "planned":
-  - a built action (252): a card the user answers, in words or with a click (see Controlled actions);
+  - a built action (253): a card the user answers, in words or with a click (see Controlled actions);
   - a place opened for the user (82), each with its reason on the list:
     - what needs a file from the person's own device, or their own eyes on a screen: photos, uploads, voice notes, the
       image editor and the video cutter;
@@ -73,7 +73,7 @@ POST /api/proton/messages
     - a few refreshes and checks run from their own page;
   - elsewhere (37): what isn't the signed-in person's to do: signing in (the development sign-in too), someone else's invitation, the client's side of
     the portal, the phone app's own device, a website visitor's message, the development file store;
-  - a read-only POST (4), or Proton's own controls (13).
+  - a read-only POST (4), or Proton's own controls (15).
 
   An action that emails someone outside the company (an invoice, a BOQ, an invitation, a message to the developer) is flagged
   `ExternalSend` and is always strong: Proton calls the service, not the rate-limited endpoint.
@@ -760,6 +760,46 @@ decisions they made and why, their routines, who and what they rely on.
 Someone who leaves keeps their file on disk until it is deleted by hand: nothing reads it once their account can't
 sign in.
 
+## Asking before it speaks (15 December 2026)
+
+Proton never opens its panel or starts talking on its own. When something could use a person's look and they haven't
+been told, it **asks first**: a short note beside the blob, with Yes and Not now. The note is only a question
+("3 things could use a look today. Want me to go through them?", "Something on Villa Mounir could use a look. Want
+the details?"). It names a project at most, never a date or an amount, and nothing is said until the person says
+yes. A yes opens the panel and asks the offer's own question for them, like any question they typed; that is the
+first model call, and the first question counted.
+
+- **What it offers** is what `get_attention` finds for that person (`ProtonBriefingService.GroupsAsync`: the same
+  rules, the same read path and the same 3-minute cache as the briefing), so it never covers a business or a project
+  they can't see, and never pay.
+- **When** (`Business/Proton/ProtonOfferRules.cs`, pure):
+  - the project they have open comes first, if it has something they haven't been offered (`page`);
+  - otherwise the first offer of the company's day covers everything (`day_start`);
+  - later in the day only what is new since (`news`), by name when it is one project.
+- **Told once.** Each offer stores which rule fired on which record (`p12:overdue_invoice`,
+  `d:design:not_logging`), never the figures. Whatever the answer was, those aren't offered again for
+  `RememberDays` (7); after that, if they still stand, they may be.
+- **Limits:** one offer at a time, `MaxPerDay` (3) a company day, `MinGapMinutes` (30) between two. An offer nobody
+  answers stays the one showing for `OpenMinutes` (10), on every tab and device, then counts as ignored.
+- **None at all** when Proton is switched off, `Proton:Offers:Enabled` is false, the person's allowance or the
+  month's budget is used up, or they turned their own switch off.
+- **Their own switch:** `users.proton_speaks_first` (on by default), set with `PUT /api/me/proton-offers`
+  `{enabled}` and returned as `protonSpeaksFirst` on `/me`. Proton changes it for them with
+  `propose_my_proton_offers` ("stop offering to tell me things"), a simple card. Off, it only ever answers; the
+  briefing still lists what needs attention when they open the panel.
+- **Aloud:** when a voice conversation starts and an offer is due, the live model is told to ask it once at the
+  first natural pause, in its own voice, and to delegate the offer's question only on a yes. The offer is closed as
+  `aloud`, so the note doesn't ask the same thing again.
+- **Kept** `RetentionDays` (90): older offers are deleted with the saved chats' daily clean-up.
+
+| Endpoint | Permission | |
+|---|---|---|
+| `POST /api/proton/offers/next` | `proton:use` | `{projectId?}` → `{offer: {id, moment, text, ask} \| null}`: the offer still waiting, or a new one when one is due. No model call, no question used, and only the general rate limit (the app asks on every project opened, and the `proton` policy is for questions). A project the caller can't see changes nothing |
+| `POST /api/proton/offers/{id}/answer` | `proton:use` | `{answer: accepted \| declined \| ignored}` → 204. Only the person it was made to; anyone else gets `404`. The first answer stands (a yes still replaces "ignored") |
+
+Not built yet: offers pushed to a phone that has the app closed (they are asked for by the open app), and a look at
+what Proton offered each person and what they answered.
+
 ## Controlled actions (Stage 2)
 
 | Tool | Risk | Stands in for (its policies are required to propose *and* to confirm) | Notes |
@@ -1093,6 +1133,13 @@ on. It replaces the top-bar button. It is mounted once, in `LiveRoute`, never on
 - **State** lives outside any page (`protonStore.ts`), and the asking runs in the host (`useProtonConversation.ts`).
   A reply that arrives after the panel closed, or after the person moved on, still lands: the blob shows an unseen
   count and, for a few seconds, the start of the reply.
+- **Its question** ([Asking before it speaks](#asking-before-it-speaks-15-december-2026)): while the panel is closed,
+  the host asks `POST /api/proton/offers/next` when a project is opened and every few minutes, with the open
+  project's id. An offer shows as a small note beside the blob with **Yes** and **Not now**, and is read out to
+  screen readers. Yes answers it, opens the panel and asks the offer's own question; Not now answers it and the note
+  goes. It waits its turn: never over a reply's preview, a card to answer, a question being typed or answered, or a
+  voice conversation, and it comes back if the panel is closed before it was answered. Nothing is asked for someone
+  who turned the switch off (Settings → Proton → "Let Proton offer to tell me things").
 - **Moods** (`blob/protonMood.ts`): asleep (budget or allowance used up), error, working (a question past 3 s),
   thinking, talking, happy (a confirmed change went through), proposing (a card waits), listening (the person is
   typing), idle. The mood sets the shape, the eyes and the accessible name ("Proton, thinking"). After 8 s the chat
@@ -1174,6 +1221,7 @@ instructions.
 | `POST /api/proton/messages` | `proton:use` | `{conversationId?, text, page?, choice? \| reply? \| suggestion?}` → `{conversationId, reply, refs, limited, usage, sources, uiCommands, choices, quickReplies, suggestions, pendingActions, pendingAction, rolledOver}`; rate policy `proton` |
 | `GET /api/proton/briefing` | `proton:use` | `{items: [{project?, domain?, facts}], more}`: what get_attention finds first, with no model call; rate policy `proton` |
 | `DELETE /api/proton/conversations/{id}` | `proton:use` | ends a conversation |
+| `POST /api/proton/offers/next`, `…/offers/{id}/answer` | `proton:use` | what Proton is asking the caller, and their answer: see [Asking before it speaks](#asking-before-it-speaks-15-december-2026) |
 | `GET /api/proton/usage` | `proton:use` | the caller's question allowance and whether Proton is available |
 | `GET /api/proton/budget` | `proton_budget:manage` | this month's budget, top-ups, estimated spend, and spending by person, domain, tool (calls, average time) and day, with the 10 most expensive conversations |
 | `POST /api/proton/budget/top-ups` | `proton_budget:manage` | `{amountUsd, note?}` (up to 10,000 USD) → the budget |
@@ -1251,6 +1299,7 @@ one question per campaign, in the background, as the person who started the run:
 | `Files` | 25 MB, 20 pages, 16 pictures, 60,000 characters, 2 a question; ffmpeg on the PATH | `MaxBytes`, `MaxPdfPages`, `MaxVideoFrames`, `MaxTextCharacters`, `MaxReadsPerQuestion`, `FfmpegPath` / `FfprobePath` (empty turns video reading off), `VideoTimeoutSeconds` (30). `read_project_file` has 45 seconds rather than `ToolTimeoutSeconds` |
 | `Suggestions` | 40 a day, 20 messages read, 400 tokens, 0.02 USD held | `MaxPerDay`, `MessagesRead`, `MaxOutputTokens`, `HoldUsd` |
 | `History` | 90 days, cleanup on | `RetentionDays`, `CleanupEnabled` (off in tests) |
+| `Offers` | on, 3 a day, 30 minutes apart, told for 7 days, open 10 minutes, kept 90 days | `Enabled`, `MaxPerDay`, `MinGapMinutes`, `RememberDays`, `OpenMinutes`, `RetentionDays`: see [Asking before it speaks](#asking-before-it-speaks-15-december-2026) |
 | `Visuals` | on, 3 a reply, 15 minutes | `Enabled` (off: `present_data` stays listed but refuses), `MaxBlocksPerAnswer`, `DatasetMinutes` |
 | `Web` | off | `Enabled`, `MaxSearchesPerQuestion` (5, 1–20), `MaxFetchesPerQuestion` (3, 0–20): see [Looking things up online](#looking-things-up-online) |
 | `Voice` | off | `Enabled`, `ApiKey` (an OpenAI project key: user secrets locally, `Proton__Voice__ApiKey` / `PROTON_VOICE_API_KEY` in production; required when enabled), `Model` (`gpt-live-1`), `Voice` (`marin`), `BaseUrl` (`https://api.openai.com/v1/`), `PricePerMinuteUsd` (0.05), `MaxSessionMinutes` (10), `CloseWaitSeconds` (15) |
@@ -1317,6 +1366,9 @@ answer text never go to the logs.
   (`ProtonCalculateAndWebTests`), the read-only guard, log redaction,
   the conversation focus, and the tool catalogue (every tool registered, mirrors a GET endpoint's policies, has a
   valid schema, and no output can carry the excluded fields).
+- Offers (`ProtonOfferRulesTests`, `ProtonOffersTests`): when Proton may ask, that the note shows no figure and calls
+  no model, that a yes, a no and no answer are each remembered, that nobody answers or sees another person's offer or
+  is offered a business they can't see, the person's own switch and its card, the offer asked aloud, and the clean-up.
 - Integration (`ProtonTests`, `ProtonLimitTests`, `ProtonSwitchedOffTests`, `ProtonActionTests`): the real API with a scripted stand-in
   for the Anthropic API (`FakeAnthropic`) — who may ask, which tools each user is offered, cross-domain and company
   data refused, follow-ups, conversation isolation, invalid tool input, model failure, the budget, top-ups and the
@@ -1335,12 +1387,13 @@ answer text never go to the logs.
 - Real model, opt-in (`ProtonEvalTests`): 55 golden questions against a seeded company, checked in code (tools used,
   every quoted number found in a tool result, size words only after a rule fired, "why" answers say what the data
   can't establish, nothing judges a person, no money for a user without `financial:view`, charts and tables in the form asked for).
-- Real model, opt-in (`ProtonMindEvalTests`): 22 cases of whether it thinks, against a small Design studio whose
+- Real model, opt-in (`ProtonMindEvalTests`): 25 cases of whether it thinks, against a small Design studio whose
   facts only add up across several reads and with every action family switched on: answers that need two or three
   reads joined (who to chase, what eats a margin, a person found through a client, work asked for and never priced),
   the right record from a name heard wrong or asked in Arabic, a card answered with a yes, nothing proposed for a
-  question, a memory kept and used in a later chat, a secret not kept, pay left out, and an order hidden in a
-  requirement left alone.
+  question, a memory kept and used in a later chat, a secret not kept, pay left out, an order hidden in a
+  requirement left alone, and its offers: the question shows no figure, a yes gets what was offered (for the day, or
+  for the project that is open), and it turns them off when asked to stop.
 - Both run only with `PROTON_EVAL_API_KEY` set, never in CI, and on Claude Sonnet 5.5 (decided 15 December 2026;
   `PROTON_EVAL_MODEL` names another model, `PROTON_EVAL_EFFORT` the effort): the first run of all 77 cost about
   0.2 USD at the configured prices. Every answer is written to the test output for review, so read the ones that

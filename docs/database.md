@@ -321,6 +321,8 @@ The `CompanyBranding` migration (11 Dec 2026) adds the company's look to `compan
 
 The `ProtonMemoryFile` migration (14 Dec 2026) seeds the permission `proton_memory:use` for super admins and adds `proton_conversation_messages.memory` (nullable `json`): what Proton saved to or removed from the person's memory file with an answer, as it was shown ([proton.md](proton.md#the-memory-file-14-december-2026)). The memory files themselves are on the server's disk, not in the database. No existing row changes; `Down` removes grants of the permission made to people, the permission and the column.
 
+The `ProtonOffers` migration (15 Dec 2026) adds `proton_offers` and `users.proton_speaks_first` (`tinyint(1)`, default `true`, so everyone already here has it on) ([proton.md](proton.md#asking-before-it-speaks-15-december-2026)). `proton_offers` is one row each time Proton asked a person whether it may tell them something: `user_id` (RESTRICT), `moment` (`day_start`, `page`, `news`; checked), `project_id` (nullable, SET NULL), `items` (`text`: which rule fired on which record, comma-separated, no figures), `text` and `ask` (300), `created_at`, `answered_at` and `answer` (nullable; `accepted`, `declined`, `ignored`, `aloud`; checked), indexed on (`user_id`, `created_at`). No existing row changes beyond the new column's default.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

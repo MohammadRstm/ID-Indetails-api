@@ -6979,6 +6979,79 @@ namespace ID_Indetails.api.Data.Migrations
                     b.ToTable("proton_memories", (string)null);
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.ProtonOffer", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Answer")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("answer");
+
+                    b.Property<DateTime?>("AnsweredAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("answered_at");
+
+                    b.Property<string>("Ask")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("ask");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Items")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("text")
+                        .HasColumnName("items");
+
+                    b.Property<string>("Moment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("moment");
+
+                    b.Property<long?>("ProjectId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("text");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_proton_offers");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_proton_offers_project_id");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_proton_offers_user_id_created_at");
+
+                    b.ToTable("proton_offers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_proton_offers_answer", "`answer` IN ('accepted', 'declined', 'ignored', 'aloud')");
+
+                            t.HasCheckConstraint("ck_proton_offers_moment", "`moment` IN ('day_start', 'page', 'news')");
+                        });
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.ProtonStoredConversation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -11065,6 +11138,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("proton_reply_suggestions");
 
+                    b.Property<bool>("ProtonSpeaksFirst")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("proton_speaks_first");
+
                     b.Property<string>("RoleCode")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -13990,6 +14067,26 @@ namespace ID_Indetails.api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_proton_memories_users_user_id");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.ProtonOffer", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_proton_offers_projects_project_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_proton_offers_users_user_id");
+
+                    b.Navigation("Project");
 
                     b.Navigation("User");
                 });

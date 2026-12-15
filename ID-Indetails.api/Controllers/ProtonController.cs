@@ -6,6 +6,7 @@ using ID_Indetails.api.Proton.Actions;
 using ID_Indetails.api.Proton.Agent;
 using ID_Indetails.api.Proton.Analysis;
 using ID_Indetails.api.Proton.Memory;
+using ID_Indetails.api.Proton.Offers;
 using ID_Indetails.api.Proton.Suggestions;
 using ID_Indetails.api.Proton.Usage;
 using ID_Indetails.api.Proton.History;
@@ -29,6 +30,7 @@ public sealed class ProtonController(
     ProtonActionService actions,
     ProtonUsageService usage,
     ProtonBriefingService briefing,
+    ProtonOfferService offers,
     ProtonMemoryService memories,
     ProtonMemoryFileService memoryFile,
     ProtonVoiceService voice,
@@ -193,6 +195,26 @@ public sealed class ProtonController(
     [EnableRateLimiting(RateLimitPolicies.Proton)]
     public Task<ProtonBriefingResponse> Briefing(CancellationToken cancellationToken)
         => briefing.BriefAsync(User, currentUser.Id, cancellationToken);
+
+    /// <summary>
+    /// What Proton is asking the caller, if anything: it never speaks first, it asks first. The offer still waiting for
+    /// their answer, or a new one when the attention rules found something they haven't been offered lately. No model
+    /// call and no question used; the question shown names a project at most. The app asks on every project it opens,
+    /// so this is under the general limit only: the Proton policy is a person's questions a minute, and must stay theirs.
+    /// </summary>
+    [HttpPost("offers/next")]
+    [HasPermission(PermissionCodes.ProtonUse)]
+    public Task<ProtonOfferResponse> NextOffer(NextProtonOfferRequest request, CancellationToken cancellationToken)
+        => offers.NextAsync(User, currentUser.Id, request.ProjectId, cancellationToken);
+
+    /// <summary>The caller's answer to one of their own offers: yes, not now, or it went away unanswered.</summary>
+    [HttpPost("offers/{offerId:long}/answer")]
+    [HasPermission(PermissionCodes.ProtonUse)]
+    public async Task<IActionResult> AnswerOffer(long offerId, ProtonOfferAnswerRequest request, CancellationToken cancellationToken)
+    {
+        await offers.AnswerAsync(currentUser.Id, offerId, request, cancellationToken);
+        return NoContent();
+    }
 
     /// <summary>The caller's question allowance this month. Never money.</summary>
     [HttpGet("usage")]
