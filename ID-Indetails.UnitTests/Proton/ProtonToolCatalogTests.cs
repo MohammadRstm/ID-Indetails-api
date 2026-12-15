@@ -72,9 +72,10 @@ public class ProtonToolCatalogTests
             (tool.Name.StartsWith("propose_") && tool is IProtonActionTool { RunsAtOnce: true }).ShouldBeFalse(tool.Name);
         }
 
-        // only what the owner decided needs no card: scheduling social media posts, with a notice (business-rules-review S11)
+        // only what the owner decided needs no card: scheduling social media posts, with a notice (business-rules-review S11),
+        // and media made inside a "Plan with Proton" run given money for it (S26)
         var atOnce = Tools.OfType<IProtonActionTool>().Where(t => t.RunsAtOnce).ToList();
-        atOnce.Select(t => t.Name).ShouldBe(["schedule_social_posts", "schedule_social_campaign"], ignoreOrder: true);
+        atOnce.Select(t => t.Name).ShouldBe(["schedule_social_posts", "schedule_social_campaign", "make_social_media"], ignoreOrder: true);
         atOnce.ShouldAllBe(t => ProtonCoverage.FamilyOf(t.Name) == ProtonFamily.Social && ProtonCoverage.NeedsOwnWords(t.Name));
 
         string[] money =
@@ -168,7 +169,7 @@ public class ProtonToolCatalogTests
                 "detect_project_financial_risks", "analyze_expense_trends", "analyze_labor_costs",
                 // every Design employee's hours ledger for a month
                 "analyze_employee_utilization",
-                // up to four of the social media library's pictures, read from storage and sent to the model
+                // up to four of the social media library's pictures or videos, read from storage and sent to the model
                 "look_at_social_pictures"], ignoreOrder: true);
     }
 

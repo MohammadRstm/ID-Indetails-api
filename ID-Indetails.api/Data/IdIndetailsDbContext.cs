@@ -68,6 +68,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<SocialLead> SocialLeads => Set<SocialLead>();
     public DbSet<SocialPlanRun> SocialPlanRuns => Set<SocialPlanRun>();
     public DbSet<SocialPlanRunCampaign> SocialPlanRunCampaigns => Set<SocialPlanRunCampaign>();
+    public DbSet<SocialGeneration> SocialGenerations => Set<SocialGeneration>();
+    public DbSet<SocialGenerationCap> SocialGenerationCaps => Set<SocialGenerationCap>();
 
     // Talent: job openings and the people who apply
     public DbSet<JobPosition> JobPositions => Set<JobPosition>();
@@ -290,6 +292,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<SocialAdChat>(configurationBuilder);
         StoreAsSnakeCase<SocialLeadStatus>(configurationBuilder);
         StoreAsSnakeCase<SocialPlanRunStatus>(configurationBuilder);
+        StoreAsSnakeCase<SocialGenerationKind>(configurationBuilder);
+        StoreAsSnakeCase<SocialGenerationStatus>(configurationBuilder);
         StoreAsSnakeCase<SocialPlanCampaignStatus>(configurationBuilder);
         StoreAsSnakeCase<SocialMetricLevel>(configurationBuilder);
         StoreAsSnakeCase<SocialMetricStatus>(configurationBuilder);

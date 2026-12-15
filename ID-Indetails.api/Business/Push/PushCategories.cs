@@ -123,6 +123,7 @@ public static class PushCategories
         [NotificationKinds.SocialLeadReceived] = NotificationCategory.Social,
         [NotificationKinds.SocialPostsScheduledByProton] = NotificationCategory.Social,
         [NotificationKinds.SocialPlanDone] = NotificationCategory.Social,
+        [NotificationKinds.SocialGenerationDone] = NotificationCategory.Social,
 
         [NotificationKinds.LeadSearchFinished] = NotificationCategory.Projects,
         [NotificationKinds.TalentApplications] = NotificationCategory.People,

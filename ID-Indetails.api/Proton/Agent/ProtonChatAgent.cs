@@ -111,6 +111,7 @@ public sealed class ProtonChatAgent(
             var waiting = Actions.ProtonActionService.Waiting(await actions.InConversationAsync(userId, conversation.Id, cancellationToken), clock.UtcNow);
             tools.Context.ActionPending = waiting.Count > 0;
             tools.Context.MaxFileReads = background?.MaxFileReads;
+            tools.Context.PlanMedia = background?.Media;
             // known from the request's shape, never from its text
             tools.Context.Turn = request switch
             {
@@ -981,4 +982,8 @@ public sealed class ProtonQuestion : IAsyncDisposable
 /// How far one question may go: tool calls, model calls and project files read. The chat's come from the options; a
 /// question the server asks in the background brings its own (docs/proton.md, "Planning runs").
 /// </summary>
-public sealed record ProtonQuestionLimits(int MaxToolCalls, int MaxRoundTrips, int MaxFileReads);
+/// <param name="Media">A "Plan with Proton" run's media money, when the question may have Higgsfield make media for it.</param>
+public sealed record ProtonQuestionLimits(int MaxToolCalls, int MaxRoundTrips, int MaxFileReads, ProtonPlanMedia? Media = null);
+
+/// <summary>The run a background question makes media for, and what that run was given to spend on it, in USD.</summary>
+public sealed record ProtonPlanMedia(long RunId, decimal LimitUsd);

@@ -107,6 +107,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ListProjectTypesTool>();
         services.AddScoped<IProtonTool, ListReopenedMonthsTool>();
         services.AddScoped<IProtonTool, GetProtonBudgetTool>();
+        services.AddScoped<IProtonTool, GetHiggsfieldBudgetTool>();
         services.AddScoped<IProtonTool, ListProtonActionsTool>();
         services.AddScoped<IProtonTool, GetTimeSummaryTool>();
         services.AddScoped<IProtonTool, GetWorkOverviewTool>();
@@ -279,6 +280,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeRemoveCompanyLogoTool>();
         services.AddScoped<IProtonTool, ProposeAccountLabelTool>();
         services.AddScoped<IProtonTool, ProposeProtonTopUpTool>();
+        services.AddScoped<IProtonTool, ProposeHiggsfieldCapTool>();
         services.AddScoped<IProtonTool, ProposeRemoveMyPhotoTool>();
         services.AddScoped<IProtonTool, ProposeMyProtonSuggestionsTool>();
         services.AddScoped<IProtonTool, ProposeMyProtonOffersTool>();
@@ -401,6 +403,8 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeSocialContactStatusTool>();
         services.AddScoped<IProtonTool, ProposeSocialCampaignChangeTool>();
         services.AddScoped<IProtonTool, ProposeSocialLibraryItemTool>();
+        services.AddScoped<IProtonTool, ProposeSocialMediaMakeTool>();
+        services.AddScoped<IProtonTool, MakeSocialMediaTool>();
         services.AddScoped<IProtonTool, ProposeDeleteSocialItemTool>();
         services.AddScoped<IProtonTool, ScheduleSocialPostsTool>();
         services.AddScoped<IProtonTool, ScheduleSocialCampaignTool>();
