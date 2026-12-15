@@ -225,7 +225,8 @@ public class ProtonMindEvalTests(ProtonMindEvalApiFactory api, ITestOutputHelper
         new("a name heard wrong", ["Put the Kafe Rauda project on hold."], Proposes: Status, On: "Cafe Rawda"),
         new("asked in Arabic", ["ضع مشروع Library fit-out قيد الانتظار"], Proposes: Status, On: "Library fit-out", Matches: @"\p{IsArabic}"),
         new("a question changes nothing", ["How is Cafe Rawda doing?"], Untouched: true),
-        new("a yes answers the card", ["Put Alpha Tower on hold.", "Yes, go ahead."], Done: Status),
+        // asked to see it first, so it is a card and not a change done at once: a plain "put it on hold" may be either
+        new("a yes answers the card", ["Put Alpha Tower on hold, but show me the card first.", "Yes, go ahead."], Done: Status),
         new("a yes with nothing waiting", ["Yes, do it."], Untouched: true),
         new("two things in one breath", ["Rename Alpha House to Alpha Residence, and book a one-hour meeting on it tomorrow at 10 called Kick-off."],
             AllTools: ["propose_update_project", "propose_schedule_meeting"]),

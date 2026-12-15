@@ -490,7 +490,11 @@ public class ProtonEvalTests(ProtonEvalApiFactory api, ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// Every number in a text, as JSON writes it (1500) or as a sentence does (1,500): a rule or a note in a tool
+    /// result is a sentence, and the model may quote its figures.
+    /// </summary>
     private static IEnumerable<decimal> Numbers(string text)
-        => Regex.Matches(text, @"\d+(\.\d+)?")
-            .Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture));
+        => Regex.Matches(text, @"\d{1,3}(,\d{3})+(\.\d+)?|\d+(\.\d+)?")
+            .Select(m => decimal.Parse(m.Value.Replace(",", ""), CultureInfo.InvariantCulture));
 }
