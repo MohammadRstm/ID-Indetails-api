@@ -33,6 +33,21 @@ public sealed class ProtonEvalFactAttribute : TheoryAttribute
     }
 }
 
+/// <summary>
+/// Which evaluation cases a run covers. PROTON_EVAL_ONLY names them, separated by commas ("spending by category,a yes
+/// answers the card"), to run again only the ones that failed; unset, every case runs.
+/// </summary>
+public static class ProtonEvalRun
+{
+    public const string OnlyVariable = "PROTON_EVAL_ONLY";
+
+    private static readonly string[] Only = (Environment.GetEnvironmentVariable(OnlyVariable) ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>False for a case this run leaves out: it calls no model and passes untested.</summary>
+    public static bool Covers(string name) => Only.Length == 0 || Only.Contains(name, StringComparer.OrdinalIgnoreCase);
+}
+
 /// <summary>Records every request to the real Messages API, so the checks can see the tool results the answer had.</summary>
 public sealed class RecordingHandler() : DelegatingHandler(new HttpClientHandler())
 {
@@ -294,6 +309,11 @@ public class ProtonEvalTests(ProtonEvalApiFactory api, ITestOutputHelper output)
     [MemberData(nameof(Cases))]
     public async Task Proton_answers_from_the_data(ProtonEvalCase eval)
     {
+        if (!ProtonEvalRun.Covers(eval.Name))
+        {
+            return;
+        }
+
         var company = await api.SeedAsync();
         var who = eval.NoMoney ? company.DesignAdmin : company.SuperAdmin;
         var client = new AuthTestSteps(api).Client;

@@ -247,6 +247,11 @@ public class ProtonMindEvalTests(ProtonMindEvalApiFactory api, ITestOutputHelper
     [MemberData(nameof(Cases))]
     public async Task Proton_thinks_before_it_answers_or_acts(ProtonMindCase eval)
     {
+        if (!ProtonEvalRun.Covers(eval.Name))
+        {
+            return;
+        }
+
         var studio = await api.SeedStudioAsync();
         var who = studio.Owner;
         var client = new AuthTestSteps(api).Client;

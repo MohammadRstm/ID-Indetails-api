@@ -1338,6 +1338,8 @@ answer text never go to the logs.
   0.2 USD at the configured prices. Every answer is written to the test output for review, so read the ones that
   passed too. Run them before enabling Proton and after prompt changes:
   `PROTON_EVAL_API_KEY=... dotnet test ID-Indetails.IntegrationTests --filter "FullyQualifiedName~ProtonEvalTests|FullyQualifiedName~ProtonMindEvalTests" --logger "console;verbosity=detailed"`.
+  To run again only the cases that failed, name them in `PROTON_EVAL_ONLY`, separated by commas
+  (`PROTON_EVAL_ONLY="spending by category,a yes answers the card"`): the others call no model and pass untested.
 - Navigation (`ProtonUiTests`, `ProtonNavigationTests`): the command contract (no address fields), one navigation per
   reply, page-context and choice validation; records opened only if visible; pages only for their endpoint's
   permission and from the fixed list; post-confirm navigation only after success and when the card said so; page
