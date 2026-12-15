@@ -1,3 +1,4 @@
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Ui;
 
@@ -114,6 +115,19 @@ public sealed record ProtonConversationListQuery
     public int Page { get; init; } = 1;
 
     public int PageSize { get; init; } = 20;
+}
+
+/// <summary>Asking whether Proton has something to offer the person now.</summary>
+public sealed record NextProtonOfferRequest
+{
+    /// <summary>The project they have open, when they have one open: an offer about it comes first.</summary>
+    public long? ProjectId { get; init; }
+}
+
+/// <summary>What the person did with an offer: yes, not now, or it went away unanswered.</summary>
+public sealed record ProtonOfferAnswerRequest
+{
+    public ProtonOfferAnswer Answer { get; init; }
 }
 
 public sealed record RenameProtonConversationRequest

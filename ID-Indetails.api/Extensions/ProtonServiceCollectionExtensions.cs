@@ -52,6 +52,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonUsageRepository, ProtonUsageRepository>();
         services.AddScoped<IProtonActionRepository, ProtonActionRepository>();
         services.AddScoped<IProtonMemoryRepository, ProtonMemoryRepository>();
+        services.AddScoped<IProtonOfferRepository, ProtonOfferRepository>();
         services.AddScoped<IProtonHistoryRepository, ProtonHistoryRepository>();
         services.AddScoped<Proton.History.ProtonHistoryService>();
         services.AddHostedService<Jobs.ProtonHistoryCleanupJob>();
@@ -230,6 +231,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetJobOpeningsTool>();
         services.AddScoped<IProtonTool, GetJobOpeningTool>();
         services.AddScoped<ProtonBriefingService>();
+        services.AddScoped<Proton.Offers.ProtonOfferService>();
 
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.
         services.AddScoped<ProtonRecords>();
@@ -279,6 +281,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeProtonTopUpTool>();
         services.AddScoped<IProtonTool, ProposeRemoveMyPhotoTool>();
         services.AddScoped<IProtonTool, ProposeMyProtonSuggestionsTool>();
+        services.AddScoped<IProtonTool, ProposeMyProtonOffersTool>();
         services.AddScoped<IProtonTool, ProposeNotificationSettingsTool>();
         services.AddScoped<IProtonTool, ProposeRemoveDeviceTool>();
         services.AddScoped<IProtonTool, GetPermissionsTool>();

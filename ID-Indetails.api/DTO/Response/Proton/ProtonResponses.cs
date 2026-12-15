@@ -127,6 +127,14 @@ public sealed record ProtonBriefingResponse(IReadOnlyList<ProtonBriefingItem> It
 /// <param name="Facts">What was measured, in words, most pressing first.</param>
 public sealed record ProtonBriefingItem(ProtonRef? Project, string? Domain, IReadOnlyList<string> Facts);
 
+/// <summary>What Proton is asking the person, if anything: it asks before it speaks.</summary>
+/// <param name="Offer">Null when it has nothing to offer now, or may not ask.</param>
+public sealed record ProtonOfferResponse(ProtonOfferItem? Offer);
+
+/// <param name="Text">The question to show: it names a project at most, never a figure.</param>
+/// <param name="Ask">What the app asks Proton for the person when they say yes.</param>
+public sealed record ProtonOfferItem(long Id, ID_Indetails.api.Enums.ProtonOfferMoment Moment, string Text, string Ask);
+
 /// <summary>One change Proton proposed, and what became of it: the record of what Proton did, as the user confirmed it.</summary>
 /// <param name="Who">Who it was proposed to (in the list for those who manage Proton); null in a person's own list.</param>
 /// <param name="ErrorMessage">Why a confirmed change failed, as the service said.</param>

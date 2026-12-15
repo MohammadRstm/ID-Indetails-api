@@ -1,6 +1,7 @@
 using FluentValidation;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Request.Proton;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Ui;
 using ID_Indetails.api.Validators.Common;
 
@@ -126,6 +127,23 @@ public sealed class ProtonConversationListQueryValidator : AbstractValidator<Pro
         RuleFor(x => x.Search).MaximumLength(100);
         RuleFor(x => x.Page).ValidPage();
         RuleFor(x => x.PageSize).InclusiveBetween(1, MaxPageSize).WithMessage($"Page size must be between 1 and {MaxPageSize}.");
+    }
+}
+
+public sealed class NextProtonOfferRequestValidator : AbstractValidator<NextProtonOfferRequest>
+{
+    public NextProtonOfferRequestValidator()
+    {
+        RuleFor(x => x.ProjectId).GreaterThan(0).When(x => x.ProjectId is not null);
+    }
+}
+
+public sealed class ProtonOfferAnswerRequestValidator : AbstractValidator<ProtonOfferAnswerRequest>
+{
+    public ProtonOfferAnswerRequestValidator()
+    {
+        // "aloud" is the server's own mark for an offer made in a voice conversation
+        RuleFor(x => x.Answer).IsInEnum().NotEqual(ProtonOfferAnswer.Aloud).WithMessage("Answer yes, not now, or ignored.");
     }
 }
 

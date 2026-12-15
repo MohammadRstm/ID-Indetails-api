@@ -61,7 +61,7 @@ public sealed record ProtonEndpoint(string Name, IReadOnlyList<string> Policies,
         "ProjectPortalDiscussion.Send", "ProjectPortalDiscussion.Comment", "ProjectPortalDiscussion.EditMessage",
         "ProjectPortalDiscussion.EditComment", "ProjectPortalDiscussion.DeleteMessage", "ProjectPortalDiscussion.DeleteComment",
         "ProjectPortalDiscussion.Read",
-        "Profile.RemovePhoto", "Profile.SetProtonSuggestions", "Devices.Delete", "NotificationSettings.Save",
+        "Profile.RemovePhoto", "Profile.SetProtonSuggestions", "Profile.SetProtonOffers", "Devices.Delete", "NotificationSettings.Save",
     };
 
     /// <summary>A write endpoint from <see cref="RuleBasedWrites"/>: its service decides who it may reach.</summary>

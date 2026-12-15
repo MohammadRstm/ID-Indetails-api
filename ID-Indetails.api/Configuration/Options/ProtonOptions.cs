@@ -113,6 +113,8 @@ public sealed class ProtonOptions
     public ProtonSocialPlanningOptions SocialPlanning { get; init; } = new();
 
     public ProtonMemoryFileOptions MemoryFile { get; init; } = new();
+
+    public ProtonOfferOptions Offers { get; init; } = new();
 }
 
 /// <summary>
@@ -451,6 +453,36 @@ public sealed class ProtonPrices
 
     [Range(0, 1_000)]
     public decimal LongCacheWritePerMillion { get; init; } = 0.625m;
+}
+
+/// <summary>
+/// Proton asking before it speaks (docs/proton.md, "Asking before it speaks"): how often it may ask a person whether
+/// they want to hear something, and how long what it offered counts as told.
+/// </summary>
+public sealed class ProtonOfferOptions
+{
+    /// <summary>Off: Proton only ever answers, for everyone. Each person also has their own switch.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>The most offers a person gets in one company day.</summary>
+    [Range(1, 20)]
+    public int MaxPerDay { get; init; } = 3;
+
+    /// <summary>The least time between two offers to the same person.</summary>
+    [Range(1, 1_440)]
+    public int MinGapMinutes { get; init; } = 30;
+
+    /// <summary>How long something offered counts as told: after that, if it still stands, it may be offered again.</summary>
+    [Range(1, 90)]
+    public int RememberDays { get; init; } = 7;
+
+    /// <summary>How long an unanswered offer stays the one showing before it counts as ignored.</summary>
+    [Range(1, 120)]
+    public int OpenMinutes { get; init; } = 10;
+
+    /// <summary>Offers older than this are deleted, with the saved chats' daily clean-up.</summary>
+    [Range(7, 3_650)]
+    public int RetentionDays { get; init; } = 90;
 }
 
 /// <summary>The memory file Proton keeps for each person who holds <c>proton_memory:use</c> (docs/proton.md, "The memory file").</summary>
