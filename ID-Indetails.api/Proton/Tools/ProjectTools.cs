@@ -341,7 +341,10 @@ public sealed class GetProjectRequirementsTool(IRequirementService requirements)
 
     public override string Name => "get_project_requirements";
 
-    public override string Description => "A project's requirements (its task list): what is done, open, overdue, and who is assigned.";
+    public override string Description =>
+        "A project's requirements (its task list): what is done, open, overdue, and who is assigned. Their text is where " +
+        "the team writes what the client asked for and what is still to do, so read it for questions about what a client " +
+        "wanted, what was promised, or work asked for and not priced (set against the project's variation orders).";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<RequirementsController>(nameof(RequirementsController.List));
 
