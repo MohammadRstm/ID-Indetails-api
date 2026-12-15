@@ -285,6 +285,93 @@ public class SocialGenerationsTests : IClassFixture<HiggsfieldApiFactory>
     }
 
     [Fact]
+    public async Task A_prompt_of_one_s_own_is_sent_with_the_building_kept_and_is_never_saved_by_itself()
+    {
+        var (_, staff) = await _social.PeopleAsync();
+        var garden = await _social.PictureAsync(staff, "garden.jpg");
+        var own = $"A slow drone rise over the garden wall {Guid.NewGuid():N}.";
+
+        var job = await MakeAsync(staff, new { kind = "animate", sourceAssetId = garden.Id, preset = "own", prompt = $"  {own}  ", durationSeconds = 5 });
+        (job.Preset, job.Prompt, job.Note).ShouldBe(("own", own, null));
+
+        await RunAsync();
+        var prompt = SentLast().Request.Body["prompt"]!.GetValue<string>();
+        prompt.ShouldStartWith(own);
+        prompt.ShouldContain(SocialGenerationRules.KeepInMotion);
+        prompt.ShouldEndWith("No people, no text, no logos.");
+
+        // nothing is saved unless someone saves it
+        var saved = await OkAsync<List<SocialPromptResponse>>(Client.GetAsync("/api/social/prompts?kind=animate", staff.AccessToken));
+        saved.ShouldNotContain(p => p.Text == own);
+
+        async Task RefusedAsync(object body, string field)
+        {
+            var refused = await (await Client.PostJsonAsync(Generations, body, staff.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+            refused.Errors.ShouldNotBeNull().ShouldContainKey(field);
+        }
+
+        await RefusedAsync(new { kind = "relight", sourceAssetId = garden.Id, preset = "own" }, "prompt");
+        await RefusedAsync(new { kind = "relight", sourceAssetId = garden.Id, preset = "dusk", prompt = "Moonlight." }, "prompt");
+        await RefusedAsync(new { kind = "relight", sourceAssetId = garden.Id, preset = "own", prompt = "Moonlight.", note = "And stars." }, "note");
+        await RefusedAsync(new { kind = "relight", sourceAssetId = garden.Id, preset = "own", prompt = new string('a', 1001) }, "prompt");
+    }
+
+    [Fact]
+    public async Task Saved_prompts_are_kept_by_name_for_each_recipe_and_a_job_keeps_the_text_it_was_sent()
+    {
+        var (superAdmin, staff) = await _social.PeopleAsync();
+        var (_, _, designAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        var pool = await _social.PictureAsync(staff, "pool.jpg");
+        var name = $"Moonlit pool {Guid.NewGuid():N}"[..40];
+        const string Prompts = "/api/social/prompts";
+
+        var saved = await OkAsync<SocialPromptResponse>(Client.PostJsonAsync(Prompts,
+            new { kind = "relight", name = $"  {name}  ", text = "  Moonlight, the pool lit from below.  " }, staff.AccessToken), 201);
+        (saved.Kind, saved.Name, saved.Text, saved.CreatedBy.Id, saved.UpdatedAt).ShouldBe(
+            (SocialGenerationKind.Relight, name, "Moonlight, the pool lit from below.", staff.User.Id, null));
+
+        // a name is taken within its recipe, whatever its case, and free in another
+        await (await Client.PostJsonAsync(Prompts, new { kind = "relight", name = name.ToUpperInvariant(), text = "Other." }, staff.AccessToken))
+            .ShouldFailWithAsync(409, ErrorCodes.SocialPromptNameTaken);
+        var staging = await OkAsync<SocialPromptResponse>(Client.PostJsonAsync(Prompts, new { kind = "stage", name, text = "Japandi, oak and linen." }, staff.AccessToken), 201);
+
+        var relights = await OkAsync<List<SocialPromptResponse>>(Client.GetAsync($"{Prompts}?kind=relight", staff.AccessToken));
+        relights.ShouldContain(p => p.Id == saved.Id);
+        relights.ShouldNotContain(p => p.Id == staging.Id);
+
+        // a job made from it keeps the text it was sent, whatever happens to the saved prompt later
+        var job = await MakeAsync(staff, new { kind = "relight", sourceAssetId = pool.Id, preset = "own", prompt = saved.Text });
+        // renamed, even to a name another recipe uses
+        var changed = await OkAsync<SocialPromptResponse>(Client.PutJsonAsync($"{Prompts}/{saved.Id}", new { name = staging.Name, text = "Moonlight and mist." }, staff.AccessToken));
+        (changed.Kind, changed.Text, changed.UpdatedAt.HasValue).ShouldBe((SocialGenerationKind.Relight, "Moonlight and mist.", true));
+        (await GetAsync(staff, job.Id)).Prompt.ShouldBe("Moonlight, the pool lit from below.");
+
+        // everyone in social media sees them; only those who make media change them
+        await (await Client.GetAsync(Prompts, designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        var grant = await Client.PutJsonAsync(
+            $"/api/users/{designAdmin.User.Id}/permissions",
+            new { changes = new[] { new { code = PermissionCodes.SocialView, action = "grant", reason = "Integration test" } } },
+            superAdmin.AccessToken);
+        grant.IsSuccessStatusCode.ShouldBeTrue(await grant.Content.ReadAsStringAsync());
+        (await OkAsync<List<SocialPromptResponse>>(Client.GetAsync(Prompts, designAdmin.AccessToken))).ShouldContain(p => p.Id == saved.Id);
+        await (await Client.PostJsonAsync(Prompts, new { kind = "relight", name = "Mine", text = "Mine." }, designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.PutJsonAsync($"{Prompts}/{saved.Id}", new { name = "Mine", text = "Mine." }, designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        await (await Client.DeleteAsync($"{Prompts}/{saved.Id}", designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+
+        // what it needs
+        await (await Client.PostJsonAsync(Prompts, new { name = "No recipe", text = "x" }, staff.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        await (await Client.PostJsonAsync(Prompts, new { kind = "relight", name = " ", text = "x" }, staff.AccessToken)).ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        await (await Client.PostJsonAsync(Prompts, new { kind = "relight", name = "Long", text = new string('a', 1001) }, staff.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+
+        // a super admin deletes any of them; the job still has its text
+        (await Client.DeleteAsync($"{Prompts}/{saved.Id}", superAdmin.AccessToken)).StatusCode.ShouldBe(System.Net.HttpStatusCode.NoContent);
+        await (await Client.DeleteAsync($"{Prompts}/{saved.Id}", staff.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+        (await GetAsync(staff, job.Id)).Prompt.ShouldBe("Moonlight, the pool lit from below.");
+        (await Client.DeleteAsync($"{Prompts}/{staging.Id}", staff.AccessToken)).StatusCode.ShouldBe(System.Net.HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task Only_those_who_manage_the_area_make_media_and_see_its_prices()
     {
         var (superAdmin, staff) = await _social.PeopleAsync();

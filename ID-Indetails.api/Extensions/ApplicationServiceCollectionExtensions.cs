@@ -415,6 +415,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<SocialGenerationSignal>();
         services.AddScoped<ISocialGenerationRepository, SocialGenerationRepository>();
         services.AddScoped<ISocialGenerationService, SocialGenerationService>();
+        services.AddScoped<ISocialPromptRepository, SocialPromptRepository>();
+        services.AddScoped<ISocialPromptService, SocialPromptService>();
         services.AddScoped<ISocialGenerationRunner, SocialGenerationRunner>();
         services.AddHostedService<SocialGenerationWorker>();
         services.AddScoped<ITalentRepository, TalentRepository>();

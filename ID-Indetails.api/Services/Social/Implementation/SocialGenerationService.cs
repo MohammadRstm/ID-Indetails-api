@@ -97,7 +97,8 @@ public sealed class SocialGenerationService(
         RequireAvailable();
         var kind = request.Kind!.Value;
         var preset = request.Preset.Trim();
-        SocialGenerationRules.CheckChoice(kind, preset, request.DurationSeconds, request.SecondAssetId.HasValue).ThrowIfDenied();
+        SocialGenerationRules.CheckChoice(kind, preset, request.DurationSeconds, request.SecondAssetId.HasValue, request.Prompt, request.Note)
+            .ThrowIfDenied();
         await RequirePictureAsync(request.SourceAssetId, cancellationToken);
         if (request.SecondAssetId is { } secondId)
         {
@@ -126,6 +127,7 @@ public sealed class SocialGenerationService(
                 Preset = preset,
                 DurationSeconds = request.DurationSeconds,
                 Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
+                Prompt = preset == SocialGenerationRules.OwnPrompt ? request.Prompt!.Trim() : null,
                 EndpointId = SocialGenerationRules.ModelFor(kind, Settings.VideoModel, Settings.EditModel),
                 EstimateUsd = estimate,
                 RequestedById = currentUser.Id,
@@ -366,6 +368,7 @@ public sealed class SocialGenerationService(
             g.Preset,
             g.DurationSeconds,
             g.Note,
+            g.Prompt,
             g.ResultAssetId,
             g.Error,
             new PersonRefResponse(g.RequestedById, row.RequesterName ?? string.Empty),
