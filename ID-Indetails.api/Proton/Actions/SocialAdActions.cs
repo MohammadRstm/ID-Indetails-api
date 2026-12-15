@@ -3,7 +3,9 @@ using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Social;
+using ID_Indetails.api.DTO.Response.Social;
 using ID_Indetails.api.Enums;
+using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Services.Social.Abstraction;
 
@@ -136,5 +138,113 @@ public sealed class ProposeSocialBoostTool(ISocialPostService posts, ISocialAdsS
             ? $"The boost couldn't be set up: {done.Campaign.ErrorMessage} It can be tried again from the Ads page."
             : "Boosted the post. Meta reviews the ad before it starts.";
         return new ProtonActionDone(message, "social_ad", done.Campaign.Id, []);
+    }
+}
+
+public enum ProtonSocialAdStep
+{
+    Pause,
+    Resume,
+    Stop,
+    Retry,
+}
+
+/// <param name="StatusBefore">The ad's status when proposed: if it moved since, the change is refused.</param>
+public sealed record SocialAdStepArgs(ProtonSocialAdStep Step, long Id, string Name, SocialAdStatus StatusBefore);
+
+public sealed record SocialAdStepInput : ProtonActionInput
+{
+    [Description("pause a running ad, resume a paused one, stop one for good, or retry a boost that failed to be set up.")]
+    public required ProtonSocialAdStep Step { get; init; }
+
+    [Description("The ad campaign's id (get_social_ads).")]
+    public required long Id { get; init; }
+}
+
+/// <summary>Pauses, resumes, stops or retries one of the company's ads. Each moves what the ad account spends, so each is a strong card.</summary>
+public sealed class ProposeSocialAdStepTool(ISocialAdsService ads) : ProtonActionTool<SocialAdStepInput, SocialAdStepArgs>
+{
+    public override string Name => "propose_social_ad_step";
+
+    public override string Description =>
+        "Propose pausing a running ad, resuming a paused one (it spends again), stopping one for good, or retrying a boost " +
+        "that failed to be set up (it spends its budget once Meta approves it). Only what the user asks. The card shows the " +
+        "ad's budget and what it spent so far; the user confirms it.";
+
+    public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
+
+    public override string? OnlyInDomain => DomainCodes.Social;
+
+    private static readonly IReadOnlyDictionary<ProtonSocialAdStep, ProtonEndpoint> Steps = new Dictionary<ProtonSocialAdStep, ProtonEndpoint>
+    {
+        [ProtonSocialAdStep.Pause] = ProtonEndpoint.OfWrite<SocialAdsController>(nameof(SocialAdsController.Pause)),
+        [ProtonSocialAdStep.Resume] = ProtonEndpoint.OfWrite<SocialAdsController>(nameof(SocialAdsController.Resume)),
+        [ProtonSocialAdStep.Stop] = ProtonEndpoint.OfWrite<SocialAdsController>(nameof(SocialAdsController.Stop)),
+        [ProtonSocialAdStep.Retry] = ProtonEndpoint.OfWrite<SocialAdsController>(nameof(SocialAdsController.Retry)),
+    };
+
+    public override ProtonEndpoint Endpoint => Steps[ProtonSocialAdStep.Pause];
+
+    public override IReadOnlyList<ProtonEndpoint> StepEndpoints { get; } = Steps.Values.ToList();
+
+    protected override ProtonEndpoint StepOf(SocialAdStepArgs args) => Steps[args.Step];
+
+    protected override async Task<(SocialAdStepArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
+        SocialAdStepInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var ad = (await ads.GetCampaignAsync(input.Id, cancellationToken)).Campaign;
+        var (allowed, refusal, after, title, note) = input.Step switch
+        {
+            ProtonSocialAdStep.Pause => (ad.CanPause, "Only a running ad can be paused.", "paused", "Pause the ad", "It stops spending until someone resumes it."),
+            ProtonSocialAdStep.Resume => (ad.CanResume, "Only a paused ad can be started again.", "running", "Resume the ad", "It spends again from the company's ad account, up to its budget, held to the spending caps."),
+            ProtonSocialAdStep.Stop => (ad.CanStop, "This ad has already ended.", "stopped for good", "Stop the ad for good", "It stops spending and can't be started again. A new boost would be needed."),
+            _ => (ad.CanRetry, "Only a boost that failed can be tried again.", "set up again", "Retry the boost", "Meta reviews the ad again, then spends up to its budget from the company's ad account, held to the spending caps."),
+        };
+        if (!allowed)
+        {
+            throw new ProtonToolInputException(refusal);
+        }
+
+        var lines = new List<ProtonChange> { new("Status", SocialWords.Of(ad.Status).Replace('_', ' '), after) };
+        if (Budget(ad) is { } budget)
+        {
+            lines.Add(new ProtonChange("Budget", null, budget));
+        }
+
+        lines.Add(new ProtonChange("Spent so far", null, $"{MoneyText.Phrase(ad.Spend)} {ad.Currency}"));
+        return (new SocialAdStepArgs(input.Step, ad.Id, ad.Name, ad.Status),
+            new ProtonPreview($"{title}: {ad.Name}", lines, note, Confirm: ProtonConfirm.Typed, Phrase: ad.Name, Area: DomainCodes.Social,
+                Irreversible: input.Step == ProtonSocialAdStep.Stop),
+            null);
+    }
+
+    private static string? Budget(SocialAdRowResponse ad)
+    {
+        var until = ad.EndsAt is { } end ? $", until {end:yyyy-MM-dd}" : "";
+        return ad.DailyBudget is { } daily ? $"{MoneyText.Phrase(daily)} {ad.Currency} a day{until}"
+            : ad.TotalBudget is { } total ? $"{MoneyText.Phrase(total)} {ad.Currency} in all{until}"
+            : null;
+    }
+
+    protected override object? RequestOf(SocialAdStepArgs args) => null;
+
+    protected override async Task<ProtonActionDone> ExecuteAsync(SocialAdStepArgs args, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        if ((await ads.GetCampaignAsync(args.Id, cancellationToken)).Campaign.Status != args.StatusBefore)
+        {
+            throw new BusinessRuleException(ErrorCodes.ProtonActionStale, "The ad changed since Proton proposed this. Ask again.");
+        }
+
+        var done = args.Step switch
+        {
+            ProtonSocialAdStep.Pause => await ads.PauseAsync(args.Id, cancellationToken),
+            ProtonSocialAdStep.Resume => await ads.ResumeAsync(args.Id, cancellationToken),
+            ProtonSocialAdStep.Stop => await ads.StopAsync(args.Id, cancellationToken),
+            _ => await ads.RetryAsync(args.Id, cancellationToken),
+        };
+        var message = done.Campaign.Status == SocialAdStatus.Failed
+            ? $"The boost couldn't be set up: {done.Campaign.ErrorMessage} It can be tried again from the Ads page."
+            : $"The ad {args.Name} is {SocialWords.Of(done.Campaign.Status).Replace('_', ' ')} now.";
+        return new ProtonActionDone(message, "social_ad", args.Id, []);
     }
 }

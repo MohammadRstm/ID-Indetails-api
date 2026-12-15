@@ -209,17 +209,25 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetSocialFindingsTool>();
         services.AddScoped<IProtonTool, GetSocialTaggedLinksTool>();
         services.AddScoped<IProtonTool, GetSocialAdsTool>();
+        services.AddScoped<IProtonTool, GetSocialAdTool>();
+        services.AddScoped<IProtonTool, GetSocialPlanRunTool>();
+        services.AddScoped<IProtonTool, GetSocialMetricChecksTool>();
+        services.AddScoped<IProtonTool, GetSocialPostFiguresTool>();
         services.AddScoped<IProtonTool, GetSocialPaidMediaTool>();
         services.AddScoped<IProtonTool, SuggestSocialBoostsTool>();
         services.AddScoped<IProtonTool, GetSocialLeadsTool>();
         services.AddScoped<IProtonTool, GetSocialEnquiriesTool>();
+        services.AddScoped<IProtonTool, GetSocialLeadTool>();
+        services.AddScoped<IProtonTool, GetSocialEnquiryTool>();
         services.AddScoped<IProtonTool, GetSocialOutcomesTool>();
 
         // Lead Search: its leads, without their quotes, and its searches and their cost.
         services.AddScoped<IProtonTool, GetLeadsTool>();
         services.AddScoped<IProtonTool, GetLeadSearchesTool>();
+        services.AddScoped<IProtonTool, GetLeadSearchSetupTool>();
         // Talent: the job openings and how many applied, never who.
         services.AddScoped<IProtonTool, GetJobOpeningsTool>();
+        services.AddScoped<IProtonTool, GetJobOpeningTool>();
         services.AddScoped<ProtonBriefingService>();
 
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.
@@ -370,6 +378,14 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeWebsiteOrderTool>();
         services.AddScoped<IProtonTool, ProposeWebsiteSocialLinkTool>();
         services.AddScoped<IProtonTool, ProposeRemoveWebsiteFaviconTool>();
+        services.AddScoped<IProtonTool, ProposeWebsiteFaviconTool>();
+
+        // Talent's job openings: the careers page is the public website's (Website family); deleting one is Deletes.
+        services.AddScoped<IProtonTool, ProposeJobTool>();
+        services.AddScoped<IProtonTool, ProposeDeleteJobTool>();
+
+        // Lead Search: a lead shortlisted, dismissed or noted. Strong, in Money: lead_search:run spends money elsewhere.
+        services.AddScoped<IProtonTool, ProposeLeadDecisionTool>();
 
         // Social media: drafts only, typed turns only, in the Social family (off by default).
         services.AddScoped<SocialDrafts>();
@@ -377,6 +393,11 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeSocialCampaignTool>();
         services.AddScoped<IProtonTool, ProposeSocialSubmitTool>();
         services.AddScoped<IProtonTool, ProposeSocialBoostTool>();
+        services.AddScoped<IProtonTool, ProposeSocialAdStepTool>();
+        services.AddScoped<IProtonTool, ProposeSocialContactStatusTool>();
+        services.AddScoped<IProtonTool, ProposeSocialCampaignChangeTool>();
+        services.AddScoped<IProtonTool, ProposeSocialLibraryItemTool>();
+        services.AddScoped<IProtonTool, ProposeDeleteSocialItemTool>();
         services.AddScoped<IProtonTool, ScheduleSocialPostsTool>();
         services.AddScoped<IProtonTool, ScheduleSocialCampaignTool>();
         services.AddScoped<IProtonTool, ProposeChangeProjectStatusTool>();

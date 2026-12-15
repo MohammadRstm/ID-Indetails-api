@@ -3,17 +3,21 @@ using ID_Indetails.api.Business.Website;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.Enums;
+using ID_Indetails.api.DTO.Request.Files;
 using ID_Indetails.api.DTO.Request.Website;
 using ID_Indetails.api.DTO.Response.Website;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Proton.Tools;
+using ID_Indetails.api.Services.Files.Abstraction;
+using ID_Indetails.api.Services.Portal.Abstraction;
+using ID_Indetails.api.Services.Projects.Abstraction;
 using ID_Indetails.api.Services.Website.Abstraction;
 
 namespace ID_Indetails.api.Proton.Actions;
 
 /*
  * The Website family, continued: the order of the services, offices and social links, the social links themselves, and
- * removing the favicon. Everything here is public the moment it is saved.
+ * the favicon (set from a company project's picture, or removed). Everything here is public the moment it is saved.
  */
 
 public enum ProtonWebsiteList
@@ -267,7 +271,7 @@ public sealed record WebsiteFaviconArgs(long FileId);
 
 public sealed record WebsiteFaviconInput : ProtonActionInput;
 
-/// <summary>Removes the public website's favicon, once confirmed with a phrase typed. Choosing one needs a file from the person's device.</summary>
+/// <summary>Removes the public website's favicon, once confirmed with a phrase typed.</summary>
 public sealed class ProposeRemoveWebsiteFaviconTool(IWebsiteContentService content) : ProtonActionTool<WebsiteFaviconInput, WebsiteFaviconArgs>
 {
     public const string RemovePhrase = "remove favicon";
@@ -275,8 +279,8 @@ public sealed class ProposeRemoveWebsiteFaviconTool(IWebsiteContentService conte
     public override string Name => "propose_remove_website_favicon";
 
     public override string Description =>
-        "Propose removing the favicon (the small icon in the browser tab) of the company's public website. Choosing a new " +
-        "favicon needs a picture from the person's own device, so that is done in the app. The user checks the card to confirm.";
+        "Propose removing the favicon (the small icon in the browser tab) of the company's public website. A new one is " +
+        "set with propose_website_favicon, or from the person's own device in the app. The user checks the card to confirm.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -290,7 +294,7 @@ public sealed class ProposeRemoveWebsiteFaviconTool(IWebsiteContentService conte
         var favicon = (await content.GetAsync(cancellationToken)).FaviconFileId ?? throw new ProtonToolInputException("The website has no favicon.");
         return (new WebsiteFaviconArgs(favicon),
             new ProtonPreview("Remove the website's favicon", [new ProtonChange("Favicon", "set", "none")],
-                "Browsers show their own icon for the website as soon as you confirm. The picture is deleted a day later; choosing another favicon is done in the app.",
+                "Browsers show their own icon for the website as soon as you confirm. The picture is deleted a day later.",
                 Confirm: ProtonConfirm.Typed, Phrase: RemovePhrase, Area: DomainCodes.Website, Irreversible: true),
             null);
     }
@@ -306,5 +310,75 @@ public sealed class ProposeRemoveWebsiteFaviconTool(IWebsiteContentService conte
 
         await content.RemoveFaviconAsync(cancellationToken);
         return new ProtonActionDone("Removed the website's favicon.", "website", 0, []);
+    }
+}
+
+/// <param name="FromProjectId">The company project the picture is copied from.</param>
+/// <param name="Before">The favicon's file when proposed (null for none): if it changed since, the change is refused.</param>
+public sealed record WebsiteFaviconSetArgs(long FromProjectId, WebsitePictureSource Source, long? Before);
+
+public sealed record WebsiteFaviconSetInput : ProtonActionInput
+{
+    [Description("The company project the picture comes from, from find.")]
+    public required long ProjectId { get; init; }
+
+    [Description("An image file's item_id among that project's files, from get_project_files (a JPEG, PNG or WebP image, ideally a " +
+                 "square logo). Leave out for the project's photo.")]
+    public long? ItemId { get; init; }
+}
+
+/// <summary>
+/// Sets the public website's favicon from one of a company project's pictures, copied in as the person's own upload on
+/// confirming, once confirmed with a phrase typed. A picture from the person's own device is set in the app.
+/// </summary>
+public sealed class ProposeWebsiteFaviconTool(
+    IWebsiteContentService content, IProjectService projects, IPortalContentService files, IFileService uploads)
+    : ProtonActionTool<WebsiteFaviconSetInput, WebsiteFaviconSetArgs>
+{
+    public const string SetPhrase = "set favicon";
+
+    public override string Name => "propose_website_favicon";
+
+    public override string Description =>
+        "Propose setting the favicon (the small icon in the browser tab) of the company's public website from one of a company " +
+        "project's pictures: an image among its files (get_project_files), or its photo. Only when the user asked for that " +
+        "picture. A picture from the person's own device is set in the app. The user checks the card to confirm.";
+
+    public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
+
+    public override string? OnlyInDomain => DomainCodes.Website;
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfWrite<WebsiteController>(nameof(WebsiteController.SetFavicon));
+
+    protected override async Task<(WebsiteFaviconSetArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
+        WebsiteFaviconSetInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var current = (await content.GetAsync(cancellationToken)).FaviconFileId;
+        var from = await projects.GetAsync(input.ProjectId, cancellationToken);
+        var source = WebsiteCopies.Source(from, await WebsiteCopies.ImagesAsync(files, from, cancellationToken), input.ItemId, "favicon");
+        return (new WebsiteFaviconSetArgs(from.Id, source, current),
+            new ProtonPreview("Set the website's favicon",
+                [new ProtonChange("Favicon", current is null ? "none" : "set", source.Name), new ProtonChange("Copied from", null, from.Title)],
+                "Browsers show it in the website's tab as soon as you confirm." + (current is null ? "" : " The old one is deleted a day later."),
+                Confirm: ProtonConfirm.Typed, Phrase: SetPhrase, Area: DomainCodes.Website),
+            new ProtonRef(ProtonRefType.Project, from.Id, from.Title, from.Domain));
+    }
+
+    /// <summary>The picture has no file until it is copied in on confirming, so its request is validated then.</summary>
+    protected override object? RequestOf(WebsiteFaviconSetArgs args) => null;
+
+    protected override async Task<ProtonActionDone> ExecuteAsync(WebsiteFaviconSetArgs args, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        if ((await content.GetAsync(cancellationToken)).FaviconFileId != args.Before)
+        {
+            throw new BusinessRuleException(ErrorCodes.ProtonActionStale, "The website's favicon changed since Proton proposed this. Ask again.");
+        }
+
+        // read again through its service: the person must still see the project
+        var from = await projects.GetAsync(args.FromProjectId, cancellationToken);
+        var request = new AttachFileRequest { FileId = await WebsiteCopies.CopyAsync(files, uploads, from, args.Source, cancellationToken) };
+        await context.ValidateAsync(request, cancellationToken);
+        await content.SetFaviconAsync(request, cancellationToken);
+        return new ProtonActionDone("Set the website's favicon.", "website", 0, []);
     }
 }
