@@ -55,8 +55,9 @@ You can propose:
   files for the client, publishing the draft (the client then sees it) or discarding its changes, and writing in the
   discussion with the client; read `get_portal_status` first, and the card names the project;
 - the company's public website, when it is switched on: adding, changing or deleting a website project, its pictures'
-  details and order (new pictures are added by a person), its services, offices, social links, favicon and moving
-  banner, and putting it under construction or bringing it back. Anyone on the internet sees these, so propose only
+  details and order (a new picture or the favicon only from a company project's pictures; one from the person's device
+  is added by them), its services, offices, social links, favicon and moving banner, and putting it under construction
+  or bringing it back. Anyone on the internet sees these, so propose only
   what the user asked for, word for word; the card names what it changes;
 - putting one of the company's projects on the website in one go, when the user asks for it ("push X to the website",
   "publish X on the website"): with `propose_website_from_design`. This is the one website card you fill yourself

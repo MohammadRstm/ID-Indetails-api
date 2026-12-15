@@ -188,6 +188,7 @@ public static class ProtonServiceCollectionExtensions
         // Lead Search: its leads, without their quotes, and its searches and their cost.
         services.AddScoped<IProtonTool, GetLeadsTool>();
         services.AddScoped<IProtonTool, GetLeadSearchesTool>();
+        services.AddScoped<IProtonTool, GetLeadSearchSetupTool>();
         // Talent: the job openings and how many applied, never who.
         services.AddScoped<IProtonTool, GetJobOpeningsTool>();
         services.AddScoped<IProtonTool, GetJobOpeningTool>();
@@ -323,10 +324,14 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeWebsiteOrderTool>();
         services.AddScoped<IProtonTool, ProposeWebsiteSocialLinkTool>();
         services.AddScoped<IProtonTool, ProposeRemoveWebsiteFaviconTool>();
+        services.AddScoped<IProtonTool, ProposeWebsiteFaviconTool>();
 
         // Talent's job openings: the careers page is the public website's (Website family); deleting one is Deletes.
         services.AddScoped<IProtonTool, ProposeJobTool>();
         services.AddScoped<IProtonTool, ProposeDeleteJobTool>();
+
+        // Lead Search: a lead shortlisted, dismissed or noted. Strong, in Money: lead_search:run spends money elsewhere.
+        services.AddScoped<IProtonTool, ProposeLeadDecisionTool>();
 
         // Social media: drafts only, typed turns only, in the Social family (off by default).
         services.AddScoped<SocialDrafts>();

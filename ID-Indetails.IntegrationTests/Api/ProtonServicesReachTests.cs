@@ -1,10 +1,18 @@
 using System.Net;
+using System.Text;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.Data;
+using ID_Indetails.api.Business.Website;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Files;
+using ID_Indetails.api.DTO.Response.LeadSearch;
+using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.Talent;
+using ID_Indetails.api.DTO.Response.Website;
 using ID_Indetails.api.Enums;
+using ID_Indetails.api.Models;
 using ID_Indetails.api.Proton.Actions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Caching.Memory;
@@ -13,7 +21,7 @@ using Shouldly;
 
 namespace ID_Indetails.IntegrationTests.Api;
 
-/// <summary>Every family of Proton's actions switched on, with Meta answered by the fake: for the service areas' reach.</summary>
+/// <summary>Every family of Proton's actions switched on, with Meta and Google Analytics answered by the fakes: for the service areas' reach.</summary>
 public sealed class ProtonServicesApiFactory : ProtonApiFactory
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -30,6 +38,10 @@ public sealed class ProtonServicesApiFactory : ProtonApiFactory
         builder.UseSetting("Social:Meta:AppSecret", "not a real secret");
         builder.UseSetting("Social:Meta:AccessToken", "not a real token");
         builder.UseSetting("Social:Meta:PageId", "111");
+        builder.UseSetting("GoogleAnalytics:Enabled", "true");
+        builder.UseSetting("GoogleAnalytics:PropertyId", "123456789");
+        builder.UseSetting("GoogleAnalytics:ServiceAccountKeyBase64", Convert.ToBase64String(Encoding.UTF8.GetBytes(
+            """{"type":"service_account","client_email":"ga@test.iam.gserviceaccount.com","private_key":"not a real key"}""")));
     }
 }
 
@@ -50,6 +62,7 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
         _steps = new AuthTestSteps(api);
         ((MemoryCache)api.Services.GetRequiredService<IMemoryCache>()).Clear();
         api.Meta.Reset();
+        api.Analytics.Reset();
     }
 
     private HttpClient Client => _steps.Client;
@@ -236,5 +249,179 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
 
         (await StatusAsync(outsider, "get_job_opening", new { job_id = job.Summary.Id }, "Tell me about the job.")).ShouldBe("forbidden");
         _api.Anthropic.ToolsOffered(0).ShouldNotContain("propose_job");
+    }
+
+    // ---- Lead Search: its setup, and a lead's decision ----
+
+    /// <summary>A lead as a search would leave it, written straight to the database: no search runs in this class.</summary>
+    private async Task<Lead> LeadAsync(string organisation)
+    {
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IdIndetailsDbContext>();
+        var key = Guid.NewGuid().ToString("N");
+        var lead = new Lead
+        {
+            Url = $"https://example.com/{key}", UrlKey = $"example.com/{key}", UrlHash = (key + key)[..64], Organisation = organisation,
+            Market = "LB", Language = "en", Label = LeadLabel.QualifiedExplicit, Score = 80, CheckedAt = DateTime.UtcNow, CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+        };
+        db.Leads.Add(lead);
+        await db.SaveChangesAsync();
+        return lead;
+    }
+
+    private Task<LeadResponse> LeadOfAsync(AuthResponse who, long id) => OkAsync<LeadResponse>(Client.GetAsync($"/api/lead-search/leads/{id}", who.AccessToken));
+
+    [Fact]
+    public async Task A_lead_is_shortlisted_and_noted_through_a_card_and_only_by_someone_who_may_run_lead_search()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var organisation = Unique("Municipality of Byblos");
+        var lead = await LeadAsync(organisation);
+
+        var (reply, result) = await AskAsync(superAdmin, "propose_lead_decision", new { lead_id = lead.Id, status = "shortlisted", note = "Call them on Monday." });
+        result["status"]!.GetValue<string>().ShouldBe("proposed", result.ToJsonString());
+        reply.PendingAction!.Preview.Changes.ShouldBe(
+            [new ProtonChange("Status", "new", "shortlisted"), new ProtonChange("Note", "none", "Call them on Monday.")]);
+        reply.PendingAction.Preview.Phrase.ShouldBe(organisation);
+        (await LeadOfAsync(superAdmin, lead.Id)).Status.ShouldBe(LeadStatus.New);
+
+        await ConfirmAsync(superAdmin, reply);
+        var decided = await LeadOfAsync(superAdmin, lead.Id);
+        (decided.Status, decided.Note, decided.DecidedBy?.Id).ShouldBe((LeadStatus.Shortlisted, "Call them on Monday.", (long?)superAdmin.User.Id));
+
+        // a card proposed before someone else changed the lead is refused
+        var (stale, _) = await AskAsync(superAdmin, "propose_lead_decision", new { lead_id = lead.Id, status = "dismissed" });
+        await OkAsync<LeadResponse>(Client.PatchJsonAsync($"/api/lead-search/leads/{lead.Id}", new { note = "Changed on the page." }, superAdmin.AccessToken));
+        await (await TryConfirmAsync(superAdmin, stale)).ShouldFailWithAsync(422, ErrorCodes.ProtonActionStale);
+        (await LeadOfAsync(superAdmin, lead.Id)).Status.ShouldBe(LeadStatus.Shortlisted);
+
+        var viewer = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design, PermissionCodes.LeadSearchView);
+        (await ReadAsync(viewer, "get_leads", new { lead_id = lead.Id }))["who"]!.GetValue<string>().ShouldBe(organisation);
+        (await StatusAsync(viewer, "propose_lead_decision", new { lead_id = lead.Id, status = "dismissed" })).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task Lead_searchs_setup_is_read_as_its_page_shows_it_and_refused_outside_the_leads_area()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var viewer = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design, PermissionCodes.LeadSearchView);
+        var (_, _, outsider) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        var settings = await OkAsync<LeadSearchSettingsResponse>(Client.GetAsync("/api/lead-search/settings", superAdmin.AccessToken));
+
+        var setup = await ReadAsync(viewer, "get_lead_search_setup", new { include_inactive = true });
+        setup["description"]!.GetValue<string>().ShouldBe(settings.Description);
+        setup["can_edit"]!.GetValue<bool>().ShouldBeFalse();
+        setup["shown"]!.AsArray().Count.ShouldBe(Math.Min(setup["matching"]!.GetValue<int>(), 20));
+        setup["matching"]!.GetValue<int>().ShouldBe(setup["objectives"]!.GetValue<int>());
+        setup.ToJsonString().ShouldNotContain("not a real");
+
+        (await StatusAsync(outsider, "get_lead_search_setup", new { }, "What does Lead Search look for?")).ShouldBe("forbidden");
+        _api.Anthropic.ToolsOffered(0).ShouldNotContain("get_lead_search_setup");
+    }
+
+    // ---- The website from stored pictures, and its fields Proton couldn't reach ----
+
+    /// <summary>A Design project with a photo of its own, and a draft website project linked to it.</summary>
+    private async Task<(ProjectResponse Project, long PhotoId, WebsiteProjectResponse Website)> WebsiteWithPhotoAsync(AuthResponse superAdmin)
+    {
+        var project = await new ProjectTestSteps(_steps).CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var upload = await FileTests.UploadAsync(Client, FileTests.Photo, "house.png", superAdmin.AccessToken);
+        ((int)upload.StatusCode).ShouldBe(201, await upload.Content.ReadAsStringAsync());
+        var photo = await upload.ReadAsync<FileResponse>();
+        (await Client.PutJsonAsync($"/api/projects/{project.Id}/photo", new { fileId = photo.Id }, superAdmin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+        var website = await OkAsync<WebsiteProjectResponse>(Client.PostJsonAsync("/api/website/projects", new
+        {
+            title = Unique("Cedar house"), type = "villa", status = "completed", year = 2024, projectId = project.Id, published = false,
+        }, superAdmin.AccessToken));
+        return (project, photo.Id, website);
+    }
+
+    private Task<WebsiteProjectResponse> WebsiteProjectAsync(AuthResponse who, long id)
+        => OkAsync<WebsiteProjectResponse>(Client.GetAsync($"/api/website/projects/{id}", who.AccessToken));
+
+    [Fact]
+    public async Task A_company_projects_picture_goes_into_a_website_projects_gallery_and_becomes_the_favicon()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (project, photoId, website) = await WebsiteWithPhotoAsync(superAdmin);
+
+        var (add, result) = await AskAsync(superAdmin, "propose_website_picture", new { step = "add", website_project_id = website.Id, alt = "The house at dusk" });
+        result["status"]!.GetValue<string>().ShouldBe("proposed", result.ToJsonString());
+        add.PendingAction!.Preview.Changes.ShouldBe([
+            new ProtonChange("Picture in the gallery", null, "the project's photo"), new ProtonChange("Copied from", null, project.Title),
+            new ProtonChange("Description", null, "The house at dusk")]);
+        (await WebsiteProjectAsync(superAdmin, website.Id)).Gallery.ShouldBeEmpty();
+
+        await ConfirmAsync(superAdmin, add);
+        var picture = (await WebsiteProjectAsync(superAdmin, website.Id)).Gallery.ShouldHaveSingleItem();
+        picture.Alt.ShouldBe("The house at dusk");
+
+        var (favicon, _) = await AskAsync(superAdmin, "propose_website_favicon", new { project_id = project.Id });
+        favicon.PendingAction!.Preview.Phrase.ShouldBe(ProposeWebsiteFaviconTool.SetPhrase);
+        await ConfirmAsync(superAdmin, favicon);
+        var content = await OkAsync<WebsiteContentResponse>(Client.GetAsync("/api/website/content", superAdmin.AccessToken));
+        // the website takes a copy, and the project keeps its own photo
+        content.FaviconFileId.ShouldNotBeNull().ShouldNotBe(photoId);
+
+        // a website admin who can't see the company project can't copy from it
+        var websiteAdmin = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Website, PermissionCodes.ProtonUse);
+        (await StatusAsync(websiteAdmin, "propose_website_favicon", new { project_id = project.Id })).ShouldBe("not_found");
+    }
+
+    [Fact]
+    public async Task A_website_projects_concept_point_main_picture_text_and_link_are_read_and_changed()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (project, _, website) = await WebsiteWithPhotoAsync(superAdmin);
+
+        var (change, _) = await AskAsync(superAdmin, "propose_website_project", new
+        {
+            step = "update", website_project_id = website.Id, concept_description = "Every room faces the cedars.", hero_alt = "The house from the valley",
+            latitude = 33.9m, longitude = 35.5m, unlink = true,
+        });
+        change.PendingAction!.Preview.Changes.ShouldBe([
+            new ProtonChange("Concept", "none", "Every room faces the cedars."), new ProtonChange("Map point", website.Latitude is { } lat ? FormattableString.Invariant($"{lat}, {website.Longitude}") : "none", "33.9, 35.5"),
+            new ProtonChange("Main picture's description", "none", "The house from the valley"), new ProtonChange("Linked to", project.Title, "none: its own status and year")],
+            ignoreOrder: true);
+        await ConfirmAsync(superAdmin, change);
+
+        var changed = await WebsiteProjectAsync(superAdmin, website.Id);
+        (changed.ConceptDescription, changed.HeroAlt, changed.Latitude, changed.Longitude, changed.LinkedProject).ShouldBe(
+            ("Every room faces the cedars.", "The house from the valley", 33.9m, 35.5m, null));
+
+        var (link, _) = await AskAsync(superAdmin, "propose_website_project", new { step = "update", website_project_id = website.Id, linked_project_id = project.Id });
+        link.PendingAction!.Preview.Changes.ShouldBe([new ProtonChange("Linked to", "none", project.Title)]);
+        await ConfirmAsync(superAdmin, link);
+
+        var row = (await ReadAsync(superAdmin, "get_website_projects", new { website_project_id = website.Id }))["projects"]!.AsArray().Single()!;
+        (row["slug"]!.GetValue<string>(), row["linked_project_id"]!.GetValue<long>()).ShouldBe((website.Slug, project.Id));
+        row["text"]!["concept"]!.GetValue<string>().ShouldBe("Every room faces the cedars.");
+        row["text"]!["main_picture_alt"]!.GetValue<string>().ShouldBe("The house from the valley");
+        row["text"]!["latitude"]!.GetValue<decimal>().ShouldBe(33.9m);
+    }
+
+    [Fact]
+    public async Task The_websites_offices_carry_their_map_point_and_its_analytics_their_days()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var phone = $"+961 1 {Random.Shared.Next(100_000, 999_999)}";
+        var (office, _) = await AskAsync(superAdmin, "propose_website_location",
+            new { step = "add", city = "Beirut", country = "Lebanon", address = "Gemmayze", phone, latitude = 33.895m, longitude = 35.515m });
+        office.PendingAction!.Preview.Changes.ShouldContain(new ProtonChange("Map point", null, "33.895, 35.515"));
+        await ConfirmAsync(superAdmin, office);
+        var row = (await ReadAsync(superAdmin, "get_website_content", new { }))["locations"]!.AsArray().Single(l => l!["phone"]!.GetValue<string>() == phone)!;
+        (row["latitude"]!.GetValue<decimal>(), row["longitude"]!.GetValue<decimal>()).ShouldBe((33.895m, 35.515m));
+
+        _api.Analytics.Report = FakeGoogleAnalytics.NothingRecorded with
+        {
+            Totals = new AnalyticsCounts(40, 30, 50, 20, 150, 2400, 900, 6),
+            Days = [new AnalyticsDayCounts(new DateOnly(2026, 10, 2), 5, 6, 9)],
+        };
+        var report = await ReadAsync(superAdmin, "get_website_analytics", new { period = "custom", from = "2026-10-01", to = "2026-10-07", by_day = true });
+        var days = report["days"]!.AsArray();
+        days.Count.ShouldBe(7);
+        days.Single(d => d!["date"]!.GetValue<string>() == "2026-10-02")!["views"]!.GetValue<long>().ShouldBe(9);
+        (await ReadAsync(superAdmin, "get_website_analytics", new { period = "custom", from = "2026-10-01", to = "2026-10-07" }))["days"].ShouldBeNull();
     }
 }

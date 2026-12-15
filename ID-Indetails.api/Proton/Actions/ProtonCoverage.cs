@@ -428,7 +428,8 @@ public static class ProtonCoverage
         Action("Website.UpdateProject", "propose_website_project", T2, ProtonFamily.Website),
         Action("Website.DeleteProject", "propose_website_project", T2, ProtonFamily.Website),
         Action("Website.SetConveyor", "propose_website_conveyor", T2, ProtonFamily.Website),
-        Open("Website.AddImage", "it needs a file from the person's own device, which Proton doesn't have: it opens the place to upload it"),
+        // from a company project's pictures, copied in as the person's own upload; one from their device is theirs to add
+        Action("Website.AddImage", "propose_website_picture", T2, ProtonFamily.Website),
         Action("Website.UpdateImage", "propose_website_picture", T2, ProtonFamily.Website),
         Action("Website.RemoveImage", "propose_website_picture", T2, ProtonFamily.Website),
         Action("Website.OrderImages", "propose_website_picture", T2, ProtonFamily.Website),
@@ -444,7 +445,7 @@ public static class ProtonCoverage
         Action("Website.UpdateSocialLink", "propose_website_social_link", T2, ProtonFamily.Website),
         Action("Website.DeleteSocialLink", "propose_website_social_link", T2, ProtonFamily.Website),
         Action("Website.OrderSocialLinks", "propose_website_order", T2, ProtonFamily.Website),
-        Open("Website.SetFavicon", "it needs a file from the person's own device, which Proton doesn't have: it opens the place to upload it"),
+        Action("Website.SetFavicon", "propose_website_favicon", T2, ProtonFamily.Website),
         Open("Website.CheckWatermark", "it needs a file from the person's own device, which Proton doesn't have: it opens the place to upload it"),
         Action("Website.RemoveFavicon", "propose_remove_website_favicon", T2, ProtonFamily.Website),
         Action("Website.SetUnderConstruction", "propose_website_under_construction", T2, ProtonFamily.Website),
@@ -543,7 +544,8 @@ public static class ProtonCoverage
         // Lead Search: a search and a deeper look cost money, and the profile and objectives are sent to the providers, so
         // they stay on their pages with their estimate in front of the person. Shortlisting and dismissing come later, in
         // Money: lead_search:run, which they need, lets a person spend on searches
-        Planned("Leads.Update", T2, ProtonFamily.Money),
+        // shortlisting, dismissing and noting a lead spends nothing, but lead_search:run does: strong, in Money
+        Action("Leads.Update", "propose_lead_decision", T2, ProtonFamily.Money),
         Open("Leads.DeeperLook", "a deeper look costs money: it is started from the lead's page, beside its estimate"),
         Open("LeadSearches.Start", "a search costs money: it is started from Lead Search's searches page, after its estimate"),
         Open("LeadSearches.Cancel", "a search is cancelled from Lead Search's searches page"),
