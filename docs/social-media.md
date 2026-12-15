@@ -560,16 +560,34 @@ library as an item of its own, with source `generated`:
 
 | Kind | What it makes | Presets |
 |---|---|---|
-| `animate` | A 5 or 10 second video of one picture, the camera moving through it | `push_in`, `orbit`, `pan`, `rise`, `gentle_life` |
-| `transition` | A 5 or 10 second video from one picture to another: a render to the photo of the built house | `smooth` |
+| `animate` | A 5 or 10 second video of one picture, the camera moving through it | `push_in`, `orbit` (a quarter turn at most), `pan`, `rise` (a short lift), `gentle_life` (the camera still, only nature moving) |
+| `transition` | A 5 or 10 second video from one picture to a second taken from about the same place | `smooth` (one slow camera move), `day_to_night` (ending on the picture's dusk or night relight), `empty_to_furnished` (ending on the room staged) |
 | `relight` | The same picture in another light | `golden_hour`, `dusk`, `night`, `overcast`, `rain` |
-| `stage` | The same room furnished and lived in | `contemporary`, `warm_minimal`, `classic`, `mediterranean` |
+| `stage` | The same room, lightly furnished | `contemporary`, `warm_minimal`, `classic`, `mediterranean` |
 
 Videos go to Kling 3.0 (`kling-video/v3.0/std/image-to-video`, with `sound: off`) and pictures to Qwen Image 3 Edit
 (`alibaba/qwen-image-3/edit`, at 2K, in the shape nearest the picture's); both are settings. Every prompt is built by
-`SocialGenerationRules`: what the preset asks, then a fixed line that keeps the architecture exactly as it is (its
-proportions, openings, materials and lines), then what may change (only the camera, the light, or the furniture), no
-people, text or logos, and last the person's own note (up to 300 characters).
+`SocialGenerationRules`: what the preset asks, then a fixed line that keeps the architecture exactly as it is, then what
+alone may change, then no people, text or logos, and last the person's own note (up to 300 characters).
+
+**The wording** (15 December 2026) follows what the guides for these models publish for architecture and real estate
+(Higgsfield's, Kling's, and those for Qwen and Nano Banana edits), gathered in a research report kept outside the repo:
+- **Videos** are short and say what is wanted: Kling's guide warns that "do not" sentences raise errors. Their keep line
+  is positive ("Match the architecture in the reference picture exactly: its proportions, openings, materials and
+  colours stay rigid and unchanged.") and they end "Steady camera, level horizon, straight vertical lines." One slow
+  move, close to the picture's own viewpoint: a full orbit or a tall rise shows space the picture never had, where
+  buildings warp most, so `orbit` is a quarter turn at most and `rise` a short lift. `gentle_life` keeps the camera
+  locked, and is told the architecture doesn't move (never "only the camera moves").
+- **Transitions** are truest between two pictures from about the same place. `day_to_night` and `empty_to_furnished`
+  lock the camera and let only the light, or only the furniture, change; their end picture is one the library already
+  made (a `dusk` or `night` relight, or the room staged), so the model invents little.
+- **Edits** (Qwen follows keep and "do not" lists well) also keep the camera angle, framing, crop and landscaping, every
+  window in its place, and every part not asked to change. A staged room treats the picture as the source of truth
+  (no repainting, flooring, fixtures, or moved windows and doors), names the style's pieces and materials, and sizes
+  each piece to the room with contact shadows and clear walkways.
+
+None of it was tried on these two models before it was written: compare each result with its source (lines, windows,
+materials) before it goes in a post.
 
 **Decisions** (15 December 2026, [business-rules-review.md](business-rules-review.md) S21 to S26):
 - Any picture already in Hourline may be sent: consent was given when it was added.

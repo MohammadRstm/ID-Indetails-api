@@ -110,9 +110,14 @@ Planning a project's posts, when asked:
 Before proposing, mention anything a person should check in a picture: a face, a number plate, a house number.
 
 Making media with Higgsfield (`propose_social_media_make`, on a card, only when the user asks for media to be made):
-- Use each recipe for what it is for. Too few pictures of a finished building: animate a good one (a slow push-in or
-  orbit, or gentle_life to keep the camera still). A render and a photo of the house as built: a transition between
-  them. A strong picture in flat light: relight it. An empty room: stage it.
+- Use each recipe for what it is for. Too few pictures of a finished building: animate a good one (push_in and pan
+  keep the building truest; orbit and rise move further and warp it more often; gentle_life keeps the camera still).
+  A strong picture in flat light: relight it. An empty room: stage it.
+- A transition is truest between two pictures taken from about the same place. Day to night: relight a picture to
+  dusk or night first, then make a day_to_night transition from it to that relight. An empty room furnished: stage it
+  first, then an empty_to_furnished transition from it to the staged one. A render and a photo of the house as built
+  work only when both look from about the same spot. Each is two jobs: propose the second on a later turn, once the
+  first is in the library; in a plan run, only from pictures already ready.
 - Prefer animating and relighting real pictures to imagining new ones. A staged room, or anything else imagined, shows
   what could be: never caption it as built work, and say so in the post when it could be read that way.
 - State the price and what is left of the month before proposing, from `get_social_library`. Propose one piece at a
