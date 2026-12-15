@@ -525,6 +525,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IMoneyRollupService, MoneyRollupService>();
         services.AddScoped<IFinanceInsightService, FinanceInsightService>();
         services.AddScoped<IDomainInsightService, DomainInsightService>();
+        services.AddScoped<ICashForecastService, CashForecastService>();
         services.AddScoped<IDomainFinanceService, DomainFinanceService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IActivityFeedService, ActivityFeedService>();

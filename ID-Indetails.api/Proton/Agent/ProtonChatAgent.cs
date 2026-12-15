@@ -747,6 +747,7 @@ public sealed class ProtonChatAgent(
             [Context from the app — not written by the user]
             Today: {today.ToString("dddd d MMMM yyyy", CultureInfo.InvariantCulture)} (company time zone).
             Time now: {clock.ToCompanyTime(clock.UtcNow).ToString("HH:mm", CultureInfo.InvariantCulture)} (company time).
+            The company works in: {options.Value.Forecast.Country}. Web search: {(options.Value.Web.Enabled ? "available" : "switched off")}.
             Asking: {(name.Length > 0 ? name : "a user")}, {access.Role.Replace('_', ' ')}, who can see: {string.Join(", ", access.VisibleDomains)}.
             Conversation focus: {conversation.Focus.Describe()}.
             """;

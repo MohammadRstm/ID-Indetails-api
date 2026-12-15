@@ -24,5 +24,7 @@ public static class ProtonToolSearch
         "list_payments", "list_invoices",
         // one project's profitability and where it comes from; its simulator is found through search
         "get_project_financial_summary",
+        // the company's cash ahead: any question about the future or an advice on spending starts from it
+        "forecast_company_cash",
     };
 }
