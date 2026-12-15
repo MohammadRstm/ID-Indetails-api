@@ -61,7 +61,8 @@ public class SocialPlanRunsTests : IClassFixture<SocialPlanApiFactory>
 
     private HttpClient Client => _steps.Client;
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    // the company's day, which the period is checked against (from 22:00 UTC it is already tomorrow in Beirut)
+    private static DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Asia/Beirut"));
 
     private async Task<T> OkAsync<T>(Task<HttpResponseMessage> call)
     {
