@@ -399,6 +399,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeSocialCampaignChangeTool>();
         services.AddScoped<IProtonTool, ProposeSocialLibraryItemTool>();
         services.AddScoped<IProtonTool, ProposeSocialMediaMakeTool>();
+        services.AddScoped<IProtonTool, MakeSocialMediaTool>();
         services.AddScoped<IProtonTool, ProposeDeleteSocialItemTool>();
         services.AddScoped<IProtonTool, ScheduleSocialPostsTool>();
         services.AddScoped<IProtonTool, ScheduleSocialCampaignTool>();

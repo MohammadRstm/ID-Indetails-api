@@ -169,6 +169,15 @@ public static class SocialGenerationRules
         return Shapes.MinBy(s => Math.Abs(Math.Log(s.Ratio) - ratio)).Name;
     }
 
+    /// <summary>What a kind makes, in words: "a short video".</summary>
+    public static string Words(SocialGenerationKind kind) => kind switch
+    {
+        SocialGenerationKind.Animate => "a short video",
+        SocialGenerationKind.Transition => "a move from one picture to another",
+        SocialGenerationKind.Relight => "the picture in another light",
+        _ => "the room furnished",
+    };
+
     /// <summary>The name the made item takes in the library: its source's, saying what was done.</summary>
     public static string ResultName(SocialGenerationKind kind, string preset, string sourceName)
     {
@@ -198,6 +207,19 @@ public static class SocialGenerationRules
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"This would take this month's Higgsfield spending to {monthUsedUsd + estimateUsd:0.00} USD, past its cap of {capUsd:0.00} USD."));
+
+    /// <summary>
+    /// A job for a "Plan with Proton" run fits what the run was given for media: what its jobs took so far (charged, or
+    /// estimated while open) plus this one's estimate.
+    /// </summary>
+    public static RuleDenial? CheckRunLimit(decimal runUsedUsd, decimal estimateUsd, decimal limitUsd)
+        => runUsedUsd + estimateUsd <= limitUsd
+            ? null
+            : RuleDenial.BusinessRule(
+                ErrorCodes.SocialGenerationRunLimit,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"This would take this plan's media to {runUsedUsd + estimateUsd:0.00} USD, past the {limitUsd:0.00} USD it was given."));
 
     /// <summary>A job Higgsfield has been making this long is given up on: its estimate stays as its cost, since it may still be charged.</summary>
     public static readonly TimeSpan GiveUpAfter = TimeSpan.FromMinutes(30);

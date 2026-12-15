@@ -69,7 +69,27 @@ public sealed class SocialGenerationService(
     public Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, CancellationToken cancellationToken = default)
         => CreateAsync(request, byProton: false, cancellationToken);
 
-    public async Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, bool byProton, CancellationToken cancellationToken = default)
+    public Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, bool byProton, CancellationToken cancellationToken = default)
+        => CreateAsync(request, byProton, null, cancellationToken);
+
+    public Task<SocialGenerationResponse> CreateForPlanAsync(
+        CreateSocialGenerationRequest request, long planRunId, decimal limitUsd, CancellationToken cancellationToken = default)
+        => CreateAsync(request, byProton: true, (planRunId, limitUsd), cancellationToken);
+
+    public async Task<decimal?> MonthLeftUsdAsync(CancellationToken cancellationToken = default)
+    {
+        if (!Available)
+        {
+            return null;
+        }
+
+        var month = await MonthAsync(cancellationToken);
+        return Math.Max(0, month.CapUsd - month.UsedUsd);
+    }
+
+    /// <param name="planRun">The run it is made for, and what that run was given for media.</param>
+    private async Task<SocialGenerationResponse> CreateAsync(
+        CreateSocialGenerationRequest request, bool byProton, (long Id, decimal LimitUsd)? planRun, CancellationToken cancellationToken)
     {
         RequireAvailable();
         var kind = request.Kind!.Value;
@@ -88,6 +108,11 @@ public sealed class SocialGenerationService(
         {
             var used = await generations.UsedSinceAsync(MonthStart(), cancellationToken);
             SocialGenerationRules.CheckCap(used, estimate, Settings.MonthlyCapUsd).ThrowIfDenied();
+            if (planRun is { } run)
+            {
+                SocialGenerationRules.CheckRunLimit(await generations.UsedByPlanRunAsync(run.Id, cancellationToken), estimate, run.LimitUsd).ThrowIfDenied();
+            }
+
             var generation = new SocialGeneration
             {
                 SubmitKey = Guid.NewGuid(),
@@ -102,6 +127,7 @@ public sealed class SocialGenerationService(
                 EstimateUsd = estimate,
                 RequestedById = currentUser.Id,
                 ByProton = byProton,
+                PlanRunId = planRun?.Id,
                 CreatedAt = clock.UtcNow,
             };
             generations.Add(generation);

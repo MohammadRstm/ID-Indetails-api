@@ -594,6 +594,9 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
         _api.Higgsfield.UsdPerPicture = 60m;
         (await StatusAsync(staff, "propose_social_media_make", new { kind = "stage", picture_id = lobby.Id, preset = "classic" })).ShouldBe("invalid");
 
+        // making with no card works only inside a plan run given money for media
+        (await StatusAsync(staff, "make_social_media", new { kind = "relight", picture_id = lobby.Id, preset = "dusk" })).ShouldBe("invalid");
+
         // only someone who makes media may ask
         var viewer = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design, PermissionCodes.SocialView);
         (await StatusAsync(viewer, "propose_social_media_make", new { kind = "relight", picture_id = lobby.Id, preset = "dusk" })).ShouldBe("forbidden");

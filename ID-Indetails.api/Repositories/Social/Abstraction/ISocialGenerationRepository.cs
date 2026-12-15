@@ -29,6 +29,12 @@ public interface ISocialGenerationRepository
     /// </summary>
     Task<decimal> UsedSinceAsync(DateTime since, CancellationToken cancellationToken = default);
 
+    /// <summary>What a "Plan with Proton" run's jobs took: charged for those that ended, estimated for those still open.</summary>
+    Task<decimal> UsedByPlanRunAsync(long runId, CancellationToken cancellationToken = default);
+
+    /// <summary>A run's jobs asked for since <paramref name="since"/>, oldest first, untracked.</summary>
+    Task<IReadOnlyList<SocialGeneration>> OfPlanRunAsync(long runId, DateTime since, CancellationToken cancellationToken = default);
+
     /// <summary>The oldest job waiting to be sent, tracked.</summary>
     Task<SocialGeneration?> NextQueuedAsync(CancellationToken cancellationToken = default);
 
