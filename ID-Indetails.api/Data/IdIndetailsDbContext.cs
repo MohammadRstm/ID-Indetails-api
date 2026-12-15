@@ -69,6 +69,7 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<SocialPlanRun> SocialPlanRuns => Set<SocialPlanRun>();
     public DbSet<SocialPlanRunCampaign> SocialPlanRunCampaigns => Set<SocialPlanRunCampaign>();
     public DbSet<SocialGeneration> SocialGenerations => Set<SocialGeneration>();
+    public DbSet<SocialGenerationCap> SocialGenerationCaps => Set<SocialGenerationCap>();
 
     // Talent: job openings and the people who apply
     public DbSet<JobPosition> JobPositions => Set<JobPosition>();

@@ -183,7 +183,7 @@ public class SocialGenerationsTests : IClassFixture<HiggsfieldApiFactory>
         var body = SentLast().Request.Body;
         (body["duration"]!.GetValue<int>(), body["sound"]!.GetValue<string>()).ShouldBe((5, "off"));
         body["image_url"]!.GetValue<string>().ShouldNotBe(body["last_image_url"]!.GetValue<string>());
-        body["prompt"]!.GetValue<string>().ShouldContain(SocialGenerationRules.KeepTheBuilding);
+        body["prompt"]!.GetValue<string>().ShouldContain(SocialGenerationRules.KeepInMotion);
 
         Higgsfield.Finish(SentLast().Id, Mp4, video: true);
         await RunAsync();

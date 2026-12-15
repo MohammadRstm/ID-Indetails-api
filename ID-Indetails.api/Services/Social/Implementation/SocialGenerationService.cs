@@ -40,6 +40,9 @@ public sealed class SocialGenerationService(
 {
     private const int ListSize = 50;
 
+    /// <summary>How many months the spending page goes back, this one included.</summary>
+    private const int HistoryMonths = 12;
+
     /// <summary>Higgsfield's prices change rarely; an hour keeps the Make window quick without showing an old price for long.</summary>
     private static readonly TimeSpan EstimateLifetime = TimeSpan.FromHours(1);
 
@@ -69,7 +72,27 @@ public sealed class SocialGenerationService(
     public Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, CancellationToken cancellationToken = default)
         => CreateAsync(request, byProton: false, cancellationToken);
 
-    public async Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, bool byProton, CancellationToken cancellationToken = default)
+    public Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, bool byProton, CancellationToken cancellationToken = default)
+        => CreateAsync(request, byProton, null, cancellationToken);
+
+    public Task<SocialGenerationResponse> CreateForPlanAsync(
+        CreateSocialGenerationRequest request, long planRunId, decimal limitUsd, CancellationToken cancellationToken = default)
+        => CreateAsync(request, byProton: true, (planRunId, limitUsd), cancellationToken);
+
+    public async Task<decimal?> MonthLeftUsdAsync(CancellationToken cancellationToken = default)
+    {
+        if (!Available)
+        {
+            return null;
+        }
+
+        var month = await MonthAsync(cancellationToken);
+        return Math.Max(0, month.CapUsd - month.UsedUsd);
+    }
+
+    /// <param name="planRun">The run it is made for, and what that run was given for media.</param>
+    private async Task<SocialGenerationResponse> CreateAsync(
+        CreateSocialGenerationRequest request, bool byProton, (long Id, decimal LimitUsd)? planRun, CancellationToken cancellationToken)
     {
         RequireAvailable();
         var kind = request.Kind!.Value;
@@ -87,7 +110,12 @@ public sealed class SocialGenerationService(
         try
         {
             var used = await generations.UsedSinceAsync(MonthStart(), cancellationToken);
-            SocialGenerationRules.CheckCap(used, estimate, Settings.MonthlyCapUsd).ThrowIfDenied();
+            SocialGenerationRules.CheckCap(used, estimate, await CapUsdAsync(cancellationToken)).ThrowIfDenied();
+            if (planRun is { } run)
+            {
+                SocialGenerationRules.CheckRunLimit(await generations.UsedByPlanRunAsync(run.Id, cancellationToken), estimate, run.LimitUsd).ThrowIfDenied();
+            }
+
             var generation = new SocialGeneration
             {
                 SubmitKey = Guid.NewGuid(),
@@ -102,6 +130,7 @@ public sealed class SocialGenerationService(
                 EstimateUsd = estimate,
                 RequestedById = currentUser.Id,
                 ByProton = byProton,
+                PlanRunId = planRun?.Id,
                 CreatedAt = clock.UtcNow,
             };
             generations.Add(generation);
@@ -202,14 +231,125 @@ public sealed class SocialGenerationService(
         return usd;
     }
 
-    private DateTime MonthStart()
+    public async Task<HiggsfieldBudgetResponse> BudgetAsync(CancellationToken cancellationToken = default)
     {
-        var today = clock.CompanyToday;
-        return clock.CompanyDayStartUtc(new DateOnly(today.Year, today.Month, 1));
+        var month = ThisMonth();
+        var months = Enumerable.Range(0, HistoryMonths).Select(i => month.AddMonths(-i)).ToList();
+        var jobs = (await generations.SpendSinceAsync(clock.CompanyDayStartUtc(months[^1]), cancellationToken)).Select(ToSpend).ToList();
+        var caps = await generations.CapsAsync(cancellationToken);
+        var settings = caps.Select(c => new SocialGenerationCapSetting(c.Id, c.Month, c.AmountUsd)).ToList();
+        var capUsd = SocialGenerationSpending.CapOf(month, settings, Settings.MonthlyCapUsd);
+        var inForce = caps.FirstOrDefault(c => c.Month <= month);
+        var thisMonth = jobs.Where(j => j.Month == month).ToList();
+        var spent = thisMonth.Where(j => !SocialGenerationSpending.IsOpen(j.Status)).Sum(j => j.CostUsd);
+        var making = thisMonth.Where(j => SocialGenerationSpending.IsOpen(j.Status)).Sum(j => j.EstimateUsd);
+        var used = spent + making;
+        var runs = SocialGenerationSpending.ByPlanRun(thisMonth);
+        var runInfo = (await generations.PlanRunsAsync(runs.Select(r => r.RunId).ToList(), cancellationToken)).ToDictionary(r => r.Id);
+
+        return new HiggsfieldBudgetResponse(
+            month,
+            Available,
+            capUsd,
+            Settings.MonthlyCapUsd,
+            inForce is null ? null : ToResponse(inForce),
+            Usd(spent),
+            Usd(making),
+            Usd(used),
+            Usd(SocialGenerationSpending.Remaining(used, capUsd)),
+            SocialGenerationSpending.UsedPct(used, capUsd),
+            thisMonth.Count,
+            thisMonth.Count(j => j.Status is SocialGenerationStatus.Failed or SocialGenerationStatus.Refused),
+            (await generations.OpenAsync(cancellationToken)).Select(ToMaking).ToList(),
+            SocialGenerationSpending.ByMonth(months, jobs, settings, Settings.MonthlyCapUsd)
+                .Select(m => new HiggsfieldMonthResponse(m.Month, m.CapUsd, Usd(m.Total.UsedUsd), m.Total.Jobs))
+                .ToList(),
+            SocialGenerationSpending.ByKind(thisMonth).Select(k => new HiggsfieldKindSpendResponse(k.Kind, k.Total.Jobs, Usd(k.Total.UsedUsd))).ToList(),
+            SocialGenerationSpending.ByPerson(thisMonth)
+                .Select(p => new HiggsfieldPersonSpendResponse(p.UserId, p.Name, p.Total.Jobs, p.ByProton, Usd(p.Total.UsedUsd)))
+                .ToList(),
+            SocialGenerationSpending.BySource(thisMonth).Select(s => new HiggsfieldSourceSpendResponse(s.Source, s.Total.Jobs, Usd(s.Total.UsedUsd))).ToList(),
+            runs.Where(r => runInfo.ContainsKey(r.RunId)).Select(r => ToResponse(runInfo[r.RunId], r.Total)).ToList(),
+            caps.Select(ToResponse).ToList());
     }
 
+    /// <summary>
+    /// Sets the cap from this month on. It is kept, never edited, so each month's cap can be explained, and it applies to
+    /// every job decided after it: what is already queued or being made goes on.
+    /// </summary>
+    public async Task<HiggsfieldBudgetResponse> SetCapAsync(long setById, SetHiggsfieldCapRequest request, CancellationToken cancellationToken = default)
+    {
+        await signal.Deciding.WaitAsync(cancellationToken);
+        try
+        {
+            generations.AddCap(new SocialGenerationCap
+            {
+                Month = ThisMonth(),
+                AmountUsd = request.AmountUsd,
+                Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
+                SetById = setById,
+                SetAt = clock.UtcNow,
+            });
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            signal.Deciding.Release();
+        }
+
+        return await BudgetAsync(cancellationToken);
+    }
+
+    private DateOnly ThisMonth()
+    {
+        var today = clock.CompanyToday;
+        return new DateOnly(today.Year, today.Month, 1);
+    }
+
+    private DateTime MonthStart() => clock.CompanyDayStartUtc(ThisMonth());
+
+    /// <summary>This month's cap: the newest one set from this month or before, else the server's own.</summary>
+    private async Task<decimal> CapUsdAsync(CancellationToken cancellationToken)
+        => await generations.CapOfAsync(ThisMonth(), cancellationToken) ?? Settings.MonthlyCapUsd;
+
     private async Task<SocialGenerationMonthResponse> MonthAsync(CancellationToken cancellationToken)
-        => new(await generations.UsedSinceAsync(MonthStart(), cancellationToken), Settings.MonthlyCapUsd);
+        => new(await generations.UsedSinceAsync(MonthStart(), cancellationToken), await CapUsdAsync(cancellationToken));
+
+    /// <summary>A job's prices are kept to 6 places; sums are shown to 4, as Proton's are, since a picture can cost cents.</summary>
+    private static decimal Usd(decimal usd) => Math.Round(usd, 4);
+
+    private SocialGenerationSpend ToSpend(SocialGenerationSpendRow row)
+    {
+        var day = clock.ToCompanyDate(row.CreatedAt);
+        return new SocialGenerationSpend(
+            row.Id, row.Kind, row.Status, row.RequestedById, row.RequesterName, row.ByProton, row.PlanRunId,
+            new DateOnly(day.Year, day.Month, 1), row.EstimateUsd, row.CostUsd);
+    }
+
+    private static HiggsfieldCapResponse ToResponse(SocialGenerationCapRow cap)
+        => new(cap.Id, cap.Month, cap.AmountUsd, cap.Note, cap.SetBy, cap.SetAt);
+
+    private static HiggsfieldPlanRunSpendResponse ToResponse(SocialPlanRunSummary run, SpendTotal total)
+        => new(
+            run.Id, new PersonRefResponse(run.StartedById, run.StartedBy), run.Status, run.From, run.To, run.CreatedAt, run.MediaLimitUsd,
+            Usd(total.UsedUsd), total.Jobs);
+
+    private static HiggsfieldMakingResponse ToMaking(SocialGenerationRow row)
+    {
+        var g = row.Generation;
+        return new HiggsfieldMakingResponse(
+            g.Id,
+            g.Kind,
+            g.Status,
+            g.Preset,
+            g.DurationSeconds,
+            new SocialGenerationPictureResponse(g.SourceAssetId, row.SourceName),
+            new PersonRefResponse(g.RequestedById, row.RequesterName ?? string.Empty),
+            SocialGenerationSpending.SourceOf(g.ByProton, g.PlanRunId),
+            g.PlanRunId,
+            g.CreatedAt,
+            g.EstimateUsd);
+    }
 
     private async Task<bool> SeesPricesAsync(CancellationToken cancellationToken)
         => (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).Has(PermissionCodes.SocialManage);

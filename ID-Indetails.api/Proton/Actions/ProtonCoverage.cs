@@ -130,6 +130,8 @@ public static class ProtonCoverage
     [
         // a project onto the website in one card, filled from its presentation file and its pictures
         Action("Website.CreateProject", ProposeWebsiteFromDesignTool.ToolName, T2, ProtonFamily.Website),
+        // media made with no card, only inside a "Plan with Proton" run given money for it (business-rules-review S26)
+        Action("SocialGenerations.Create", MakeSocialMediaTool.ToolName, T2, ProtonFamily.Social),
     ];
 
     private static IEnumerable<ProtonCoverageEntry> Built => Entries.Concat(SecondWays);
@@ -490,6 +492,8 @@ public static class ProtonCoverage
         Open("SocialAssets.ImportProjectPictures", "a project's pictures are brought in from the library"),
         // Higgsfield (docs/social-media.md, "Made with Higgsfield"): it spends money, so a person asks for it where its price shows
         Action("SocialGenerations.Create", ProposeSocialMediaMakeTool.ToolName, T2, ProtonFamily.Social),
+        // the monthly cap, a company matter for holders of higgsfield_budget:manage, typed like Proton's own top-up
+        Action("SocialGenerations.SetCap", "propose_higgsfield_cap", T2, ProtonFamily.Money),
         Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.CreateScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.AddScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),

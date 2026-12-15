@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Company;
 using ID_Indetails.api.DTO.Request.Proton;
+using ID_Indetails.api.DTO.Request.Social;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
@@ -10,6 +12,7 @@ using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Usage;
 using ID_Indetails.api.Services.Company.Abstraction;
 using ID_Indetails.api.Services.Employees.Abstraction;
+using ID_Indetails.api.Services.Social.Abstraction;
 
 namespace ID_Indetails.api.Proton.Actions;
 
@@ -560,6 +563,72 @@ public sealed class ProposeProtonTopUpTool(ProtonUsageService usage) : ProtonAct
         return new ProtonActionDone(
             $"Added {MoneyText.Amount(args.Request.AmountUsd, "USD")} to Proton's budget for {OverheadText.Month(budget.Month)}.",
             "proton_top_up", budget.TopUps.Select(t => t.Id).DefaultIfEmpty(0).Max(), []);
+    }
+}
+
+public sealed record HiggsfieldCapArgs(SetHiggsfieldCapRequest Request);
+
+public sealed record HiggsfieldCapInput : ProtonActionInput
+{
+    [Description("The most Higgsfield may spend in a month, in US dollars, exactly as the user gave it (0 to 10,000). 0 stops anything new being made.")]
+    public required decimal AmountUsd { get; init; }
+
+    [Description("A short note kept with the cap, such as why.")]
+    public string? Note { get; init; }
+}
+
+/// <summary>
+/// Sets Higgsfield's monthly cap from this month on, through POST /api/social/generations/budget/caps once confirmed. It
+/// is kept, and can be set again. The amount must be one the user gave in this conversation, and is shown on the card to check.
+/// </summary>
+public sealed class ProposeHiggsfieldCapTool(ISocialGenerationService generations) : ProtonActionTool<HiggsfieldCapInput, HiggsfieldCapArgs>
+{
+    public override string Name => "propose_higgsfield_cap";
+
+    public override string Description =>
+        "Propose a new monthly cap for Higgsfield (what making media for social posts may spend in a month), in US dollars, " +
+        "from this month on. Jobs already being made go on; new ones past the cap are refused. Use only an amount the user " +
+        "gave. The user checks the amount on the card before confirming.";
+
+    public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfWrite<SocialGenerationsController>(nameof(SocialGenerationsController.SetCap));
+
+    protected override async Task<(HiggsfieldCapArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
+        HiggsfieldCapInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        MoneyText.RequireGiven(context, input.AmountUsd);
+        var budget = await generations.BudgetAsync(cancellationToken);
+        var request = new SetHiggsfieldCapRequest { AmountUsd = input.AmountUsd, Note = SettingsText.Clean(input.Note ?? string.Empty) };
+        var changes = new List<ProtonChange>
+        {
+            new($"Monthly cap from {OverheadText.Month(budget.Month)}", MoneyText.Amount(budget.CapUsd, "USD"), MoneyText.Amount(request.AmountUsd, "USD")),
+            new("Used this month", null, MoneyText.Amount(budget.UsedUsd, "USD")),
+            new("Left this month", MoneyText.Amount(budget.RemainingUsd, "USD"),
+                MoneyText.Amount(SocialGenerationSpending.Remaining(budget.UsedUsd, request.AmountUsd), "USD")),
+        };
+        if (request.Note is not null)
+        {
+            changes.Add(new ProtonChange("Note", null, request.Note));
+        }
+
+        return (new HiggsfieldCapArgs(request),
+            new ProtonPreview("Change Higgsfield's monthly cap", changes,
+                request.AmountUsd < budget.UsedUsd
+                    ? "It applies from this month on. This month has already used more, so nothing new can be made until next month; jobs being made go on."
+                    : "It applies from this month on and is kept with who set it. It can be set again; jobs being made go on.",
+                Confirm: ProtonConfirm.Typed, Phrase: MoneyText.Phrase(request.AmountUsd), Area: "company"),
+            null);
+    }
+
+    protected override object RequestOf(HiggsfieldCapArgs args) => args.Request;
+
+    protected override async Task<ProtonActionDone> ExecuteAsync(HiggsfieldCapArgs args, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var budget = await generations.SetCapAsync(context.Access.UserId, args.Request, cancellationToken);
+        return new ProtonActionDone(
+            $"Higgsfield's monthly cap is now {MoneyText.Amount(budget.CapUsd, "USD")}, from {OverheadText.Month(budget.Month)}.",
+            "higgsfield_cap", budget.Cap?.Id ?? 0, []);
     }
 }
 

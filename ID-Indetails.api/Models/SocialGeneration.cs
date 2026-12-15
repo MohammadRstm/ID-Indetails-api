@@ -56,6 +56,9 @@ public class SocialGeneration
     /// <summary>Whether Proton asked for it.</summary>
     public bool ByProton { get; set; }
 
+    /// <summary>The "Plan with Proton" run it was made for, which counts it against its media limit.</summary>
+    public long? PlanRunId { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     /// <summary>When Higgsfield took it.</summary>

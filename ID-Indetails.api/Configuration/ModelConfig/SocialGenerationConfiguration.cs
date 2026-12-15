@@ -39,5 +39,7 @@ public class SocialGenerationConfiguration : IEntityTypeConfiguration<SocialGene
         builder.HasOne<SocialAsset>().WithMany().HasForeignKey(x => x.SecondAssetId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<SocialAsset>().WithMany().HasForeignKey(x => x.ResultAssetId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.RequestedById).OnDelete(DeleteBehavior.Restrict);
+        // a run's spending on media, and what it made
+        builder.HasOne<SocialPlanRun>().WithMany().HasForeignKey(x => x.PlanRunId).OnDelete(DeleteBehavior.Restrict);
     }
 }
