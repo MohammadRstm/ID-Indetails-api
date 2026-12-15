@@ -404,7 +404,8 @@ public class ProtonPeopleReachTests(ProtonAllActionsApiFactory api) : IClassFixt
         var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
         await _steps.SetJoinedOnAsync(designer.User.Id, "2026-01-01");
         await OkAsync<JsonNode>(Client.PostJsonAsync($"/api/employees/{designer.User.Id}/pay",
-            new { amount = 1987m, currency = "USD", effectiveFrom = "2026-01-01" }, superAdmin.AccessToken));
+            // an amount no id or time of day can spell
+            new { amount = 1987.55m, currency = "USD", effectiveFrom = "2026-01-01" }, superAdmin.AccessToken));
         var staffName = "Rana" + Guid.NewGuid().ToString("N")[..6];
         var staff = await OkAsync<EmployeeResponse>(Client.PostJsonAsync("/api/employees/support-staff",
             new { firstName = staffName, lastName = "Cleaner", position = "Cleaner", startedOn = Day(new DateOnly(Today.Year, Today.Month, 1)), amount = 250m, currency = "USD" },
@@ -415,7 +416,7 @@ public class ProtonPeopleReachTests(ProtonAllActionsApiFactory api) : IClassFixt
         person["id"]!.GetValue<long>().ShouldBe(designer.User.Id);
         person["status"]!.GetValue<string>().ShouldBe("active");
         person["online"]!.GetValue<bool>().ShouldBeFalse();
-        found.ToJsonString().ShouldNotContain("1987");
+        found.ToJsonString().ShouldNotContain("1987.55");
 
         var staffRows = (await ReadAsync(superAdmin, "list_people", new { search = staffName, role = "staff" }))["data"]!["people"]!.AsArray();
         staffRows.Single()!["id"]!.GetValue<long>().ShouldBe(staff.Id);
@@ -433,7 +434,7 @@ public class ProtonPeopleReachTests(ProtonAllActionsApiFactory api) : IClassFixt
         data["overtime_minutes"]!.GetValue<int>().ShouldBe(0);
         data.AsObject().ShouldNotContainKey("paid_minutes");
         data.AsObject().ShouldNotContainKey("made_up_minutes");
-        overtime.ToJsonString().ShouldNotContain("1987");
+        overtime.ToJsonString().ShouldNotContain("1987.55");
     }
 
     [Fact]

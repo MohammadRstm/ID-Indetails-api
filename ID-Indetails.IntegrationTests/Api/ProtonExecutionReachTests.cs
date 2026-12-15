@@ -453,12 +453,13 @@ public class ProtonExecutionReachTests(ProtonAllActionsApiFactory api) : IClassF
 
         // someone's records are counts and labels: a site's amounts are never put beside a person
         await OkAsync<object>(Client.PostJsonAsync($"/api/projects/{site.Id}/site-expenses",
-            new { items = new[] { new { name = $"Sand {word}", amount = 40m, category = "materials", spentOn = Today() } } }, siteAdmin.AccessToken));
+            new { items = new[] { new { name = $"Sand {word}", amount = 140.37m, category = "materials", spentOn = Today() } } }, siteAdmin.AccessToken));
         var theirs = (await CallAsync(superAdmin, "get_site_records", new { person_id = siteAdmin.User.Id }))["data"]!;
         theirs["site_expenses"]!.GetValue<int>().ShouldBe(1);
         theirs["sites"]!.AsArray().ShouldHaveSingleItem()!["site"]!["id"]!.GetValue<long>().ShouldBe(site.Id);
         theirs["recent"]!.AsArray().ShouldHaveSingleItem()!["label"]!.GetValue<string>().ShouldBe($"Sand {word}");
-        theirs.ToJsonString().ShouldNotContain("40");
+        // an amount no id or time of day can spell: "40" also matched a record made at 02:40
+        theirs.ToJsonString().ShouldNotContain("140.37");
         (await CallAsync(siteAdmin, "get_my_site_records", new { }))["data"]!["site_expenses"]!.GetValue<int>().ShouldBe(1);
         (await CallAsync(designAdmin, "get_site_records", new { person_id = siteAdmin.User.Id }))["status"]!.GetValue<string>().ShouldBe("forbidden");
     }
