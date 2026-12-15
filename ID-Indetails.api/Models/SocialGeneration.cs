@@ -33,6 +33,12 @@ public class SocialGeneration
     /// <summary>What the person asked for in their own words, added to the prompt.</summary>
     public string? Note { get; set; }
 
+    /// <summary>
+    /// The person's own prompt, when the preset is <c>own</c>: kept exactly as it was sent, even if a saved prompt it came
+    /// from is changed or deleted later.
+    /// </summary>
+    public string? Prompt { get; set; }
+
     /// <summary>The Higgsfield model it was sent to.</summary>
     public string EndpointId { get; set; } = string.Empty;
 

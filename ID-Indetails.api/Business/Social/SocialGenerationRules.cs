@@ -19,6 +19,14 @@ public static class SocialGenerationRules
     public const int MaxNoteLength = 300;
     public const int MaxErrorLength = 300;
 
+    /// <summary>The preset of a job made from the person's own prompt, in place of one of the kind's presets.</summary>
+    public const string OwnPrompt = "own";
+
+    /// <summary>A person's own prompt, and a saved one, at most this long.</summary>
+    public const int MaxPromptLength = 1000;
+
+    public const int MaxPromptNameLength = 80;
+
     /// <summary>A video's lengths, in seconds.</summary>
     public static readonly IReadOnlyList<int> Durations = [5, 10];
 
@@ -107,12 +115,29 @@ public static class SocialGenerationRules
 
     public static bool IsPreset(SocialGenerationKind kind, string preset) => Presets[kind].ContainsKey(preset);
 
-    /// <summary>What a request may ask for, before any picture is looked at; null when it is fine.</summary>
-    public static RuleDenial? CheckChoice(SocialGenerationKind kind, string preset, int? durationSeconds, bool hasSecondPicture)
+    /// <summary>
+    /// What a request may ask for, before any picture is looked at; null when it is fine. The person's own prompt
+    /// (<see cref="OwnPrompt"/>) takes the place of a preset and of the note, so it comes with neither.
+    /// </summary>
+    public static RuleDenial? CheckChoice(
+        SocialGenerationKind kind, string preset, int? durationSeconds, bool hasSecondPicture, string? prompt = null, string? note = null)
     {
-        if (!IsPreset(kind, preset))
+        var own = preset == OwnPrompt;
+        if (!own && !IsPreset(kind, preset))
         {
-            return RuleDenial.Invalid(ErrorCodes.ValidationFailed, "preset", $"Pick one of: {string.Join(", ", PresetsOf(kind))}.");
+            return RuleDenial.Invalid(
+                ErrorCodes.ValidationFailed, "preset", $"Pick one of: {string.Join(", ", PresetsOf(kind))}, or {OwnPrompt} with your own prompt.");
+        }
+
+        if (own == string.IsNullOrWhiteSpace(prompt))
+        {
+            return RuleDenial.Invalid(
+                ErrorCodes.ValidationFailed, "prompt", own ? "Write your prompt." : "A prompt of your own goes with the preset own.");
+        }
+
+        if (own && !string.IsNullOrWhiteSpace(note))
+        {
+            return RuleDenial.Invalid(ErrorCodes.ValidationFailed, "note", "Write it all in your prompt.");
         }
 
         if (IsVideo(kind) != durationSeconds.HasValue || (durationSeconds is { } seconds && !Durations.Contains(seconds)))
@@ -132,9 +157,19 @@ public static class SocialGenerationRules
     /// <summary>
     /// The prompt Higgsfield is sent: what the preset asks, the line that keeps the building, what alone may change, then
     /// the person's own words. A video ends on a steady camera and straight lines; an edit on no people or text.
+    /// A person's own prompt takes the preset's place and says itself what changes, but the line that keeps the
+    /// building and the closing line are always added (decided 15 December 2026).
     /// </summary>
-    public static string Prompt(SocialGenerationKind kind, string preset, string? note)
+    public static string Prompt(SocialGenerationKind kind, string preset, string? note, string? ownPrompt = null)
     {
+        if (preset == OwnPrompt)
+        {
+            var own = ownPrompt?.Trim() ?? string.Empty;
+            return IsVideo(kind)
+                ? $"{own} {KeepInMotion} {SteadyAndClear}"
+                : $"{own} {(kind == SocialGenerationKind.Stage ? KeepTheRoom : KeepTheBuilding)} {NoPeopleOrText}";
+        }
+
         var asked = Presets[kind][preset];
         var only = asked.Only ?? kind switch
         {
@@ -154,9 +189,9 @@ public static class SocialGenerationRules
     /// </summary>
     public static HiggsfieldRequest Request(
         SocialGenerationKind kind, string preset, int? durationSeconds, string? note,
-        string pictureUrl, string? secondPictureUrl, int width, int height, string endpointId)
+        string pictureUrl, string? secondPictureUrl, int width, int height, string endpointId, string? ownPrompt = null)
     {
-        var prompt = Prompt(kind, preset, note);
+        var prompt = Prompt(kind, preset, note, ownPrompt);
         if (IsVideo(kind))
         {
             var body = new JsonObject
@@ -221,8 +256,8 @@ public static class SocialGenerationRules
         var what = kind switch
         {
             SocialGenerationKind.Animate => "animated",
-            SocialGenerationKind.Transition => preset == "smooth" ? "transition" : preset.Replace('_', ' '),
-            SocialGenerationKind.Relight => preset.Replace('_', ' '),
+            SocialGenerationKind.Transition => preset is "smooth" or OwnPrompt ? "transition" : preset.Replace('_', ' '),
+            SocialGenerationKind.Relight => preset == OwnPrompt ? "relit" : preset.Replace('_', ' '),
             _ => "staged",
         };
         var suffix = $" ({what})";

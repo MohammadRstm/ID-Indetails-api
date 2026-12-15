@@ -26,5 +26,7 @@ public sealed class CreateSocialGenerationRequestValidator : AbstractValidator<C
         RuleFor(x => x.Preset).NotEmpty().WithMessage("Choose how it should look.").MaximumLength(40);
         RuleFor(x => x.Note).MaximumLength(SocialGenerationRules.MaxNoteLength)
             .WithMessage($"Keep the note to {SocialGenerationRules.MaxNoteLength} characters.");
+        RuleFor(x => x.Prompt).MaximumLength(SocialGenerationRules.MaxPromptLength)
+            .WithMessage($"Keep your prompt to {SocialGenerationRules.MaxPromptLength:N0} characters.");
     }
 }

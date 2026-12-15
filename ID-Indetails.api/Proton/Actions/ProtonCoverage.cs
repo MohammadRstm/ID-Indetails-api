@@ -489,6 +489,9 @@ public static class ProtonCoverage
         Open("SocialAssets.ImportProjectPictures", "a project's pictures are brought in from the library"),
         // Higgsfield (docs/social-media.md, "Made with Higgsfield"): it spends money, so a person asks for it where its price shows
         Action("SocialGenerations.Create", ProposeSocialMediaMakeTool.ToolName, T2, ProtonFamily.Social),
+        Open("SocialPrompts.Create", "a person saves a prompt for Higgsfield by choice, in the library's Make window; Proton writes its own on the make card"),
+        Open("SocialPrompts.Update", "a saved Higgsfield prompt is changed in the library's Make window, by whoever makes media"),
+        Open("SocialPrompts.Delete", "a saved Higgsfield prompt is deleted in the library's Make window, by whoever makes media"),
         Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.CreateScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.AddScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),

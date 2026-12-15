@@ -596,6 +596,26 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
 
         // making with no card works only inside a plan run given money for media
         (await StatusAsync(staff, "make_social_media", new { kind = "relight", picture_id = lobby.Id, preset = "dusk" })).ShouldBe("invalid");
+        _api.Higgsfield.UsdPerPicture = 0.05m;
+
+        // a prompt the user or Proton writes is shown on the card in full
+        var (own, _) = await AskAsync(staff, "propose_social_media_make", new { kind = "relight", picture_id = facade.Id, preset = "own", prompt = "Moonlight, the facade lit from below." });
+        own.PendingAction!.Preview.Changes[0].After.ShouldBe("Another light, own prompt");
+        own.PendingAction.Preview.Changes.ShouldContain(new ProtonChange("Prompt", null, "Moonlight, the facade lit from below."));
+        await ConfirmAsync(staff, own);
+        (await JobsAsync(staff)).Single(j => j.Source.Id == facade.Id && j.Kind == SocialGenerationKind.Relight).Prompt.ShouldBe("Moonlight, the facade lit from below.");
+
+        // or one someone saved, named on the card; the library lists them
+        var name = $"Blue facade {Guid.NewGuid():N}"[..30];
+        var saved = await OkAsync<SocialPromptResponse>(Client.PostJsonAsync("/api/social/prompts", new { kind = "relight", name, text = "Blue hour, every window lit." }, staff.AccessToken));
+        var library = await ReadAsync(staff, "get_social_library", new { });
+        library["saved_prompts"]!.AsArray().ShouldContain(p => p!["id"]!.GetValue<long>() == saved.Id && p["text"]!.GetValue<string>() == "Blue hour, every window lit.");
+        var (fromSaved, _) = await AskAsync(staff, "propose_social_media_make", new { kind = "relight", picture_id = facade.Id, preset = "own", saved_prompt_id = saved.Id });
+        fromSaved.PendingAction!.Preview.Changes.ShouldContain(new ProtonChange($"Prompt (saved: {name})", null, "Blue hour, every window lit."));
+        // a saved prompt is for its own recipe, and comes alone
+        (await StatusAsync(staff, "propose_social_media_make", new { kind = "stage", picture_id = facade.Id, preset = "own", saved_prompt_id = saved.Id })).ShouldBe("invalid");
+        (await StatusAsync(staff, "propose_social_media_make", new { kind = "relight", picture_id = facade.Id, preset = "own", saved_prompt_id = saved.Id, prompt = "Also this." })).ShouldBe("invalid");
+        (await StatusAsync(staff, "propose_social_media_make", new { kind = "relight", picture_id = facade.Id, preset = "own" })).ShouldBe("invalid");
 
         // only someone who makes media may ask
         var viewer = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design, PermissionCodes.SocialView);

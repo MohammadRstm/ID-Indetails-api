@@ -589,6 +589,23 @@ alone may change, then no people, text or logos, and last the person's own note 
 None of it was tried on these two models before it was written: compare each result with its source (lines, windows,
 materials) before it goes in a post.
 
+**Your own prompt** (15 December 2026, [business-rules-review.md](business-rules-review.md) S27). Beside the presets,
+any recipe can be made from a prompt the person writes: the preset `own` with `prompt` (up to 1,000 characters), and
+no note, since the prompt says it all. It takes the preset's place, but Hourline **always adds** its line that keeps the
+building (`KeepInMotion` for a video, `KeepTheBuilding` or `KeepTheRoom` for an edit) and its closing line (a video's
+steady camera and straight lines, then no people, no text, no logos). The job keeps the exact text it was sent
+(`social_generations.prompt`), and a made item is named like any other ("Lobby (relit)").
+
+A prompt is **saved only when someone chooses to**: in the Make window, under a name of up to 80 characters, unique
+within its recipe whatever its case (`409 social_prompt_name_taken`). Saved prompts (`social_prompts`) belong to the
+company, not to whoever wrote them: everyone in the area sees them, and anyone who makes media (`social:manage`) saves,
+changes or deletes any of them. Picking one fills the prompt, which can still be changed before making; a job keeps its
+own copy, so changing or deleting a saved prompt changes nothing already made.
+
+Through Proton: the card (`propose_social_media_make`) takes the preset `own` with a prompt the user or Proton writes,
+or with `saved_prompt_id`, and shows the prompt in full (a saved one by its name too). A "Plan with Proton" run, where
+nobody sees a card, may use a saved prompt but never write its own.
+
 **Decisions** (15 December 2026, [business-rules-review.md](business-rules-review.md) S21 to S26):
 - Any picture already in Hourline may be sent: consent was given when it was added.
 - Imagined scenes of the company's own designs (a staged room, a render at dusk) are allowed, as visualisations, and
@@ -648,7 +665,11 @@ response carries `aiLabel { on, automatic, setBy, setAt }`, and each of its medi
 | `GET /api/social/generations` | any of the area's | The newest 50 jobs, the kinds and presets, the lengths, `available`, `canMake`, and `month { usedUsd, capUsd }` for those who see prices |
 | `GET /api/social/generations/estimate?kind=&durationSeconds=` | `social:manage` | `{ usd, month, fits }` |
 | `GET /api/social/generations/{id}` | any of the area's | One job. `estimateUsd` and `costUsd` are null for those who don't see prices |
-| `POST /api/social/generations` | `social:manage` | `{ kind, sourceAssetId, secondAssetId?, preset, durationSeconds?, note? }`: `201` with the queued job |
+| `POST /api/social/generations` | `social:manage` | `{ kind, sourceAssetId, secondAssetId?, preset, durationSeconds?, note?, prompt? }`: `201` with the queued job. `prompt` goes only with the preset `own`, which takes no note |
+| `GET /api/social/prompts?kind=` | any of the area's | The saved prompts, one recipe's or all, by recipe then name: `{ id, kind, name, text, createdBy, createdAt, updatedAt }` |
+| `POST /api/social/prompts` | `social:manage` | `{ kind, name, text }`: `201`. `409 social_prompt_name_taken` when the recipe has the name |
+| `PUT /api/social/prompts/{id}` | `social:manage` | `{ name, text }`; its recipe stays |
+| `DELETE /api/social/prompts/{id}` | `social:manage` | `204`. Media made from it keeps its text |
 
 A library item Higgsfield made has `madeFrom { generationId, kind, preset, source { id, name }, sourceThumbnailUrl, byProton }`.
 
@@ -703,7 +724,7 @@ only on a turn the user typed):
 | `propose_social_submit` | `SocialPosts.Submit` | Sends a draft for approval |
 | `propose_social_campaign_change` | `SocialCampaigns.Update`, `SocialCampaigns.SetPostCampaign` | A campaign's name, brief and what it is about, or which campaign a post is in; its posts are not touched |
 | `propose_social_library_item` | `SocialAssets.Update` | A library item's name, note and credit |
-| `propose_social_media_make` | `SocialGenerations.Create` | Asks Higgsfield to make media from library pictures (`social:manage`): the card shows the recipe, the pictures, the price and the month's spending, and names the price to check. One past the month's cap is refused before the card. The job is marked `byProton` and made in the background like one asked for by hand |
+| `propose_social_media_make` | `SocialGenerations.Create` | Asks Higgsfield to make media from library pictures (`social:manage`): the card shows the recipe, the pictures, the price and the month's spending, and names the price to check. One past the month's cap is refused before the card. The job is marked `byProton` and made in the background like one asked for by hand. With the preset `own` it takes a prompt the user or Proton writes, or a saved one (`saved_prompt_id`), and the card shows it in full |
 | `propose_social_contact_status` | `SocialEnquiries.Update`, `SocialLeads.Update` | How a lead or an enquiry was handled (contacted, became a client with the client linked, not interested, back to new) and its note; a lead needs `social_leads:view` on top, which the area's admins don't hold by default |
 | `propose_delete_social_item` | `SocialCampaigns.Delete`, `SocialPosts.Delete`, `SocialAssets.Delete` | The `Deletes` family: a campaign (its posts stay), a **draft** post (one past that is refused on the card) or a library item no post uses; each named on its card and confirmed strongly |
 | `propose_social_ad_step` | `SocialAds.Pause`, `.Resume`, `.Stop`, `.Retry` | The `Money` family (`social_ads:manage` is a money permission): pauses, resumes, stops or retries an ad, its card naming the ad, its budget and what it spent so far. The service gives no remaining budget, so the card shows none |
@@ -791,7 +812,8 @@ area's admins and the super admins are told, and they can move the posts back to
   month's cap (`400 validation_failed` on `mediaLimitUsd` beyond it, and `503 social_generation_unavailable` while
   Higgsfield isn't set up). Above 0, each campaign is two questions, and starting needs room for both:
   1. **Making:** Proton reads the campaign, its material and the library, and has Higgsfield make only what the posts
-     lack, with the run-only tool `make_social_media` (no card; refused anywhere else). Each job is held to what is left
+     lack, with the run-only tool `make_social_media` (no card; refused anywhere else; presets and saved prompts only,
+     never a prompt of its own). Each job is held to what is left
      of the run's money and to the month's cap, under the cap's lock (`422 social_generation_run_limit`,
      `social_generation_cap_exceeded`), is marked `byProton`, and records its run (`social_generations.plan_run_id`).
      Nothing is scheduled in this step.

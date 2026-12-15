@@ -311,6 +311,8 @@ public class SocialPlanRunsTests : IClassFixture<SocialPlanApiFactory>
         _api.Anthropic.Reply(
             FakeAnthropic.ToolUse("make_social_media", new { kind = "relight", picture_id = lobby.Id, preset = "dusk" }),
             FakeAnthropic.ToolUse("make_social_media", new { kind = "animate", picture_id = lobby.Id, preset = "orbit" }),
+            // no one sees a card in a run, so it never sends a prompt of its own
+            FakeAnthropic.ToolUse("make_social_media", new { kind = "relight", picture_id = lobby.Id, preset = "own", prompt = "Moonlight." }),
             FakeAnthropic.Text("Asked for the lobby at dusk."),
             FakeAnthropic.Text("Nothing scheduled: the media isn't ready."));
 
@@ -321,6 +323,7 @@ public class SocialPlanRunsTests : IClassFixture<SocialPlanApiFactory>
 
         var requests = _api.Anthropic.Requests.Select(r => r.ToJsonString()).ToList();
         requests[0].ShouldContain("This first step only makes media for it");
+        requests.ShouldContain(r => r.Contains("never a prompt of your own"));
         // the plan question was told what wasn't ready, and may not use it
         requests.Last().ShouldContain("Not ready, so not to be used: the picture in another light from library picture " + lobby.Id);
 

@@ -209,6 +209,8 @@ The company asked for one place to plan and publish its posts. The full rules ar
 | S25 | **Media made with AI carries Instagram's AI label by default** (decided 15 Dec 2026). A person can take it off; the post then carries a warning that Instagram may stop recommending it, and the profile if it happens often. Facebook has no such field. |
 | S26 | **Proton and Higgsfield** (decided 15 Dec 2026): Proton proposes making media on a strong card in its **Social** family (`propose_social_media_make`), which shows the price and the month's spending and names the price to check, only when asked. A "Plan with Proton" run may spend on media within a limit set when it starts, counted against the month's cap: the person sees the month's rest and sets the limit (0 by default); Proton then makes media with no card in each campaign's first question (`make_social_media`, which works nowhere else), and the run waits for it before planning. |
 
+| S27 | **Your own prompt for Higgsfield** (decided 15 Dec 2026): beside the presets, a person may write the whole prompt (up to 1,000 characters), and Hourline always adds its line that keeps the building and no people, text or logos. Nothing is saved on its own: a person saves a prompt by choice, under a name unique within its recipe, for anyone in the area to pick again; whoever makes media may change or delete any saved prompt. Proton may write one, or use a saved one, on its make card, which shows it in full; a "Plan with Proton" run uses presets and saved prompts only. |
+
 ## Open questions
 
 These have no decision yet. The schema doesn't depend on them.

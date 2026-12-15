@@ -9474,6 +9474,11 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("varchar(40)")
                         .HasColumnName("preset");
 
+                    b.Property<string>("Prompt")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("prompt");
+
                     b.Property<long>("RequestedById")
                         .HasColumnType("bigint")
                         .HasColumnName("requested_by_id");
@@ -10318,6 +10323,63 @@ namespace ID_Indetails.api.Data.Migrations
                             t.HasCheckConstraint("ck_social_post_targets_placement", "`placement` IN ('feed', 'story', 'reel')");
 
                             t.HasCheckConstraint("ck_social_post_targets_status", "`status` IN ('pending', 'publishing', 'published', 'failed', 'unknown', 'missed')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialPrompt", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_prompts");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_social_prompts_created_by_id");
+
+                    b.HasIndex("Kind", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_social_prompts_kind_name");
+
+                    b.ToTable("social_prompts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_social_prompts_kind", "`kind` IN ('animate', 'transition', 'relight', 'stage')");
                         });
                 });
 
@@ -14379,6 +14441,16 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Account");
 
                     b.Navigation("Post");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialPrompt", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_social_prompts_users_created_by_id");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialPublishedItem", b =>

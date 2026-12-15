@@ -14,6 +14,7 @@ public sealed record SocialGenerationEstimateResponse(decimal Usd, SocialGenerat
 public sealed record SocialGenerationPictureResponse(long Id, string Name);
 
 /// <summary>Something Higgsfield is asked to make, is making or made.</summary>
+/// <param name="Prompt">The person's own prompt, exactly as sent, when the preset is <c>own</c>.</param>
 /// <param name="ResultAssetId">The library item it made, once done.</param>
 /// <param name="Error">Why it failed or was refused, in words safe to show.</param>
 /// <param name="EstimateUsd">What it was expected to cost; null for those who don't see prices.</param>
@@ -27,6 +28,7 @@ public sealed record SocialGenerationResponse(
     string Preset,
     int? DurationSeconds,
     string? Note,
+    string? Prompt,
     long? ResultAssetId,
     string? Error,
     PersonRefResponse RequestedBy,
