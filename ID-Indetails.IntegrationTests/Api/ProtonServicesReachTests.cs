@@ -623,6 +623,49 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
     }
 
     [Fact]
+    public async Task Higgsfield_s_spending_is_read_and_its_cap_set_on_a_typed_card_only_by_those_who_hold_it()
+    {
+        var social = new SocialTestSteps(_api, _steps);
+        var (superAdmin, staff) = await social.PeopleAsync();
+        const string budget = "/api/social/generations/budget";
+        try
+        {
+            var read = await ReadAsync(superAdmin, "get_higgsfield_budget", new { });
+            read["cap_usd"]!.GetValue<decimal>().ShouldBe(50m);
+            read["months"]!.AsArray().Count.ShouldBe(12);
+            read["by_who"]!.AsArray().Select(w => w!["name"]!.GetValue<string>()).ShouldBe(["by_hand", "proton", "plan_run"]);
+            (await StatusAsync(staff, "get_higgsfield_budget", new { }, "What has Higgsfield cost?")).ShouldBe("forbidden");
+
+            // only an amount the user gave
+            var (untyped, _) = await AskAsync(superAdmin, "propose_higgsfield_cap", new { amount_usd = 40m }, "Lower Higgsfield's cap");
+            untyped.PendingAction.ShouldBeNull();
+
+            var (card, _) = await AskAsync(superAdmin, "propose_higgsfield_cap", new { amount_usd = 40m, note = "A quiet month" }, "Set Higgsfield's cap to 40 dollars");
+            var preview = card.PendingAction!.Preview;
+            (preview.Confirm, preview.Phrase).ShouldBe((ProtonConfirm.Typed, "40"));
+            preview.Changes[0].Label.ShouldStartWith("Monthly cap from");
+            preview.Changes[0].After!.ShouldContain("40");
+            preview.Changes.ShouldContain(new ProtonChange("Note", null, "A quiet month"));
+            // nothing changes until the card is confirmed
+            (await OkAsync<HiggsfieldBudgetResponse>(Client.GetAsync(budget, superAdmin.AccessToken))).CapUsd.ShouldBe(50m);
+
+            await ConfirmAsync(superAdmin, card);
+            var set = await OkAsync<HiggsfieldBudgetResponse>(Client.GetAsync(budget, superAdmin.AccessToken));
+            (set.CapUsd, set.Cap!.Note).ShouldBe((40m, "A quiet month"));
+
+            // the library's own figures read the new cap
+            (await ReadAsync(staff, "get_social_library", new { }))["higgsfield_month"]!["cap"]!.GetValue<decimal>().ShouldBe(40m);
+            (await StatusAsync(staff, "propose_higgsfield_cap", new { amount_usd = 60m }, "Set the cap to 60 dollars")).ShouldBe("forbidden");
+        }
+        finally
+        {
+            // the class's other tests count on the configured cap
+            var reset = await Client.PostJsonAsync($"{budget}/caps", new { amountUsd = 50m }, superAdmin.AccessToken);
+            reset.IsSuccessStatusCode.ShouldBeTrue(await reset.Content.ReadAsStringAsync());
+        }
+    }
+
+    [Fact]
     public async Task A_library_video_is_looked_at_beside_pictures_and_one_that_cant_be_read_is_said_so()
     {
         var social = new SocialTestSteps(_api, _steps);

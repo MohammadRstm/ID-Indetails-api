@@ -492,6 +492,8 @@ public static class ProtonCoverage
         Open("SocialPrompts.Create", "a person saves a prompt for Higgsfield by choice, in the library's Make window; Proton writes its own on the make card"),
         Open("SocialPrompts.Update", "a saved Higgsfield prompt is changed in the library's Make window, by whoever makes media"),
         Open("SocialPrompts.Delete", "a saved Higgsfield prompt is deleted in the library's Make window, by whoever makes media"),
+        // the monthly cap, a company matter for holders of higgsfield_budget:manage, typed like Proton's own top-up
+        Action("SocialGenerations.SetCap", "propose_higgsfield_cap", T2, ProtonFamily.Money),
         Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.CreateScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.AddScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),

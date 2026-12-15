@@ -10,6 +10,29 @@ public sealed record SocialGenerationRow(SocialGeneration Generation, string Sou
 public sealed record SocialGenerationOrigin(
     long GenerationId, Enums.SocialGenerationKind Kind, string Preset, long SourceAssetId, string SourceName, string? SourceThumbKey, bool ByProton);
 
+/// <summary>A job's money and who asked for it, as its month's spending counts it.</summary>
+public sealed record SocialGenerationSpendRow(
+    long Id,
+    Enums.SocialGenerationKind Kind,
+    Enums.SocialGenerationStatus Status,
+    long RequestedById,
+    string RequesterName,
+    bool ByProton,
+    long? PlanRunId,
+    DateTime CreatedAt,
+    decimal EstimateUsd,
+    decimal CostUsd);
+
+/// <summary>What a job was charged, on the day it was asked for: a company expense (the company overview's AI media line).</summary>
+public sealed record SocialGenerationCharge(DateTime CreatedAt, decimal CostUsd);
+
+/// <summary>A cap someone set, with their name.</summary>
+public sealed record SocialGenerationCapRow(long Id, DateOnly Month, decimal AmountUsd, string? Note, string SetBy, DateTime SetAt);
+
+/// <summary>A "Plan with Proton" run, as Higgsfield's spending names it.</summary>
+public sealed record SocialPlanRunSummary(
+    long Id, Enums.SocialPlanRunStatus Status, long StartedById, string StartedBy, DateOnly From, DateOnly To, decimal MediaLimitUsd, DateTime CreatedAt);
+
 /// <summary>The Higgsfield jobs of the Social media area (docs/social-media.md, "Made with Higgsfield").</summary>
 public interface ISocialGenerationRepository
 {
@@ -43,6 +66,25 @@ public interface ISocialGenerationRepository
 
     /// <summary>Whether any job is waiting to be sent or being made.</summary>
     Task<bool> AnyOpenAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The jobs asked for since <paramref name="since"/>, with their money and who asked, oldest first.</summary>
+    Task<IReadOnlyList<SocialGenerationSpendRow>> SpendSinceAsync(DateTime since, CancellationToken cancellationToken = default);
+
+    /// <summary>The jobs waiting to be sent or being made, oldest first.</summary>
+    Task<IReadOnlyList<SocialGenerationRow>> OpenAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>What the jobs asked for from <paramref name="from"/> up to <paramref name="to"/> were charged, those charged anything.</summary>
+    Task<IReadOnlyList<SocialGenerationCharge>> ChargedAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SocialPlanRunSummary>> PlanRunsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);
+
+    void AddCap(SocialGenerationCap cap);
+
+    /// <summary>The cap set for <paramref name="month"/>: the newest setting from that month or before; null when none was ever set.</summary>
+    Task<decimal?> CapOfAsync(DateOnly month, CancellationToken cancellationToken = default);
+
+    /// <summary>Every cap set, the newest first.</summary>
+    Task<IReadOnlyList<SocialGenerationCapRow>> CapsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>What each of these jobs made its item from, by job id.</summary>
     Task<IReadOnlyDictionary<long, SocialGenerationOrigin>> OriginsAsync(IReadOnlyCollection<long> generationIds, CancellationToken cancellationToken = default);

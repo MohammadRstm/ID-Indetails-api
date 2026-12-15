@@ -37,3 +37,13 @@ public sealed record CreateSocialGenerationRequest
     /// </summary>
     public string? Prompt { get; init; }
 }
+
+/// <summary>Higgsfield's monthly cap from this month on (docs/social-media.md, "Spending and the cap").</summary>
+public sealed record SetHiggsfieldCapRequest
+{
+    /// <summary>The most Higgsfield may spend in a month, in USD, from 0 (nothing new is made) to 10,000.</summary>
+    public decimal AmountUsd { get; init; }
+
+    /// <summary>Why, kept with it; at most 200 characters.</summary>
+    public string? Note { get; init; }
+}
