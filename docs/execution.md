@@ -108,7 +108,7 @@ Rules (`Business/Boqs/BoqRules.cs`, pure; the totals are recomputed from the lin
 - **The work price and the permits.** Agreeing or withdrawing recomputes `projects.project_fee` = the agreed client BOQ's total + the agreed VOs' totals, and `projects.permits_price` = their permits likewise (0 when nothing is agreed). It is the only way the price changes. It writes a payment-history row (the work price and the permits, new and previous) whose reason is the BOQ's number when agreeing, or the reason given when withdrawing, and a `project_fee_set` event when the work price moved and a `permits_set` event when the permits did (new and previous amount). Withdrawing the client BOQ while VOs are agreed on it is `422 boq_has_agreed_vos`; withdrawing a BOQ that is not agreed is `422 boq_not_agreed`. Agreeing or withdrawing a VO that would take the work price or the permits below nothing is refused (`422 boq_price_below_zero`). A site priced before BOQs existed keeps its typed-in work price (and the price summary shows it) until its first client BOQ is agreed, which replaces it. An internal draft's detail leaves out the site's rates and the client figures (`supervisionRate`, `supervisionUsd`, `tvaRate`, `tvaUsd`, `clientTotalUsd` are `null`) for a caller without `financial:view` or `project:pricing_manage`, and a withdrawal's reason is left out of the activity feed for whoever doesn't see money.
 - **The profit floor** holds agreeing and withdrawing like any other change: a recompute that leaves the profit at zero or below is refused with `422 profit_floor` and a `blockedChangeId`, and the change is kept (kinds `boq_agree` and `boq_withdraw`) for someone who sees the money to force through or dismiss (see [finance.md](finance.md)). Only a lower price is held to it: a rise always passes, the first agreement included (the floor is off until a price is agreed), and withdrawing the whole price always needs forcing.
 - **The PDF** shows the company header, the client and project, the number, date and title (a VO also its reason), then each work line's code, description, final quantity, unit, rate and total, the permit lines under their own **Permits** heading, and the subtotal, adjustment (when there is one), total, supervision (x%), TVA (y%), the permits (when there are any) and total to pay. With permits, the subtotal and total read "Work subtotal" and "Work total". It never shows the exact quantity or the waste. A draft is stamped DRAFT. See [documents.md](documents.md).
-- Events (client BOQs and VOs; the number and kind in the payload, the total in the `amount` column): `boq_created`, `boq_sent` (and the channel), `boq_agreed`, `boq_agreement_withdrawn` (and the reason). An internal draft raises events only when it is submitted, withdrawn or kept (below). The only BOQ notifications are the two for internal drafts (`boq_submitted`, `boq_draft_edited`, below): the client portal does not show BOQs, so they reach the client as a PDF. Submitting, withdrawing and keeping a draft are `Open` entries in `ProtonCoverage`: Proton sends the person to the BOQs page and does not do them.
+- Events (client BOQs and VOs; the number and kind in the payload, the total in the `amount` column): `boq_created`, `boq_sent` (and the channel), `boq_agreed`, `boq_agreement_withdrawn` (and the reason). An internal draft raises events only when it is submitted, withdrawn or kept (below). The only BOQ notifications are the two for internal drafts (`boq_submitted`, `boq_draft_edited`, below): the client portal does not show BOQs, so they reach the client as a PDF. Proton submits, withdraws and keeps the user's own draft on a card (steps of `propose_boq`), with the rules below.
 
 ### Internal drafts: private and submitted
 
@@ -174,6 +174,7 @@ Each log is `{ id, project: { id, title }, person: { id, name }, body, voiceNote
 - **Changing a log.** `voiceFileId: null` removes the voice note, the same id keeps it, a new id replaces it. A removed or replaced file is attached to nothing any more, so the cleanup job deletes it later.
 - **`voiceNote`** is the `FileResponse` of the recording (`kind: "audio"`), or null. Lists include it, loaded for the whole page in one query. It is played through `GET /api/files/{id}`, by the log's writer and by holders of `site_log:view_all` who can see Execution; anyone else gets `404`.
 - Proton's `list_site_logs` and `list_my_site_logs` say whether a log has a voice note (`has_voice_note`); Proton can't listen to it.
+- Proton writes the user's own log for today and corrects it on its day (`propose_site_log`, the same rules), and changes a site's staff (`propose_site_staff`), each on a card.
 
 ## Site staff views
 
@@ -185,6 +186,7 @@ Each log is `{ id, project: { id, title }, person: { id, name }, body, voiceNote
 
 - **Cards:** site expense cost and ground labour come from the shared finance calculator (in USD).
 - **Records** (`Business/Execution/SiteRecords.cs`): the site expenses a person added (kept as `materials` in the JSON, dated by when they were added, not by the day spent) and the labour weeks they submitted (dated by when they were submitted, valued at the week's total), on sites the caller can see. The response has the totals, this calendar quarter's value, the days with anything recorded, the last 16 weeks (oldest first, ending with the current one), a row per site (most recently recorded first) and the 20 latest records.
+- **Proton** reads them as counts (`get_site_records`, `get_my_site_records`): what was recorded, where and when, without the amounts, since a row about one person never carries money; it reads a site's money week by week with `get_site_money_timeline`.
 
 ## Site money
 
@@ -232,6 +234,7 @@ sum of the rows. A `contribution` is positive and a `payout` is negative. Sites 
   - A site has at most one pending request: asking again returns it.
   - A super admin approves the amount they choose, at most the balance (`422 pocket_short`), or denies it. Either way it is decided once (`422 pocket_request_decided`).
   - The request row is locked, and so is the pocket (`SELECT … FOR UPDATE` on `company_settings`), so a request is paid once and two payouts never spend the same balance.
+  - Proton asks for a site (`propose_pocket_request`, no amount) and decides one request (`propose_pocket_decision`: approve with the amount the user gave, or deny), each on a card, in the Money family.
 
 ## Supervision taken
 
@@ -250,7 +253,7 @@ Rules (`Business/Execution/SupervisionRules.cs`):
 - A finalised site still takes them, and they can still be removed (the user's call): they are neither cost nor revenue, so nothing frozen moves, and the last of the supervision is often taken after the client's final payment.
 - Reading needs `financial:view` and writing needs `payment:record`: neither implies the other.
 - Events (money group, project and client set, the USD amount in the `amount` column, subject type `supervision_withdrawal`): `supervision_taken` (the day and the note in the payload) and `supervision_withdrawal_removed`. Without `financial:view` the feed shows neither the amount nor the payload.
-- The write endpoints are `Never` entries in the Proton coverage.
+- Proton records and removes them on a card (`propose_supervision_taken`, in the Money family); `get_site_account` lists each one with its id.
 
 ## Account figures
 

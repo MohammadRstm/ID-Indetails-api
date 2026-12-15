@@ -149,6 +149,9 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ListMySitesTool>();
         services.AddScoped<IProtonTool, GetSiteAccountTool>();
         services.AddScoped<IProtonTool, GetPocketMoneyTool>();
+        services.AddScoped<IProtonTool, GetSiteMoneyTimelineTool>();
+        services.AddScoped<IProtonTool, GetSiteRecordsTool>();
+        services.AddScoped<IProtonTool, GetMySiteRecordsTool>();
         services.AddScoped<IProtonTool, GetCompanyOverviewTool>();
         services.AddScoped<IProtonTool, ListOverheadTool>();
 
@@ -310,6 +313,12 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeCompanyCashTool>();
         services.AddScoped<IProtonTool, ProposeProjectMoneyTool>();
         services.AddScoped<IProtonTool, ProposePocketContributionTool>();
+        services.AddScoped<IProtonTool, ProposePocketDecisionTool>();
+        services.AddScoped<IProtonTool, ProposePocketRequestTool>();
+        services.AddScoped<IProtonTool, ProposeSupervisionTakenTool>();
+        services.AddScoped<IProtonTool, ProposeSiteStaffTool>();
+        services.AddScoped<IProtonTool, ProposeSiteLogTool>();
+        services.AddScoped<IProtonTool, ProposeExpenseCategoryTool>();
         services.AddScoped<IProtonTool, ProposeBoqTool>();
         services.AddScoped<IProtonTool, ProposeEditBoqTool>();
         services.AddScoped<IProtonTool, ProposeBoqAgreementTool>();
