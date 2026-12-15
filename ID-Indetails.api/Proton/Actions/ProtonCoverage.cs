@@ -484,6 +484,8 @@ public static class ProtonCoverage
         Action("SocialAssets.Delete", "propose_delete_social_item", T2, ProtonFamily.Deletes),
         Open("SocialAssets.ImportWebsitePictures", "website pictures are brought in from the library"),
         Open("SocialAssets.ImportProjectPictures", "a project's pictures are brought in from the library"),
+        // Higgsfield (docs/social-media.md, "Made with Higgsfield"): it spends money, so a person asks for it where its price shows
+        Open("SocialGenerations.Create", "media is made with Higgsfield in the library's Make window, where its price and the month's spending show"),
         Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.CreateScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.AddScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
@@ -501,6 +503,7 @@ public static class ProtonCoverage
         Open("SocialPosts.SaveRender", "a picture is edited in the image editor, which works on the person's own screen"),
         Open("SocialPosts.RemoveRender", "an edit is undone from the composer, which fits the picture automatically again"),
         Open("SocialPosts.SaveVideo", "a video is cut in its own window, where the person watches what is kept"),
+        Open("SocialPosts.SetAiLabel", "a person decides about Instagram's AI label on the post, after its warning"),
         Open("SocialPosts.RemoveVideo", "a cut is undone from the composer, which sends the video whole again"),
         Action("SocialPosts.Submit", "propose_social_submit", T2, ProtonFamily.Social),
         Action("SocialPosts.ScheduleWithNotice", "schedule_social_posts", T2, ProtonFamily.Social),
