@@ -24,6 +24,17 @@ public sealed class SocialGenerationRepository(IdIndetailsDbContext db) : ISocia
             .Where(g => g.CreatedAt >= since)
             .SumAsync(g => g.Status == SocialGenerationStatus.Queued || g.Status == SocialGenerationStatus.Running ? g.EstimateUsd : g.CostUsd, cancellationToken);
 
+    public async Task<decimal> UsedByPlanRunAsync(long runId, CancellationToken cancellationToken = default)
+        => await db.SocialGenerations
+            .Where(g => g.PlanRunId == runId)
+            .SumAsync(g => g.Status == SocialGenerationStatus.Queued || g.Status == SocialGenerationStatus.Running ? g.EstimateUsd : g.CostUsd, cancellationToken);
+
+    public async Task<IReadOnlyList<SocialGeneration>> OfPlanRunAsync(long runId, DateTime since, CancellationToken cancellationToken = default)
+        => await db.SocialGenerations.AsNoTracking()
+            .Where(g => g.PlanRunId == runId && g.CreatedAt >= since)
+            .OrderBy(g => g.Id)
+            .ToListAsync(cancellationToken);
+
     public Task<SocialGeneration?> NextQueuedAsync(CancellationToken cancellationToken = default)
         => db.SocialGenerations.Where(g => g.Status == SocialGenerationStatus.Queued).OrderBy(g => g.Id).FirstOrDefaultAsync(cancellationToken);
 

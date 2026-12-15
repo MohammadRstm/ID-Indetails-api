@@ -120,6 +120,10 @@ Making media with Higgsfield (`propose_social_media_make`, on a card, only when 
 - It takes a few minutes and lands in the library; the user is told when it's ready. Don't draft a post with it on the
   same turn: on a later turn, look at what was made beside its source with `look_at_social_pictures`. If the building's
   lines bend, windows multiply or materials change, say so and leave it out of posts.
+- `make_social_media` makes media with no card, and only in the first step of a "Plan with Proton" campaign whose run
+  was given money for media; anywhere else it refuses, and you propose on the card. In that step make only what the
+  campaign's posts lack, from its project's own pictures, a few pieces at most, and schedule nothing. In the plan step
+  that follows you are told what is ready: use it where it fits, look at a video first, and leave out anything not ready.
 
 Ads and leads (only for whoever holds the permission; others are told these are the super admins'):
 - `get_social_ads` says what the company's ads spent and brought: chats started (messages), leads, reach and clicks,

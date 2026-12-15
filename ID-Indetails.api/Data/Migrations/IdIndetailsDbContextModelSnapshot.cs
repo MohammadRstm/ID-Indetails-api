@@ -9464,6 +9464,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("varchar(300)")
                         .HasColumnName("note");
 
+                    b.Property<long?>("PlanRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plan_run_id");
+
                     b.Property<string>("Preset")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -9506,6 +9510,9 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_social_generations_created_at");
+
+                    b.HasIndex("PlanRunId")
+                        .HasDatabaseName("ix_social_generations_plan_run_id");
 
                     b.HasIndex("RequestedById")
                         .HasDatabaseName("ix_social_generations_requested_by_id");
@@ -9789,6 +9796,11 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("datetime(3)")
                         .HasColumnName("finished_at");
 
+                    b.Property<decimal>("MediaLimitUsd")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasColumnName("media_limit_usd");
+
                     b.Property<DateTime?>("StartedAt")
                         .HasPrecision(3)
                         .HasColumnType("datetime(3)")
@@ -9815,6 +9827,8 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.ToTable("social_plan_runs", null, t =>
                         {
+                            t.HasCheckConstraint("ck_social_plan_runs_media_limit_non_negative", "`media_limit_usd` >= 0");
+
                             t.HasCheckConstraint("ck_social_plan_runs_period", "`date_to` >= `date_from`");
 
                             t.HasCheckConstraint("ck_social_plan_runs_status", "`status` IN ('queued', 'running', 'done', 'failed', 'stopped')");
@@ -14193,6 +14207,12 @@ namespace ID_Indetails.api.Data.Migrations
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialGeneration", b =>
                 {
+                    b.HasOne("ID_Indetails.api.Models.SocialPlanRun", null)
+                        .WithMany()
+                        .HasForeignKey("PlanRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_social_generations_social_plan_runs_plan_run_id");
+
                     b.HasOne("ID_Indetails.api.Models.User", null)
                         .WithMany()
                         .HasForeignKey("RequestedById")

@@ -207,7 +207,7 @@ The company asked for one place to plan and publish its posts. The full rules ar
 | S23 | **Higgsfield spending is capped at $50 a calendar month** (decided 15 Dec 2026), a setting (`Social:Higgsfield:MonthlyCapUsd`), not a column. A job that would pass it is refused. |
 | S24 | **Higgsfield's prices show to whoever can make media** (`social:manage`) **and always to super admins** (decided 15 Dec 2026). |
 | S25 | **Media made with AI carries Instagram's AI label by default** (decided 15 Dec 2026). A person can take it off; the post then carries a warning that Instagram may stop recommending it, and the profile if it happens often. Facebook has no such field. |
-| S26 | **Proton and Higgsfield** (decided 15 Dec 2026): Proton proposes making media on a strong card in its **Social** family (`propose_social_media_make`), which shows the price and the month's spending and names the price to check, only when asked. A "Plan with Proton" run may spend on media within a limit set when it starts, counted against the month's cap. |
+| S26 | **Proton and Higgsfield** (decided 15 Dec 2026): Proton proposes making media on a strong card in its **Social** family (`propose_social_media_make`), which shows the price and the month's spending and names the price to check, only when asked. A "Plan with Proton" run may spend on media within a limit set when it starts, counted against the month's cap: the person sees the month's rest and sets the limit (0 by default); Proton then makes media with no card in each campaign's first question (`make_social_media`, which works nowhere else), and the run waits for it before planning. |
 
 ## Open questions
 

@@ -142,6 +142,16 @@ public class SocialGenerationRulesTests
         refused.Message.ShouldBe("This would take this month's Higgsfield spending to 50.01 USD, past its cap of 50.00 USD.");
     }
 
+    [Fact]
+    public void A_plan_runs_media_stays_within_what_the_run_was_given()
+    {
+        SocialGenerationRules.CheckRunLimit(0.05m, 0.55m, 0.60m).ShouldBeNull();
+
+        var refused = SocialGenerationRules.CheckRunLimit(0.05m, 0.56m, 0.60m).ShouldNotBeNull();
+        refused.Code.ShouldBe(ErrorCodes.SocialGenerationRunLimit);
+        refused.Message.ShouldBe("This would take this plan's media to 0.61 USD, past the 0.60 USD it was given.");
+    }
+
     [Theory]
     [InlineData("https://cdn.higgsfield.ai/abc/result.mp4", true)]
     [InlineData("https://higgsfield.ai/result.png", true)]

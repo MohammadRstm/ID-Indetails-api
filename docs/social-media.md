@@ -766,21 +766,38 @@ area's admins and the super admins are told, and they can move the posts back to
   worker can't both end a campaign. `Proton:SocialPlanning:WorkerEnabled` is off in tests, which call the runner.
 - **The estimate:** the median cost of the last 20 planned campaigns (with a cost), times the campaigns chosen; with
   fewer than 3 such campaigns it is `Proton:SocialPlanning:FallbackUsdPerCampaign` (0.12 USD) each and `basedOnRuns`
-  is 0.
+  is 0. With `withMedia=true` the questions and the cost are doubled. `mediaLeftUsd` is what is left of the month's
+  Higgsfield cap, the most a run may be given; `null` while Higgsfield can't be used.
+- **Money for media** (decided 15 December 2026, business-rules-review S26): `mediaLimitUsd` on the start request, 0 by
+  default, is what Proton may spend having Higgsfield make media for the run's campaigns, at most what is left of the
+  month's cap (`400 validation_failed` on `mediaLimitUsd` beyond it, and `503 social_generation_unavailable` while
+  Higgsfield isn't set up). Above 0, each campaign is two questions, and starting needs room for both:
+  1. **Making:** Proton reads the campaign, its material and the library, and has Higgsfield make only what the posts
+     lack, with the run-only tool `make_social_media` (no card; refused anywhere else). Each job is held to what is left
+     of the run's money and to the month's cap, under the cap's lock (`422 social_generation_run_limit`,
+     `social_generation_cap_exceeded`), is marked `byProton`, and records its run (`social_generations.plan_run_id`).
+     Nothing is scheduled in this step.
+  2. **Waiting**, outside the model: up to `Proton:SocialPlanning:MediaWaitSeconds` (600), looking every
+     `MediaCheckSeconds` (10), until the campaign's jobs are made. Stopping the run ends the wait.
+  3. **Planning,** as without media, told which library items were made for the campaign (to use where they fit, with
+     the AI label on by default) and which weren't ready (not to be used).
+
+  A failed making step leaves the plan to the pictures there are; a used-up Proton budget or allowance ends the run as
+  ever. The run's `mediaLimitUsd` and `mediaSpentUsd` (charged, or estimated while being made) show on it.
 - **Not for Proton itself:** the chat can't start or stop a run (`ProtonCoverage`: `Open`): a person starts one after
   seeing what it takes. It reads a run with `get_social_plan_run` (15 Dec 2026), and the posts it scheduled with the
   usual tools.
 
 | Endpoint | | |
 |---|---|---|
-| `GET /api/social/plan-runs/estimate?campaignIds=1&campaignIds=2` | `{campaigns, questions, questionsLeft, usd \| null, basedOnRuns}` | global rate limit; calls no model |
-| `POST /api/social/plan-runs` | `{campaignIds, from, to}` → `201` the run | rate policy `proton` |
+| `GET /api/social/plan-runs/estimate?campaignIds=1&campaignIds=2&withMedia=true` | `{campaigns, questions, questionsLeft, usd \| null, basedOnRuns, mediaLeftUsd \| null}` | global rate limit; calls no model |
+| `POST /api/social/plan-runs` | `{campaignIds, from, to, mediaLimitUsd}` → `201` the run | rate policy `proton` |
 | `GET /api/social/plan-runs/current` | the latest run while it is queued or running, or within 12 hours after it ended; `204` otherwise | |
 | `GET /api/social/plan-runs/{id}` | the run | |
 | `POST /api/social/plan-runs/{id}/stop` | the run, stopped | |
 
 All five need `social:publish`, `social:manage` (Proton schedules with the drafting tools) and `proton:use`. A run: `{id, status, from, to, startedBy: {id, name}, createdAt,
-startedAt, finishedAt, postsScheduled, usd | null, campaigns: [{campaignId, name, status, postsScheduled, error,
+startedAt, finishedAt, postsScheduled, usd | null, mediaLimitUsd, mediaSpentUsd, campaigns: [{campaignId, name, status, postsScheduled, error,
 summary}]}`; `status` is `queued`, `running`, `done`, `failed` or `stopped`, a campaign's `queued`, `running`, `done`,
 `failed` or `skipped`.
 

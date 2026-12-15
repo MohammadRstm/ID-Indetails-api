@@ -130,6 +130,8 @@ public static class ProtonCoverage
     [
         // a project onto the website in one card, filled from its presentation file and its pictures
         Action("Website.CreateProject", ProposeWebsiteFromDesignTool.ToolName, T2, ProtonFamily.Website),
+        // media made with no card, only inside a "Plan with Proton" run given money for it (business-rules-review S26)
+        Action("SocialGenerations.Create", MakeSocialMediaTool.ToolName, T2, ProtonFamily.Social),
     ];
 
     private static IEnumerable<ProtonCoverageEntry> Built => Entries.Concat(SecondWays);
