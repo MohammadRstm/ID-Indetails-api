@@ -8,6 +8,7 @@ using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Files;
 using ID_Indetails.api.DTO.Response.LeadSearch;
 using ID_Indetails.api.DTO.Response.Projects;
+using ID_Indetails.api.DTO.Response.Social;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.Talent;
 using ID_Indetails.api.DTO.Response.Website;
@@ -38,6 +39,10 @@ public sealed class ProtonServicesApiFactory : ProtonApiFactory
         builder.UseSetting("Social:Meta:AppSecret", "not a real secret");
         builder.UseSetting("Social:Meta:AccessToken", "not a real token");
         builder.UseSetting("Social:Meta:PageId", "111");
+        builder.UseSetting("Social:Publishing:PublicBaseUrl", SocialPublishingApiFactory.PublicAddress);
+        builder.UseSetting("Social:Ads:Enabled", "true");
+        builder.UseSetting("Social:Ads:AdAccountId", "333");
+        builder.UseSetting("Social:Ads:ReadingEnabled", "false");
         builder.UseSetting("GoogleAnalytics:Enabled", "true");
         builder.UseSetting("GoogleAnalytics:PropertyId", "123456789");
         builder.UseSetting("GoogleAnalytics:ServiceAccountKeyBase64", Convert.ToBase64String(Encoding.UTF8.GetBytes(
@@ -423,5 +428,199 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
         days.Count.ShouldBe(7);
         days.Single(d => d!["date"]!.GetValue<string>() == "2026-10-02")!["views"]!.GetValue<long>().ShouldBe(9);
         (await ReadAsync(superAdmin, "get_website_analytics", new { period = "custom", from = "2026-10-01", to = "2026-10-07" }))["days"].ShouldBeNull();
+    }
+
+    // ---- Social media: how a lead or an enquiry was handled, campaigns, the library, drafts and ads ----
+
+    private async Task<(SocialLead Lead, WebsiteEnquiry Enquiry)> ContactsAsync()
+    {
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IdIndetailsDbContext>();
+        var key = Guid.NewGuid().ToString("N");
+        var lead = new SocialLead
+        {
+            ExternalId = key, FormId = "form-1", FormName = "Villa enquiries", FullName = Unique("Rania"), Phone = "+961 3 000000", Email = $"{key[..8]}@example.com",
+            SentAt = DateTime.UtcNow, ReceivedAt = DateTime.UtcNow, Status = SocialLeadStatus.New,
+        };
+        var enquiry = new WebsiteEnquiry
+        {
+            Name = Unique("Karim"), Email = $"{key[8..16]}@example.com", Message = "We would like a house above Batroun.", ReceivedAt = DateTime.UtcNow,
+            Status = SocialLeadStatus.New,
+        };
+        db.SocialLeads.Add(lead);
+        db.WebsiteEnquiries.Add(enquiry);
+        await db.SaveChangesAsync();
+        return (lead, enquiry);
+    }
+
+    [Fact]
+    public async Task A_lead_and_an_enquiry_are_marked_handled_through_cards_each_by_those_who_may_see_its_list()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (lead, enquiry) = await ContactsAsync();
+        var client = await new ProjectTestSteps(_steps).CreateClientAsync(superAdmin.AccessToken, DomainCodes.Design);
+
+        (await ReadAsync(superAdmin, "get_social_lead", new { id = lead.Id }))["name"]!.GetValue<string>().ShouldBe(lead.FullName);
+        (await ReadAsync(superAdmin, "get_social_enquiry", new { id = enquiry.Id }))["message"]!.GetValue<string>().ShouldBe(enquiry.Message);
+
+        var (became, _) = await AskAsync(superAdmin, "propose_social_contact_status",
+            new { kind = "lead", id = lead.Id, status = "became_client", client_id = client.Id, note = "Met on site." });
+        became.PendingAction!.Preview.Changes.ShouldBe([
+            new ProtonChange("Status", "new", "became client"), new ProtonChange("Client", "none", client.Name), new ProtonChange("Note", "none", "Met on site.")]);
+        (await OkAsync<SocialLeadResponse>(Client.GetAsync($"/api/social/leads/{lead.Id}", superAdmin.AccessToken))).Status.ShouldBe(SocialLeadStatus.New);
+        await ConfirmAsync(superAdmin, became);
+        var marked = await OkAsync<SocialLeadResponse>(Client.GetAsync($"/api/social/leads/{lead.Id}", superAdmin.AccessToken));
+        (marked.Status, marked.ClientId, marked.Note).ShouldBe((SocialLeadStatus.BecameClient, (long?)client.Id, "Met on site."));
+
+        // the area's admin holds the enquiries by default, never the leads
+        var socialAdmin = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Social);
+        var (contacted, _) = await AskAsync(socialAdmin, "propose_social_contact_status", new { kind = "enquiry", id = enquiry.Id, status = "contacted" });
+        contacted.PendingAction!.Preview.Changes.ShouldBe([new ProtonChange("Status", "new", "contacted")]);
+        await ConfirmAsync(socialAdmin, contacted);
+        (await OkAsync<SocialEnquiryResponse>(Client.GetAsync($"/api/social/enquiries/{enquiry.Id}", superAdmin.AccessToken))).Status.ShouldBe(SocialLeadStatus.Contacted);
+        (await StatusAsync(socialAdmin, "propose_social_contact_status", new { kind = "lead", id = lead.Id, status = "contacted" })).ShouldBe("forbidden");
+        (await StatusAsync(socialAdmin, "get_social_lead", new { id = lead.Id }, "Tell me about it.")).ShouldBe("forbidden");
+
+        // a card goes stale when someone marks the enquiry on the page meanwhile
+        var (stale, _) = await AskAsync(socialAdmin, "propose_social_contact_status", new { kind = "enquiry", id = enquiry.Id, note = "Sent the brochure." });
+        (await Client.PatchJsonAsync($"/api/social/enquiries/{enquiry.Id}", new { status = "not_interested" }, superAdmin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+        await (await TryConfirmAsync(socialAdmin, stale)).ShouldFailWithAsync(422, ErrorCodes.ProtonActionStale);
+    }
+
+    private async Task<long> FacebookAccountAsync(AuthResponse superAdmin)
+    {
+        var connection = await OkAsync<SocialConnectionResponse>(Client.PostEmptyAsync("/api/social/connection/check", superAdmin.AccessToken));
+        return connection.Accounts.Single(a => a is { Platform: SocialPlatform.Facebook, Status: SocialAccountStatus.Ok }).Id;
+    }
+
+    [Fact]
+    public async Task A_campaign_its_posts_and_the_library_are_kept_in_order_through_cards_and_a_draft_is_the_only_post_deleted()
+    {
+        var social = new SocialTestSteps(_api, _steps);
+        var (superAdmin, staff) = await social.PeopleAsync();
+        var account = await FacebookAccountAsync(superAdmin);
+        var campaign = await OkAsync<SocialCampaignResponse>(Client.PostJsonAsync("/api/social/campaigns", new { name = Unique("Spring villas") }, staff.AccessToken));
+        var draft = await OkAsync<SocialPostResponse>(Client.PostJsonAsync("/api/social/posts", new
+        {
+            caption = "A courtyard full of light.", media = Array.Empty<object>(), targets = new object[] { new { accountId = account, placement = "feed" } },
+        }, staff.AccessToken));
+
+        var (rename, _) = await AskAsync(staff, "propose_social_campaign_change", new { step = "update", campaign_id = campaign.Id, name = "Summer villas", brief = "Houses with courtyards." });
+        rename.PendingAction!.Preview.Changes.ShouldBe([new ProtonChange("Name", campaign.Name, "Summer villas"), new ProtonChange("Brief", "none", "Houses with courtyards.")]);
+        await ConfirmAsync(staff, rename);
+        var renamed = await OkAsync<SocialCampaignResponse>(Client.GetAsync($"/api/social/campaigns/{campaign.Id}", staff.AccessToken));
+        (renamed.Name, renamed.Brief).ShouldBe(("Summer villas", "Houses with courtyards."));
+
+        var (join, _) = await AskAsync(staff, "propose_social_campaign_change", new { step = "set_post_campaign", post_id = draft.Id, campaign_id = campaign.Id });
+        join.PendingAction!.Preview.Changes.ShouldContain(new ProtonChange("Campaign", "none", "Summer villas"));
+        await ConfirmAsync(staff, join);
+        (await OkAsync<SocialPostResponse>(Client.GetAsync($"/api/social/posts/{draft.Id}", staff.AccessToken))).Campaign!.Id.ShouldBe(campaign.Id);
+
+        var picture = await social.PictureAsync(staff, "courtyard.jpg");
+        var (credit, _) = await AskAsync(staff, "propose_social_library_item", new { id = picture.Id, credit = "Studio Nour", note = "Taken at dusk." });
+        credit.PendingAction!.Preview.Changes.ShouldBe([new ProtonChange("Note", "none", "Taken at dusk."), new ProtonChange("Credit", "none", "Studio Nour")]);
+        await ConfirmAsync(staff, credit);
+        var item = (await OkAsync<SocialAssetDetailResponse>(Client.GetAsync($"/api/social/assets/{picture.Id}", staff.AccessToken))).Asset;
+        (item.Note, item.Credit).ShouldBe(("Taken at dusk.", "Studio Nour"));
+
+        // deleting: a library item, the campaign (its post stays) and the draft, each named on its card
+        var (dropItem, _) = await AskAsync(staff, "propose_delete_social_item", new { kind = "library_item", id = picture.Id });
+        (dropItem.PendingAction!.Preview.Irreversible, dropItem.PendingAction.Preview.Phrase).ShouldBe((true, item.Name));
+        await ConfirmAsync(staff, dropItem);
+        (await Client.GetAsync($"/api/social/assets/{picture.Id}", staff.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        var (dropCampaign, _) = await AskAsync(staff, "propose_delete_social_item", new { kind = "campaign", id = campaign.Id });
+        dropCampaign.PendingAction!.Preview.Changes.ShouldContain(new ProtonChange("Its posts", null, "1 kept, in no campaign"));
+        await ConfirmAsync(staff, dropCampaign);
+        (await OkAsync<SocialPostResponse>(Client.GetAsync($"/api/social/posts/{draft.Id}", staff.AccessToken))).Campaign.ShouldBeNull();
+
+        var (dropDraft, _) = await AskAsync(staff, "propose_delete_social_item", new { kind = "post", id = draft.Id });
+        await ConfirmAsync(staff, dropDraft);
+        (await Client.GetAsync($"/api/social/posts/{draft.Id}", staff.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        // a post past its draft is never deleted through a card
+        var sent = await OkAsync<SocialPostResponse>(Client.PostJsonAsync("/api/social/posts", new
+        {
+            caption = "Out already.", media = Array.Empty<object>(), targets = new object[] { new { accountId = account, placement = "feed" } },
+        }, staff.AccessToken));
+        await OkAsync<SocialPostResponse>(Client.PostJsonAsync($"/api/social/posts/{sent.Id}/submit", new { }, staff.AccessToken));
+        (await StatusAsync(staff, "propose_delete_social_item", new { kind = "post", id = sent.Id })).ShouldBe("invalid");
+    }
+
+    [Fact]
+    public async Task An_ad_is_paused_resumed_and_stopped_through_strong_cards_that_show_its_budget_and_spend()
+    {
+        var social = new SocialTestSteps(_api, _steps);
+        var (superAdmin, staff) = await social.PeopleAsync();
+        var account = await FacebookAccountAsync(superAdmin);
+        await OkAsync<SocialAdCapsResponse>(Client.PutJsonAsync("/api/social/ads/caps", new { perBoost = (decimal?)null, perMonth = (decimal?)null }, superAdmin.AccessToken));
+        var picture = await social.PictureAsync(staff, "villa.jpg");
+        var draft = await OkAsync<SocialPostResponse>(Client.PostJsonAsync("/api/social/posts", new
+        {
+            caption = "A villa above the sea.", media = new object[] { new { assetId = picture.Id } }, targets = new object[] { new { accountId = account, placement = "feed" } },
+        }, staff.AccessToken));
+        await OkAsync<SocialPostResponse>(Client.PostEmptyAsync($"/api/social/posts/{draft.Id}/publish", superAdmin.AccessToken));
+        await social.PublishDueAsync();
+        var post = await OkAsync<SocialPostResponse>(Client.GetAsync($"/api/social/posts/{draft.Id}", staff.AccessToken));
+        var boost = await OkAsync<SocialAdResponse>(Client.PostJsonAsync("/api/social/ads/boosts", new
+        {
+            targetId = post.Targets.Single().Id, goal = "seen", dailyBudget = 10m, days = 5,
+            audience = new { places = new object[] { new { key = "LB", name = "Lebanon", kind = "country" } }, ageMin = 25, ageMax = 55, interests = Array.Empty<object>(), facebook = true, instagram = true },
+        }, superAdmin.AccessToken));
+        var id = boost.Campaign.Id;
+
+        var ad = await ReadAsync(superAdmin, "get_social_ad", new { id });
+        ad["can"]!.AsArray().Select(c => c!.GetValue<string>()).ShouldContain("pause");
+        ad["daily_budget"]!.GetValue<decimal>().ShouldBe(10m);
+
+        var (pause, _) = await AskAsync(superAdmin, "propose_social_ad_step", new { step = "pause", id });
+        var card = pause.PendingAction!.Preview;
+        (card.Phrase, card.Irreversible).ShouldBe((boost.Campaign.Name, false));
+        card.Changes.ShouldContain(c => c.Label == "Budget" && c.After.StartsWith("10"));
+        card.Changes.ShouldContain(c => c.Label == "Spent so far");
+        await ConfirmAsync(superAdmin, pause);
+        (await OkAsync<SocialAdResponse>(Client.GetAsync($"/api/social/ads/{id}", superAdmin.AccessToken))).Campaign.Status.ShouldBe(SocialAdStatus.Paused);
+
+        // a paused ad isn't paused again, and resumes through its own card
+        (await StatusAsync(superAdmin, "propose_social_ad_step", new { step = "pause", id })).ShouldBe("invalid");
+        var (resume, _) = await AskAsync(superAdmin, "propose_social_ad_step", new { step = "resume", id });
+        await ConfirmAsync(superAdmin, resume);
+        var (stop, _) = await AskAsync(superAdmin, "propose_social_ad_step", new { step = "stop", id });
+        stop.PendingAction!.Preview.Irreversible.ShouldBeTrue();
+        await ConfirmAsync(superAdmin, stop);
+        (await OkAsync<SocialAdResponse>(Client.GetAsync($"/api/social/ads/{id}", superAdmin.AccessToken))).Campaign.Status.ShouldBe(SocialAdStatus.Stopped);
+
+        // the area's admin neither reads nor moves an ad: ads are the super admins'
+        (await StatusAsync(staff, "get_social_ad", new { id }, "Tell me about it.")).ShouldBe("forbidden");
+        (await StatusAsync(staff, "propose_social_ad_step", new { step = "resume", id })).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task A_plan_run_is_read_only_by_those_who_may_plan_with_proton()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var social = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Social);
+        (await StatusAsync(social, "get_social_plan_run", new { }, "Tell me about it.")).ShouldBe("forbidden");
+        (await StatusAsync(superAdmin, "get_social_plan_run", new { id = long.MaxValue }, "Tell me about it.")).ShouldBe("not_found");
+    }
+
+    [Fact]
+    public async Task A_posts_figures_and_what_the_platforms_give_are_read_by_those_who_see_social_medias_figures()
+    {
+        var social = new SocialTestSteps(_api, _steps);
+        var (superAdmin, staff) = await social.PeopleAsync();
+        var account = await FacebookAccountAsync(superAdmin);
+        var draft = await OkAsync<SocialPostResponse>(Client.PostJsonAsync("/api/social/posts", new
+        {
+            caption = "Not out yet.", media = Array.Empty<object>(), targets = new object[] { new { accountId = account, placement = "feed" } },
+        }, staff.AccessToken));
+
+        var figures = await ReadAsync(staff, "get_social_post_figures", new { post_id = draft.Id });
+        (figures["post_id"]!.GetValue<long>(), figures["places"]!.AsArray().Count).ShouldBe((draft.Id, 0));
+        (await ReadAsync(staff, "get_social_metric_checks", new { }))["configured"]!.GetValue<bool>().ShouldBeTrue();
+
+        var designAdmin = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        (await StatusAsync(designAdmin, "get_social_metric_checks", new { }, "Tell me about it.")).ShouldBe("forbidden");
+        (await StatusAsync(designAdmin, "get_social_post_figures", new { post_id = draft.Id }, "Tell me about it.")).ShouldBe("forbidden");
     }
 }
