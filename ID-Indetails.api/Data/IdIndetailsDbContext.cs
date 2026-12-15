@@ -196,6 +196,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
 
     public DbSet<ProtonMemory> ProtonMemories => Set<ProtonMemory>();
     public DbSet<ProtonOffer> ProtonOffers => Set<ProtonOffer>();
+
+    public DbSet<ProtonCommitment> ProtonCommitments => Set<ProtonCommitment>();
     public DbSet<ProtonStoredConversation> ProtonConversations => Set<ProtonStoredConversation>();
     public DbSet<ProtonStoredMessage> ProtonConversationMessages => Set<ProtonStoredMessage>();
 
@@ -258,6 +260,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
         StoreAsSnakeCase<ProtonActionRisk>(configurationBuilder);
         StoreAsSnakeCase<ProtonOfferMoment>(configurationBuilder);
         StoreAsSnakeCase<ProtonOfferAnswer>(configurationBuilder);
+        StoreAsSnakeCase<ProtonCommitmentKind>(configurationBuilder);
+        StoreAsSnakeCase<ProtonCommitmentStatus>(configurationBuilder);
         StoreAsSnakeCase<RefreshTokenClient>(configurationBuilder);
         StoreAsSnakeCase<RevokeReason>(configurationBuilder);
         StoreAsSnakeCase<PushProvider>(configurationBuilder);
