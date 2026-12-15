@@ -434,11 +434,13 @@ public sealed class ProtonChatAgent(
             // the answer written before a call that only adds buttons (options, suggested replies) is the answer itself:
             // what comes after such a call is only a closing line, so the two are kept together
             var answered = "";
-            var askedToAnswer = false;
+            var askedToAnswer = 0;
             var askedForVisual = false;
             for (var trip = 1; trip <= limits.MaxRoundTrips; trip++)
             {
                 var lastTrip = trip == limits.MaxRoundTrips || turn.ToolCalls.Count >= limits.MaxToolCalls;
+                // asked twice for the answer and still none written: this trip can only be text
+                var textOnly = lastTrip || askedToAnswer >= MaxAnswerAsks;
                 var request = new MessageCreateParams
                 {
                     Model = settings.Model,
@@ -446,7 +448,7 @@ public sealed class ProtonChatAgent(
                     System = system,
                     Messages = [.. conversation.Messages, .. turn.Messages],
                     Tools = definitions,
-                    ToolChoice = lastTrip ? new ToolChoiceNone() : new ToolChoiceAuto(),
+                    ToolChoice = textOnly ? new ToolChoiceNone() : new ToolChoiceAuto(),
                     Thinking = new ThinkingConfigAdaptive(),
                     OutputConfig = new OutputConfig { Effort = Enum.Parse<Effort>(settings.Effort, ignoreCase: true) },
                     CacheControl = new CacheControlEphemeral(),
@@ -463,14 +465,15 @@ public sealed class ProtonChatAgent(
                 {
                     // Suggested replies with no answer written yet, after or alongside a lookup: the model drafted the
                     // answer in its thinking, which the user never sees, and would go on to say it is "above". They are
-                    // refused once (the lookups still run), so it writes the answer first.
+                    // refused (the lookups still run), so it writes the answer first; after the second time the next
+                    // trip takes no tools, so it can only write.
                     var written = TextOf(response);
-                    var early = !askedToAnswer && answered.Length == 0 && written.Length == 0
+                    var early = askedToAnswer < MaxAnswerAsks && answered.Length == 0 && written.Length == 0
                         && toolUses.Any(t => t.Name == SuggestReplies)
                         && (turn.ToolCalls.Any(t => !ButtonTools.Contains(t.Tool)) || toolUses.Any(t => !ButtonTools.Contains(t.Name)));
                     if (early)
                     {
-                        askedToAnswer = true;
+                        askedToAnswer++;
                     }
                     else if (toolUses.All(t => ButtonTools.Contains(t.Name)))
                     {
@@ -642,18 +645,22 @@ public sealed class ProtonChatAgent(
             return "I can't help with that one.";
         }
 
-        var text = Join(answered, TextOf(response));
+        var text = ProtonAnswerRules.Join(answered, TextOf(response));
         return string.IsNullOrWhiteSpace(text) ? "I couldn't put an answer together. Please try asking another way." : text;
     }
 
     private const string SuggestReplies = "suggest_replies";
 
+    /// <summary>How many times buttons added before any answer are refused; after the last the model can only write.</summary>
+    private const int MaxAnswerAsks = 2;
+
     private static List<ContentBlockParam> AnswerFirst(IReadOnlyList<ToolUseBlock> toolUses)
         => toolUses.Select(t => (ContentBlockParam)new ToolResultBlockParam
         {
             ToolUseID = t.ID,
-            Content = "Not added yet: the user has seen nothing of your answer. They never see your thinking or what a tool " +
-                      "returned. Write your whole answer as text now, then add the suggested replies again with it.",
+            Content = "Not added yet: the user's screen is still empty. Your reasoning is private and so is what the tools " +
+                      "returned, so nothing you worked out has been shown. Write your whole answer as text now, with every " +
+                      "name and figure in it, and never say it is \"above\"; then add the suggested replies again with it.",
             IsError = true,
         }).ToList();
 
@@ -758,7 +765,14 @@ public sealed class ProtonChatAgent(
                     : "This message is a button they pressed, which can't answer a card: they say yes in their own words, or press Confirm on it.");
         }
 
-        return actions.Count == 0 ? note : note + "\nSince the last message (from the confirmation buttons): " + string.Join(" ", actions);
+        if (actions.Count > 0)
+        {
+            note += "\nSince the last message (from the confirmation buttons): " + string.Join(" ", actions);
+        }
+
+        // The note ends in lists (the memory file, the cards waiting): without a closing line a short message that
+        // follows ("Remember that…") was read as one more line of them.
+        return note + "\n[End of the app's context. What follows is the user's own message.]";
     }
 
 }
