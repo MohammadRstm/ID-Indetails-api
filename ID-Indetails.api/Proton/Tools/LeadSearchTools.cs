@@ -154,9 +154,12 @@ public sealed record LeadSearchesInput
     public bool? Estimate { get; init; }
 }
 
-/// <param name="Kind">search or deeper_look.</param>
+/// <param name="Kind">search, deeper_look or objective_draft (Claude drafting objectives from the profile).</param>
 /// <param name="Stopped">Why it stopped early: search_cap, month_cap, provider_refused or provider_unavailable.</param>
-/// <param name="Results">Pages the search came back with; <paramref name="Kept"/> passed triage; <paramref name="Checked"/> were read.</param>
+/// <param name="Results">
+/// Pages the search came back with; <paramref name="Kept"/> passed triage; <paramref name="Checked"/> were read. For
+/// objective_draft, the drafts Claude wrote and those added switched off for review.
+/// </param>
 public sealed record LeadSearchRow(
     long Id, string Kind, long? LeadId, string? StartedBy, string Status, string? Stopped, decimal EstimateUsd, decimal CapUsd, decimal SpentUsd,
     int Objectives, int Results, int Kept, int Checked, int Qualified, string Queued, string? Finished);
@@ -164,7 +167,7 @@ public sealed record LeadSearchRow(
 /// <param name="CanRun">This user may start a search or a deeper look.</param>
 public sealed record LeadSearchesList(int Count, decimal SpentThisMonthUsd, decimal MonthCapUsd, decimal LeftThisMonthUsd, bool CanRun, IReadOnlyList<LeadSearchRow> Searches);
 
-/// <summary>Lead Search's searches and deeper looks: how they ended and what they cost, as its Searches page shows them.</summary>
+/// <summary>Lead Search's searches, deeper looks and drafting runs: how they ended and what they cost, as its Searches page shows them.</summary>
 public sealed class GetLeadSearchesTool(ILeadSearchRunService runs, IClock clock) : ProtonTool<LeadSearchesInput>
 {
     private const int Max = 20;
@@ -172,7 +175,7 @@ public sealed class GetLeadSearchesTool(ILeadSearchRunService runs, IClock clock
     public override string Name => "get_lead_searches";
 
     public override string Description =>
-        "Lead Search's searches and deeper looks (the Leads area), newest first: who started each, how it ended, what it was " +
+        "Lead Search's searches, deeper looks and objective drafting runs (the Leads area), newest first: who started each, how it ended, what it was " +
         "estimated to cost, its cap and what it spent in US dollars, and how many pages it found, kept, read and qualified; " +
         "with this month's spend against the monthly cap. With search_id, one search's cost by provider. With estimate, what a " +
         "new search would cost now and why it couldn't start (lead_search_busy, lead_search_over_cap, research_not_configured).";
@@ -206,7 +209,7 @@ public sealed class GetLeadSearchesTool(ILeadSearchRunService runs, IClock clock
 
 public sealed record LeadSearchSetupInput
 {
-    [Description("Also the objectives that are switched off. Leave out for the active ones only.")]
+    [Description("Also the objectives that are switched off, drafts included. Leave out for the active ones only.")]
     public bool? IncludeInactive { get; init; }
 
     [Description("Only the objectives of this market, by its code (such as LB).")]
@@ -221,9 +224,10 @@ public sealed record LeadMarketRow(string Code, string Name, IReadOnlyList<strin
 /// <param name="Window">signal (a plan or project being talked about) or tender (a published call).</param>
 /// <param name="Queries">The web searches it sends, as the setup page lists them.</param>
 /// <param name="NeedsReview">Its queries were changed by hand and are waiting for someone to check them.</param>
+/// <param name="Drafted">When Claude drafted it, while it is a draft waiting for someone to switch it on or discard it; null otherwise.</param>
 public sealed record LeadObjectiveRow(
     long Id, string Code, string Market, string Language, bool Dialect, string? City, string Category, string Window, string Intent, string Brief,
-    IReadOnlyList<string> Queries, bool Active, bool HighValue, bool NeedsReview);
+    IReadOnlyList<string> Queries, bool Active, bool HighValue, bool NeedsReview, string? Drafted);
 
 /// <param name="Description">The company as every search describes it.</param>
 /// <param name="PagesToCheck">How many pages a search reads at most.</param>
@@ -244,7 +248,8 @@ public sealed class GetLeadSearchSetupTool(ILeadSearchSetupService setup, IClock
         "Lead Search's setup (the Leads area's Setup page): the company profile every search is given (its description, " +
         "services, project types, markets with their languages, ideal clients, exclusions, signals and how many pages a search " +
         "reads) and its objectives: each one's code, market, language, city, category, window, intent, brief and web queries, " +
-        "and whether it is active, at most 20 at a time (narrow them by market or words). Proton never changes them: that is " +
+        "whether it is active, and when Claude drafted it for a draft waiting for review, at most 20 at a time (narrow them by " +
+        "market or words). Proton never changes them: that is " +
         "done on the page.";
 
     private const int MaxShown = 20;
@@ -265,7 +270,7 @@ public sealed class GetLeadSearchSetupTool(ILeadSearchSetupService setup, IClock
             .ToList();
         var shown = matching.Take(MaxShown).Select(o => new LeadObjectiveRow(
             o.Id, o.Code, o.Market, o.Language, o.Dialect, o.City, o.Category, SocialWords.Of(o.Window), SocialWords.Of(o.Intent), o.Brief,
-            o.Queries, o.Active, o.HighValue, o.NeedsReview)).ToList();
+            o.Queries, o.Active, o.HighValue, o.NeedsReview, o.DraftedAt is { } drafted ? clock.Local(drafted) : null)).ToList();
         return new ProtonToolOutput(new LeadSearchSetup(
             s.Description, s.Services, s.ProjectTypes, s.Markets.Select(m => new LeadMarketRow(m.Code, m.Name, m.Languages)).ToList(),
             s.IdealClients, s.Exclusions, s.Signals, s.PagesToCheck, clock.Local(s.UpdatedAt), s.UpdatedBy?.Name, s.CanEdit,
