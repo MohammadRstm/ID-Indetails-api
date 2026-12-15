@@ -86,7 +86,7 @@ public sealed class SocialGenerationRunner(
         }
 
         var request = SocialGenerationRules.Request(
-            job.Kind, job.Preset, job.DurationSeconds, job.Note, link, secondLink, source!.Width ?? 0, source.Height ?? 0, job.EndpointId);
+            job.Kind, job.Preset, job.DurationSeconds, job.Note, link, secondLink, source!.Width ?? 0, source.Height ?? 0, job.EndpointId, job.Prompt);
         try
         {
             job.ExternalRequestId = await higgsfield.SubmitAsync(request, job.SubmitKey, cancellationToken);

@@ -129,6 +129,59 @@ public class SocialGenerationRulesTests
     }
 
     [Fact]
+    public void A_prompt_of_one_s_own_takes_the_place_of_the_preset_and_of_the_note()
+    {
+        static string? Field(RuleDenial? denial) => denial?.Field;
+        const string own = SocialGenerationRules.OwnPrompt;
+
+        SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, own, null, false, "Moonlight on the pool.").ShouldBeNull();
+        SocialGenerationRules.CheckChoice(SocialGenerationKind.Animate, own, 10, false, "A slow rise to the roof.").ShouldBeNull();
+        SocialGenerationRules.CheckChoice(SocialGenerationKind.Transition, own, 5, true, "From the render to the photo.").ShouldBeNull();
+
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, own, null, false)).ShouldBe("prompt");
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, own, null, false, "   ")).ShouldBe("prompt");
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, "dusk", null, false, "Moonlight.")).ShouldBe("prompt");
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, own, null, false, "Moonlight.", "And stars.")).ShouldBe("note");
+        // the rest of the recipe still holds
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Animate, own, null, false, "A slow rise.")).ShouldBe("durationSeconds");
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Transition, own, 5, false, "Render to photo.")).ShouldBe("secondAssetId");
+    }
+
+    [Theory]
+    [InlineData(SocialGenerationKind.Animate)]
+    [InlineData(SocialGenerationKind.Transition)]
+    public void A_video_from_one_s_own_prompt_still_keeps_the_building_and_the_camera_steady(SocialGenerationKind kind)
+    {
+        var prompt = SocialGenerationRules.Prompt(kind, SocialGenerationRules.OwnPrompt, null, "  A slow drone rise over the garden wall.  ");
+
+        prompt.ShouldStartWith("A slow drone rise over the garden wall. ");
+        prompt.ShouldContain(SocialGenerationRules.KeepInMotion);
+        prompt.ShouldEndWith("Steady camera, level horizon, straight vertical lines. No people, no text, no logos.");
+        // nothing of a preset is mixed in
+        prompt.ShouldNotContain("Only the camera moves.");
+    }
+
+    [Fact]
+    public void An_edit_from_one_s_own_prompt_still_keeps_the_building_or_the_room()
+    {
+        var relit = SocialGenerationRules.Prompt(SocialGenerationKind.Relight, SocialGenerationRules.OwnPrompt, null, "Moonlight, the pool lit from below.");
+        relit.ShouldBe($"Moonlight, the pool lit from below. {SocialGenerationRules.KeepTheBuilding} No people, no text, no logos.");
+
+        var staged = SocialGenerationRules.Prompt(SocialGenerationKind.Stage, SocialGenerationRules.OwnPrompt, null, "Japandi, oak and linen.");
+        staged.ShouldBe($"Japandi, oak and linen. {SocialGenerationRules.KeepTheRoom} No people, no text, no logos.");
+    }
+
+    [Fact]
+    public void One_s_own_prompt_is_sent_as_the_prompt()
+    {
+        var request = SocialGenerationRules.Request(
+            SocialGenerationKind.Relight, SocialGenerationRules.OwnPrompt, null, null, "https://store.example/a.jpg", null, 1200, 800, "edit-model",
+            "Moonlight.");
+
+        request.Body["prompt"]!.GetValue<string>().ShouldStartWith("Moonlight. ");
+    }
+
+    [Fact]
     public void A_video_starts_on_the_picture_ends_on_the_second_and_has_no_sound()
     {
         var request = SocialGenerationRules.Request(
@@ -181,6 +234,9 @@ public class SocialGenerationRulesTests
         SocialGenerationRules.ResultName(SocialGenerationKind.Transition, "smooth", "Villa Rizk").ShouldBe("Villa Rizk (transition)");
         SocialGenerationRules.ResultName(SocialGenerationKind.Animate, "orbit", "Lobby").ShouldBe("Lobby (animated)");
         SocialGenerationRules.ResultName(SocialGenerationKind.Stage, "classic", "Lobby").ShouldBe("Lobby (staged)");
+        SocialGenerationRules.ResultName(SocialGenerationKind.Relight, SocialGenerationRules.OwnPrompt, "Lobby").ShouldBe("Lobby (relit)");
+        SocialGenerationRules.ResultName(SocialGenerationKind.Transition, SocialGenerationRules.OwnPrompt, "Lobby").ShouldBe("Lobby (transition)");
+        SocialGenerationRules.ResultName(SocialGenerationKind.Animate, SocialGenerationRules.OwnPrompt, "Lobby").ShouldBe("Lobby (animated)");
 
         var named = SocialGenerationRules.ResultName(SocialGenerationKind.Transition, "smooth", new string('a', 400));
         named.Length.ShouldBe(SocialMediaRules.MaxNameLength);
