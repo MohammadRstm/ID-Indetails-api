@@ -359,6 +359,7 @@ public sealed record CompanyByMonthInput
 /// <param name="Overhead">Recurring company expenses charged to the month.</param>
 /// <param name="OneOffExpenses">One-off company expenses spent in the month.</param>
 /// <param name="Advertising">What the company's ads spent in the month.</param>
+/// <param name="AiMedia">What Higgsfield charged for media for social posts in the month.</param>
 /// <param name="ProfitBeforeOverhead">Received less project cost.</param>
 /// <param name="ProfitAfterOverhead">After overhead and one-off expenses only.</param>
 public sealed record CompanyMonthRow(
@@ -372,6 +373,7 @@ public sealed record CompanyMonthRow(
     decimal Overhead,
     decimal OneOffExpenses,
     decimal Advertising,
+    decimal AiMedia,
     decimal ProfitBeforeOverhead,
     decimal ProfitAfterOverhead);
 
@@ -387,7 +389,7 @@ public sealed class GetCompanyByMonthTool(ICompanyOverviewService overview) : Pr
 
     public override string Description =>
         "The whole company's money month by month, both domains together, in USD: money received, project cost by source, " +
-        "the overhead charged to the month, one-off company expenses, advertising, profit before overhead and profit after " +
+        "the overhead charged to the month, one-off company expenses, advertising, AI media (what Higgsfield charged), profit before overhead and profit after " +
         "overhead and one-off expenses. Salaries and net profit aren't available here.";
 
     // both businesses' money, month after month, like get_money_by_month for one of them
@@ -408,7 +410,7 @@ public sealed class GetCompanyByMonthTool(ICompanyOverviewService overview) : Pr
         var thisMonth = new DateOnly(context.Today.Year, context.Today.Month, 1);
         var rows = months.Select(m => new CompanyMonthRow(
             m.Month, m.Month == thisMonth, m.Revenue, m.Labour, m.Expenses, m.Materials, m.GroundLabour, m.Overhead, m.OneOffExpenses,
-            m.Advertising, m.ProfitBeforeOverhead, m.ProfitAfterOverhead)).ToList();
+            m.Advertising, m.AiMedia, m.ProfitBeforeOverhead, m.ProfitAfterOverhead)).ToList();
         var period = rows.Count == 0 ? null : new DayRange(rows[0].Month, rows[^1].SoFar ? context.Today : rows[^1].Month.AddMonths(1).AddDays(-1));
         return new ProtonToolOutput(
             new CompanyByMonth(rows,

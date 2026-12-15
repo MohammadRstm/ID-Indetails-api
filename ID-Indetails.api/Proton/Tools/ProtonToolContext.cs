@@ -168,6 +168,12 @@ public sealed class ProtonToolContext(
     /// <summary>How many project files this question may read; null for the chat's own limit (<c>Proton:Files:MaxReadsPerQuestion</c>).</summary>
     public int? MaxFileReads { get; set; }
 
+    /// <summary>
+    /// The "Plan with Proton" run this background question may have Higgsfield make media for; null in the chat, where
+    /// media is only ever proposed on a card.
+    /// </summary>
+    public Agent.ProtonPlanMedia? PlanMedia { get; set; }
+
     /// <summary>The datasets the conversation holds from earlier questions.</summary>
     public void Hold(IEnumerable<Ui.ProtonHeldDataset> datasets, int next)
     {

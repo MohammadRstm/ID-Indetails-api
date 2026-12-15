@@ -1,6 +1,7 @@
 using FluentValidation;
 using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.DTO.Request.Social;
+using ID_Indetails.api.Validators.Common;
 
 namespace ID_Indetails.api.Validators.Social;
 
@@ -26,5 +27,18 @@ public sealed class CreateSocialGenerationRequestValidator : AbstractValidator<C
         RuleFor(x => x.Preset).NotEmpty().WithMessage("Choose how it should look.").MaximumLength(40);
         RuleFor(x => x.Note).MaximumLength(SocialGenerationRules.MaxNoteLength)
             .WithMessage($"Keep the note to {SocialGenerationRules.MaxNoteLength} characters.");
+    }
+}
+
+public sealed class SetHiggsfieldCapRequestValidator : AbstractValidator<SetHiggsfieldCapRequest>
+{
+    /// <summary>The same ceiling as <c>Social:Higgsfield:MonthlyCapUsd</c>.</summary>
+    public const decimal MaxCapUsd = 10_000m;
+
+    public SetHiggsfieldCapRequestValidator()
+    {
+        RuleFor(x => x.AmountUsd).Amount("The cap")
+            .LessThanOrEqualTo(MaxCapUsd).WithMessage($"The cap can be at most {MaxCapUsd:N0} USD a month.");
+        RuleFor(x => x.Note).MaximumLength(200).WithMessage("Keep the note to 200 characters.");
     }
 }

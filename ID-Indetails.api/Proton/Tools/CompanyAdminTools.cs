@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using ID_Indetails.api.Controllers;
+using ID_Indetails.api.Data;
 using ID_Indetails.api.DTO.Request.Company;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.Enums;
@@ -7,6 +8,7 @@ using ID_Indetails.api.Proton.Actions;
 using ID_Indetails.api.Proton.Usage;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
+using ID_Indetails.api.Services.Social.Abstraction;
 using ID_Indetails.api.Services.WorkEntries.Abstraction;
 
 namespace ID_Indetails.api.Proton.Tools;
@@ -202,6 +204,73 @@ public sealed class GetProtonBudgetTool(ProtonUsageService usage, IClock clock) 
             byTool = b.ByTool.OrderByDescending(t => t.Calls).Take(15).Select(t => new ProtonToolUsageRow(t.Tool, t.Calls, t.Questions)).ToList(),
             mostQuestions = b.ByUser.OrderByDescending(u => u.Questions).Take(10).Select(u => new ProtonQuestionsRow(u.Name, u.Questions)).ToList(),
             voice = new { sessions = b.Voice.Sessions, minutes = b.Voice.Minutes, costUsd = b.Voice.CostUsd },
+        });
+    }
+}
+
+public sealed record HiggsfieldMonthRow(string Month, decimal CapUsd, decimal UsedUsd, int Jobs);
+
+public sealed record HiggsfieldSpendRow(string Name, int Jobs, decimal UsedUsd);
+
+/// <summary>A person and how many jobs they asked for: never what those cost, as Proton's own budget names people.</summary>
+public sealed record HiggsfieldPersonRow(string Name, int Jobs, int ByProton);
+
+public sealed record HiggsfieldMakingRow(long Id, string Kind, string Status, string Source, string RequestedBy, string By, string AskedAt, decimal EstimateUsd);
+
+public sealed record HiggsfieldPlanRunRow(long RunId, string StartedBy, string Status, string From, string To, decimal LimitUsd, decimal UsedUsd, int Jobs);
+
+public sealed record HiggsfieldCapRow(string FromMonth, decimal AmountUsd, string? Note, string SetBy, string SetAt);
+
+/// <summary>
+/// Higgsfield's money, as GET /api/social/generations/budget returns it (higgsfield_budget:manage): this month's
+/// spending against its cap, what is still being made, the last 12 months, where it went, and the caps set.
+/// </summary>
+public sealed class GetHiggsfieldBudgetTool(ISocialGenerationService generations, IClock clock) : ProtonTool<NoCompanyAdminInput>
+{
+    private const int MaxRows = 10;
+
+    public override string Name => "get_higgsfield_budget";
+
+    public override string Description =>
+        "What Higgsfield, which makes videos and pictures for social posts, spends this month, in US dollars, against its " +
+        "monthly cap: charged so far, the estimates of what is still being made, what is left, the jobs still being made, " +
+        "the last 12 months with each month's cap, and this month by kind, by who asked (by hand, Proton in a chat, or a Plan " +
+        "with Proton run) and by plan run, who asked for the most jobs (jobs only), and the caps set. A job counts in the " +
+        "month it was asked for. Change the cap with propose_higgsfield_cap.";
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialGenerationsController>(nameof(SocialGenerationsController.Budget));
+
+    protected override async Task<ProtonToolOutput> RunAsync(NoCompanyAdminInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var b = await generations.BudgetAsync(cancellationToken);
+        return ProtonToolOutput.Of(new
+        {
+            month = OverheadText.Month(b.Month),
+            available = b.Available,
+            capUsd = b.CapUsd,
+            capSetBy = b.Cap is { } cap ? $"{cap.SetBy}, {clock.Local(cap.SetAt)}" : "the server's own setting",
+            spentUsd = b.SpentUsd,
+            makingUsd = b.MakingUsd,
+            usedUsd = b.UsedUsd,
+            remainingUsd = b.RemainingUsd,
+            usedPct = b.UsedPct,
+            jobs = b.Jobs,
+            failedOrRefused = b.Unsuccessful,
+            beingMade = b.Making.Take(MaxRows)
+                .Select(m => new HiggsfieldMakingRow(
+                    m.Id, SnakeCaseEnum.ToDb(m.Kind), SnakeCaseEnum.ToDb(m.Status), m.Source.Name, m.RequestedBy.Name,
+                    SnakeCaseEnum.ToDb(m.By), clock.Local(m.CreatedAt), m.EstimateUsd))
+                .ToList(),
+            months = b.Months.Select(m => new HiggsfieldMonthRow(OverheadText.Month(m.Month), m.CapUsd, m.UsedUsd, m.Jobs)).ToList(),
+            byKind = b.ByKind.Select(k => new HiggsfieldSpendRow(SnakeCaseEnum.ToDb(k.Kind), k.Jobs, k.UsedUsd)).ToList(),
+            byWho = b.BySource.Select(s => new HiggsfieldSpendRow(SnakeCaseEnum.ToDb(s.By), s.Jobs, s.UsedUsd)).ToList(),
+            mostJobs = b.ByPerson.OrderByDescending(p => p.Jobs).Take(MaxRows).Select(p => new HiggsfieldPersonRow(p.Name, p.Jobs, p.ByProton)).ToList(),
+            planRuns = b.PlanRuns
+                .Select(r => new HiggsfieldPlanRunRow(
+                    r.RunId, r.StartedBy.Name, SnakeCaseEnum.ToDb(r.Status), r.From.ToString("yyyy-MM-dd"), r.To.ToString("yyyy-MM-dd"),
+                    r.LimitUsd, r.UsedUsd, r.Jobs))
+                .ToList(),
+            caps = b.Caps.Take(5).Select(c => new HiggsfieldCapRow(OverheadText.Month(c.Month), c.AmountUsd, c.Note, c.SetBy, clock.Local(c.SetAt))).ToList(),
         });
     }
 }

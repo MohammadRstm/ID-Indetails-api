@@ -4403,6 +4403,11 @@ namespace ID_Indetails.api.Data.Migrations
                         },
                         new
                         {
+                            Code = "higgsfield_budget:manage",
+                            Description = "See what Higgsfield spends making media for social posts, and set its monthly cap"
+                        },
+                        new
+                        {
                             Code = "lead_search:view",
                             Description = "See the leads Lead Search found, their quotes, the searches and what they cost",
                             DomainCode = "leads"
@@ -8107,6 +8112,11 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             RoleCode = "super_admin",
+                            PermissionCode = "higgsfield_budget:manage"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
                             PermissionCode = "lead_search:view"
                         },
                         new
@@ -9631,6 +9641,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("varchar(300)")
                         .HasColumnName("note");
 
+                    b.Property<long?>("PlanRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plan_run_id");
+
                     b.Property<string>("Preset")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -9674,6 +9688,9 @@ namespace ID_Indetails.api.Data.Migrations
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_social_generations_created_at");
 
+                    b.HasIndex("PlanRunId")
+                        .HasDatabaseName("ix_social_generations_plan_run_id");
+
                     b.HasIndex("RequestedById")
                         .HasDatabaseName("ix_social_generations_requested_by_id");
 
@@ -9702,6 +9719,53 @@ namespace ID_Indetails.api.Data.Migrations
                             t.HasCheckConstraint("ck_social_generations_money", "`estimate_usd` >= 0 AND `cost_usd` >= 0");
 
                             t.HasCheckConstraint("ck_social_generations_status", "`status` IN ('queued', 'running', 'done', 'failed', 'refused')");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialGenerationCap", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("AmountUsd")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)")
+                        .HasColumnName("amount_usd");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTime>("SetAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("set_at");
+
+                    b.Property<long>("SetById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("set_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_social_generation_caps");
+
+                    b.HasIndex("SetById")
+                        .HasDatabaseName("ix_social_generation_caps_set_by_id");
+
+                    b.HasIndex("Month", "Id")
+                        .HasDatabaseName("ix_social_generation_caps_month_id");
+
+                    b.ToTable("social_generation_caps", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_social_generation_caps_amount", "`amount_usd` >= 0");
                         });
                 });
 
@@ -9956,6 +10020,11 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("datetime(3)")
                         .HasColumnName("finished_at");
 
+                    b.Property<decimal>("MediaLimitUsd")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasColumnName("media_limit_usd");
+
                     b.Property<DateTime?>("StartedAt")
                         .HasPrecision(3)
                         .HasColumnType("datetime(3)")
@@ -9982,6 +10051,8 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.ToTable("social_plan_runs", null, t =>
                         {
+                            t.HasCheckConstraint("ck_social_plan_runs_media_limit_non_negative", "`media_limit_usd` >= 0");
+
                             t.HasCheckConstraint("ck_social_plan_runs_period", "`date_to` >= `date_from`");
 
                             t.HasCheckConstraint("ck_social_plan_runs_status", "`status` IN ('queued', 'running', 'done', 'failed', 'stopped')");
@@ -14420,6 +14491,12 @@ namespace ID_Indetails.api.Data.Migrations
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialGeneration", b =>
                 {
+                    b.HasOne("ID_Indetails.api.Models.SocialPlanRun", null)
+                        .WithMany()
+                        .HasForeignKey("PlanRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_social_generations_social_plan_runs_plan_run_id");
+
                     b.HasOne("ID_Indetails.api.Models.User", null)
                         .WithMany()
                         .HasForeignKey("RequestedById")
@@ -14445,6 +14522,18 @@ namespace ID_Indetails.api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_social_generations_social_assets_source_asset_id");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.SocialGenerationCap", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", "SetBy")
+                        .WithMany()
+                        .HasForeignKey("SetById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_social_generation_caps_users_set_by_id");
+
+                    b.Navigation("SetBy");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.SocialLead", b =>

@@ -579,6 +579,9 @@ public static class ErrorCodes
     /// <summary>422. Making this with Higgsfield would take the month's spending past its cap.</summary>
     public const string SocialGenerationCapExceeded = "social_generation_cap_exceeded";
 
+    /// <summary>422. Making this with Higgsfield would take a "Plan with Proton" run past the money it was given for media.</summary>
+    public const string SocialGenerationRunLimit = "social_generation_run_limit";
+
     /// <summary>503. Higgsfield isn't set up on this server, or can't be reached.</summary>
     public const string SocialGenerationUnavailable = "social_generation_unavailable";
 
