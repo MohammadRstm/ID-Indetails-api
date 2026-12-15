@@ -65,13 +65,26 @@ public sealed record ProtonPreview(
     string? Phrase = null,
     string? Area = null,
     bool Irreversible = false,
-    string? Reach = null);
+    string? Reach = null)
+{
+    /// <summary>
+    /// Set by the toolbox when the change was asked for a later time (UTC): the card says so, and a yes schedules it
+    /// instead of doing it.
+    /// </summary>
+    public DateTime? RunAt { get; init; }
+}
 
 /// <summary>A proposed change: the exact request to send (JSON), what the user sees, and the record it acts on.</summary>
 public sealed record ProtonProposal(string Arguments, ProtonPreview Preview, ProtonRef? Target)
 {
     /// <summary>The model asked for it to be done at once (<see cref="ProtonActionInput.DoNow"/>); the toolbox decides whether it may.</summary>
     public bool AskedAtOnce { get; init; }
+
+    /// <summary>
+    /// The model asked for it at a later time (<see cref="ProtonActionInput.RunAt"/>), as a day and the minutes after
+    /// midnight in company time; the toolbox decides whether this change may wait for one.
+    /// </summary>
+    public (DateOnly Day, int Minutes)? RunAt { get; init; }
 }
 
 /// <summary>What the existing service did, in words, and the record it created or changed.</summary>
@@ -88,6 +101,13 @@ public abstract record ProtonActionInput
     [Description("Do it now, with no card: true only for a small everyday change the user plainly asked for in their latest message, " +
                  "with nothing left to guess. The app shows a card anyway whenever one is needed.")]
     public bool? DoNow { get; init; }
+
+    [Description("Do it later instead of on their confirmation: the time in the company's time, as a day and a time " +
+                 "(2026-12-17T09:00) or a day alone (meaning 9:00). Only when the user asked for this change at a later time " +
+                 "(\"put it on hold on Thursday morning\"); work the time out from today's date and the time in your context. " +
+                 "The card says when it will run; after their yes it waits, runs once at that time as them, and they are told " +
+                 "how it went. Leave out to do it now.")]
+    public string? RunAt { get; init; }
 }
 
 /// <summary>An action tool whose model input is <typeparamref name="TInput"/> and whose stored request is <typeparamref name="TArgs"/>.</summary>
@@ -105,9 +125,11 @@ public abstract class ProtonActionTool<TInput, TArgs> : ProtonTool<TInput>, IPro
         get
         {
             var schema = base.InputSchema;
+            // only the everyday actions may run with nobody watching: at once, or at a later time
             if (!ProtonCoverage.MayRunWithoutCard(Name))
             {
                 (schema["properties"] as JsonObject)?.Remove("do_now");
+                (schema["properties"] as JsonObject)?.Remove("run_at");
             }
 
             return schema;
@@ -156,10 +178,18 @@ public abstract class ProtonActionTool<TInput, TArgs> : ProtonTool<TInput>, IPro
         }
 
         preview = preview with { Area = preview.Area ?? target?.Domain };
+        (DateOnly Day, int Minutes)? runAt = string.IsNullOrWhiteSpace(input.RunAt)
+            ? null
+            : Business.Proton.ProtonCommitmentRules.ParseLocal(input.RunAt)
+              ?? throw new ProtonToolInputException("Write run_at as a day and a time (2026-12-17T09:00) or a day (2026-12-17), in the company's time.");
 
         return new ProtonToolOutput(preview, target is null ? [] : [target])
         {
-            Proposal = new ProtonProposal(JsonSerializer.Serialize(args, ProtonJson.Options), preview, target) { AskedAtOnce = input.DoNow == true },
+            // a change asked for later is never also done at once
+            Proposal = new ProtonProposal(JsonSerializer.Serialize(args, ProtonJson.Options), preview, target)
+            {
+                AskedAtOnce = input.DoNow == true && runAt is null, RunAt = runAt,
+            },
         };
     }
 

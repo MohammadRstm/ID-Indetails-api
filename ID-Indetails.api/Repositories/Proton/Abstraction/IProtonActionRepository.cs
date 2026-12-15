@@ -53,6 +53,23 @@ public interface IProtonActionRepository
     /// <summary>Pending → <paramref name="status"/> (cancelled or expired). False when it was no longer pending.</summary>
     Task<bool> CloseAsync(Guid publicId, ProtonActionStatus status, DateTime at, CancellationToken cancellationToken = default);
 
+    /// <summary>Pending → scheduled for its own proposer before it expires: confirmed, and waiting for its time. False when another request got there first.</summary>
+    Task<bool> TryScheduleAsync(Guid publicId, long userId, DateTime at, CancellationToken cancellationToken = default);
+
+    /// <summary>Scheduled → executing once its time has come. False when it was cancelled, or another instance took it.</summary>
+    Task<bool> TryClaimScheduledAsync(Guid publicId, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>Scheduled → cancelled, by its own proposer. False when it was no longer waiting.</summary>
+    Task<bool> TryCancelScheduledAsync(Guid publicId, long userId, DateTime at, CancellationToken cancellationToken = default);
+
+    /// <summary>The person's changes confirmed for later and still waiting, soonest first. Not tracked.</summary>
+    Task<IReadOnlyList<ProtonAction>> ScheduledOfAsync(long userId, CancellationToken cancellationToken = default);
+
+    Task<int> CountScheduledAsync(long userId, CancellationToken cancellationToken = default);
+
+    /// <summary>The scheduled changes whose time has come, oldest first.</summary>
+    Task<IReadOnlyList<Guid>> DueScheduledAsync(DateTime now, int take, CancellationToken cancellationToken = default);
+
     /// <summary>Executing → succeeded or failed, with what it produced or why it failed.</summary>
     Task FinishAsync(
         Guid publicId, ProtonActionStatus status, string? resultType, long? resultId, string? errorCode, string? errorMessage,

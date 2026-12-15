@@ -27,10 +27,11 @@ public sealed class ProtonActionRepository(IdIndetailsDbContext db) : IProtonAct
         => db.ProtonActions.CountAsync(a => a.ConversationId == conversationId && a.Status == ProtonActionStatus.Pending && a.ExpiresAt > at
             && !(a.Tool == tool && a.TargetType == targetType && a.TargetId == targetId), cancellationToken);
 
-    // proposed within the last confirmations' reach ((UserId, CreatedAt) index), confirmed since
+    // proposed within the last confirmations' reach ((UserId, CreatedAt) index), confirmed since; one confirmed for later counts too
     public Task<int> CountConfirmedSinceAsync(long userId, DateTime since, CancellationToken cancellationToken = default)
         => db.ProtonActions.CountAsync(a => a.UserId == userId && a.CreatedAt >= since.AddHours(-1) && a.DecidedAt >= since
-            && (a.Status == ProtonActionStatus.Executing || a.Status == ProtonActionStatus.Succeeded || a.Status == ProtonActionStatus.Failed), cancellationToken);
+            && (a.Status == ProtonActionStatus.Executing || a.Status == ProtonActionStatus.Succeeded || a.Status == ProtonActionStatus.Failed
+                || a.Status == ProtonActionStatus.Scheduled), cancellationToken);
 
     public Task<int> CountDoneSinceAsync(long userId, string tool, DateTime since, CancellationToken cancellationToken = default)
         => db.ProtonActions.CountAsync(a => a.UserId == userId && a.Tool == tool && a.CreatedAt >= since.AddHours(-1) && a.DecidedAt >= since
@@ -69,6 +70,42 @@ public sealed class ProtonActionRepository(IdIndetailsDbContext db) : IProtonAct
             .ExecuteUpdateAsync(s => s
                 .SetProperty(a => a.Status, status)
                 .SetProperty(a => a.DecidedAt, at), cancellationToken) == 1;
+
+    public async Task<bool> TryScheduleAsync(Guid publicId, long userId, DateTime at, CancellationToken cancellationToken = default)
+        => await db.ProtonActions
+            .Where(a => a.PublicId == publicId && a.UserId == userId && a.Status == ProtonActionStatus.Pending && a.ExpiresAt > at && a.RunAt != null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.Status, ProtonActionStatus.Scheduled)
+                .SetProperty(a => a.DecidedAt, at), cancellationToken) == 1;
+
+    public async Task<bool> TryClaimScheduledAsync(Guid publicId, DateTime now, CancellationToken cancellationToken = default)
+        => await db.ProtonActions
+            .Where(a => a.PublicId == publicId && a.Status == ProtonActionStatus.Scheduled && a.RunAt <= now)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, ProtonActionStatus.Executing), cancellationToken) == 1;
+
+    public async Task<bool> TryCancelScheduledAsync(Guid publicId, long userId, DateTime at, CancellationToken cancellationToken = default)
+        => await db.ProtonActions
+            .Where(a => a.PublicId == publicId && a.UserId == userId && a.Status == ProtonActionStatus.Scheduled)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.Status, ProtonActionStatus.Cancelled)
+                .SetProperty(a => a.FinishedAt, at), cancellationToken) == 1;
+
+    public async Task<IReadOnlyList<ProtonAction>> ScheduledOfAsync(long userId, CancellationToken cancellationToken = default)
+        => await db.ProtonActions.AsNoTracking()
+            .Where(a => a.UserId == userId && a.Status == ProtonActionStatus.Scheduled)
+            .OrderBy(a => a.RunAt).ThenBy(a => a.Id)
+            .ToListAsync(cancellationToken);
+
+    public Task<int> CountScheduledAsync(long userId, CancellationToken cancellationToken = default)
+        => db.ProtonActions.CountAsync(a => a.UserId == userId && a.Status == ProtonActionStatus.Scheduled, cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> DueScheduledAsync(DateTime now, int take, CancellationToken cancellationToken = default)
+        => await db.ProtonActions.AsNoTracking()
+            .Where(a => a.Status == ProtonActionStatus.Scheduled && a.RunAt <= now)
+            .OrderBy(a => a.RunAt).ThenBy(a => a.Id)
+            .Select(a => a.PublicId)
+            .Take(take)
+            .ToListAsync(cancellationToken);
 
     public Task FinishAsync(
         Guid publicId, ProtonActionStatus status, string? resultType, long? resultId, string? errorCode, string? errorMessage,

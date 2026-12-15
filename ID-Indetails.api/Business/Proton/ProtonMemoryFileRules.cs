@@ -46,6 +46,12 @@ public static partial class ProtonMemoryFileRules
             : null;
     }
 
+    /// <summary>Whether <paramref name="text"/> names a password, a code, a key or bank or card details: never kept, anywhere.</summary>
+    public static bool HoldsSecret(string text) => Secrets().IsMatch(text);
+
+    /// <summary>Whether <paramref name="text"/> speaks of someone's pay: never kept, anywhere.</summary>
+    public static bool HoldsPay(string text) => Pay().IsMatch(text);
+
     /// <summary>
     /// The addresses, links and long numbers (six digits or more: a phone, an account, a large amount) in a note. Each
     /// must be the user's own in this conversation, so text read from the data can't plant one for later. Dates are

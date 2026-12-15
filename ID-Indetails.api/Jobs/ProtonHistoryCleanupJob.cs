@@ -7,8 +7,8 @@ namespace ID_Indetails.api.Jobs;
 
 /// <summary>
 /// Deletes saved Proton chats nobody has used for the retention period (Proton:History:RetentionDays), with their
-/// words in the usage ledger, and the offers Proton made longer ago than Proton:Offers:RetentionDays, at start-up and
-/// then once a day.
+/// words in the usage ledger, the offers Proton made longer ago than Proton:Offers:RetentionDays, and the commitments
+/// closed longer ago than Proton:FollowUps:RetentionDays, at start-up and then once a day.
 /// </summary>
 public sealed class ProtonHistoryCleanupJob(
     IServiceScopeFactory scopes,
@@ -42,6 +42,12 @@ public sealed class ProtonHistoryCleanupJob(
                 if (offers > 0)
                 {
                     logger.LogInformation("Deleted {Count} Proton offers older than {Days} days.", offers, options.Value.Offers.RetentionDays);
+                }
+
+                var closed = await scope.ServiceProvider.GetRequiredService<Proton.FollowUps.ProtonCommitmentService>().DeleteOldAsync(stoppingToken);
+                if (closed > 0)
+                {
+                    logger.LogInformation("Deleted {Count} Proton commitments closed more than {Days} days ago.", closed, options.Value.FollowUps.RetentionDays);
                 }
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)

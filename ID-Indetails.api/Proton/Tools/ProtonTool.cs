@@ -103,6 +103,12 @@ public sealed record ProtonToolOutput(object Data, IReadOnlyList<ProtonRef> Refs
     /// <summary>Set by save_to_memory and forget_from_memory: what changed in the user's memory file, shown with the answer.</summary>
     public IReadOnlyList<Memory.ProtonMemoryChange>? Memory { get; init; }
 
+    /// <summary>
+    /// Set by the follow-up tools: what to write to the user's own list of things Proton keeps track of. The toolbox
+    /// writes it once the tool has returned, as it stores a proposal.
+    /// </summary>
+    public FollowUps.ProtonFollowUpWrite? FollowUp { get; init; }
+
     public static ProtonToolOutput Of(object data, params ProtonRef[] refs) => new(data, refs);
 }
 

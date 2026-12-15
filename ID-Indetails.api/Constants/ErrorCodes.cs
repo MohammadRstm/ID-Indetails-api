@@ -411,6 +411,21 @@ public static class ErrorCodes
     public const string ProtonActionsOff = "proton_actions_off";
     public const string ProtonTooManyPending = "proton_too_many_pending";
     public const string ProtonActionLimit = "proton_action_limit";
+
+    /// <summary>A commitment Proton tracked is already done or dropped, so it can't be changed.</summary>
+    public const string ProtonFollowUpClosed = "proton_follow_up_closed";
+
+    /// <summary>A change was asked for a later time, and it is not one that can wait for one (only everyday changes can).</summary>
+    public const string ProtonActionNotSchedulable = "proton_action_not_schedulable";
+
+    /// <summary>A scheduled change is no longer waiting: it ran, failed or was cancelled.</summary>
+    public const string ProtonActionNotScheduled = "proton_action_not_scheduled";
+
+    /// <summary>A scheduled change was found too long after its time (the server was down) and wasn't run.</summary>
+    public const string ProtonActionMissed = "proton_action_missed";
+
+    /// <summary>A scheduled change wasn't run because whoever scheduled it can no longer use Proton, or their access changed.</summary>
+    public const string ProtonActionAccessChanged = "proton_action_access_changed";
     /// <summary>A strong card was answered in words that hold no plain yes: only Proton sees it, and asks the user for one.</summary>
     public const string ProtonPhraseMismatch = "proton_phrase_mismatch";
 

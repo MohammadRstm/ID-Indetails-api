@@ -234,6 +234,18 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<ProtonBriefingService>();
         services.AddScoped<Proton.Offers.ProtonOfferService>();
 
+        // Following up: what each person asked Proton to keep track of, and the changes they confirmed for later.
+        services.AddScoped<IProtonCommitmentRepository, ProtonCommitmentRepository>();
+        services.AddScoped<Proton.FollowUps.ProtonCommitmentService>();
+        services.AddScoped<Proton.FollowUps.ProtonScheduledChangeService>();
+        services.AddScoped<Proton.FollowUps.ProtonScheduledChangeRunner>();
+        services.AddScoped<IProtonTool, Proton.FollowUps.KeepFollowUpTool>();
+        services.AddScoped<IProtonTool, Proton.FollowUps.ChangeFollowUpTool>();
+        services.AddScoped<IProtonTool, Proton.FollowUps.CloseFollowUpTool>();
+        services.AddScoped<IProtonTool, Proton.FollowUps.ListFollowUpsTool>();
+        services.AddScoped<IProtonTool, Proton.FollowUps.CancelScheduledChangeTool>();
+        services.AddHostedService<Jobs.ProtonFollowUpJob>();
+
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.
         services.AddScoped<ProtonRecords>();
         services.AddScoped<ProtonPortalTab>();

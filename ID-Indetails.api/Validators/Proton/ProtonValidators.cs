@@ -147,6 +147,14 @@ public sealed class ProtonOfferAnswerRequestValidator : AbstractValidator<Proton
     }
 }
 
+public sealed class CloseProtonCommitmentRequestValidator : AbstractValidator<CloseProtonCommitmentRequest>
+{
+    public CloseProtonCommitmentRequestValidator()
+    {
+        RuleFor(x => x.Done).NotNull().WithMessage("Say whether it is done (true) or dropped (false).");
+    }
+}
+
 public sealed class RenameProtonConversationRequestValidator : AbstractValidator<RenameProtonConversationRequest>
 {
     public RenameProtonConversationRequestValidator()

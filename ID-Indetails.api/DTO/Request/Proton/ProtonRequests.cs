@@ -134,3 +134,10 @@ public sealed record RenameProtonConversationRequest
 {
     public string Title { get; init; } = string.Empty;
 }
+
+/// <summary>The caller closes something Proton keeps track of for them.</summary>
+public sealed record CloseProtonCommitmentRequest
+{
+    /// <summary>True when it was kept or what was waited for arrived; false to drop it because it no longer matters.</summary>
+    public bool? Done { get; init; }
+}

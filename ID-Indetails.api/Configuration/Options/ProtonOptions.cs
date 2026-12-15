@@ -115,6 +115,8 @@ public sealed class ProtonOptions
     public ProtonMemoryFileOptions MemoryFile { get; init; } = new();
 
     public ProtonOfferOptions Offers { get; init; } = new();
+
+    public ProtonFollowUpOptions FollowUps { get; init; } = new();
 }
 
 /// <summary>
@@ -494,6 +496,63 @@ public sealed class ProtonOfferOptions
     /// <summary>Offers older than this are deleted, with the saved chats' daily clean-up.</summary>
     [Range(7, 3_650)]
     public int RetentionDays { get; init; } = 90;
+}
+
+/// <summary>
+/// What Proton keeps track of and does later (docs/proton.md, "Following up"): a person's commitments and reminders,
+/// and the changes they confirmed for a later time.
+/// </summary>
+public sealed class ProtonFollowUpOptions
+{
+    /// <summary>Off: nothing new is tracked or scheduled, nobody is reminded, and scheduled changes wait.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>Off: this server leaves the minute's check to another one (and the tests run it by hand).</summary>
+    public bool JobEnabled { get; init; } = true;
+
+    /// <summary>The most open commitments one person has at a time.</summary>
+    [Range(1, 1_000)]
+    public int MaxOpenCommitments { get; init; } = 100;
+
+    /// <summary>How far ahead a commitment can be due.</summary>
+    [Range(1, 3_650)]
+    public int MaxCommitmentDaysAhead { get; init; } = 730;
+
+    /// <summary>While a promise or something waited for stays open past its time, how often its owner is told again.</summary>
+    [Range(1, 720)]
+    public int RaiseAgainHours { get; init; } = 24;
+
+    /// <summary>For how many days past its time they are told again; after that it is only listed.</summary>
+    [Range(0, 90)]
+    public int RaiseForDays { get; init; } = 7;
+
+    /// <summary>A change scheduled nearer than this is simply done on its confirmation.</summary>
+    [Range(1, 60)]
+    public int MinMinutesAhead { get; init; } = 2;
+
+    /// <summary>How far ahead a change can be scheduled.</summary>
+    [Range(1, 365)]
+    public int MaxDaysAhead { get; init; } = 90;
+
+    /// <summary>The most scheduled changes one person has waiting.</summary>
+    [Range(1, 200)]
+    public int MaxScheduled { get; init; } = 20;
+
+    /// <summary>A scheduled change found this long past its time is not run.</summary>
+    [Range(1, 168)]
+    public int MaxLateHours { get; init; } = 12;
+
+    /// <summary>How many due reminders and scheduled changes one minute's check takes.</summary>
+    [Range(1, 500)]
+    public int BatchSize { get; init; } = 50;
+
+    /// <summary>Closed commitments older than this are deleted, with the saved chats' daily clean-up.</summary>
+    [Range(7, 3_650)]
+    public int RetentionDays { get; init; } = 180;
+
+    public Business.Proton.ProtonCommitmentLimits CommitmentLimits => new(MaxOpenCommitments, MaxCommitmentDaysAhead, RaiseAgainHours, RaiseForDays);
+
+    public Business.Proton.ProtonScheduleLimits ScheduleLimits => new(MinMinutesAhead, MaxDaysAhead, MaxScheduled, MaxLateHours);
 }
 
 /// <summary>The memory file Proton keeps for each person who holds <c>proton_memory:use</c> (docs/proton.md, "The memory file").</summary>

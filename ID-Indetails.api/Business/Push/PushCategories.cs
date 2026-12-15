@@ -127,6 +127,10 @@ public static class PushCategories
 
         [NotificationKinds.LeadSearchFinished] = NotificationCategory.Projects,
         [NotificationKinds.TalentApplications] = NotificationCategory.People,
+
+        // what a person asked Proton to bring back to them, and how a change they scheduled went
+        [NotificationKinds.ProtonFollowUp] = NotificationCategory.Work,
+        [NotificationKinds.ProtonScheduledChange] = NotificationCategory.Work,
     };
 
     /// <summary>Null for the log-your-hours reminder, and for a kind this API doesn't know.</summary>

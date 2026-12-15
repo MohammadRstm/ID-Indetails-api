@@ -6850,6 +6850,11 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("varchar(32)")
                         .HasColumnName("role");
 
+                    b.Property<DateTime?>("RunAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("run_at");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -6895,7 +6900,7 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_proton_actions_risk", "`risk` IN ('low', 'medium')");
 
-                            t.HasCheckConstraint("ck_proton_actions_status", "`status` IN ('pending', 'executing', 'succeeded', 'failed', 'cancelled', 'superseded', 'expired')");
+                            t.HasCheckConstraint("ck_proton_actions_status", "`status` IN ('pending', 'scheduled', 'executing', 'succeeded', 'failed', 'cancelled', 'superseded', 'expired')");
                         });
                 });
 
@@ -6943,6 +6948,95 @@ namespace ID_Indetails.api.Data.Migrations
                     b.ToTable("proton_budget_top_ups", null, t =>
                         {
                             t.HasCheckConstraint("ck_proton_budget_top_ups_amount_positive", "`amount_usd` > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.ProtonCommitment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("client_id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DueAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("due_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTime?>("LastRaisedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("last_raised_at");
+
+                    b.Property<long?>("PersonId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("person_id");
+
+                    b.Property<long?>("ProjectId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("text");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_proton_commitments");
+
+                    b.HasIndex("ClientId")
+                        .HasDatabaseName("ix_proton_commitments_client_id");
+
+                    b.HasIndex("PersonId")
+                        .HasDatabaseName("ix_proton_commitments_person_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_proton_commitments_project_id");
+
+                    b.HasIndex("Status", "DueAt")
+                        .HasDatabaseName("ix_proton_commitments_status_due_at");
+
+                    b.HasIndex("UserId", "Status", "DueAt")
+                        .HasDatabaseName("ix_proton_commitments_user_id_status_due_at");
+
+                    b.ToTable("proton_commitments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_proton_commitments_kind", "`kind` IN ('promise', 'waiting_on', 'reminder')");
+
+                            t.HasCheckConstraint("ck_proton_commitments_status", "`status` IN ('open', 'done', 'dropped')");
                         });
                 });
 
@@ -14057,6 +14151,42 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasConstraintName("fk_proton_budget_top_ups_users_added_by_id");
 
                     b.Navigation("AddedBy");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.ProtonCommitment", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_proton_commitments_clients_client_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", "Person")
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_proton_commitments_users_person_id");
+
+                    b.HasOne("ID_Indetails.api.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_proton_commitments_projects_project_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_proton_commitments_users_user_id");
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Person");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.ProtonMemory", b =>

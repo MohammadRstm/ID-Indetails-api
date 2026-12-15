@@ -382,4 +382,19 @@ public static class NotificationKinds
     /// general pool, to whoever holds <c>talent:manage</c>.
     /// </summary>
     public const string TalentApplications = "talent_applications";
+
+    // Proton following up (subject: the commitment, or none). Only ever to the person it belongs to.
+
+    /// <summary>
+    /// Something the person asked Proton to keep track of has fallen due (subject: the commitment,
+    /// <c>proton_commitment</c>). Payload: <c>kind</c> (promise, waiting_on, reminder), <c>text</c> (their own words),
+    /// <c>again</c> (told before and still open). To its owner only.
+    /// </summary>
+    public const string ProtonFollowUp = "proton_follow_up";
+
+    /// <summary>
+    /// A change the person confirmed for a later time was carried out, or wasn't. Payload: <c>title</c> (the card's),
+    /// <c>status</c> (done, failed or missed), <c>message</c> (what was done, or why not). To them only.
+    /// </summary>
+    public const string ProtonScheduledChange = "proton_scheduled_change";
 }

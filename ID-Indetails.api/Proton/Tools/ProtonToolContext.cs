@@ -83,6 +83,9 @@ public sealed class ProtonToolContext(
     /// <summary>Notes saved to the user's memory file while this question is answered: one message can't fill the file.</summary>
     public int MemorySaves { get; set; }
 
+    /// <summary>How many times this question has written to the user's follow-ups (ProtonCommitmentRules.MaxPerQuestion).</summary>
+    public int FollowUpWrites { get; set; }
+
     private readonly List<string> _heard = [];
 
     /// <summary>
