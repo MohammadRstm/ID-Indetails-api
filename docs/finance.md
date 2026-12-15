@@ -331,7 +331,7 @@ validation_failed` outside it). It is a forecast from the recent pace, never a p
   overview page, and only full months count: this month runs to today.
   - **Money in** is the average received over the last `ReceiptsMonths` full months.
   - **Money out** is the average of the last `CostMonths` full months' project costs (expenses, site expenses, ground
-    labour) and advertising, last month's overhead (its lines are monthly), and the company's salary total (labour,
+    labour) and advertising, this whole month's overhead from the lines in force (a line added this month counts), and the company's salary total (labour,
     fixed salaries, paid leave, the overtime premium) for holders of `salary:view`. Without it the forecast is before
     salaries: `salariesIncluded` is false, `payroll` is null everywhere and `basis.leftOut` says so. It is never split
     by person.

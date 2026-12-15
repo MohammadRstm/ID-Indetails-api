@@ -47,6 +47,8 @@ public sealed class CashForecastService(
             r.Month, r.Revenue, r.Labour + r.FixedSalaries + r.PaidLeave + r.OvertimePremium, r.Expenses + r.Materials + r.GroundLabour,
             r.Overhead, r.Advertising)).ToList();
 
+        var month = new DateOnly(today.Year, today.Month, 1);
+        var overhead = await overview.OverheadAsync(month, month.AddMonths(1).AddDays(-1), cancellationToken);
         var open = new List<CashForecastRules.OpenInvoice>();
         var leftOut = new List<string>
         {
@@ -67,6 +69,7 @@ public sealed class CashForecastService(
                 $"{u.Count} open {Business(domain)} invoice(s) in {u.Currency} ({u.Amount:0.##}) with no exchange rate on their day."));
         }
 
+        leftOut.AddRange(overhead.Unconverted.Select(u => $"Overhead lines in {u.Currency} ({u.Total:0.##} a month) with no exchange rate this month."));
         if (!salaries)
         {
             leftOut.Add("Salaries: only people who can see Salaries get the company's salary total in the forecast.");
@@ -74,7 +77,7 @@ public sealed class CashForecastService(
 
         var rules = new CashForecastRules.Settings(settings.ReceiptsMonths, settings.CostMonths, settings.CautiousIncome, settings.WorseIncome,
             settings.CautiousOverdueDays);
-        var result = CashForecastRules.Of(past, open, today, monthsAhead, salaries, rules);
+        var result = CashForecastRules.Of(past, open, today, monthsAhead, salaries, overhead.Usd, rules);
         var pace = result.Pace;
         var t = result.ThisMonth;
         var o = result.Owed;
@@ -100,7 +103,7 @@ public sealed class CashForecastService(
             ],
             new InsightBasisResponse(
                 "Money in: the average received over the last full months, scaled by each case. Money out: the average of the last full months' " +
-                "project costs and advertising, last month's overhead (its lines are monthly), and the company's salary total when included. " +
+                "project costs and advertising, this month's overhead from the lines in force, and the company's salary total when included. " +
                 "This month: what already happened, plus the rest of the month at the pace.",
                 [
                     $"Money in is averaged over {pace.ReceiptsMonths} full month(s), costs over {pace.CostMonths}.",

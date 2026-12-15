@@ -62,20 +62,19 @@ public static class CashForecastRules
 
     /// <param name="months">The company overview's months, up to and including the current one.</param>
     /// <param name="monthsAhead">How many whole months after this one to forecast.</param>
+    /// <param name="overheadInForce">This whole month's overhead, from the lines in force: the next months charge the same.</param>
     public static Result Of(IReadOnlyList<PastMonth> months, IReadOnlyList<OpenInvoice> open, DateOnly today, int monthsAhead,
-        bool salaries, Settings settings)
+        bool salaries, decimal overheadInForce, Settings settings)
     {
         var current = new DateOnly(today.Year, today.Month, 1);
         var full = months.Where(m => m.Month < current).ToList();
         var receiptsMonths = Math.Min(settings.ReceiptsMonths, full.Count);
         var costMonths = Math.Min(settings.CostMonths, full.Count);
-        // the overhead in force is last month's: its lines are monthly, so the next months charge the same
-        var lastFull = full.OrderByDescending(m => m.Month).FirstOrDefault();
         var pace = new Pace(
             Average(full, settings.ReceiptsMonths, m => m.Received),
             salaries ? Average(full, settings.CostMonths, m => m.Payroll) : 0,
             Average(full, settings.CostMonths, m => m.ProjectCosts),
-            lastFull?.Overhead ?? 0,
+            overheadInForce,
             Average(full, settings.CostMonths, m => m.Advertising),
             receiptsMonths, costMonths);
         var outPerMonth = pace.Out(salaries);

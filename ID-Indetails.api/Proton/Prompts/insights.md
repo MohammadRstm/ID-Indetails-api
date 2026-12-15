@@ -110,7 +110,7 @@ months in your head.
 ## The forecast
 
 - It is a forecast, not a fact: say so once, and say what it rests on (`basis`): money in at the recent pace, costs
-  at the recent pace, last month's overhead.
+  at the recent pace, the overhead in force.
 - The three cases are the owner's settings, never yours: `expected` (the recent pace), `cautious` and `worse` (money
   in at their share of it, overdue invoices taken as lost). Give the case you lead with in full and the others in a
   line, or a table with all three.

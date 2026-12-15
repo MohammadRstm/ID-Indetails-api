@@ -8,6 +8,8 @@ public class CashForecastRulesTests
 {
     private static readonly DateOnly Today = new(2026, 12, 15);
 
+    private const decimal Overhead = 600m;
+
     private static readonly Settings Rules = new(ReceiptsMonths: 3, CostMonths: 3, CautiousIncome: 0.7m, WorseIncome: 0.4m, CautiousOverdueDays: 90);
 
     // three full months and December so far
@@ -29,9 +31,9 @@ public class CashForecastRulesTests
     ];
 
     [Fact]
-    public void The_pace_is_the_full_months_average_and_overhead_is_last_months()
+    public void The_pace_is_the_full_months_average_and_overhead_is_the_one_in_force()
     {
-        var pace = Of(Months, Open, Today, 2, salaries: true, Rules).Pace;
+        var pace = Of(Months, Open, Today, 2, salaries: true, Overhead, Rules).Pace;
 
         pace.Received.ShouldBe(12_000m);
         pace.Payroll.ShouldBe(4_000m);
@@ -43,9 +45,19 @@ public class CashForecastRulesTests
     }
 
     [Fact]
+    public void A_new_overhead_line_counts_in_the_months_ahead_though_no_past_month_had_it()
+    {
+        var result = Of(Months, Open, Today, 1, salaries: true, 900m, Rules);
+
+        result.Pace.Overhead.ShouldBe(900m);
+        result.Ahead.Single().Overhead.ShouldBe(900m);
+        result.Ahead.Single().Expected.Out.ShouldBe(7_000m);
+    }
+
+    [Fact]
     public void This_month_lands_at_what_happened_plus_the_rest_of_it_at_each_cases_pace()
     {
-        var month = Of(Months, Open, Today, 2, salaries: true, Rules).ThisMonth;
+        var month = Of(Months, Open, Today, 2, salaries: true, Overhead, Rules).ThisMonth;
 
         month.ShareLeft.ShouldBe(0.5161m);
         month.ReceivedToDate.ShouldBe(5_000m);
@@ -60,7 +72,7 @@ public class CashForecastRulesTests
     [Fact]
     public void Each_month_ahead_scales_money_in_by_its_case_while_costs_go_on_and_the_total_runs_from_today()
     {
-        var ahead = Of(Months, Open, Today, 2, salaries: true, Rules).Ahead;
+        var ahead = Of(Months, Open, Today, 2, salaries: true, Overhead, Rules).Ahead;
 
         ahead.Select(m => m.Month).ShouldBe([new DateOnly(2027, 1, 1), new DateOnly(2027, 2, 1)]);
         var january = ahead[0];
@@ -76,7 +88,7 @@ public class CashForecastRulesTests
     [Fact]
     public void What_clients_owe_is_split_by_age_and_each_case_takes_its_share_as_at_risk()
     {
-        var owed = Of(Months, Open, Today, 2, salaries: true, Rules).Owed;
+        var owed = Of(Months, Open, Today, 2, salaries: true, Overhead, Rules).Owed;
 
         owed.Overdue.ShouldBe(4_000m);
         owed.OverdueLong.ShouldBe(3_000m);
@@ -89,7 +101,7 @@ public class CashForecastRulesTests
     [Fact]
     public void Without_salaries_no_pay_is_in_any_figure()
     {
-        var result = Of(Months, Open, Today, 1, salaries: false, Rules);
+        var result = Of(Months, Open, Today, 1, salaries: false, Overhead, Rules);
 
         result.SalariesIncluded.ShouldBeFalse();
         result.Pace.Payroll.ShouldBe(0m);
@@ -101,7 +113,7 @@ public class CashForecastRulesTests
     [Fact]
     public void A_company_with_no_full_month_yet_forecasts_nothing_but_what_happened()
     {
-        var result = Of([Months[^1]], [], Today, 1, salaries: true, Rules);
+        var result = Of([Months[^1]], [], Today, 1, salaries: true, 0m, Rules);
 
         result.Pace.ReceiptsMonths.ShouldBe(0);
         result.Pace.Received.ShouldBe(0m);
