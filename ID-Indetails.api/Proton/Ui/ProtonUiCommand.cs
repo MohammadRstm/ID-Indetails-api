@@ -222,6 +222,8 @@ public enum ProtonCompanyTab
     Meetings,
     /// <summary>The company's cash ahead in three cases, for those who see the money.</summary>
     Forecast,
+    /// <summary>The pipeline: leads, prices sent, agreed work to bill and invoices owed, for those who see the money.</summary>
+    Pipeline,
 }
 
 /// <summary>The topics of Help, as the app lists them.</summary>

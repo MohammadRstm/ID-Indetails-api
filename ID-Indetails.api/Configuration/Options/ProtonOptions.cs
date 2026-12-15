@@ -509,6 +509,18 @@ public sealed class ProtonInsightOptions
     /// <summary>Workload: off this many working days or more in the next 2 weeks keeps someone from having room.</summary>
     [Range(1, 14)]
     public int LoadAwayWorkingDays { get; init; } = 3;
+
+    /// <summary>Pipeline (16 Dec 2026): an invoice due, or a lead's deadline, within this many days is "due soon".</summary>
+    [Range(1, 120)]
+    public int PipelineDueSoonDays { get; init; } = 30;
+
+    /// <summary>Pipeline: a price sent this many days ago or more and still not agreed is worth chasing.</summary>
+    [Range(1, 365)]
+    public int PipelineChaseQuoteDays { get; init; } = 21;
+
+    /// <summary>Pipeline: how many quotes, projects and leads each list names.</summary>
+    [Range(1, 50)]
+    public int PipelineTopItems { get; init; } = 10;
 }
 
 /// <summary>

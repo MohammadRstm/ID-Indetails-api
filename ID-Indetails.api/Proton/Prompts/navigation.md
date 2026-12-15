@@ -35,8 +35,9 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   opening (`talent_jobs` with `job_id` from `get_job_openings`).
 - More tabs: `social_analytics` (`overview`, `content`, `audience`, `publishing`, `campaigns`, and `paid` for those who
   run the ads), `pocket` (`transactions`), `help` on a `topic`, a Design project's `boa` tab (`open_record`), and the
-  company overview's `meetings` and `forecast` tabs (`open_surface company_overview_tab`; the forecast is the cash
-  ahead in three cases, for those who see the money). Settings sections open only for whoever may
+  company overview's `meetings`, `forecast` and `pipeline` tabs (`open_surface company_overview_tab`; the forecast is the
+  cash ahead in three cases and the pipeline is leads, prices sent, agreed work to bill and invoices owed, both for those
+  who see the money). Settings sections open only for whoever may
   change something in them: `types` and `labels` are company-wide, `media` is the Social media area's, and those who
   reach the company overview manage departments on its `teams` tab, not in settings.
 - A project's windows (`open_surface`, the project's `id`): `project_progress`, `payment_history`, `project_client`,

@@ -102,6 +102,7 @@ Judgements and simulations on one project or a whole domain, kept apart from the
 | `GET /api/finance/insights/{domain}/expenses?months=12` | `financial:view` | The domain's spending by category, month by month in USD, and what the owner's rules call unusual in it |
 | `GET /api/finance/insights/{domain}/labour?months=12` | `financial:view` | Design's labour cost and hours by month, project and department, with the part logged outside the agreed scope. Never a person |
 | `GET /api/finance/insights/company/forecast?months=3` | `financial:view` and `company:view` | The company's cash this month and the next 1 to 6 months, in three cases, and what clients owe. The salary total only for `salary:view` |
+| `GET /api/finance/insights/company/pipeline` | `financial:view` and `company:view` | The company's pipeline: leads worth a look (with `lead_search:view`), prices sent and not agreed, open client sites with no price, agreed work not yet invoiced and invoices not yet paid, for each business the caller sees |
 
 - Without `financial:view` every one answers `403`; the services check it again.
 - A project in a domain the caller can't see answers `404`, like one that doesn't exist.
@@ -365,6 +366,36 @@ The settings are in `Proton:Forecast` (`ProtonForecastOptions`):
 | `CautiousIncome` | 0.7 | 0 to 1 | money in, as a share of the pace, in the cautious case |
 | `WorseIncome` | 0.4 | 0 to 1 | the same in the worse case |
 | `CautiousOverdueDays` | 90 | 1 to 3,650 | overdue past this many days is at risk in the cautious case |
+
+### The pipeline
+
+`GET /api/finance/insights/company/pipeline` (16 December 2026, roadmap item 6) follows the work from its first sign to
+the money owed, for the whole company; the app shows it on the company overview's Pipeline tab. It needs
+`financial:view` and `company:view` (`403` without either). The arithmetic is `Business/Finance/Intelligence/PipelineRules.cs`;
+nothing is saved and nothing needs a new table.
+
+- **Leads** (`leads`, null without `lead_search:view` or without seeing Lead Search) come from Lead Search
+  ([lead-search.md](lead-search.md)): every shortlisted lead and every new lead labelled `qualified_explicit` or
+  `qualified_indirect`, leaving out the expired, the dismissed and those whose deadline has passed. `deadlineSoon`
+  counts those due within the due-soon days. `top` lists them shortlisted first, then the soonest deadline, then the
+  best score. A lead says only whether it is an existing client, never which. Leads carry no money.
+- **Quoted** (`quoted`, Execution only: Design has no quotes, its price is typed in) is each client BOQ or VO that is
+  still a draft and was sent at least once (a delivery recorded) on an open client site. A site with its client BOQ
+  agreed, or priced by hand before BOQs existed, has no client draft waiting; a site with none agreed counts only its
+  latest sent client draft, since one can be agreed. Each sent VO counts on its own. A draft is priced as it stands now
+  at the site's rates (`ExecutionPricing.PriceOf`): `revenue` is work + supervision + permits (TVA left out),
+  `clientTotal` what the client would pay. `daysWaiting` runs from the last time it was sent; `chase` is true from the
+  chase days on.
+- **Unpriced** (`unpriced`) lists the open Execution client sites with no price agreed and no client BOQ sent.
+- **Agreed** (`agreed`) is the open client projects (active or on hold) as Financials counts them
+  (`MoneyRollup.Billing`), TVA included as billed: `toBill` (agreed and not yet invoiced, less what was paid on account),
+  `outstanding`, `overdue` and `overdueCount` over every open invoice of the business (a completed project can still be
+  owed), `dueSoon` (open invoices not overdue due within the due-soon days), and the projects with most left to bill.
+- **Totals** add up the businesses shown. A business the caller can't see is left out and named in `basis.leftOut`,
+  as are invoices with no exchange rate and, without Lead Search, the leads.
+
+The settings are in `Proton:Insights`: `PipelineDueSoonDays` (30, 1 to 120), `PipelineChaseQuoteDays` (21, 1 to 365)
+and `PipelineTopItems` (10, 1 to 50).
 
 ### Left out of the domain endpoints
 

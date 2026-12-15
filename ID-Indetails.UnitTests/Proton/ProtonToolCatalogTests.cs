@@ -169,6 +169,8 @@ public class ProtonToolCatalogTests
                 "detect_project_financial_risks", "analyze_expense_trends", "analyze_labor_costs",
                 // the company's cash ahead: both businesses' billing and the overview's months
                 "forecast_company_cash",
+                // the pipeline: both businesses' billing, their sent BOQs and Lead Search's leads
+                "read_pipeline",
                 // every Design employee's hours ledger for a month
                 "analyze_employee_utilization",
                 // a business's people: every Design employee's hours ledger for 4 weeks, or every site's staff
@@ -301,6 +303,24 @@ public class ProtonToolCatalogTests
         properties.ShouldContain(nameof(WorkloadSign.Fact));
         properties.ShouldContain(nameof(WorkloadSign.Rule));
         properties.Where(name => Regex.IsMatch(name, Money + "|Pay(?![a-z])|Salary|Short|MadeUp|Deduct|Score|Productiv|Performance")).ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// The pipeline mirrors its endpoint (financial:view and company:view), reads both businesses so it is heavy and found
+    /// through tool search, and takes nothing.
+    /// </summary>
+    [Fact]
+    public void The_pipeline_tool_mirrors_its_endpoint_and_is_deferred_and_heavy()
+    {
+        var pipeline = Tools.Single(t => t.Name == "read_pipeline");
+
+        pipeline.Endpoint.Name.ShouldBe($"FinanceInsights.{nameof(FinanceInsightsController.Pipeline)}");
+        pipeline.Endpoint.Policies.ShouldBe([AuthorizationPolicies.PermissionPrefix + PermissionCodes.FinancialView,
+            AuthorizationPolicies.PermissionPrefix + PermissionCodes.CompanyView], ignoreOrder: true);
+        pipeline.Endpoint.Writes.ShouldBeFalse();
+        pipeline.Heavy.ShouldBeTrue();
+        ProtonToolSearch.Core.ShouldNotContain(pipeline.Name);
+        (pipeline.InputSchema["properties"]?.AsObject().Count ?? 0).ShouldBe(0);
     }
 
     /// <summary>
