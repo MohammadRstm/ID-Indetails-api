@@ -58,16 +58,22 @@ POST /api/proton/messages
   - a change a tool staged without saving is dropped, and the call is refused, so the next save in the request (a
     proposal row) can't write it.
 - **Every write endpoint is on a checked list.** `Proton/Actions/ProtonCoverage.cs` says how Proton handles each of the
-  285 write endpoints. Proton is to do everything the person signed in can do, so there is no "never" any more:
-  - a built action (173), or one planned (15): each planned entry already has the tier and family it will be confirmed
-    with. The planned ones are an Execution site's staff and daily logs, asking for and deciding pocket money, supervision taken, emailing invoices and payment receipts,
-    planning and scheduling invoices, and a payment's account label, waiting for the Execution changes to settle, and
-    setting a project's cost budget (Money, strong), which Proton reads with `get_project_budget` and opens on the project's financials tab;
-  - a place opened for the user (49): setting a project's progress by hand (on its page), time off (see below), a Design project's BOA rows (the CEO's own record for the client, on its BOA tab), deleting a message (its sender's, from the message's menu), submitting, withdrawing and keeping a BOQ draft (the author's, on the BOQs page), what takes a password or a sign-in address (typed on its own form, never in a
-    chat), someone's pay (pay amounts never reach Proton), and uploads, which need a file from the person's device;
-  - elsewhere (34): what isn't the signed-in person's to do: signing in (the development sign-in too), someone else's invitation, the client's side of
+  388 write endpoints. Proton is to do everything the person signed in can do, so there is no "never", and since
+  15 December 2026 nothing is left "planned":
+  - a built action (252): a card the user answers, in words or with a click (see Controlled actions);
+  - a place opened for the user (82), each with its reason on the list:
+    - what needs a file from the person's own device, or their own eyes on a screen: photos, uploads, voice notes, the
+      image editor and the video cutter;
+    - what takes a password or a sign-in address (typed on its own form, never in a chat), and signing out;
+    - pay: someone's pay, a support staff member's salary and salary advances (pay amounts never reach Proton);
+    - what waits for the owner's decision: deleting a project, a Design project's BOA rows, deleting a message and
+      keeping chat groups, anything about a person who applied to a job, approving, scheduling, publishing, returning
+      and withdrawing social posts, starting or stopping a Plan with Proton run, the ad spending caps, the Social
+      media area's settings, and Lead Search's paid searches and its profile;
+    - a few refreshes and checks run from their own page;
+  - elsewhere (37): what isn't the signed-in person's to do: signing in (the development sign-in too), someone else's invitation, the client's side of
     the portal, the phone app's own device, a website visitor's message, the development file store;
-  - a read-only POST (3), or Proton's own controls (11).
+  - a read-only POST (4), or Proton's own controls (13).
 
   An action that emails someone outside the company (an invoice, a BOQ, an invitation, a message to the developer) is flagged
   `ExternalSend` and is always strong: Proton calls the service, not the rate-limited endpoint.
@@ -1020,7 +1026,7 @@ Logging goes through `WorkEntryService`, so hours Proton logs on a day of the pe
 
 **Company holidays and the company calendar** (read since 2 Dec 2026, set since 15 Dec 2026, [company.md](company.md#company-holidays)). `list_holidays` lists a year's holidays (`GET /api/holidays`, this year by default): each one's id, name, days and start times. The endpoint has no permission of its own (every signed-in staff member reads the holidays), so it is on the rule-based allow-list (`Holidays.List`, needing `proton:use`), and it carries no pay. `propose_holiday` (PayRules, strong, the holiday's name typed: `Holidays.Create`, `.Update`, `.Delete`, `working_time:manage`) adds one with the name, days and start times the user gave, changes its name, days or start times, past days included, or removes it. Before the card it checks what the service checks (no day before 1 Nov 2026, no day another holiday covers, start times on the quarter hour), and the card says how many people already logged hours on the days that change (`GET /api/holidays/hours`: those hours become overtime, or lose the mark) and that every active staff member is told. A holiday changed since the card is refused at Confirm. `get_company_calendar` reads the company calendar (`GET /api/company/calendar`, `/days/{day}`, `company:view`): a year's (or a month's) days with their minutes, how many logged them and how many were off, or one day in full with each project's people, departments and entries, who was off (paid or not) and the holiday; minutes only, never cost. `open_surface holidays` opens the company calendar for those who see the company; employees see the holidays on their Calendar (`open_page calendar`). The prompt's "Company holidays" part of `navigation.md` says so. Hours Proton logs on a holiday wait for approval like those on a day of time off.
 
-**Salary advances are left out on purpose** (13 Nov 2026, [company.md](company.md#salary-advances)). Proton never reads or proposes them, because pay amounts never reach Proton: an advance is part of someone's pay and its months are worked out from what Salaries says each month pays. Its eight write endpoints (`MySalaryAdvances.Ask`, `MySalaryAdvances.Withdraw`, `SalaryAdvances.Record`, `.Approve`, `.Decline`, `.ChangeMonths`, `.Cancel` and `.Settle`) are `Open` entries in `ProtonCoverage` (37 `Open` entries in all, pinned in `ProtonCoverageTests`): Proton sends the person to their profile, or a super admin to Company › Salaries, and there is no read tool, no tool description or prompt wording for them. Salaries and people's profiles still open as before.
+**Salary advances are left out on purpose** (13 Nov 2026, [company.md](company.md#salary-advances)). Proton never reads or proposes them, because pay amounts never reach Proton: an advance is part of someone's pay and its months are worked out from what Salaries says each month pays. Its eight write endpoints (`MySalaryAdvances.Ask`, `MySalaryAdvances.Withdraw`, `SalaryAdvances.Record`, `.Approve`, `.Decline`, `.ChangeMonths`, `.Cancel` and `.Settle`) are `Open` entries in `ProtonCoverage` (82 `Open` entries in all, pinned in `ProtonCoverageTests`): Proton sends the person to their profile, or a super admin to Company › Salaries, and there is no read tool, no tool description or prompt wording for them. Salaries and people's profiles still open as before.
 
 **The website's pages for crawlers are left out** (10 Dec 2026, [website.md](website.md#search-engines)). `GET /api/public/website/page`, `/sitemap.xml` and `/llms.txt` are anonymous reads for search engines and AI crawlers, built from the same projects, services and offices that `get_website_projects` and `get_website_content` already read; they add nothing for staff to ask about and have no write endpoint, so Proton has no tool for them.
 

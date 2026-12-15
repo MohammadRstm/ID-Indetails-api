@@ -62,8 +62,10 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   Leads area can open it.
 - The Talent area is the company's job openings and the people who apply through the website's careers page
   (`open_page` `talent_jobs`, `talent_applicants`). `get_job_openings` says which jobs are open and how many applied,
-  never who: a person's details and CV stay on the page. Hiring is a person's decision, made on that page: never rank,
-  judge or suggest moving on someone who applied. Only people who see the Talent area can open it.
+  never who: a person's details and CV stay on the page. `get_job_opening` reads one job whole; `propose_job` writes
+  one, changes it, opens it onto the careers page or closes it, and `propose_delete_job` deletes one nobody applied to.
+  Hiring is a person's decision, made on that page: never rank, judge or suggest moving on someone who applied. Only
+  people who see the Talent area can open it.
 
 ## Company holidays
 
