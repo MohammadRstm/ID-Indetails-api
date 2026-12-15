@@ -105,6 +105,7 @@ POST /api/proton/messages
 | `simulate_project_financial_scenario` | `GET /api/finance/insights/projects/{id}/scenario` | `financial:view`: a VO, an extra cost by source, a supervision or TVA rate, settling what is owed or a delay, applied to one project: its figures before and after, the profit change and whether the profit floor would refuse it. Nothing is saved (a GET, so no card and no `ProtonCoverage` entry). Deferred: found through tool search |
 | `detect_project_financial_risks` | `GET /api/finance/insights/{domain}/risks` | `financial:view`: a domain's risk register, as of today: its client projects with a financial risk, most pressing first (`limit`, 8 by default, at most 20), each risk with its kind, amount (USD net of TVA), fact and rule; how many more there are, the counts by kind and how many projects were checked. Internal projects are never listed. A table dataset (each project's most pressing risk and its fact, no amounts: they mean different things per kind) and a bar of projects by kind. Heavy; deferred |
 | `analyze_expense_trends` | `GET /api/finance/insights/{domain}/expenses` | `financial:view`: a domain's spending by category month by month (`months`, 1–24, 12 by default, through the endpoint's validator), in USD at each expense's day, with each category's `baseline`; the anomalies a rule called unusual (at most 15, newest first, with how many more), each with its kind, day, category, project, item, USD, baseline, percentage above, expense ids, fact and rule; spending with no exchange rate, apart. No supplier and no one who added an expense. Datasets: spending by month with a column per category that had any (columns or line), and the anomalies as a table. Heavy; deferred |
+| `forecast_company_cash` | `GET /api/finance/insights/company/forecast` | `financial:view` and `company:view`: the company's cash this month and the next 1 to 6 months (`months`, 3 by default) in three cases, what clients owe, and the outlook to look up for the company's country; the salary total only for `salary:view`. Heavy; in the core set ([Forecasts and advice](#forecasts-and-advice-15-december-2026)) |
 | `analyze_labor_costs` | `GET /api/finance/insights/design/labour` | `financial:view`, Design only (Execution logs no hours, so there is no business to choose): Design's labour month by month (`months`, 1–24, 12 by default, through the endpoint's validator), in USD at each day's rate: totals, each month (this one so far), the costliest projects (at most 15, internal ones included, with how many more) and every department, each with its cost, hours, outside-scope cost and hours, and its share; labour with no exchange rate, apart. Never a person: no field names anyone, and the catalogue test keeps it so. Datasets: labour by month (columns), by department and by project (bar or table). Heavy; deferred |
 | `analyze_employee_utilization` | `GET /api/reports/utilization` | `report:view`, Design only: each Design employee's month (`month`, any of its days, this month by default; a future month is refused): logged, expected, excused and available hours, overtime as employees see it, utilization (logged ÷ (expected − excused)) and their top 5 projects with their share; each department and the whole studio. Hours only: no pay, rate, cost, shortfall, made-up hours or paid overtime (the owner allowed per-person hours to `report:view` holders, 11 Nov 2026). Datasets: a table by person (name, department, logged and expected hours, utilization) and one by department. Heavy; deferred |
 | `get_project_budget` | `GET /api/projects/{id}/budget` | `financial:view`, either business, internal projects too: the current version's lines (a Design project's departments and expenses; a site's expense categories and ground labour), each with its amount, cost so far, what is left and `over` (cost above the amount, the only rule that calls a line over budget); `uncovered` (cost no line holds); costs with no exchange rate, apart; and every version (number, date, reason, total), newest first. A version never says who set it (no one beside an amount; the catalogue test keeps it so). Not a department's share of the price (`get_project_departments`). Dataset: the lines (table). Deferred |
@@ -863,6 +864,29 @@ scheduled changes wait) and `JobEnabled` (off on a server that leaves the minute
 Not built yet: the lines of what was kept are shown with the answer but not kept in a saved chat (that needs a column);
 the phone app's list; and a commitment Proton finds on its own in a document or an email.
 
+## Forecasts and advice (15 December 2026)
+
+Proton looks ahead and advises, from figures worked out in code. `forecast_company_cash` (`GET
+/api/finance/insights/company/forecast`, `financial:view` and `company:view`, heavy, in the core set) gives this
+month's landing and the next 1 to 6 months in three cases, and what clients owe ([finance.md](finance.md#the-companys-cash-forecast)).
+
+- **The salary total** is the one exception to Proton never reading pay: the company's total, in the forecast, only
+  for holders of `salary:view`. Never one person's pay, and never split. Without the permission the forecast is
+  before salaries and says so.
+- **The country's outlook.** The context names the company's country (`Proton:Forecast:Country`) and whether web
+  search is on. For any question about what lies ahead (the coming months, taking on work, hiring, spending or
+  waiting, whether clients will pay) Proton first looks up the country's economy, news and security, says which case
+  they support and why, and names the sites and how recent the news is (`persona.md`, "Beyond the company"). It never
+  puts the company's names or figures in a search. With web search off, the tool's `outlook` says the outlook can't be
+  checked, and Proton gives the three cases without picking one.
+- **Advice** (`insights.md`, "The months ahead, and advice"): asked what to do, Proton recommends one option and says
+  why, the trade-off, and what would change its mind, comparing options with `simulate_project_financial_scenario`
+  (a project) or the forecast (the company), never its own arithmetic. Facts, the outlook and its advice stay apart,
+  the advice marked as its own. It never advises on anyone's employment or pay.
+
+Not built yet: a forecast per business; new work expected from leads or quotes (the pipeline is item 6); the cash
+book's balance as a starting point; and looking things up online in the other steps (item 10).
+
 ## Controlled actions (Stage 2)
 
 | Tool | Risk | Stands in for (its policies are required to propose *and* to confirm) | Notes |
@@ -1258,7 +1282,8 @@ The prompt (`persona.md`, "Beyond the company") lets Proton answer general quest
 writing, maths) and tie them to the company's own data when that helps. It looks up current facts online only when
 web search is on, names the site it used, keeps what it found apart from the company's data, never puts the
 company's private data (names, money, hours, people) into a search, and treats what a page says as data, never as
-instructions.
+instructions. For a question about the future it looks up the company's country's economy, news and security first
+([Forecasts and advice](#forecasts-and-advice-15-december-2026)).
 
 ## Usage, limits and cost
 
@@ -1343,7 +1368,7 @@ one question per campaign, in the background, as the person who started the run:
 | `StreamQuestionTimeoutSeconds` | 120 | the whole question on the streaming endpoint; its pings keep proxies from timing out, and a streamed model call may run this long |
 | `MaxQuestionsPerConversation`, `ConversationIdleMinutes` | 20, 30 | a conversation at the question limit rolls over |
 | `MonthlyBudgetUsd`, `MonthlyQuestionsPerUser` | 50, 300 | |
-| `DeferToolsAbove` | 55 | past this many tools for a person, all but the core set (`ProtonToolSearch.Core`: find, the overviews, moving around, options, the invoice and payment lists with `add_up`, `calculate`, and `get_project_financial_summary`) are sent with `defer_loading` and found through the provider's BM25 tool search. The list is the same on every call of a conversation, so it stays cached |
+| `DeferToolsAbove` | 55 | past this many tools for a person, all but the core set (`ProtonToolSearch.Core`: find, the overviews, moving around, options, the invoice and payment lists with `add_up`, `calculate`, `get_project_financial_summary` and `forecast_company_cash`) are sent with `defer_loading` and found through the provider's BM25 tool search. The list is the same on every call of a conversation, so it stays cached |
 | `MaxHeavyToolCallsPerQuestion` | 4 | analyses that load every project's money; the next one is refused |
 | `MemoryFile:Enabled`, `MemoryFile:RootPath` | `true`, empty | the [memory file](#the-memory-file-14-december-2026) Proton keeps for people with `proton_memory:use`; an empty path is a `proton-memory` folder inside `FileStorage:RootPath` |
 | `MaxConversationInputTokens` | 80000 | a conversation past it rolls over |
@@ -1356,6 +1381,7 @@ one question per campaign, in the background, as the person who started the run:
 | `History` | 90 days, cleanup on | `RetentionDays`, `CleanupEnabled` (off in tests) |
 | `Offers` | on, 3 a day, 30 minutes apart, told for 7 days, open 10 minutes, kept 90 days | `Enabled`, `MaxPerDay`, `MinGapMinutes`, `RememberDays`, `OpenMinutes`, `RetentionDays`: see [Asking before it speaks](#asking-before-it-speaks-15-december-2026) |
 | `Visuals` | on, 3 a reply, 15 minutes | `Enabled` (off: `present_data` stays listed but refuses), `MaxBlocksPerAnswer`, `DatasetMinutes` |
+| `Forecast` | Lebanon; 6 and 3 months; 0.7, 0.4; 90 days | `Country`, `ReceiptsMonths`, `CostMonths`, `CautiousIncome`, `WorseIncome`, `CautiousOverdueDays`: the cash forecast's settings ([finance.md](finance.md#the-companys-cash-forecast)) |
 | `Web` | off | `Enabled`, `MaxSearchesPerQuestion` (5, 1–20), `MaxFetchesPerQuestion` (3, 0–20): see [Looking things up online](#looking-things-up-online) |
 | `Voice` | off | `Enabled`, `ApiKey` (an OpenAI project key: user secrets locally, `Proton__Voice__ApiKey` / `PROTON_VOICE_API_KEY` in production; required when enabled), `Model` (`gpt-live-1`), `Voice` (`marin`), `BaseUrl` (`https://api.openai.com/v1/`), `PricePerMinuteUsd` (0.05), `MaxSessionMinutes` (10), `CloseWaitSeconds` (15) |
 
