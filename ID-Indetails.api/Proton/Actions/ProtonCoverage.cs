@@ -45,8 +45,9 @@ public enum ProtonFamily
     /// <summary>The company's public website, which anyone on the internet sees.</summary>
     Website,
     /// <summary>
-    /// Social media: writing a draft, planning a campaign, sending a draft for approval, and scheduling posts with a
-    /// notice to the area's admins and the super admins. Never sending a post out on the spot.
+    /// Social media: writing a draft, planning a campaign, sending a draft for approval, scheduling posts with a notice
+    /// to the area's admins and the super admins, and having Higgsfield make media within the month's cap. Never sending
+    /// a post out on the spot.
     /// </summary>
     Social,
 }
@@ -485,7 +486,7 @@ public static class ProtonCoverage
         Open("SocialAssets.ImportWebsitePictures", "website pictures are brought in from the library"),
         Open("SocialAssets.ImportProjectPictures", "a project's pictures are brought in from the library"),
         // Higgsfield (docs/social-media.md, "Made with Higgsfield"): it spends money, so a person asks for it where its price shows
-        Open("SocialGenerations.Create", "media is made with Higgsfield in the library's Make window, where its price and the month's spending show"),
+        Action("SocialGenerations.Create", ProposeSocialMediaMakeTool.ToolName, T2, ProtonFamily.Social),
         Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.CreateScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.AddScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),

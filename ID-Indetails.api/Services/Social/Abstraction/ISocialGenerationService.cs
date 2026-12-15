@@ -15,6 +15,9 @@ public interface ISocialGenerationService
     /// </summary>
     Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>The same, marked as asked for through Proton when <paramref name="byProton"/>.</summary>
+    Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, bool byProton, CancellationToken cancellationToken = default);
+
     Task<SocialGenerationsResponse> ListAsync(CancellationToken cancellationToken = default);
 
     Task<SocialGenerationResponse> GetAsync(long id, CancellationToken cancellationToken = default);

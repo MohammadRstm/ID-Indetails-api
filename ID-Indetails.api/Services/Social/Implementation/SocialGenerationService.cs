@@ -66,7 +66,10 @@ public sealed class SocialGenerationService(
         return new SocialGenerationEstimateResponse(usd, month, SocialGenerationRules.Fits(month.UsedUsd, usd, month.CapUsd));
     }
 
-    public async Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, CancellationToken cancellationToken = default)
+    public Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, CancellationToken cancellationToken = default)
+        => CreateAsync(request, byProton: false, cancellationToken);
+
+    public async Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, bool byProton, CancellationToken cancellationToken = default)
     {
         RequireAvailable();
         var kind = request.Kind!.Value;
@@ -98,6 +101,7 @@ public sealed class SocialGenerationService(
                 EndpointId = SocialGenerationRules.ModelFor(kind, Settings.VideoModel, Settings.EditModel),
                 EstimateUsd = estimate,
                 RequestedById = currentUser.Id,
+                ByProton = byProton,
                 CreatedAt = clock.UtcNow,
             };
             generations.Add(generation);

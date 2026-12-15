@@ -579,8 +579,8 @@ people, text or logos, and last the person's own note (up to 300 characters).
   time: what the month's jobs cost, plus the estimates of those still queued or being made, plus the new one. A job
   past it is refused with `422 social_generation_cap_exceeded`, decided under a lock so two at once can't both fit.
 - Prices in dollars show only to whoever can make media (`social:manage`), which super admins always hold.
-- Proton can't ask for media yet: it costs money, so it is asked for in the library's **Make** window, where the price
-  and the month show.
+- It is asked for in the library's **Make** window, or through Proton's card `propose_social_media_make` (the `Social`
+  family); both show the price and the month first ([Proton](#proton)).
 - Anything made with AI carries Instagram's AI label by default ([The AI label](#the-ai-label)).
 
 **How a job runs** (`SocialGenerationRunner`, worker `SocialGenerationWorker`):
@@ -671,7 +671,7 @@ sends a post out on the spot.
 | `get_social_post_figures` | One post's figures place by place, as its Analytics window shows them: the latest reading, what its kind adds, how it stands against its format, and its reach at days 1, 3, 7 and 28 beside their usual (`social_analytics:view`) |
 | `get_social_metric_checks` | Which figures the platforms give Hourline, as of the last check; it never asks them (`social_analytics:view`) |
 | `get_social_plan_run` | A "Plan with Proton" run, the one going on or just ended by default: where it stands and what it scheduled per campaign |
-| `look_at_social_pictures` | Shows the model up to 4 library pictures (their working copy, at most 1568 px), to say what they show and write their descriptions. Heavy. It sends pictures to the model provider, so it runs only while the company's "Let Proton read project files" switch is on |
+| `look_at_social_pictures` | Shows the model up to 4 library pictures (their working copy, at most 1568 px), or videos as 6 pictures taken through each (`ProtonVideoFrames`, no sound; a working copy over `Proton:Files:MaxBytes` is left out), to say what they show, write their descriptions and check what Higgsfield made against its source. Heavy. It sends them to the model provider, so it runs only while the company's "Let Proton read project files" switch is on |
 
 **Pages** it opens: `social_calendar`, `social_posts`, `social_library`, `social_campaigns`, `social_accounts`.
 
@@ -685,6 +685,7 @@ only on a turn the user typed):
 | `propose_social_submit` | `SocialPosts.Submit` | Sends a draft for approval |
 | `propose_social_campaign_change` | `SocialCampaigns.Update`, `SocialCampaigns.SetPostCampaign` | A campaign's name, brief and what it is about, or which campaign a post is in; its posts are not touched |
 | `propose_social_library_item` | `SocialAssets.Update` | A library item's name, note and credit |
+| `propose_social_media_make` | `SocialGenerations.Create` | Asks Higgsfield to make media from library pictures (`social:manage`): the card shows the recipe, the pictures, the price and the month's spending, and names the price to check. One past the month's cap is refused before the card. The job is marked `byProton` and made in the background like one asked for by hand |
 | `propose_social_contact_status` | `SocialEnquiries.Update`, `SocialLeads.Update` | How a lead or an enquiry was handled (contacted, became a client with the client linked, not interested, back to new) and its note; a lead needs `social_leads:view` on top, which the area's admins don't hold by default |
 | `propose_delete_social_item` | `SocialCampaigns.Delete`, `SocialPosts.Delete`, `SocialAssets.Delete` | The `Deletes` family: a campaign (its posts stay), a **draft** post (one past that is refused on the card) or a library item no post uses; each named on its card and confirmed strongly |
 | `propose_social_ad_step` | `SocialAds.Pause`, `.Resume`, `.Stop`, `.Retry` | The `Money` family (`social_ads:manage` is a money permission): pauses, resumes, stops or retries an ad, its card naming the ad, its budget and what it spent so far. The service gives no remaining budget, so the card shows none |
