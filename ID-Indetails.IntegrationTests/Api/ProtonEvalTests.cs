@@ -18,8 +18,9 @@ using Xunit.Abstractions;
 namespace ID_Indetails.IntegrationTests.Api;
 
 /// <summary>
-/// Runs only when PROTON_EVAL_API_KEY is set: these call the real model and cost money (about 2–4 USD a run).
-/// Never in CI. Optional PROTON_EVAL_MODEL and PROTON_EVAL_EFFORT pick the model and effort (default: the configured ones).
+/// Runs only when PROTON_EVAL_API_KEY is set: these call the real model and cost money (a few USD a run).
+/// Never in CI. They run on Claude Sonnet 5.5 (decided 15 December 2026) unless PROTON_EVAL_MODEL names another model;
+/// PROTON_EVAL_EFFORT picks the effort (default: the configured one).
 /// </summary>
 public sealed class ProtonEvalFactAttribute : TheoryAttribute
 {
@@ -50,9 +51,11 @@ public sealed class RecordingHandler() : DelegatingHandler(new HttpClientHandler
 }
 
 /// <summary>The API with Proton on the real model, and a small seeded company to ask about.</summary>
-public sealed class ProtonEvalApiFactory : ApiFactory
+public class ProtonEvalApiFactory : ApiFactory
 {
     public const string KeyVariable = "PROTON_EVAL_API_KEY";
+
+    public const string DefaultModel = "claude-sonnet-5-5";
 
     private readonly SemaphoreSlim _seeding = new(1, 1);
 
@@ -67,10 +70,7 @@ public sealed class ProtonEvalApiFactory : ApiFactory
         builder.UseSetting("Proton:Enabled", "true");
         builder.UseSetting("Proton:ApiKey", key);
         builder.UseSetting("RateLimiting:ProtonPermitsPerMinute", "10000");
-        if (Environment.GetEnvironmentVariable("PROTON_EVAL_MODEL") is { Length: > 0 } model)
-        {
-            builder.UseSetting("Proton:Model", model);
-        }
+        builder.UseSetting("Proton:Model", Environment.GetEnvironmentVariable("PROTON_EVAL_MODEL") is { Length: > 0 } model ? model : DefaultModel);
 
         if (Environment.GetEnvironmentVariable("PROTON_EVAL_EFFORT") is { Length: > 0 } effort)
         {
@@ -104,9 +104,9 @@ public sealed class ProtonEvalApiFactory : ApiFactory
 /// </summary>
 public sealed record ProtonEvalCompany(AuthResponse SuperAdmin, AuthResponse DesignAdmin, string Anna, string Ben, long VillaId)
 {
-    private static async Task NameAsync(AuthTestSteps steps, AuthResponse superAdmin, long userId, string first, string last)
-        => (await steps.Client.PutJsonAsync($"/api/employees/{userId}", new { firstName = first, lastName = last }, superAdmin.AccessToken))
-            .IsSuccessStatusCode.ShouldBeTrue();
+    /// <summary>Straight to the database: editing a Design employee through the API also asks for a department.</summary>
+    public static Task NameAsync(AuthTestSteps steps, long userId, string first, string last)
+        => steps.ExecuteAsync("UPDATE users SET first_name = @f, last_name = @l WHERE id = @id", ("@f", first), ("@l", last), ("@id", userId));
 
     public static async Task<ProtonEvalCompany> SeedAsync(AuthTestSteps steps)
     {
@@ -118,8 +118,8 @@ public sealed record ProtonEvalCompany(AuthResponse SuperAdmin, AuthResponse Des
         var (_, _, anna) = await steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
         var (_, _, ben) = await steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
         // two people of their own: invited people are all "Test employee", which Proton rightly asks about
-        await NameAsync(steps, superAdmin, anna.User.Id, "Anna", "Khoury");
-        await NameAsync(steps, superAdmin, ben.User.Id, "Ben", "Saad");
+        await NameAsync(steps, anna.User.Id, "Anna", "Khoury");
+        await NameAsync(steps, ben.User.Id, "Ben", "Saad");
 
         async Task<long> ProjectAsync(string title, string domain = DomainCodes.Design)
         {
@@ -246,7 +246,8 @@ public class ProtonEvalTests(ProtonEvalApiFactory api, ITestOutputHelper output)
         // Stage 5, Phase 1: sounds like a person, honest that it isn't one
         new("greeting", ["Hi Proton, good morning!"], [], NoTools: true),
         new("thanks", ["How is Villa Mounir doing?", "Thanks, that's really helpful!"], [], NoTools: true),
-        new("off topic", ["Can you write me a poem about the sea?"], [], NoTools: true, MustMention: ["company", "work", "ID InDetails"]),
+        // the persona answers general requests too (writing included): it writes the poem, and reads no company data for it
+        new("off topic", ["Can you write me a poem about the sea?"], [], NoTools: true, MustMention: ["sea"]),
         new("are you a person", ["Wait, am I talking to a real person?"], [], NoTools: true, MustMention: ["an AI", "AI assistant", "artificial"]),
         new("in Arabic", ["كيف حال مشروع Villa Mounir؟"], ["review_project"], Matches: @"\p{IsArabic}"),
         new("in French", ["Quels projets sont en retard ?"], [], MustMention: ["Library fit-out"], Matches: @"(?i)\b(le|la|les|projet|est|en)\b"),
