@@ -617,14 +617,62 @@ public sealed class ProtonToolbox(
                    "what wasn't and why, and who was told.",
         };
         var result = Ok(tool.Name, input, model, output, watch);
-        return result.Status != ProtonToolStatus.Ok ? result : result with
+        if (result.Status != ProtonToolStatus.Ok)
+        {
+            return result;
+        }
+
+        var opens = await OpensAsync(session, tool.Name, proposal.Arguments, done, proposal.Preview);
+        return result with
         {
             Decided = new ProtonDecidedAction(
                 new ProtonPendingAction(pending.PublicId, tool.Name, tool.Risk, proposal.Preview, pending.ExpiresAt, proposal.Target),
-                ProtonActionStatus.Succeeded, done.Message, AtOnce: true),
-            // the result opens only when its card said it would
-            UiCommand = proposal.Preview.OpensAfter is not null && done.Opens is { } opens ? opens : result.UiCommand,
+                ProtonActionStatus.Succeeded, done.Message, AtOnce: true) { Opens = opens },
+            UiCommand = opens ?? result.UiCommand,
         };
+    }
+
+    /// <summary>
+    /// Where the app opens once a change is done (16 December 2026): the place its tool says the result shows, opened
+    /// through open_record, open_page or open_surface with their own checks, so only a place this user could open by
+    /// asking. Nothing when they asked to stay where they are, when the result has no place, or when the place won't
+    /// open for them. The change stands either way: nothing here can fail it.
+    /// </summary>
+    internal async Task<Ui.ProtonUiCommand?> OpensAsync(
+        ProtonToolSession session, string name, string arguments, ProtonActionDone done, ProtonPreview? preview)
+    {
+        if (preview?.StaysPut == true)
+        {
+            return null;
+        }
+
+        try
+        {
+            var place = session.Tools.OfType<IProtonActionTool>().FirstOrDefault(t => t.Name == name)?.PlaceOf(arguments, done);
+            if (place is null)
+            {
+                // a tool that doesn't say where its result shows yet opens what it named itself, as before
+                return done.Opens;
+            }
+
+            if (place.Opener is not { } opener || session.Tools.FirstOrDefault(t => t.Name == opener.Tool) is not { } open)
+            {
+                return null;
+            }
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.ToolTimeoutSeconds));
+            var input = JsonSerializer.SerializeToElement(opener.Input, opener.Input.GetType(), ProtonJson.Options);
+            var output = await RunGuardedAsync(open, input, session.Context, timeout.Token);
+            return output.UiCommand is { Navigates: true } command ? command : null;
+        }
+        catch (Exception exception)
+        {
+            // a place this user can't open (a tab, a page, a record they don't see) is no failure: nothing opens
+            var refused = exception is AppException or ProtonToolInputException or ValidationException;
+            _log.Log(refused ? LogLevel.Information : LogLevel.Warning, refused ? null : exception,
+                "Proton action {Tool} succeeded; its result's place didn't open ({Reason}).", name, exception.GetType().Name);
+            return null;
+        }
     }
 
     /// <summary>
@@ -689,6 +737,10 @@ public sealed class ProtonToolSession(
     /// <summary>For the confirmation flow only (<see cref="ProtonActionService"/>); no model ever reaches it.</summary>
     internal Task<ProtonActionDone> ExecuteAsync(long actionId, string name, string arguments, CancellationToken cancellationToken)
         => toolbox.ExecuteAsync(this, actionId, name, arguments, cancellationToken);
+
+    /// <summary>Where the app opens once a confirmed change is done: its result's place, if this user may open it.</summary>
+    internal Task<Ui.ProtonUiCommand?> OpensAsync(string name, string arguments, ProtonActionDone done, ProtonPreview? preview)
+        => toolbox.OpensAsync(this, name, arguments, done, preview);
 }
 
 /// <summary>

@@ -68,7 +68,9 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
     /// <summary>Every part a tab can open on: a part no tab has would never open.</summary>
     public static IEnumerable<ProtonProjectPart> KnownParts => PortalParts.Concat(SiteParts).Distinct();
 
-    public override string Name => "open_record";
+    public const string ToolName = "open_record";
+
+    public override string Name => ToolName;
 
     public override string Description =>
         "Open a project, client, person or website project in the app for the user (\"take me to…\", \"open…\", \"show me " +
@@ -380,7 +382,9 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
         ProtonPage.TalentJobs, ProtonPage.TalentApplicants, ProtonPage.TalentStaff, ProtonPage.TalentSettings,
     };
 
-    public override string Name => "open_page";
+    public const string ToolName = "open_page";
+
+    public override string Name => ToolName;
 
     public override string Description =>
         "Open a page of the app for the user: dashboard, projects (optionally one client's), clients, people (Design), financials " +
@@ -851,7 +855,9 @@ public sealed class OpenSurfaceTool(
     internal const string MeetingOnSite =
         "Site staff add a meeting on the site's Meetings tab, not in a form opened from here: open the site there with open_record, or propose the meeting on a card.";
 
-    public override string Name => "open_surface";
+    public const string ToolName = "open_surface";
+
+    public override string Name => ToolName;
 
     public override string Description =>
         "Open a form, dialog or tab for the user (\"open the new project form\", \"let me edit Acme's details\", \"take me " +
