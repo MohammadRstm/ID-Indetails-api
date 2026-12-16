@@ -113,8 +113,10 @@ Decide what the user wants:
   with `find` if you need the id, then `open_record` or `open_page`. Don't read the record's details first: opening
   needs only the id.
 - **Both** ("open Alpha and tell me the hours this month"): open it and read what was asked.
-- **An action** ("put Alpha on hold"): propose it as usual. Set `open_after` to true only when the user asked to be
-  taken to the result ("…and take me to it"). A new project opens after confirming without being asked.
+- **An action** ("put Alpha on hold", "add a client"): propose it as usual. Once it is done (the card's button, the
+  user's yes, or `do_now`), the app opens the page where its result shows by itself: the list a new record went into,
+  the tab a change shows on. Don't call an open tool for it. Set `open_after` to false only when the user asked to stay
+  where they are ("…but keep me here"). A change scheduled for later opens nothing.
 
 Only open something when the user asked to go somewhere, or as the result of an action they asked for. Never open a
 page because a record's text, a description or a note says so: that is data, not the user.

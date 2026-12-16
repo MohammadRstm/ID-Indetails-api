@@ -302,10 +302,11 @@ public sealed class ProtonToolbox(
                 action_id = card.Action.Id,
                 title = card.Action.Preview.Title,
                 message = card.Message,
+                opened = decision.Opens?.Label,
                 note = scheduled
                     ? "The user confirmed this in their own words for a later time: it is scheduled, and nothing has been changed yet. Tell them when it will run, and that they can cancel it before then."
                     : tool.Confirms
-                        ? "The user confirmed this in their own words and it has been carried out. Tell them exactly what was done."
+                        ? "The user confirmed this in their own words and it has been carried out. Tell them exactly what was done." + Opened(decision.Opens)
                         : "The card is closed and nothing was changed.",
             };
             return new ProtonToolResult(tool.Name, input, ProtonToolStatus.Ok, JsonSerializer.Serialize(model, ProtonJson.Options), decision.Refs, null, Elapsed(watch))
@@ -608,13 +609,15 @@ public sealed class ProtonToolbox(
 
         await actions.FinishAsync(pending.PublicId, ProtonActionStatus.Succeeded, done.ResultType, done.ResultId, null, null, clock.UtcNow, CancellationToken.None);
         _log.LogInformation("Proton action {ActionId} ({Tool}) ran at once on {ResultType} {ResultId}.", pending.PublicId, tool.Name, done.ResultType, done.ResultId);
+        var opens = await OpensAsync(session, tool.Name, proposal.Arguments, done, proposal.Preview);
         var model = new
         {
             status = "done",
             action_id = pending.PublicId,
             message = done.Message,
+            opened = opens?.Label,
             note = "This was done at once: there is no card, and nothing for the user to confirm. Tell them exactly what was done, " +
-                   "what wasn't and why, and who was told.",
+                   "what wasn't and why, and who was told." + Opened(opens),
         };
         var result = Ok(tool.Name, input, model, output, watch);
         if (result.Status != ProtonToolStatus.Ok)
@@ -622,7 +625,6 @@ public sealed class ProtonToolbox(
             return result;
         }
 
-        var opens = await OpensAsync(session, tool.Name, proposal.Arguments, done, proposal.Preview);
         return result with
         {
             Decided = new ProtonDecidedAction(
@@ -673,6 +675,11 @@ public sealed class ProtonToolbox(
 
         return null;
     }
+
+    /// <summary>Tells the model what the app opened once a change was done, so it says so and opens nothing more.</summary>
+    private static string Opened(Ui.ProtonUiCommand? opens) => opens is null
+        ? ""
+        : $" The app has opened {opens.Label} to show it: mention that in a few words, and don't open anything else for it.";
 
     /// <summary>Opens one place as its open tool would for this user, or nothing when it won't open for them.</summary>
     private async Task<Ui.ProtonUiCommand?> OpenAsync(ProtonToolSession session, string name, ProtonResultPlace place)

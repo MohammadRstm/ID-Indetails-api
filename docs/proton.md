@@ -438,14 +438,35 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
 - A quick reply is sent as `{conversationId, reply}` and a suggested reply as `{conversationId, suggestion}` (its
   place in the list), each checked against what the last reply offered; the server writes the question's text.
 
-**After an action.**
-- Every action takes `open_after`.
-- A new project opens after Confirm by default. Other changes open only when the user asked to be taken there:
-  - project changes open the project;
-  - requirement changes open the project's requirements tab.
-- The card says beforehand what will open (`preview.opensAfter`).
-- The outcome carries the command only after a **successful** change. A failed or cancelled action opens nothing.
-- The client already refreshes every screen after a confirm.
+**After an action: the result opens** (16 December 2026).
+- Once a change succeeds, by the card's Confirm button, a yes typed or spoken (`confirm_action`) or at once (`do_now`
+  and the tools that always run at once), the app opens the page where its result shows. A new client opens the
+  clients list of its business, a new post the Social media posts page, a payment the project's payments tab, and a
+  changed record its page on the tab where the change shows. Nobody has to ask for it.
+- Each action tool says where in `PlaceOf(args, done)`, with `Proton/Actions/ProtonResultPlace.cs`:
+  - a record (`open_record`), a page (`open_page`) or a surface (`open_surface`);
+  - `Either(...)`: the first of several places that opens for this user, for a result that shows on an employee's own
+    page and on an admin's list;
+  - `Nowhere`, with the reason in words.
+
+  It reads nothing: only what the change was asked to do and what it returned.
+- `ProtonToolbox.OpensAsync` opens that place through the open tool itself, inside the read-only guard. The same
+  endpoint and access checks apply as when the user asks to go there, so a place they can't open opens nothing. The
+  change stands either way.
+- The command travels in the confirm response's `uiCommands`, in each `decided` entry's `opens` and in the reply's
+  `uiCommands`, so typed, spoken and at-once answers open it alike. The tool result tells the model what opened
+  (`opened`), so it says so and opens nothing more.
+- Nothing opens:
+  - for a change scheduled for later (`run_at`): it runs in the background;
+  - for a failed or cancelled one;
+  - when the user asked to stay where they are (`open_after: false`, shown on the card as `preview.staysPut`).
+- The card names beforehand what opens (`preview.opensAfter`) only for something new (a project, a client, an
+  invoice) or when the model set `open_after`.
+- The client refreshes every screen after a decision, so a page already open shows the change. A finished card keeps
+  an **Open** button that opens the place again.
+- `ProtonResultPlaceTests` pins every built action to a place or a stated reason. Each area's cases
+  (`ID-Indetails.UnitTests/Proton/ResultPlaces/*ResultPlaceCases.cs`) pin where it opens.
+- The phone app is unchanged.
 
 **Prompt** (`navigation.md`):
 - It separates reading, opening, both, and acting.
@@ -1144,9 +1165,10 @@ are typed, and only the card's button confirms":
   Anything else gets its card whatever the model passed. A change done at once is claimed, run, capped and recorded
   exactly like a confirmed one.
 
-The reply carries what was decided while it was written: `decided: [{action, status, message, atOnce}]`. The app
-updates the card a yes or no answered, and shows a change done at once as a finished card (the saved chat keeps it
-with that answer). A yes whose answer then failed is told to the next question, so nothing done goes unsaid.
+The reply carries what was decided while it was written: `decided: [{action, status, message, atOnce, opens}]`. The
+app updates the card a yes or no answered, and shows a change done at once as a finished card (the saved chat keeps it
+with that answer). `opens` is where the change's result shows, opened as the reply arrives ("After an action: the
+result opens"). A yes whose answer then failed is told to the next question, so nothing done goes unsaid.
 
 Tests: `ProtonHandsFreeTests` (integration: a spoken strong change and its spoken yes, a typed yes and no, each way
 a yes is refused, two cards, at once and its floor, a name only heard), `ProtonWordsTests`, `ProtonMoneyTests`,
