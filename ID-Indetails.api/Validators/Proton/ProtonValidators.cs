@@ -78,6 +78,18 @@ public sealed class StartProtonVoiceRequestValidator : AbstractValidator<StartPr
     }
 }
 
+public sealed class SaveCompanyFactRequestValidator : AbstractValidator<SaveCompanyFactRequest>
+{
+    public SaveCompanyFactRequestValidator()
+    {
+        RuleFor(x => x.Text).NotEmpty().MaximumLength(Business.Proton.ProtonCompanyFactRules.MaxFactLength);
+        RuleFor(x => x.Audience).IsInEnum();
+        RuleFor(x => x.Domain).Must(d => d is null || DomainCodes.All.Contains(d)).WithMessage("Domain is not an area of the app.");
+        RuleFor(x => x.Replaces).Must(r => r.Count <= 5).WithMessage("A fact takes the place of at most 5 others.");
+        RuleForEach(x => x.Replaces).NotEmpty().MaximumLength(12);
+    }
+}
+
 public sealed class TopUpProtonBudgetRequestValidator : AbstractValidator<TopUpProtonBudgetRequest>
 {
     public const decimal MaxTopUpUsd = 10_000m;

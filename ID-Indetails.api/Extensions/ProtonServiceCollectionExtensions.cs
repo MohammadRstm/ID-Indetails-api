@@ -60,6 +60,9 @@ public static class ProtonServiceCollectionExtensions
         // the memory file Proton keeps for the people who hold proton_memory:use, and the two tools that write it
         services.AddSingleton<Proton.Memory.ProtonMemoryFile>();
         services.AddScoped<Proton.Memory.ProtonMemoryFileService>();
+        // the company's standing facts: one file beside the memory files, read with every question of those they are for
+        services.AddSingleton<Proton.Memory.ProtonCompanyFacts>();
+        services.AddScoped<Proton.Memory.ProtonCompanyFactsService>();
         services.AddScoped<IProtonTool, Proton.Memory.SaveToMemoryTool>();
         services.AddScoped<IProtonTool, Proton.Memory.ForgetFromMemoryTool>();
         services.AddScoped<ProtonUsageService>();
@@ -297,6 +300,8 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposePermissionsTool>();
         services.AddScoped<IProtonTool, ProposeInvitationTool>();
         services.AddScoped<IProtonTool, ProposeCompanyProtonTool>();
+        services.AddScoped<IProtonTool, ProposeCompanyFactTool>();
+        services.AddScoped<IProtonTool, ProposeForgetCompanyFactTool>();
         services.AddScoped<IProtonTool, ProposeCompanyContactEmailTool>();
         services.AddScoped<IProtonTool, ProposeRemoveCompanyLogoTool>();
         services.AddScoped<IProtonTool, ProposeAccountLabelTool>();

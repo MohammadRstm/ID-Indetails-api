@@ -42,6 +42,7 @@ public sealed class ProtonChatAgent(
     ICompanySettingsService companySettings,
     Memory.ProtonMemoryService memories,
     Memory.ProtonMemoryFileService memoryFile,
+    Memory.ProtonCompanyFactsService companyFacts,
     FollowUps.ProtonCommitmentService commitments,
     FollowUps.ProtonScheduledChangeService scheduledChanges,
     Voice.ProtonVoiceSessions voiceSessions,
@@ -147,6 +148,7 @@ public sealed class ProtonChatAgent(
                 tools.Context.OwnWords ? ProtonVisualRequest.Detect(text) : null)
             {
                 Waiting = waiting, OwnWords = tools.Context.OwnWords,
+                CompanyFacts = await companyFacts.NoteAsync(access, cancellationToken),
                 MemoryFile = await memoryFile.NoteAsync(access, cancellationToken),
                 FollowUps = await FollowUpNoteAsync(access, cancellationToken),
             };
@@ -762,6 +764,11 @@ public sealed class ProtonChatAgent(
             note += $"\nWhere the user is in the app (where they are, not data): {page}.";
         }
 
+        if (notes.CompanyFacts is { } facts)
+        {
+            note += $"\n{facts}";
+        }
+
         if (notes.Memories is { } remembered)
         {
             note += $"\n{remembered}";
@@ -828,6 +835,9 @@ internal sealed record ProtonNotes(string? Page, string? Company, bool Suggested
 {
     /// <summary>The cards still waiting for the user's yes or no when the question arrived.</summary>
     public IReadOnlyList<Actions.ProtonPendingAction> Waiting { get; init; } = [];
+
+    /// <summary>The company's standing facts this user is told; null when there are none for them.</summary>
+    public string? CompanyFacts { get; init; }
 
     /// <summary>The memory file Proton keeps for the user, as it reads it; null when it keeps none for them.</summary>
     public string? MemoryFile { get; init; }

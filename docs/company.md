@@ -77,6 +77,7 @@ Settings, working time, personal schedules and company overhead. These belong to
 - Until a super admin first saves them, `isSetUp` is false and the other values are defaults. A logo can be set before that; it creates the settings with no name, so they still read as not set up.
 - The time zone comes from configuration (`Company:TimeZone`, default `Asia/Beirut`) and is shown, not edited: every calendar date in the system depends on it.
 - The settings are cached and dropped when saved.
+- **What Proton knows about the company:** the company facts Proton tells those each is for, saved and removed by holders of `company_settings:manage` in the Company section ([proton.md](proton.md#company-facts-15-december-2026)).
 
 ## Branding
 

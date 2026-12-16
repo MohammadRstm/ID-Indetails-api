@@ -98,6 +98,22 @@ public sealed record SaveProtonMemoryRequest
     public string Text { get; init; } = string.Empty;
 }
 
+/// <summary>
+/// A standing fact about the company for Proton to tell those it is for, from someone who manages the company's
+/// settings. It takes the place of the facts named in <see cref="Replaces"/>.
+/// </summary>
+public sealed record SaveCompanyFactRequest
+{
+    public string Text { get; init; } = string.Empty;
+
+    public ProtonFactAudience Audience { get; init; } = ProtonFactAudience.Everyone;
+
+    /// <summary>The area it is about (design, execution, …), told only to those who see it; null for the whole company.</summary>
+    public string? Domain { get; init; }
+
+    public IReadOnlyList<string> Replaces { get; init; } = [];
+}
+
 /// <summary>Confirming or cancelling a proposed action: only its id (in the route) and the conversation it belongs to.</summary>
 public sealed record DecideProtonActionRequest
 {

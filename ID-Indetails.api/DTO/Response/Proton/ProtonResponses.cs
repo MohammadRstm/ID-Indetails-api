@@ -1,3 +1,4 @@
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Tools;
 
 namespace ID_Indetails.api.DTO.Response.Proton;
@@ -197,6 +198,18 @@ public sealed record ProtonMemoryResponse(long Id, string Text, DateTime Created
 public sealed record ProtonMemoryFileResponse(IReadOnlyList<ProtonMemoryNoteResponse> Notes, int MaxNotes, int MaxChars, int UsedChars, bool Enabled);
 
 public sealed record ProtonMemoryNoteResponse(string Id, string Text, DateTime SavedAt);
+
+/// <summary>A standing fact about the company that Proton tells those it is for.</summary>
+/// <param name="Domain">The area it is about, told only to those who see it; null for the whole company.</param>
+/// <param name="SavedBy">Who saved it; null when they are no longer in the app.</param>
+public sealed record ProtonCompanyFactResponse(string Id, string Text, ProtonFactAudience Audience, string? Domain, string? SavedBy, DateTime SavedAt);
+
+/// <summary>
+/// The company facts the caller is told (all of them for those who manage the company's settings), and how full the
+/// list is.
+/// </summary>
+/// <param name="CanManage">The caller adds and removes facts (company_settings:manage).</param>
+public sealed record ProtonCompanyFactsResponse(IReadOnlyList<ProtonCompanyFactResponse> Facts, int MaxFacts, int MaxChars, int UsedChars, bool CanManage);
 
 public sealed record ProtonActionSummaryResponse(
     Guid Id,
