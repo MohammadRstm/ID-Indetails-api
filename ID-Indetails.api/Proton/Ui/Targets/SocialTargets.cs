@@ -1,6 +1,7 @@
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Social;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Services.Social.Abstraction;
 
@@ -60,40 +61,40 @@ public static class SocialTargets
             // opening the form posts nothing; a post goes out only once someone approves it
             [ProtonSurface.NewSocialPost] = new("the new post form", "write a new post, optionally on a day",
                 ProtonEndpoint.OfWrite<SocialPostsController>(nameof(SocialPostsController.Create)), OnlyIn: DomainCodes.Social) { TakesDay = true },
-            [ProtonSurface.NewSocialCampaign] = new("the new campaign form", "start a new campaign of posts",
+            [ProtonSurface.NewSocialCampaign] = new("the new campaign form", "start a campaign: a named run of posts about one thing",
                 ProtonEndpoint.OfWrite<SocialCampaignsController>(nameof(SocialCampaignsController.Create)), OnlyIn: DomainCodes.Social),
-            [ProtonSurface.EditSocialCampaign] = new("the campaign's form", "change a campaign's name, brief or project",
+            [ProtonSurface.EditSocialCampaign] = new("the campaign's form", "change a campaign's name, brief or what it is about",
                 ProtonEndpoint.OfWrite<SocialCampaignsController>(nameof(SocialCampaignsController.Update)), ProtonRefType.SocialCampaign, DomainCodes.Social),
-            [ProtonSurface.PlanSocialPosts] = new("Plan with Proton", "have you plan and schedule posts for chosen campaigns and days",
+            [ProtonSurface.PlanSocialPosts] = new("Plan with Proton", "the Calendar's window to have Proton plan posts; opening plans nothing",
                 ProtonEndpoint.OfWrite<SocialPlanRunsController>(nameof(SocialPlanRunsController.Start)), OnlyIn: DomainCodes.Social),
-            [ProtonSurface.BoostSocialPost] = new("the boost window", "boost a published post on Meta; opening spends nothing",
+            [ProtonSurface.BoostSocialPost] = new("the boost window", "boost a published post with a Meta ad; opening spends nothing",
                 ProtonEndpoint.OfWrite<SocialAdsController>(nameof(SocialAdsController.Boost)), ProtonRefType.SocialPost, DomainCodes.Social),
-            [ProtonSurface.SocialAdCaps] = new("the spending caps", "the ads' per-boost and monthly spending caps",
+            [ProtonSurface.SocialAdCaps] = new("the spending caps", "the ads page's per-boost and monthly caps, not the Higgsfield caps",
                 ProtonEndpoint.OfWrite<SocialAdsController>(nameof(SocialAdsController.UpdateCaps)), OnlyIn: DomainCodes.Social),
-            [ProtonSurface.SocialTaggedLinks] = new("the tagged links", "each campaign's tagged links to the website",
-                ProtonEndpoint.Of<SocialLinksController>(nameof(SocialLinksController.Tagged)), OnlyIn: DomainCodes.Social),
-            [ProtonSurface.SocialConsentLetter] = new("the permission letter", "the letter asking a client's permission to post their project",
+            [ProtonSurface.SocialTaggedLinks] = new("the tagged links", "a campaign's tagged links to the website, or the bio's without one",
+                ProtonEndpoint.Of<SocialLinksController>(nameof(SocialLinksController.Tagged)), ProtonRefType.SocialCampaign, DomainCodes.Social) { RecordOptional = true },
+            [ProtonSurface.SocialConsentLetter] = new("the permission letter", "the letter asking a client to let the company post their project",
                 ProtonEndpoint.OfWrite<SocialController>(nameof(SocialController.PermissionLetter)), OnlyIn: DomainCodes.Social),
-            [ProtonSurface.BringWebsitePictures] = new("the website pictures window", "bring pictures of the website's projects into the library",
+            [ProtonSurface.BringWebsitePictures] = new("the website pictures window", "bring a website project's pictures into the library",
                 ProtonEndpoint.OfWrite<SocialAssetsController>(nameof(SocialAssetsController.ImportWebsitePictures)), OnlyIn: DomainCodes.Social),
-            [ProtonSurface.AddProjectPictures] = new("the project pictures window", "bring a Design project's pictures into the library",
+            [ProtonSurface.AddProjectPictures] = new("the project pictures window", "bring a Design project's pictures into the library, not the website's",
                 ProtonEndpoint.OfWrite<SocialAssetsController>(nameof(SocialAssetsController.ImportProjectPictures)), OnlyIn: DomainCodes.Social),
-            [ProtonSurface.MakeSocialMedia] = new("Make with Higgsfield", "make a picture or video with Higgsfield; opening spends nothing",
-                ProtonEndpoint.OfWrite<SocialGenerationsController>(nameof(SocialGenerationsController.Create)), OnlyIn: DomainCodes.Social),
-            [ProtonSurface.InviteSocialStaff] = new("the social media invite form", "invite an admin to the Social media area",
+            [ProtonSurface.MakeSocialMedia] = new("Make with Higgsfield", "make a video or picture from a library picture; opening spends nothing",
+                ProtonEndpoint.OfWrite<SocialGenerationsController>(nameof(SocialGenerationsController.Create)), ProtonRefType.SocialLibraryItem, DomainCodes.Social),
+            [ProtonSurface.InviteSocialStaff] = new("the social media invite form", "invite someone to the Social media area's staff",
                 ProtonEndpoint.OfWrite<InvitationsController>(nameof(InvitationsController.Create)), OnlyIn: DomainCodes.Social, EmailsSomeone: true),
         },
         new Dictionary<ProtonRefType, ProtonRecordKind>
         {
-            [ProtonRefType.SocialPost] = new("social media post", "one post: its text, pictures, places and status",
+            [ProtonRefType.SocialPost] = new("social media post", "one post: its text, pictures, places and status, not a campaign",
                 PostGet, ProtonEndpoint.Of<SocialPostsController>(nameof(SocialPostsController.List)), Area: DomainCodes.Social),
             [ProtonRefType.SocialCampaign] = new("social media campaign", "one campaign with its posts",
                 ProtonEndpoint.Of<SocialCampaignsController>(nameof(SocialCampaignsController.Get)),
                 ProtonEndpoint.Of<SocialCampaignsController>(nameof(SocialCampaignsController.List)), Area: DomainCodes.Social),
-            [ProtonRefType.SocialAd] = new("ad", "one boost on Meta: what it spent and brought",
+            [ProtonRefType.SocialAd] = new("ad", "one Meta ad (a boost): what it spent and brought",
                 ProtonEndpoint.Of<SocialAdsController>(nameof(SocialAdsController.Campaign)),
                 ProtonEndpoint.Of<SocialAdsController>(nameof(SocialAdsController.Get)), Area: DomainCodes.Social),
-            [ProtonRefType.SocialLead] = new("ad lead", "one person who filled in an ad's form",
+            [ProtonRefType.SocialLead] = new("ad lead", "one person who filled in an ad's form, not a Lead Search lead",
                 ProtonEndpoint.Of<SocialLeadsController>(nameof(SocialLeadsController.Get)),
                 ProtonEndpoint.Of<SocialLeadsController>(nameof(SocialLeadsController.List)), Area: DomainCodes.Social),
             [ProtonRefType.SocialEnquiry] = new("enquiry", "one message sent through the website's contact form",
@@ -169,11 +170,45 @@ public sealed class SocialRecordReader(
     private static bool Holds(string name, string text) => name.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>The item the Social media area's windows open on, checked as their pages check it. None is checked yet.</summary>
-public sealed class SocialSurfaceRules : IProtonSurfaceRules
+/// <summary>
+/// The post or picture a Social media window opens on, checked as its page offers it: a boost is for a post that went
+/// out, Make with Higgsfield for a ready library picture, and project pictures are Design's, so for those who see it.
+/// Opening any of them posts, spends and makes nothing.
+/// </summary>
+public sealed class SocialSurfaceRules(ISocialPostService posts, ISocialAssetService assets) : IProtonSurfaceRules
 {
-    public bool Checks(ProtonSurface surface) => false;
+    public bool Checks(ProtonSurface surface) =>
+        surface is ProtonSurface.BoostSocialPost or ProtonSurface.MakeSocialMedia or ProtonSurface.AddProjectPictures;
 
-    public Task<long?> ItemAsync(OpenSurfaceInput input, ProtonRef? record, ProtonToolContext context, CancellationToken cancellationToken) =>
-        Task.FromResult<long?>(null);
+    public async Task<long?> ItemAsync(OpenSurfaceInput input, ProtonRef? record, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        switch (input.Surface)
+        {
+            case ProtonSurface.BoostSocialPost:
+                // the post's own Boost button: a place of it went out (a Facebook or Instagram post or reel, never a story)
+                var post = await posts.GetAsync(record!.Id, cancellationToken);
+                if (!post.Targets.Any(t => t is { Status: SocialTargetStatus.Published, Placement: not SocialPlacement.Story }))
+                {
+                    throw new ProtonToolInputException("Only a Facebook or Instagram post or reel that has gone out can be boosted.");
+                }
+
+                return null;
+            case ProtonSurface.MakeSocialMedia:
+                // Higgsfield makes from a ready picture, never from a video
+                var asset = (await assets.GetAsync(record!.Id, cancellationToken)).Asset;
+                if (asset is not { Kind: SocialAssetKind.Photo, Status: SocialAssetStatus.Ready })
+                {
+                    throw new ProtonToolInputException("Higgsfield makes from a ready picture of the library, not a video.");
+                }
+
+                return null;
+            case ProtonSurface.AddProjectPictures:
+                // a project's pictures are Design's to open: the area's own staff don't see Design, so have no such window
+                return context.Access.VisibleDomains.Contains(DomainCodes.Design)
+                    ? null
+                    : throw new ProtonToolInputException("A Design project's pictures are for those who see Design.");
+            default:
+                return null;
+        }
+    }
 }
