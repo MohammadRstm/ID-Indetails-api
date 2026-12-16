@@ -32,6 +32,13 @@ public interface IProtonActionTool : IProtonTool
     IReadOnlyList<ProtonEndpoint> StepEndpoints => [];
 
     Task<ProtonActionDone> ExecuteAsync(string arguments, ProtonToolContext context, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The input that proposes, with this same tool, the change putting a confirmed one back (roadmap item 9), worked
+    /// out from its stored request: null when this tool has none. The reverse is a card like any other: its own checks
+    /// run, and nothing changes until the user confirms it.
+    /// </summary>
+    JsonObject? UndoInput(JsonElement arguments) => null;
 }
 
 /// <summary>One line of what will change. <paramref name="Before"/> is empty for something new.</summary>
@@ -152,6 +159,14 @@ public abstract class ProtonActionTool<TInput, TArgs> : ProtonTool<TInput>, IPro
     protected abstract Task<ProtonActionDone> ExecuteAsync(TArgs args, ProtonToolContext context, CancellationToken cancellationToken);
 
     public virtual IReadOnlyList<ProtonEndpoint> StepEndpoints => [];
+
+    /// <summary>The input that puts this confirmed change back with this tool, from its request; null when it has none.</summary>
+    protected virtual TInput? UndoOf(TArgs args) => null;
+
+    public JsonObject? UndoInput(JsonElement arguments)
+        => arguments.Deserialize<TArgs>(ProtonJson.Options) is { } args && UndoOf(args) is { } input
+            ? JsonSerializer.SerializeToNode(input, ProtonJson.Options) as JsonObject
+            : null;
 
     /// <summary>The step endpoint this change goes through, for a tool with <see cref="StepEndpoints"/>.</summary>
     protected virtual ProtonEndpoint? StepOf(TArgs args) => null;

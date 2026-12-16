@@ -442,6 +442,9 @@ public static class ErrorCodes
     public const string ProtonMemoryRefused = "proton_memory_refused";
     public const string ProtonCompanyFactRefused = "proton_company_fact_refused";
 
+    /// <summary>A change made through Proton that can't be put back from the What Proton changed page, or not now.</summary>
+    public const string ProtonUndoUnavailable = "proton_undo_unavailable";
+
     // Client portal
     /// <summary>No invitation matches the link.</summary>
     public const string PortalInvitationInvalid = "portal_invitation_invalid";

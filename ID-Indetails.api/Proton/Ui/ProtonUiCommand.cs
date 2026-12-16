@@ -86,6 +86,9 @@ public enum ProtonPage
     Workload,
     /// <summary>Design or Execution: the work the person handed out and where it stands (requirement:manage).</summary>
     HandedOut,
+
+    /// <summary>What Proton changed for the person, with Undo where a card can put a change back (proton:use).</summary>
+    ProtonChanges,
     /// <summary>The company area: everyone's time off, for those who decide it.</summary>
     TimeOff,
     /// <summary>A Design employee's own time off.</summary>

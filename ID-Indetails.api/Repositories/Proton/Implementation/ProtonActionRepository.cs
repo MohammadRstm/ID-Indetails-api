@@ -57,6 +57,20 @@ public sealed class ProtonActionRepository(IdIndetailsDbContext db) : IProtonAct
         return rows.Select(r => (r.Action, $"{r.FirstName} {r.LastName}".Trim() is { Length: > 0 } name ? name : r.Email)).ToList();
     }
 
+    public async Task<IReadOnlyList<(ProtonAction Action, string Who)>> ChangesAsync(
+        long? userId, DateTime since, int take, CancellationToken cancellationToken = default)
+    {
+        var rows = await db.ProtonActions.AsNoTracking()
+            .Where(a => userId == null || a.UserId == userId)
+            .Where(a => (a.Status == ProtonActionStatus.Succeeded && a.FinishedAt >= since) || a.Status == ProtonActionStatus.Scheduled)
+            .Join(db.Users, a => a.UserId, u => u.Id, (a, u) => new { Action = a, u.FirstName, u.LastName, u.Email })
+            .OrderByDescending(r => r.Action.Status == ProtonActionStatus.Scheduled)
+            .ThenByDescending(r => r.Action.FinishedAt)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+        return rows.Select(r => (r.Action, $"{r.FirstName} {r.LastName}".Trim() is { Length: > 0 } name ? name : r.Email)).ToList();
+    }
+
     public async Task<bool> TryClaimAsync(Guid publicId, long userId, DateTime at, CancellationToken cancellationToken = default)
         => await db.ProtonActions
             .Where(a => a.PublicId == publicId && a.UserId == userId && a.Status == ProtonActionStatus.Pending && a.ExpiresAt > at)

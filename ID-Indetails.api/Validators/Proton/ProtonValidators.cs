@@ -177,3 +177,13 @@ public sealed class RenameProtonConversationRequestValidator : AbstractValidator
             .Must(t => t.All(c => !char.IsControl(c))).WithMessage("A chat's name is one line of text.");
     }
 }
+
+public sealed class ProtonChangesQueryValidator : AbstractValidator<ProtonChangesQuery>
+{
+    public const int MaxDays = 90;
+
+    public ProtonChangesQueryValidator()
+    {
+        RuleFor(x => x.Days).InclusiveBetween(1, MaxDays);
+    }
+}

@@ -309,6 +309,19 @@ public class ProtonToolCatalogTests
     /// The pipeline mirrors its endpoint (financial:view and company:view), reads both businesses so it is heavy and found
     /// through tool search, and takes nothing.
     /// </summary>
+    /// <summary>What was changed through Proton: for everyone who uses it, never heavy, found through tool search.</summary>
+    [Fact]
+    public void The_changes_tool_mirrors_its_endpoint_and_is_deferred()
+    {
+        var tool = Tools.Single(t => t.Name == "list_proton_changes");
+
+        tool.Endpoint.Name.ShouldBe($"Proton.{nameof(ProtonController.Changes)}");
+        tool.Endpoint.Policies.ShouldBe([AuthorizationPolicies.PermissionPrefix + PermissionCodes.ProtonUse]);
+        tool.Endpoint.Writes.ShouldBeFalse();
+        tool.Heavy.ShouldBeFalse();
+        ProtonToolSearch.Core.ShouldNotContain(tool.Name);
+    }
+
     /// <summary>The work the user handed out: their own requirements given to others, for those who hand work out.</summary>
     [Fact]
     public void The_handed_out_tool_mirrors_its_endpoint_and_is_deferred()

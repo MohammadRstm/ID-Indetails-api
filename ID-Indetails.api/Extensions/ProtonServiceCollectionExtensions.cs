@@ -73,6 +73,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<ProtonChatAgent>();
         services.AddScoped<ProtonStreamingService>();
         services.AddScoped<ProtonActionService>();
+        services.AddScoped<ProtonChangesService>();
 
         // Voice: the live model listens and speaks; its questions go to the agent above. The key stays on the server.
         services.AddHttpClient(OpenAiVoiceProvider.ClientName, client => client.Timeout = TimeSpan.FromSeconds(20));
@@ -184,6 +185,7 @@ public static class ProtonServiceCollectionExtensions
         // the pipeline: leads, prices sent, agreed work to bill and invoices owed, worked out in code
         services.AddScoped<IProtonTool, ReadPipelineTool>();
         services.AddScoped<IProtonTool, ReadHandedOutWorkTool>();
+        services.AddScoped<IProtonTool, ListProtonChangesTool>();
         services.AddScoped<IProtonTool, AnalyzeExpenseTrendsTool>();
         services.AddScoped<IProtonTool, AnalyzeLaborCostsTool>();
         // a project's cost budget against its cost so far, without who set each version

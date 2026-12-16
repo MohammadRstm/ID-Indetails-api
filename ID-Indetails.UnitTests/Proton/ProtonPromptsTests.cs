@@ -169,6 +169,16 @@ public class ProtonPromptsTests
     }
 
     [Fact]
+    public void The_chat_prompt_says_how_to_put_a_change_back_with_a_card()
+    {
+        ProtonPrompts.Chat.ShouldContain("# What you changed, and putting it back");
+        ProtonPrompts.Chat.ShouldContain("`list_proton_changes`");
+        ProtonPrompts.Chat.ShouldContain("call that tool with exactly `undo_input`");
+        ProtonPrompts.Chat.ShouldContain("Never put a change back unasked, and never someone else's.");
+        ProtonPrompts.Chat.ShouldContain("`open_page` `proton_changes`");
+    }
+
+    [Fact]
     public void The_chat_prompt_says_how_to_hand_out_work_and_report_back()
     {
         ProtonPrompts.Chat.ShouldContain("## You hand out work, and report back");
