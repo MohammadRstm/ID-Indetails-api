@@ -84,6 +84,8 @@ public enum ProtonPage
     NotLogging,
     /// <summary>Design or Execution: who is overloaded and who has room, by stated rules (report:view).</summary>
     Workload,
+    /// <summary>Design or Execution: the work the person handed out and where it stands (requirement:manage).</summary>
+    HandedOut,
     /// <summary>The company area: everyone's time off, for those who decide it.</summary>
     TimeOff,
     /// <summary>A Design employee's own time off.</summary>

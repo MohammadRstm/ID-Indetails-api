@@ -12,7 +12,7 @@ public sealed record PipelineInput;
 public sealed record Pipeline(PipelineResponse Figures, string Note);
 
 /// <summary>
-/// The company's pipeline (16 Dec 2026): leads worth a look, prices sent to clients and not agreed, agreed work not yet
+/// The company's pipeline (15 Dec 2026): leads worth a look, prices sent to clients and not agreed, agreed work not yet
 /// invoiced and invoices not yet paid. Every figure is worked out in code from what is recorded; it reads both
 /// businesses' billing, so it is heavy.
 /// </summary>

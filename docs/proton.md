@@ -762,6 +762,26 @@ decisions they made and why, their routines, who and what they rely on.
 Someone who leaves keeps their file on disk until it is deleted by hand: nothing reads it once their account can't
 sign in.
 
+## Handing out work (15 December 2026)
+
+Roadmap item 8. Proton hands work to the team and reports back, with what the app already has:
+
+- **On a project** it proposes a requirement (`propose_add_requirement`) for the person and deadline the user gave;
+  the assignee is told when the user confirms (`requirement_assigned`). With nobody named, it reads
+  `analyze_team_workload` first and suggests the person with the most room, with why.
+- **Not on a project** it proposes a message to the person (`propose_send_message`) and, on the user's yes, keeps it as
+  something they are waiting on (`keep_follow_up`).
+- **Reporting back:** `read_handed_out_work` (`GET /api/me/handed-out`, `requirement:manage`, [me.md](me.md)) lists
+  the requirements the user added and gave to someone else, across projects: late first, due soon, the rest open,
+  then those done lately with who ticked them (`Business/Requirements/HandedOut.cs`). Proton says what is late and
+  who has it, and offers a nudge or a new deadline as cards; it changes nothing unasked. Done and overdue
+  requirements already notify the assignees and the business's requirement managers, so nothing new is pushed.
+- **The page:** Overview › Handed out in each business, which Proton opens with `open_page` `handed_out`.
+- The prompt is in `persona.md`, "You hand out work, and report back".
+
+Not built yet: work handed out outside projects as its own record (it is a message plus a follow-up), a person
+acknowledging work, and the hours logged on it since it was handed out.
+
 ## Company facts (15 December 2026)
 
 Roadmap item 7. Beside each person's own notes, Proton keeps a short list of **company facts**: standing facts about
@@ -1401,6 +1421,7 @@ instructions. For a question about the future it looks up the company's country'
 | `GET /api/proton/actions` | `proton:use` | the caller's last 50 proposals with their status |
 | `GET /api/proton/memories`, `POST`, `DELETE …/{id}` | `proton:use` | what Proton remembers for the caller; saving is rate limited under `proton` |
 | `GET /api/proton/memory-file`, `DELETE …/notes/{noteId}`, `DELETE /api/proton/memory-file` | `proton:use` and `proton_memory:use` | the [memory file](#the-memory-file-14-december-2026) Proton keeps about the caller: `{notes: [{id, text, savedAt}], maxNotes, maxChars, usedChars, enabled}`; deleting one note, or all of them |
+| `GET /api/me/handed-out` | `requirement:manage` | the [work the caller handed out](#handing-out-work-15-december-2026), read by `read_handed_out_work` |
 | `GET /api/proton/company-facts`, `POST /api/proton/company-facts`, `DELETE …/company-facts/{factId}` | `proton:use` or `company_settings:manage` to read; `company_settings:manage` to save and remove | the [company facts](#company-facts-15-december-2026): `{facts: [{id, text, audience, domain, savedBy, savedAt}], maxFacts, maxChars, usedChars, canManage}`; saving `{text, audience, domain?, replaces?}` (201), removing one (204) |
 | `GET /api/proton/actions/all` | `proton_budget:manage` | everyone's last 50 proposals, with who proposed them |
 

@@ -183,6 +183,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ForecastCompanyCashTool>();
         // the pipeline: leads, prices sent, agreed work to bill and invoices owed, worked out in code
         services.AddScoped<IProtonTool, ReadPipelineTool>();
+        services.AddScoped<IProtonTool, ReadHandedOutWorkTool>();
         services.AddScoped<IProtonTool, AnalyzeExpenseTrendsTool>();
         services.AddScoped<IProtonTool, AnalyzeLaborCostsTool>();
         // a project's cost budget against its cost so far, without who set each version
