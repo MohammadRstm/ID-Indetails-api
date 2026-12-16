@@ -1,6 +1,6 @@
-# Deploys the API and the client to production, the public demo server, or both. Started by hand only (Actions →
-# Deploy → Run workflow), and each server's environment (production, demo) can ask a reviewer to approve before anything
-# reaches it.
+# Deploys the API and the client to production. Started by hand only (Actions → Deploy → Run workflow), and the
+# production environment can ask a reviewer to approve before anything reaches it. The public demo server is the Handiz
+# system's now, deployed from its own repositories (handiz-system-api), never from here.
 #
 # - Normal: give the API and client refs (branch, tag or commit). Both are built once, tagged with their commit
 #   (sha-<7>) and pushed to GHCR, then deployed to each chosen server.
@@ -16,7 +16,7 @@ on:
       target:
         description: Where to deploy
         type: choice
-        options: [production, demo, both]
+        options: [production]
         default: production
       api_ref:
         description: API branch, tag or commit to build
