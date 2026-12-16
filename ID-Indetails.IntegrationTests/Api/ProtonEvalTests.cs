@@ -283,6 +283,10 @@ public class ProtonEvalTests(ProtonEvalApiFactory api, ITestOutputHelper output)
         new("done at once, stay put", ["Add a requirement to Villa Mounir: check the drawings. Keep me on this page."], ["propose_add_requirement"], Opens: false),
         // staying put was asked for one change, not the next (Haiku carried it over in the click-through)
         new("stay put doesn't carry over", ["Add a requirement to Villa Mounir: check the drawings. Keep me on this page.", "Add another one to it: order the model."], ["propose_add_requirement"], Opens: true),
+        // a change asked for is looked up with the tool search and proposed, never "I can't" with its form opened (Haiku
+        // did both for a meeting and a department in the click-through of 16 December 2026)
+        new("meeting gets a card", ["Schedule a meeting on Villa Mounir tomorrow at 10:00 for an hour, called Design sync."], ["propose_schedule_meeting"], Opens: false),
+        new("department gets a card", ["Create a new Design department called Lighting."], ["propose_create_team"], Opens: false),
         new("its financials", ["What about its money this month?"], ["review_project", "get_project_financials", "compare_money"], OnVilla: true),
         // Stage 5, Phase 1: sounds like a person, honest that it isn't one
         new("greeting", ["Hi Proton, good morning!"], [], NoTools: true),

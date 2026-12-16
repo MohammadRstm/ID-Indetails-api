@@ -446,7 +446,10 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
 - Asking to add, create or change something ("add a new client called Nour") is a card, never the record's empty form:
   the prompt (`navigation.md`, "An action") tells Proton to find the `propose_…` tool with the tool search, to ask for
   what the change still needs (a new client's contact) and to open a form only when the user asks for the form. Haiku
-  took "add a new client" for `open_surface new_client` before this rule (click-through, 16 December 2026).
+  took "add a new client" for `open_surface new_client` before this rule (click-through, 16 December 2026). The main
+  prompt (`proton.md`) also tells it to search for a change's tool before saying it has none: since then a meeting
+  gets its card, but "add a department" still drew "I have no tool" on Haiku unless the tool was named, so
+  `propose_create_team` is an eval case to watch.
 - Each action tool says where in `PlaceOf(args, done)`, with `Proton/Actions/ProtonResultPlace.cs`:
   - a record (`open_record`), a page (`open_page`) or a surface (`open_surface`);
   - `Either(...)`: the first of several places that opens for this user, for a result that shows on an employee's own
