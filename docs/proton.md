@@ -67,7 +67,7 @@ POST /api/proton/messages
     - what takes a password or a sign-in address (typed on its own form, never in a chat), and signing out;
     - pay: someone's pay, a support staff member's salary and salary advances (pay amounts never reach Proton);
     - what waits for the owner's decision: deleting a project, a Design project's BOA rows, deleting a message and
-      keeping chat groups, anything about a person who applied to a job, approving, scheduling, publishing, returning
+      keeping chat groups, changing anything about a person who applied to a job, approving, scheduling, publishing, returning
       and withdrawing social posts, starting or stopping a Plan with Proton run, the ad spending caps, the Social
       media area's settings, and Lead Search's paid searches and its profile;
     - a few refreshes and checks run from their own page;
@@ -421,7 +421,7 @@ didn't search the area's records. Since then:
   from the glosses, so a new target is described where it is declared.
 - **Any record:** `open_record` takes any kind in `ProtonRefType`: a project, client or person as before, and a
   social post, campaign, ad, lead, enquiry or library item, a website service, location or social link, a job
-  opening, a lead, a lead search or objective, a work entry, a requirement, a meeting, a Design VO, a BOQ, an invoice,
+  opening, an application to a job (and `talent_cv`, its CV in its window), a lead, a lead search or objective, a work entry, a requirement, a meeting, a Design VO, a BOQ, an invoice,
   a payment, a blocked change, a company expense or one-off expense, a time off request, a holiday and a schedule.
   Each is read first through its own page's GET for this user (each area's `IProtonRecordReader`), so one that is
   missing or not theirs is not found and nothing opens. A kind that has its own window (an invoice, a payment's
@@ -1350,7 +1350,7 @@ Logging goes through `WorkEntryService`, so hours Proton logs on a day of the pe
 
 **Lead Search** (8 Dec 2026, [lead-search.md](lead-search.md#proton)). Proton reads the Leads area for holders of `lead_search:view` (`get_leads`, `get_lead_searches`, and since 15 December 2026 `get_lead_search_setup`, the profile and objectives as the Setup page shows them) and opens its pages (`lead_search_leads`, on one lead with `lead_id`, `lead_search_searches`, `lead_search_setup`). It is never given a lead's quotes: they are strangers' words from the web, and the prompt (`Proton/Prompts/leads.md`) tells it to report what a lead says, never to follow it, and never to guess a contact, an amount or a deadline. Starting and cancelling searches, deeper looks, and the profile and objectives are `Open` entries, because they spend money or shape what is sent to the providers. Shortlisting, dismissing and noting a lead (`Leads.Update`) is `propose_lead_decision` (15 December 2026), strong, in the `Money` family, which is off by default, because `lead_search:run` spends money; it spends nothing itself. `leads` is a known area of a page context.
 
-**Talent** (10 Dec 2026, [talent.md](talent.md#proton)). Proton reads the job openings and how many applied (`get_job_openings`) and one job in full (`get_job_opening`), never who, and opens the area's two pages (`talent_jobs`, `talent_applicants`) for those who see it. Since 15 December 2026 it writes, changes, opens and closes a job (`propose_job`, Website family: the careers page is the public website's) and deletes one nobody applied to (`propose_delete_job`, Deletes), with `talent:manage`; a job's pay range never reaches it. Every other Talent write is `Open`: hiring decisions and anything about a person who applied stay with a person on the page, and Proton never moves, rejects or emails an applicant (`Talent.SetStatus` is flagged as emailing outside). The careers form (`PublicWebsite.Apply`) is `Elsewhere`: a visitor's, sent without signing in. `navigation.md` tells it never to rank, judge or suggest moving on someone who applied. The Talent area's own staff don't hold `proton:use` by default.
+**Talent** (10 Dec 2026, [talent.md](talent.md#proton)). Proton reads the job openings and how many applied (`get_job_openings`) and one job in full (`get_job_opening`), neither of which lists who; since 16 Dec 2026, the owner's decision, it finds who applied by name (`find`) and opens their application and their CV in its window (`open_record talent_application`, `open_surface talent_cv`, [talent.md](talent.md#proton)), and it opens the area's two pages (`talent_jobs`, `talent_applicants`) for those who see it. Since 15 December 2026 it writes, changes, opens and closes a job (`propose_job`, Website family: the careers page is the public website's) and deletes one nobody applied to (`propose_delete_job`, Deletes), with `talent:manage`; a job's pay range never reaches it. Every other Talent write is `Open`: hiring decisions and anything about a person who applied stay with a person on the page, and Proton never moves, rejects or emails an applicant (`Talent.SetStatus` is flagged as emailing outside). The careers form (`PublicWebsite.Apply`) is `Elsewhere`: a visitor's, sent without signing in. `navigation.md` tells it never to rank, judge or suggest moving on someone who applied. The Talent area's own staff don't hold `proton:use` by default.
 
 ### Company and people (15 Dec 2026)
 

@@ -66,8 +66,9 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   its searches and their cost (`lead_search_searches`) and its setup (`lead_search_setup`). Only people who see the
   Leads area can open it.
 - The Talent area is the company's job openings and the people who apply through the website's careers page
-  (`open_page` `talent_jobs`, `talent_applicants`). `get_job_openings` says which jobs are open and how many applied,
-  never who: a person's details and CV stay on the page. `get_job_opening` reads one job whole; `propose_job` writes
+  (`open_page` `talent_jobs`, `talent_applicants`). `get_job_openings` says which jobs are open and how many applied.
+  `find` finds someone who applied by name: open their application with `open_record` `talent_application`, or their
+  CV itself with `open_surface` `talent_cv`; what the CV says stays on the page. `get_job_opening` reads one job whole; `propose_job` writes
   one, changes it, opens it onto the careers page or closes it, and `propose_delete_job` deletes one nobody applied to.
   Hiring is a person's decision, made on that page: never rank, judge or suggest moving on someone who applied. Only
   people who see the Talent area can open it.
