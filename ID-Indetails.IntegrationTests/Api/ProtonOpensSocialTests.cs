@@ -1,11 +1,15 @@
 using System.Text.Json.Nodes;
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.Data;
 using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.Social;
 using ID_Indetails.api.Enums;
+using ID_Indetails.api.Models;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Ui;
+using ID_Indetails.api.Services.Social.Abstraction;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -135,5 +139,156 @@ public class ProtonOpensSocialTests : IClassFixture<ProtonSocialApiFactory>
         var (finance, refused) = await CallAsync(staff, "open_surface", new { surface = "settings_section", section = "finance" });
         finance.ShouldBeNull();
         Status(refused).ShouldNotBe("ok");
+    }
+
+    private const string Ads = "/api/social/ads";
+
+    /// <summary>A lead of an ad form and an enquiry of the website's contact form, each with a name of its own.</summary>
+    private async Task<(SocialLead Lead, WebsiteEnquiry Enquiry)> ContactsAsync()
+    {
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IdIndetailsDbContext>();
+        var key = Guid.NewGuid().ToString("N");
+        var lead = new SocialLead
+        {
+            ExternalId = key, FormId = "form-1", FormName = "Villa enquiries", FullName = Unique("Rania"), Phone = "+961 3 000000", Email = $"{key[..8]}@example.com",
+            SentAt = DateTime.UtcNow, ReceivedAt = DateTime.UtcNow, Status = SocialLeadStatus.New,
+        };
+        var enquiry = new WebsiteEnquiry
+        {
+            Name = Unique("Karim"), Email = $"{key[8..16]}@example.com", Message = "We would like a house above Batroun.", ReceivedAt = DateTime.UtcNow,
+            Status = SocialLeadStatus.New,
+        };
+        db.SocialLeads.Add(lead);
+        db.WebsiteEnquiries.Add(enquiry);
+        await db.SaveChangesAsync();
+        return (lead, enquiry);
+    }
+
+    [Fact]
+    public async Task A_lead_and_an_enquiry_are_found_and_opened_by_those_who_hold_their_page_and_by_nobody_else()
+    {
+        var (superAdmin, staff) = await _social.PeopleAsync();
+        var (lead, enquiry) = await ContactsAsync();
+
+        var (_, leads) = await CallAsync(superAdmin, "find", new { text = lead.FullName, types = new[] { "social_lead" } });
+        leads["data"]!["matches"]!.AsArray().Select(m => m!["id"]!.GetValue<long>()).ShouldContain(lead.Id);
+        var (openedLead, _) = await CallAsync(superAdmin, "open_record", new { type = "social_lead", id = lead.Id });
+        openedLead.ShouldBe(new ProtonUiCommand(ProtonUiCommandType.OpenRecord, lead.FullName!, lead.Id, DomainCodes.Social, Kind: ProtonRefType.SocialLead));
+
+        var (_, enquiries) = await CallAsync(staff, "find", new { text = enquiry.Name, types = new[] { "social_enquiry" } });
+        enquiries["data"]!["matches"]!.AsArray().Select(m => m!["id"]!.GetValue<long>()).ShouldContain(enquiry.Id);
+        var (openedEnquiry, _) = await CallAsync(staff, "open_record", new { type = "social_enquiry", id = enquiry.Id });
+        openedEnquiry.ShouldBe(new ProtonUiCommand(ProtonUiCommandType.OpenRecord, enquiry.Name, enquiry.Id, DomainCodes.Social, Kind: ProtonRefType.SocialEnquiry));
+
+        // the area's staff hold the enquiries by default, never the leads
+        var (refused, refusal) = await CallAsync(staff, "open_record", new { type = "social_lead", id = lead.Id });
+        refused.ShouldBeNull();
+        Status(refusal).ShouldNotBe("ok");
+        (await CallAsync(superAdmin, "open_record", new { type = "social_lead", id = long.MaxValue })).Opened.ShouldBeNull();
+        (await CallAsync(staff, "open_record", new { type = "social_enquiry", id = long.MaxValue })).Opened.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_library_item_is_found_and_opened_and_a_window_to_make_from_it_opens_only_on_a_ready_picture()
+    {
+        var (_, staff) = await _social.PeopleAsync();
+        var name = Unique("pool").Replace(' ', '-') + ".jpg";
+        var waiting = await _social.UploadAsync(staff, name, SocialTestSteps.Jpeg(3000, 2000));
+
+        // still being prepared: it is opened, but Higgsfield makes from a ready picture only
+        var (opened, _) = await CallAsync(staff, "open_record", new { type = "social_library_item", id = waiting.Id });
+        (opened!.Type, opened.Kind, opened.Id).ShouldBe((ProtonUiCommandType.OpenRecord, ProtonRefType.SocialLibraryItem, waiting.Id));
+        var (early, tooEarly) = await CallAsync(staff, "open_surface", new { surface = "make_social_media", id = waiting.Id });
+        early.ShouldBeNull();
+        Status(tooEarly).ShouldNotBe("ok");
+
+        await _social.PrepareAllAsync();
+        var (_, found) = await CallAsync(staff, "find", new { text = waiting.Name, types = new[] { "social_library_item" } });
+        found["data"]!["matches"]!.AsArray().Select(m => m!["id"]!.GetValue<long>()).ShouldContain(waiting.Id);
+        var (make, _) = await CallAsync(staff, "open_surface", new { surface = "make_social_media", id = waiting.Id });
+        (make!.Surface, make.Id, make.Domain).ShouldBe((ProtonSurface.MakeSocialMedia, waiting.Id, DomainCodes.Social));
+    }
+
+    [Fact]
+    public async Task An_ad_read_in_from_Meta_is_opened_by_whoever_runs_the_ads_and_refused_to_the_areas_staff()
+    {
+        var (superAdmin, staff) = await _social.PeopleAsync();
+        var id = FakeMeta.NewAdId();
+        _api.Meta.AdCampaigns[id] = new MetaAdCampaign(id, $"Spring leads {id}", "OUTCOME_LEADS", "ACTIVE", 12m, null, new DateTime(2003, 1, 1, 0, 0, 0, DateTimeKind.Utc), null);
+        _api.Meta.AdDays[id] = [new MetaAdDay(new DateOnly(2003, 1, 10), 12.5m, 900, 1400, 30, 0, 2)];
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ISocialAdsReader>().ReadAdsAsync();
+        }
+
+        var report = await OkAsync<SocialAdsResponse>(Client.GetAsync($"{Ads}?from=2003-01-01&to=2003-01-31&search={id}", superAdmin.AccessToken));
+        var ad = report.Campaigns.ShouldHaveSingleItem();
+        var (opened, _) = await CallAsync(superAdmin, "open_record", new { type = "social_ad", id = ad.Id });
+        opened.ShouldBe(new ProtonUiCommand(ProtonUiCommandType.OpenRecord, ad.Name, ad.Id, DomainCodes.Social, Kind: ProtonRefType.SocialAd));
+
+        var (refused, refusal) = await CallAsync(staff, "open_record", new { type = "social_ad", id = ad.Id });
+        refused.ShouldBeNull();
+        Status(refusal).ShouldNotBe("ok");
+    }
+
+    [Fact]
+    public async Task The_campaign_windows_open_for_the_areas_staff_and_a_campaign_that_is_missing_opens_nothing()
+    {
+        var (superAdmin, staff) = await _social.PeopleAsync();
+        var (campaign, _) = await CampaignAndPostAsync(superAdmin, staff, Unique("Winter"));
+
+        (await CallAsync(staff, "open_surface", new { surface = "new_social_campaign" })).Opened!.Surface.ShouldBe(ProtonSurface.NewSocialCampaign);
+        (await CallAsync(staff, "open_surface", new { surface = "social_consent_letter" })).Opened!.Surface.ShouldBe(ProtonSurface.SocialConsentLetter);
+        (await CallAsync(staff, "open_surface", new { surface = "bring_website_pictures" })).Opened!.Surface.ShouldBe(ProtonSurface.BringWebsitePictures);
+
+        // a campaign's links to the website, and the bio's when none is named
+        var (links, _) = await CallAsync(staff, "open_surface", new { surface = "social_tagged_links", id = campaign.Id });
+        (links!.Surface, links.Id).ShouldBe((ProtonSurface.SocialTaggedLinks, campaign.Id));
+        var (bio, _) = await CallAsync(staff, "open_surface", new { surface = "social_tagged_links" });
+        (bio!.Surface, bio.Id).ShouldBe((ProtonSurface.SocialTaggedLinks, (long?)null));
+
+        var (missing, refusal) = await CallAsync(staff, "open_surface", new { surface = "edit_social_campaign", id = long.MaxValue });
+        missing.ShouldBeNull();
+        Status(refusal).ShouldNotBe("ok");
+    }
+
+    [Fact]
+    public async Task The_ad_and_planning_windows_open_for_those_who_hold_their_permission_and_a_boost_only_on_a_post_that_went_out()
+    {
+        var (superAdmin, staff) = await _social.PeopleAsync();
+        var (_, draft) = await CampaignAndPostAsync(superAdmin, staff, Unique("Spring"));
+
+        (await CallAsync(superAdmin, "open_surface", new { surface = "social_ad_caps" })).Opened!.Surface.ShouldBe(ProtonSurface.SocialAdCaps);
+        (await CallAsync(superAdmin, "open_surface", new { surface = "plan_social_posts" })).Opened!.Surface.ShouldBe(ProtonSurface.PlanSocialPosts);
+
+        // the area's staff neither run the ads nor plan with Proton by default
+        foreach (var surface in new[] { "social_ad_caps", "plan_social_posts" })
+        {
+            var (none, refusal) = await CallAsync(staff, "open_surface", new { surface });
+            none.ShouldBeNull(surface);
+            Status(refusal).ShouldNotBe("ok", surface);
+        }
+
+        var (noBoost, notYet) = await CallAsync(staff, "open_surface", new { surface = "boost_social_post", id = draft.Id });
+        noBoost.ShouldBeNull();
+        Status(notYet).ShouldNotBe("ok");
+
+        // a draft has gone nowhere: even someone who runs the ads is told so, and nothing is spent
+        var (stillDraft, reason) = await CallAsync(superAdmin, "open_surface", new { surface = "boost_social_post", id = draft.Id });
+        stillDraft.ShouldBeNull();
+        Status(reason).ShouldNotBe("ok");
+        _api.Meta.AdRequests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Project_pictures_are_Designs_to_open_so_the_areas_own_staff_have_no_such_window()
+    {
+        var (_, staff) = await _social.PeopleAsync();
+
+        var (none, refusal) = await CallAsync(staff, "open_surface", new { surface = "add_project_pictures" });
+
+        none.ShouldBeNull();
+        Status(refusal).ShouldNotBe("ok");
     }
 }
