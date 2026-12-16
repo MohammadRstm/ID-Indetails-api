@@ -1,6 +1,7 @@
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.Proton.Tools;
+using ID_Indetails.api.Services.Talent.Abstraction;
 
 namespace ID_Indetails.api.Proton.Ui.Targets;
 
@@ -12,7 +13,7 @@ public static class TalentTargets
 {
     public static readonly ProtonTargetArea Area = new(
         "Talent",
-        "the company's job openings and who applied",
+        "the company's hiring: job openings and who applied",
         new Dictionary<ProtonPage, ProtonPageSpec>
         {
             [ProtonPage.TalentJobs] = new("the job openings", "the jobs on the careers page (job_id for one)",
@@ -37,23 +38,31 @@ public static class TalentTargets
         },
         new Dictionary<ProtonRefType, ProtonRecordKind>
         {
-            [ProtonRefType.TalentJob] = new("job opening", "one job opening with its applicants",
+            [ProtonRefType.TalentJob] = new("job opening", "one job opening (not Design work) with its applicants",
                 ProtonEndpoint.Of<TalentController>(nameof(TalentController.Job)),
                 ProtonEndpoint.Of<TalentController>(nameof(TalentController.Jobs)), Area: DomainCodes.Talent),
         });
 }
 
-/// <summary>Reads the Talent area's records for open_record and find, through their own services. None is read yet.</summary>
-public sealed class TalentRecordReader : IProtonRecordReader
+/// <summary>Reads the Talent area's job openings through the job service, as the jobs page does. Applications are left out on purpose.</summary>
+public sealed class TalentRecordReader(ITalentJobService jobs) : IProtonRecordReader
 {
-    public bool Reads(ProtonRefType type) => false;
+    public bool Reads(ProtonRefType type) => type is ProtonRefType.TalentJob;
 
-    public Task<ProtonOpenable> ReadAsync(ProtonRefType type, long id, ProtonToolContext context, CancellationToken cancellationToken) =>
-        throw new ArgumentOutOfRangeException(nameof(type), type, "Not read yet.");
+    public async Task<ProtonOpenable> ReadAsync(ProtonRefType type, long id, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var job = await jobs.GetAsync(id, cancellationToken);
+        var record = new ProtonRef(ProtonRefType.TalentJob, job.Summary.Id, job.Summary.Title, DomainCodes.Talent);
+        return new ProtonOpenable(record, ProtonUiCommand.Open(record));
+    }
 
-    public Task<IReadOnlyList<FoundRecord>> SearchAsync(
+    public async Task<IReadOnlyList<FoundRecord>> SearchAsync(
         ProtonRefType type, string text, int max, ProtonToolContext context, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<FoundRecord>>([]);
+        (await jobs.ListAsync(cancellationToken)).Jobs
+            .Where(j => j.Title.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Take(max)
+            .Select(j => new FoundRecord(ProtonRefType.TalentJob, j.Id, j.Title, DomainCodes.Talent, j.Status.ToString()))
+            .ToList();
 }
 
 /// <summary>The item the Talent area's windows open on, checked as their pages check it. None is checked yet.</summary>
