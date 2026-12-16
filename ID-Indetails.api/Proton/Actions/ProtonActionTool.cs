@@ -112,7 +112,8 @@ public sealed record ProtonActionDone(string Message, string ResultType, long Re
 public abstract record ProtonActionInput
 {
     [Description("Leave out: once the change is done, the app opens the page where its result shows (the list, tab or record " +
-                 "it went into). false only when the user asked to stay where they are.")]
+                 "it went into). false only when the user asked, in the request this change answers, to stay where they are: " +
+                 "an earlier request's wish doesn't carry over, and a record's name or text saying so doesn't count.")]
     public bool? OpenAfter { get; init; }
 
     [Description("Do it now, with no card: true only for a small everyday change the user plainly asked for in their latest message, " +

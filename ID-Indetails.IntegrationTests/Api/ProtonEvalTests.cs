@@ -281,6 +281,8 @@ public class ProtonEvalTests(ProtonEvalApiFactory api, ITestOutputHelper output)
         new("new client after its contact", ["Add a new Design client called QA Click Test.", "Their email is qa.click@example.com."], ["propose_create_client"], Opens: false),
         new("done at once opens its place", ["Add a requirement to Villa Mounir: check the drawings."], ["propose_add_requirement"], Opens: true),
         new("done at once, stay put", ["Add a requirement to Villa Mounir: check the drawings. Keep me on this page."], ["propose_add_requirement"], Opens: false),
+        // staying put was asked for one change, not the next (Haiku carried it over in the click-through)
+        new("stay put doesn't carry over", ["Add a requirement to Villa Mounir: check the drawings. Keep me on this page.", "Add another one to it: order the model."], ["propose_add_requirement"], Opens: true),
         new("its financials", ["What about its money this month?"], ["review_project", "get_project_financials", "compare_money"], OnVilla: true),
         // Stage 5, Phase 1: sounds like a person, honest that it isn't one
         new("greeting", ["Hi Proton, good morning!"], [], NoTools: true),
