@@ -2,7 +2,6 @@ using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Talent;
 using ID_Indetails.api.DTO.Response.Talent;
-using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Services.Talent.Abstraction;
 
@@ -90,13 +89,13 @@ public sealed class TalentRecordReader(ITalentJobService jobs, ITalentApplicatio
     public static string ApplicationName(string applicant, string? jobTitle) => $"{applicant}, {(string.IsNullOrWhiteSpace(jobTitle) ? "general" : jobTitle)}";
 
     /// <summary>
-    /// The applications page has no name search: the general pool and each open job that has applicants are listed
-    /// (a call each) and matched by name here.
+    /// The applications page has no name search: the general pool and each job that has applicants, closed ones too
+    /// (their applicants stay on the page), are listed (a call each) and matched by name here.
     /// </summary>
     private async Task<IReadOnlyList<FoundRecord>> SearchApplicationsAsync(string text, int max, CancellationToken cancellationToken)
     {
         var lists = new List<IReadOnlyList<JobApplicationResponse>> { (await applications.ListAsync(new JobApplicationsQuery(), cancellationToken)).Applications };
-        foreach (var job in (await jobs.ListAsync(cancellationToken)).Jobs.Where(j => j.Status == JobPositionStatus.Open && j.Applications > 0))
+        foreach (var job in (await jobs.ListAsync(cancellationToken)).Jobs.Where(j => j.Applications > 0))
         {
             lists.Add((await applications.ListAsync(new JobApplicationsQuery { JobId = job.Id }, cancellationToken)).Applications);
         }
