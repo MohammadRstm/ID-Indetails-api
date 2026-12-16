@@ -15,7 +15,7 @@ public static class DesignTargets
         "the two businesses; Design only where it says",
         new Dictionary<ProtonPage, ProtonPageSpec>
         {
-            [ProtonPage.Dashboard] = new("the dashboard", "the business's overview: its figures and what needs a look; not the company overview",
+            [ProtonPage.Dashboard] = new("the dashboard", "the business's Overview page (the app titles it Overview): its figures and what needs a look; not company_overview",
                 ProtonEndpoint.Of<DashboardController>(nameof(DashboardController.Get))),
             [ProtonPage.Projects] = new("projects", "the list of projects (sites in Execution); client_id for one client's",
                 ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.List))),
@@ -56,7 +56,7 @@ public static class DesignTargets
             },
             [ProtonPage.MyTimeOff] = new("your time off", "a Design employee's own time off, not everyone's",
                 ProtonEndpoint.Of<MeTimeOffController>(nameof(MeTimeOffController.Mine)), OnlyIn: DomainCodes.Design) { EmployeeOnly = true },
-            [ProtonPage.LogHours] = new("your start page", "a Design employee's start page: this week, today, overtime",
+            [ProtonPage.LogHours] = new("the log hours page", "a Design employee's Log hours page: this week, today and overtime; not the log_work form",
                 ProtonEndpoint.Of<MyWorkController>(nameof(MyWorkController.Summary)), OnlyIn: DomainCodes.Design) { EmployeeOnly = true },
             [ProtonPage.Requirements] = new("your requirements", "requirements assigned to a Design employee, across projects; optionally one project's",
                 ProtonEndpoint.Of<MyWorkController>(nameof(MyWorkController.Requirements)), OnlyIn: DomainCodes.Design)
@@ -78,7 +78,7 @@ public static class DesignTargets
                 ProtonEndpoint.OfWrite<ExpensesController>(nameof(ExpensesController.Create)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.NewMeeting] = new("the new meeting form", "the new meeting form, optionally on a project",
                 ProtonEndpoint.OfWrite<MeetingsController>(nameof(MeetingsController.Create)), ProtonRefType.Project) { RecordOptional = true },
-            [ProtonSurface.LogWork] = new("the log work form", "log the user's own hours (Design), optionally a project, a day and overtime",
+            [ProtonSurface.LogWork] = new("the log work form", "the form that logs the user's own hours (Design), optionally on a project, a day and overtime; not the Log hours page (log_hours)",
                 ProtonEndpoint.OfWrite<WorkEntriesController>(nameof(WorkEntriesController.Create)), ProtonRefType.Project, DomainCodes.Design)
             {
                 RecordOptional = true,
@@ -106,7 +106,7 @@ public static class DesignTargets
                 ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.SetProgress)), ProtonRefType.Project),
             [ProtonSurface.ProjectClient] = new("the project's client and type", "a Design project's client, and whether it is internal",
                 ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.UpdateBilling)), ProtonRefType.Project, DomainCodes.Design),
-            [ProtonSurface.ProjectAbout] = new("the project's details", "a project's details and photo, read-only", ProtonRecords.ProjectGet, ProtonRefType.Project),
+            [ProtonSurface.ProjectAbout] = new("the project's details", "a project's details and photo, read-only; not the project page (open_record) and not edit_project", ProtonRecords.ProjectGet, ProtonRefType.Project),
             // a project's cost budget and its variation orders, on their own links
             [ProtonSurface.ProjectBudget] = new("the budget window", "set or revise a project's cost budget",
                 ProtonEndpoint.OfWrite<ProjectBudgetsController>(nameof(ProjectBudgetsController.Set)), ProtonRefType.Project),

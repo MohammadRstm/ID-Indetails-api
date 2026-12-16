@@ -48,7 +48,7 @@ public static class ExecutionTargets
             },
             [ProtonSurface.AskPocket] = new("the ask the pocket money form", "ask the pocket money for money for a site",
                 ProtonEndpoint.OfWrite<PocketController>(nameof(PocketController.Ask)), ProtonRefType.Project, DomainCodes.Execution),
-            [ProtonSurface.SupervisionTaken] = new("the supervision taken form", "record money the company took of a client site's supervision fee, not the rate",
+            [ProtonSurface.SupervisionTaken] = new("the supervision taken form", "the form that records money the company took of a client site's supervision fee; to see what was taken, open_record the site with section financials, part supervision",
                 ProtonEndpoint.OfWrite<SupervisionWithdrawalsController>(nameof(SupervisionWithdrawalsController.Create)), ProtonRefType.Project, DomainCodes.Execution),
             // a site's records: its expenses sheet, a week of ground labour and who oversees it
             [ProtonSurface.NewSiteExpense] = new("the add expenses sheet", "add expenses to an Execution site, not a Design project's or the company's",
