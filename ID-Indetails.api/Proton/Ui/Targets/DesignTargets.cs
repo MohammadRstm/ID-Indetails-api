@@ -3,7 +3,6 @@ using ID_Indetails.api.Business.Auth;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Meetings;
-using ID_Indetails.api.DTO.Request.Projects;
 using ID_Indetails.api.DTO.Request.WorkEntries;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
@@ -14,7 +13,6 @@ using ID_Indetails.api.Services.Meetings.Abstraction;
 using ID_Indetails.api.Services.Projects.Abstraction;
 using ID_Indetails.api.Services.Requirements.Abstraction;
 using ID_Indetails.api.Services.WorkEntries.Abstraction;
-using ID_Indetails.api.Validators.Employees;
 
 namespace ID_Indetails.api.Proton.Ui.Targets;
 
@@ -189,8 +187,8 @@ public sealed class DesignRecordReader(
     }
 
     /// <summary>
-    /// A requirement has no GET of its own: it is the caller's own open one, or one in a project that lists it. Projects
-    /// the caller can't read requirements of are skipped, so a requirement they can't see reads as not found.
+    /// The caller's own open requirement, else one read through its project's list, as the Requirements tab reads it: a
+    /// requirement of a project the caller can't see reads as not found.
     /// </summary>
     private async Task<ProtonRef> RequirementAsync(long id, CancellationToken cancellationToken)
     {
@@ -203,37 +201,12 @@ public sealed class DesignRecordReader(
         }
         catch (Exception e) when (e is NotFoundException or ForbiddenException)
         {
-            // not an assignee's list: look through the projects
+            // not an assignee's list: read it through its project
         }
 
-        for (var page = 1; ; page++)
-        {
-            var batch = await projects.ListAsync(new ProjectListQuery { Page = page, PageSize = EmployeeListQueryValidator.MaxPageSize }, cancellationToken);
-            foreach (var project in batch.Items)
-            {
-                try
-                {
-                    var found = (await requirements.ListAsync(project.Id, cancellationToken)).Items.FirstOrDefault(r => r.Id == id);
-                    if (found is not null)
-                    {
-                        return new ProtonRef(ProtonRefType.Requirement, found.Id, Short(found.Text), project.Domain, project.Id);
-                    }
-                }
-                catch (ForbiddenException)
-                {
-                    throw new NotFoundException("Requirement not found.");
-                }
-                catch (NotFoundException)
-                {
-                    continue;
-                }
-            }
-
-            if (batch.Items.Count < EmployeeListQueryValidator.MaxPageSize)
-            {
-                throw new NotFoundException("Requirement not found.");
-            }
-        }
+        var found = await requirements.GetAsync(id, cancellationToken);
+        var project = await projects.GetAsync(found.ProjectId, cancellationToken);
+        return new ProtonRef(ProtonRefType.Requirement, found.Requirement.Id, Short(found.Requirement.Text), project.Domain, project.Id);
     }
 
     /// <summary>A meeting has no GET of its own: it is one of the meetings the caller's list shows (a general meeting only to its people).</summary>
