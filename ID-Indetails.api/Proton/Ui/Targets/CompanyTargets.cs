@@ -147,3 +147,25 @@ public static class CompanyTargets
                 ProtonEndpoint.Of<SchedulesController>(nameof(SchedulesController.List)), IdsFrom: "find (type person)"),
         });
 }
+
+/// <summary>Reads the company area's records for open_record and find, through their own services. None is read yet.</summary>
+public sealed class CompanyRecordReader : IProtonRecordReader
+{
+    public bool Reads(ProtonRefType type) => false;
+
+    public Task<ProtonOpenable> ReadAsync(ProtonRefType type, long id, ProtonToolContext context, CancellationToken cancellationToken) =>
+        throw new ArgumentOutOfRangeException(nameof(type), type, "Not read yet.");
+
+    public Task<IReadOnlyList<FoundRecord>> SearchAsync(
+        ProtonRefType type, string text, int max, ProtonToolContext context, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FoundRecord>>([]);
+}
+
+/// <summary>The item the company area's windows open on, checked as their pages check it. None is checked yet.</summary>
+public sealed class CompanySurfaceRules : IProtonSurfaceRules
+{
+    public bool Checks(ProtonSurface surface) => false;
+
+    public Task<long?> ItemAsync(OpenSurfaceInput input, ProtonRef? record, ProtonToolContext context, CancellationToken cancellationToken) =>
+        Task.FromResult<long?>(null);
+}

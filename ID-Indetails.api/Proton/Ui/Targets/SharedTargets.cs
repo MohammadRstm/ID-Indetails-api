@@ -75,3 +75,12 @@ public static class SharedTargets
             [ProtonRefType.Team] = new("department chat", "a department's chat", ProtonRecords.Chats, IdsFrom: "find_recipient"),
         });
 }
+
+/// <summary>The item the pages and windows every area has's windows open on, checked as their pages check it. None is checked yet.</summary>
+public sealed class SharedSurfaceRules : IProtonSurfaceRules
+{
+    public bool Checks(ProtonSurface surface) => false;
+
+    public Task<long?> ItemAsync(OpenSurfaceInput input, ProtonRef? record, ProtonToolContext context, CancellationToken cancellationToken) =>
+        Task.FromResult<long?>(null);
+}

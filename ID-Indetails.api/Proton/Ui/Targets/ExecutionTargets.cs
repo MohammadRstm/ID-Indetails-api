@@ -64,3 +64,25 @@ public static class ExecutionTargets
                 ProtonEndpoint.Of<BoqsController>(nameof(BoqsController.Get)), IdsFrom: "list_boqs") { Surface = ProtonSurface.ViewBoq },
         });
 }
+
+/// <summary>Reads the Execution business's records for open_record and find, through their own services. None is read yet.</summary>
+public sealed class ExecutionRecordReader : IProtonRecordReader
+{
+    public bool Reads(ProtonRefType type) => false;
+
+    public Task<ProtonOpenable> ReadAsync(ProtonRefType type, long id, ProtonToolContext context, CancellationToken cancellationToken) =>
+        throw new ArgumentOutOfRangeException(nameof(type), type, "Not read yet.");
+
+    public Task<IReadOnlyList<FoundRecord>> SearchAsync(
+        ProtonRefType type, string text, int max, ProtonToolContext context, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FoundRecord>>([]);
+}
+
+/// <summary>The item the Execution business's windows open on, checked as their pages check it. None is checked yet.</summary>
+public sealed class ExecutionSurfaceRules : IProtonSurfaceRules
+{
+    public bool Checks(ProtonSurface surface) => false;
+
+    public Task<long?> ItemAsync(OpenSurfaceInput input, ProtonRef? record, ProtonToolContext context, CancellationToken cancellationToken) =>
+        Task.FromResult<long?>(null);
+}

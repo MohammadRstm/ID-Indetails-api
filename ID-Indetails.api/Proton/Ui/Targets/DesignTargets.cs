@@ -56,7 +56,7 @@ public static class DesignTargets
             },
             [ProtonPage.MyTimeOff] = new("your time off", "a Design employee's own time off, not everyone's",
                 ProtonEndpoint.Of<MeTimeOffController>(nameof(MeTimeOffController.Mine)), OnlyIn: DomainCodes.Design) { EmployeeOnly = true },
-            [ProtonPage.LogHours] = new("the log hours page", "a Design employee's Log hours page: this week, today and overtime; not the log_work form",
+            [ProtonPage.LogHours] = new("your Home page", "a Design employee's Home page, the Log hours page: log work, this week and open requirements; not the log_work form",
                 ProtonEndpoint.Of<MyWorkController>(nameof(MyWorkController.Summary)), OnlyIn: DomainCodes.Design) { EmployeeOnly = true },
             [ProtonPage.Requirements] = new("your requirements", "requirements assigned to a Design employee, across projects; optionally one project's",
                 ProtonEndpoint.Of<MyWorkController>(nameof(MyWorkController.Requirements)), OnlyIn: DomainCodes.Design)
@@ -130,4 +130,26 @@ public static class DesignTargets
             [ProtonRefType.DesignVo] = new("variation order", "one Design variation order with its lines and PDF",
                 ProtonEndpoint.Of<DesignVosController>(nameof(DesignVosController.List)), IdsFrom: "list_design_vos"),
         });
+}
+
+/// <summary>Reads the Design business's records for open_record and find, through their own services. None is read yet.</summary>
+public sealed class DesignRecordReader : IProtonRecordReader
+{
+    public bool Reads(ProtonRefType type) => false;
+
+    public Task<ProtonOpenable> ReadAsync(ProtonRefType type, long id, ProtonToolContext context, CancellationToken cancellationToken) =>
+        throw new ArgumentOutOfRangeException(nameof(type), type, "Not read yet.");
+
+    public Task<IReadOnlyList<FoundRecord>> SearchAsync(
+        ProtonRefType type, string text, int max, ProtonToolContext context, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FoundRecord>>([]);
+}
+
+/// <summary>The item the Design business's windows open on, checked as their pages check it. None is checked yet.</summary>
+public sealed class DesignSurfaceRules : IProtonSurfaceRules
+{
+    public bool Checks(ProtonSurface surface) => false;
+
+    public Task<long?> ItemAsync(OpenSurfaceInput input, ProtonRef? record, ProtonToolContext context, CancellationToken cancellationToken) =>
+        Task.FromResult<long?>(null);
 }

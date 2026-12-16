@@ -168,3 +168,12 @@ public sealed class SocialRecordReader(
 
     private static bool Holds(string name, string text) => name.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>The item the Social media area's windows open on, checked as their pages check it. None is checked yet.</summary>
+public sealed class SocialSurfaceRules : IProtonSurfaceRules
+{
+    public bool Checks(ProtonSurface surface) => false;
+
+    public Task<long?> ItemAsync(OpenSurfaceInput input, ProtonRef? record, ProtonToolContext context, CancellationToken cancellationToken) =>
+        Task.FromResult<long?>(null);
+}
