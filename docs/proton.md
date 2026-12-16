@@ -447,6 +447,28 @@ didn't search the area's records. Since then:
 - **The prompt** (`navigation.md`): "show me" a list, a page or a record opens it, and Proton answers in words only
   when a question was asked too. A business's admins open departments in settings, and those with the company
   overview on its teams tab.
+- **Each window checks its item** as its page does (each area's `IProtonSurfaceRules`): a BOQ to send must be the
+  site's, a client one with lines; a draft invoice to edit must be the project's and still a draft; a chat group to
+  manage must be one the user manages; a file to rename one they may edit; a department's cost, a contributor's work
+  or a BOA row must be the project's; a post to boost must have gone out on Facebook or Instagram; a picture to make
+  media from must be ready. `open_surface`'s `item_id` says which id each window takes and which tool gives it.
+- **Who applied** (decided 16 December 2026): Proton finds someone who applied by name, opens their application and
+  their CV in its window, and names them, within the Talent area's own access. It never ranks or judges them, moves an
+  application on, turns anyone down or emails them, and never looks anyone up online.
+
+**Left out, and why:**
+- Website, Talent and Lead Search have no Proton page, and Lead Search no settings page: the app has none there, so
+  asking for them in those areas opens nothing.
+- A Design VO and a requirement have no window of their own to read them in: opening one marks it on its project's
+  tab. A meeting opens on the Calendar, which admins without `meeting:manage` also have.
+- One-off company expenses, time off requests and holidays have no GET by id: their readers look through the lists
+  their pages show (one-offs 36 months back, time off 20 pages of 100, holidays from the first holiday's year), and
+  the app's pages do the same to open one.
+- A payment's receipt opens only for those who record payments as well as see the money, as its window does in the
+  app.
+- A site's daily log as one record, and a BOQ's progress, are not targets yet: their pages open, not one log.
+- One-click confirmations (approve, publish, delete, void, reject) have no target: they are changes, made with a
+  card.
 
 **Contract** (`Proton/Ui/ProtonUiCommand.cs`):
 - `{type, label, id?, domain?, section?, page?, clientId?, tab?, surface?, settingsSection?, companyTab?, theme?, sounds?, fill?, part?, itemId?, year?, month?, day?, helpTopic?, kind?, parentId?, option?}`
