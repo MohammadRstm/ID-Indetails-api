@@ -887,8 +887,9 @@ and `tab: forecast` (refused without `financial:view`).
   (a project) or the forecast (the company), never its own arithmetic. Facts, the outlook and its advice stay apart,
   the advice marked as its own. It never advises on anyone's employment or pay.
 
-Not built yet: a forecast per business; new work expected from leads or quotes (the pipeline is item 6); the cash
-book's balance as a starting point; and looking things up online in the other steps (item 10).
+Not built yet: a forecast per business; new work expected from leads or quotes (the pipeline, item 6, shows them apart
+and never adds them to the forecast); the cash book's balance as a starting point; and looking things up online in the
+other steps (item 10).
 
 ## Knowing the work (15 December 2026)
 
@@ -1566,3 +1567,20 @@ answer text never go to the logs.
   month matching Financials, and blocks saved with the chat.
 - Not automated: prompt injection and refusals with the real model. Try the question catalogue in the Stage 1 plan by
   hand too.
+
+## The pipeline (16 December 2026)
+
+Roadmap item 6: `read_pipeline` (`GET /api/finance/insights/company/pipeline`, `financial:view` and `company:view`,
+heavy, found through tool search) follows the work from its first sign to the money owed: leads worth a look, prices
+sent and not agreed, open sites with no price, agreed work not yet invoiced and invoices not yet paid
+([finance.md](finance.md#the-pipeline)). The app shows it on the company overview's Pipeline tab, which Proton opens with
+`open_surface company_overview_tab` and `tab: pipeline` (refused without `financial:view`).
+
+- **How Proton answers** (`insights.md`, "The pipeline"): it keeps the stages apart. A lead has no money, and a quote
+  is a price sent, not work won: never added to money expected or to the forecast. It says whether a figure has TVA in
+  it (quoted `revenue` hasn't; what is billed has). Asked what to do, it recommends one next step (the quote to chase,
+  the invoice to follow up, the lead to answer before its deadline) as its other advice.
+- **Privacy:** leads only for those who see Lead Search, and a lead's existing client only as "an existing client".
+
+Not built yet: Design quotes (its price is typed in); a lead linked to the client or project it became; a value on a
+lead; and the chance a quote is agreed.

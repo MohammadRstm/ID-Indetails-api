@@ -152,4 +152,19 @@ public class ProtonPromptsTests
         ProtonPrompts.Chat.ShouldContain("Recommend one option and say why");
         ProtonPrompts.Chat.ShouldContain("work out or hint at anyone's pay");
     }
+
+    /// <summary>
+    /// The pipeline keeps its stages apart (a quote is no money expected, a lead has none), says whether TVA is in a
+    /// figure, and turns advice into one next step.
+    /// </summary>
+    [Fact]
+    public void The_chat_prompt_says_how_to_read_the_pipeline()
+    {
+        ProtonPrompts.Chat.ShouldContain("## The pipeline");
+        ProtonPrompts.Chat.ShouldContain("`read_pipeline`");
+        ProtonPrompts.Chat.ShouldContain("a quote is a price sent, not work won");
+        ProtonPrompts.Chat.ShouldContain("quoted `revenue` leaves TVA out");
+        ProtonPrompts.Chat.ShouldContain("recommend one next step");
+        ProtonPrompts.Chat.ShouldContain("tab `pipeline`");
+    }
 }

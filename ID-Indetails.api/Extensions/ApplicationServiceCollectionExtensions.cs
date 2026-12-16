@@ -549,6 +549,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IFinanceInsightService, FinanceInsightService>();
         services.AddScoped<IDomainInsightService, DomainInsightService>();
         services.AddScoped<ICashForecastService, CashForecastService>();
+        services.AddScoped<IPipelineService, PipelineService>();
         services.AddScoped<IDomainFinanceService, DomainFinanceService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IActivityFeedService, ActivityFeedService>();
