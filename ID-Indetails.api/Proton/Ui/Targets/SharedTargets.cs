@@ -56,7 +56,7 @@ public static class SharedTargets
             {
                 Everywhere = true,
             },
-            [ProtonSurface.SettingsSection] = new("settings", "one settings section (section), only when the user says settings; a business's admins manage departments here (teams)", null) { Everywhere = true },
+            [ProtonSurface.SettingsSection] = new("settings", "one section of a settings page, when the user names the section; not the company settings page (company_settings); a business's admins manage departments here (teams)", null) { Everywhere = true },
             // everyone may read their own permissions and change their own name, phone and picture
             [ProtonSurface.MyAccess] = new("your permissions", "the user's own permissions, each explained", null) { Everywhere = true },
             [ProtonSurface.EditMyProfile] = new("your profile form", "the user's own profile form: name, phone and picture, never pay", null) { Everywhere = true },

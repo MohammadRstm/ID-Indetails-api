@@ -505,10 +505,12 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         new("data settings", "Open the data settings.", "settings", [Nav.SettingsOn(ProtonSettingsSection.Data)]),
         new("account labels", "Open the account labels.", "settings", [Nav.SettingsOn(ProtonSettingsSection.Labels)]),
         new("project types", "Open the project types settings.", "settings", [Nav.SettingsOn(ProtonSettingsSection.Types)]),
-        new("social media settings", "Open the social media settings.", "settings", [Nav.SettingsOn(ProtonSettingsSection.Media)]),
+        new("social media settings", "Open the social media settings.", "settings",
+            [Nav.SettingsOn(ProtonSettingsSection.Media), Nav.OpenPage(ProtonPage.SocialSettings)]),
         new("admin's departments", "Open the departments.", "settings", [Nav.SettingsOn(ProtonSettingsSection.Teams)], NavWho.Admin),
         new("admin's settings", "Open settings.", "settings", [Nav.OpenPage(ProtonPage.Settings), Nav.SettingsOn(ProtonSettingsSection.General)], NavWho.Admin),
-        new("social staff's settings", "Open the social media settings.", "settings", [Nav.SettingsOn(ProtonSettingsSection.Media)], NavWho.SocialStaff),
+        new("social staff's settings", "Open the social media settings.", "settings",
+            [Nav.SettingsOn(ProtonSettingsSection.Media), Nav.OpenPage(ProtonPage.SocialSettings), Nav.OpenPage(ProtonPage.Settings)], NavWho.SocialStaff),
 
         // ---- mix-ups: a page and its form, its settings or a project's tab ----
         new("clients not the new client form", "Go to clients.", "mix-up", [Nav.OpenPage(ProtonPage.Clients)]),
@@ -577,7 +579,7 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         new("employee's log hours page", "Open the Log hours page.", "page", [Nav.OpenPage(ProtonPage.LogHours)], NavWho.Employee),
         new("employee's requirements page", "Open my requirements page.", "page", [Nav.OpenPage(ProtonPage.Requirements)], NavWho.Employee),
         new("social media staff page", "Open the social media staff.", "page", [Nav.OpenPage(ProtonPage.SocialStaff)]),
-        new("boq sites page", "Open the BOQ sites page.", "page", [Nav.OpenPage(ProtonPage.BoqSites)]),
+        new("owner no boq sites", "Open the BOQ sites page.", "refusal", [Nav.Nothing]),
         new("a social media campaign", "Open the Summer villas campaign.", "record", [Nav.Open(ProtonRefType.SocialCampaign, ProtonNavigationCompany.Campaign)]),
         new("social staff's campaign", "Open the Summer villas campaign.", "record",
             [Nav.Open(ProtonRefType.SocialCampaign, ProtonNavigationCompany.Campaign, domain: DomainCodes.Social)], NavWho.SocialStaff),

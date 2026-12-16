@@ -53,7 +53,7 @@ public static class SocialTargets
                 ProtonEndpoint.Of<SocialEnquiriesController>(nameof(SocialEnquiriesController.List)), DomainCodes.Social, Company: true),
             [ProtonPage.SocialStaff] = new("the social media staff", "the Social media area's admins",
                 ProtonEndpoint.Of<EmployeesController>(nameof(EmployeesController.List)), DomainCodes.Social, Company: true),
-            [ProtonPage.SocialSettings] = new("the Social media area's settings", "the area's settings page: media storage and branding",
+            [ProtonPage.SocialSettings] = new("the Social media area's settings", "the area's settings page (media storage, branding); same page as settings_section media",
                 null, DomainCodes.Social, Company: true),
         },
         new Dictionary<ProtonSurface, ProtonSurfaceSpec>

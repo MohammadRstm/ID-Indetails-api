@@ -69,7 +69,7 @@ public static class CompanyTargets
             [ProtonPage.HiggsfieldBudget] = new("Higgsfield's spending", "what AI media for social posts costs, and its monthly cap",
                 ProtonEndpoint.Of<SocialGenerationsController>(nameof(SocialGenerationsController.Budget)), Company: true),
             // the app's company settings route needs the company overview's permission
-            [ProtonPage.CompanySettings] = new("company settings", "the company's settings page; one section is open_surface settings_section",
+            [ProtonPage.CompanySettings] = new("company settings", "the company area's settings page (\"company settings\"); one section the user names is open_surface settings_section",
                 ProtonEndpoint.Of<CompanyOverviewController>(nameof(CompanyOverviewController.Get)), Company: true),
             [ProtonPage.TimeOff] = new("time off", "time off requests to decide, current and past; not my_time_off",
                 ProtonEndpoint.Of<TimeOffController>(nameof(TimeOffController.List)), Company: true),

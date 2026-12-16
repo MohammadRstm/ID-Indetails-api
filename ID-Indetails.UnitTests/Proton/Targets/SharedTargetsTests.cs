@@ -77,7 +77,7 @@ public class SharedTargetsTests
     public void The_messages_page_and_settings_glosses_say_what_they_are_not()
     {
         SharedTargets.Area.Pages[ProtonPage.Messages].Words.ShouldContain("not one chat");
-        SharedTargets.Area.Surfaces[ProtonSurface.SettingsSection].Words.ShouldContain("only when the user says settings");
+        SharedTargets.Area.Surfaces[ProtonSurface.SettingsSection].Words.ShouldContain("not the company settings page (company_settings)");
     }
 
     [Fact]
