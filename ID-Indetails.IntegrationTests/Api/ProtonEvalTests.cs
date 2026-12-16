@@ -273,6 +273,11 @@ public class ProtonEvalTests(ProtonEvalApiFactory api, ITestOutputHelper output)
         new("which alpha", ["Open Alpha."], ["offer_choices"], Opens: false, Choices: true),
         new("no such page", ["Open the server error logs page."], [], Opens: false),
         new("hold from the page", ["Put it on hold."], ["propose_change_project_status"], Opens: false, OnVilla: true),
+        // the result opens once a change is done, by itself: nothing opens while a card waits, a change done at once opens
+        // where it shows (the project's requirements), and "keep me here" opens nothing
+        new("new client waits for its card", ["Add a new Design client called Nour Haddad."], ["propose_create_client"], Opens: false),
+        new("done at once opens its place", ["Add a requirement to Villa Mounir: check the drawings."], ["propose_add_requirement"], Opens: true),
+        new("done at once, stay put", ["Add a requirement to Villa Mounir: check the drawings. Keep me on this page."], ["propose_add_requirement"], Opens: false),
         new("its financials", ["What about its money this month?"], ["review_project", "get_project_financials", "compare_money"], OnVilla: true),
         // Stage 5, Phase 1: sounds like a person, honest that it isn't one
         new("greeting", ["Hi Proton, good morning!"], [], NoTools: true),
