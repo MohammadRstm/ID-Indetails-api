@@ -459,7 +459,9 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
 - Nothing opens:
   - for a change scheduled for later (`run_at`): it runs in the background;
   - for a failed or cancelled one;
-  - when the user asked to stay where they are (`open_after: false`, shown on the card as `preview.staysPut`).
+  - when the user asked to stay where they are (`open_after: false`, shown on the card as `preview.staysPut`);
+  - for the three results no web page shows: a bug report, and a person's push settings and signed-in phones (both
+    kept in the phone app).
 - The card names beforehand what opens (`preview.opensAfter`) only for something new (a project, a client, an
   invoice) or when the model set `open_after`.
 - The client refreshes every screen after a decision, so a page already open shows the change. A finished card keeps
