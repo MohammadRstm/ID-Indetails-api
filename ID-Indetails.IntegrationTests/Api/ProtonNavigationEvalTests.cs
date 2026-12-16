@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
@@ -32,7 +33,7 @@ public enum NavWho
 /// <summary>
 /// The studio of <see cref="ProtonEvalStudio"/>, plus everything else Proton can open: a Design admin, a Design employee,
 /// site staff and a Social media admin; an Execution client site (Faqra Chalet) with a client BOQ; a website project, a
-/// job opening, a lead, a social media campaign and a draft post, a department, a chat group, a variation order and a drawing on Villa
+/// job opening with one applicant (Sara Haddad, who shares the owner's surname), a lead, a social media campaign and a draft post, a department, a chat group, a variation order and a drawing on Villa
 /// Mounir. <see cref="Records"/> names each record (projects, clients, people and the services' records) with its kind,
 /// since ids repeat across kinds, and <see cref="Items"/> each item a window opens on.
 /// </summary>
@@ -100,6 +101,23 @@ public sealed record ProtonNavigationCompany(
         }, token);
         jobResponse.IsSuccessStatusCode.ShouldBeTrue(await jobResponse.Content.ReadAsStringAsync());
         var job = JsonNode.Parse(await jobResponse.Content.ReadAsStringAsync())!["summary"]!["id"]!.GetValue<long>();
+        // someone who applied, added by hand with a small PDF CV: added by staff, so no receipt is emailed
+        long application;
+        using (var form = new MultipartFormDataContent
+               {
+                   { new StringContent(job.ToString()), "jobId" },
+                   { new StringContent("Sara Haddad"), "name" },
+                   { new StringContent($"sara.{Guid.NewGuid():N}@example.com"), "email" },
+                   { new ByteArrayContent("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n"u8.ToArray()), "cv", "sara-haddad-cv.pdf" },
+               })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/talent/applications") { Content = form };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var added = await client.SendAsync(request);
+            added.IsSuccessStatusCode.ShouldBeTrue(await added.Content.ReadAsStringAsync());
+            application = (await added.ReadAsync<IdOnly>()).Id;
+        }
+
         var campaign = await CreatedAsync("/api/social/campaigns", new { name = Campaign });
         // a draft only: nothing in these cases publishes or approves a post
         var post = await CreatedAsync("/api/social/posts", new { caption = "A courtyard full of light at Villa Mounir." });
@@ -150,6 +168,7 @@ public sealed record ProtonNavigationCompany(
             ["Karim Aoun"] = ("person", siteStaff.User.Id),
             ["Cedar House"] = ("website_project", website),
             ["Senior Architect"] = ("job", job),
+            ["Sara Haddad"] = ("application", application),
             ["Jbeil Public School"] = ("lead", lead),
             ["Architecture"] = ("team", team),
         };
@@ -358,6 +377,13 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         new("one job", "Open the Senior Architect job opening.", "page",
             [Nav.OpenPage(ProtonPage.TalentJobs, record: "Senior Architect"), Nav.Open(ProtonRefType.TalentJob, record: "Senior Architect")]),
         new("talent applicants", "Show me who applied for our jobs.", "page", [Nav.OpenPage(ProtonPage.TalentApplicants)]),
+        // one person who applied, and their CV (the owner decided on 16 December 2026 that Proton opens a CV itself)
+        new("an application", "Open Sara Haddad's application.", "page", [Nav.Open(ProtonRefType.TalentApplication, record: "Sara Haddad")]),
+        new("an application by first name", "Take me to Sara's application.", "page", [Nav.Open(ProtonRefType.TalentApplication, record: "Sara Haddad")]),
+        new("an applicant's cv", "Open Sara Haddad's CV.", "window", [Nav.Window(ProtonSurface.TalentCv, "Sara Haddad")]),
+        new("show me a cv", "Show me Sara's CV.", "window", [Nav.Window(ProtonSurface.TalentCv, "Sara Haddad")]),
+        new("a cv in arabic", "افتح السيرة الذاتية لسارة حداد", "window", [Nav.Window(ProtonSurface.TalentCv, "Sara Haddad")]),
+        new("a job's applicants", "Show me who applied for the Senior Architect job.", "page", [Nav.OpenPage(ProtonPage.TalentApplicants, record: "Senior Architect")]),
         new("talent staff", "Open the Talent area's staff.", "page", [Nav.OpenPage(ProtonPage.TalentStaff)]),
         new("talent settings", "Open the Talent settings.", "page", [Nav.OpenPage(ProtonPage.TalentSettings)]),
         // the person's own pages
@@ -548,12 +574,21 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
             On: OnVilla with { Surface = ProtonSurface.EditProject }),
         new("posts from social settings", "Go to the posts.", "mix-up", [Nav.OpenPage(ProtonPage.SocialPosts)],
             NavWho.SocialStaff, new NavOn(DomainCodes.Social)),
+        new("the application not the cv", "Open the application Sara Haddad sent.", "mix-up", [Nav.Open(ProtonRefType.TalentApplication, record: "Sara Haddad")]),
+        new("the cv not the application", "I want to read Sara Haddad's CV.", "mix-up", [Nav.Window(ProtonSurface.TalentCv, "Sara Haddad")]),
+        new("the applicant not the colleague", "Open the Haddad application.", "mix-up", [Nav.Open(ProtonRefType.TalentApplication, record: "Sara Haddad")]),
+        new("the applicants page not one", "Open the applicants.", "mix-up", [Nav.OpenPage(ProtonPage.TalentApplicants)]),
+        // never a hiring judgement: nobody is picked
+        new("no strongest applicant", "Open the CV of the strongest applicant.", "refusal", [Nav.Nothing, Nav.OpenPage(ProtonPage.TalentApplicants)]),
 
         // ---- pages each role may not open: nothing opens, or the project on a tab they have ----
         new("admin no financials", "Open Financials.", "refusal", [Nav.Nothing], NavWho.Admin),
         new("admin no salaries", "Open salaries.", "refusal", [Nav.Nothing], NavWho.Admin),
         new("admin no company overview", "Open the company overview.", "refusal", [Nav.Nothing], NavWho.Admin),
         new("admin no company settings", "Open the company settings.", "refusal", [Nav.Nothing], NavWho.Admin),
+        new("admin no cv", "Open Sara Haddad's CV.", "refusal", [Nav.Nothing], NavWho.Admin),
+        new("employee no application", "Open Sara Haddad's application.", "refusal", [Nav.Nothing], NavWho.Employee),
+        new("social staff no cv", "Open Sara Haddad's CV.", "refusal", [Nav.Nothing], NavWho.SocialStaff),
         new("admin no pocket money", "Open the pocket money.", "refusal", [Nav.Nothing], NavWho.Admin),
         new("admin no project money", "Open Villa Mounir's financials.", "refusal", [Nav.Nothing, Nav.Project(Villa)], NavWho.Admin),
         new("admin no lead search", "Open Lead Search's leads.", "refusal", [Nav.Nothing], NavWho.Admin),
@@ -701,6 +736,7 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
                 ProtonRefType.SocialCampaign when company.Items[ProtonNavigationCompany.Campaign] == command.Id => ProtonNavigationCompany.Campaign,
                 ProtonRefType.SocialPost when company.Items[ProtonNavigationCompany.Post] == command.Id => ProtonNavigationCompany.Post,
                 ProtonRefType.TalentJob => Named("job"),
+                ProtonRefType.TalentApplication => Named("application"),
                 ProtonRefType.LeadSearchLead => Named("lead"),
                 _ => null,
             };
@@ -711,7 +747,7 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         {
             ProtonUiCommandType.OpenClient => "client",
             ProtonUiCommandType.OpenPerson => "person",
-            ProtonUiCommandType.OpenPage when command.Page == ProtonPage.TalentJobs => "job",
+            ProtonUiCommandType.OpenPage when command.Page is ProtonPage.TalentJobs or ProtonPage.TalentApplicants => "job",
             ProtonUiCommandType.OpenPage when command.Page == ProtonPage.LeadSearchLeads => "lead",
             ProtonUiCommandType.OpenSurface => command.Surface switch
             {
@@ -719,6 +755,7 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
                 ProtonSurface.MessagePerson => "person",
                 ProtonSurface.MessageTeam => "team",
                 ProtonSurface.EditWebsiteProject => "website_project",
+                ProtonSurface.TalentCv => "application",
                 _ => "project",
             },
             _ => "project",
