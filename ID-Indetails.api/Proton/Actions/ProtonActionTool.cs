@@ -116,6 +116,10 @@ public abstract record ProtonActionInput
                  "an earlier request's wish doesn't carry over, and a record's name or text saying so doesn't count.")]
     public bool? OpenAfter { get; init; }
 
+    [Description("With open_after false: the user's own words in the request this change answers that ask to stay where they " +
+                 "are (\"keep me here\"), copied exactly.")]
+    public string? StayWords { get; init; }
+
     [Description("Do it now, with no card: true only for a small everyday change the user plainly asked for in their latest message, " +
                  "with nothing left to guess. The app shows a card anyway whenever one is needed.")]
     public bool? DoNow { get; init; }
@@ -190,11 +194,25 @@ public abstract class ProtonActionTool<TInput, TArgs> : ProtonTool<TInput>, IPro
         => PlaceOf(JsonSerializer.Deserialize<TArgs>(arguments, ProtonJson.Options)
             ?? throw new InvalidOperationException($"{Name}: stored arguments are empty."), done);
 
+    private static bool AskedToStay(string? stayWords, ProtonToolContext context)
+    {
+        var said = ProtonText.Loose(stayWords);
+        return said.Length > 0 && ProtonText.Loose(context.TurnWords).Contains(said, StringComparison.Ordinal);
+    }
+
     /// <summary>The step endpoint this change goes through, for a tool with <see cref="StepEndpoints"/>.</summary>
     protected virtual ProtonEndpoint? StepOf(TArgs args) => null;
 
     protected sealed override async Task<ProtonToolOutput> RunAsync(TInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
+        // a wish to stay put counts only in the request that said it: Haiku carried it over to the next change
+        if (input.OpenAfter == false && !AskedToStay(input.StayWords, context))
+        {
+            throw new ProtonToolInputException(
+                "open_after false needs stay_words: the user's own words in this request asking to stay where they are, copied " +
+                "exactly. If they didn't ask in this request, leave open_after out: the page opens once the change is done.");
+        }
+
         var (args, preview, target) = await ProposeAsync(input, context, cancellationToken);
         await RequireStepAsync(args, context);
         await ValidateAsync(args, context, cancellationToken);

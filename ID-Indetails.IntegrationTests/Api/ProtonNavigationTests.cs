@@ -310,11 +310,24 @@ public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonA
         // "…but keep me here": nothing opens, and the card carries it.
         api.Anthropic.Reset();
         api.Anthropic.Reply(
-            FakeAnthropic.ToolUse("propose_change_project_status", new { project_id = project.Id, change = "resume", open_after = false }),
+            FakeAnthropic.ToolUse("propose_change_project_status",
+                new { project_id = project.Id, change = "resume", open_after = false, stay_words = "keep me here" }),
             FakeAnthropic.Text("Confirm to resume it."));
         var resume = await AskAsync(superAdmin, new { text = "Resume it but keep me here" });
         resume.PendingAction!.Preview.StaysPut.ShouldBeTrue();
         (await ConfirmAsync(superAdmin, resume)).UiCommands.ShouldBeEmpty();
+
+        // The wish was for that change only: carried over to the next request, it is refused, and the next card opens.
+        api.Anthropic.Reset();
+        api.Anthropic.Reply(
+            FakeAnthropic.ToolUse("propose_change_project_status",
+                new { project_id = project.Id, change = "hold", open_after = false, stay_words = "keep me here" }),
+            FakeAnthropic.ToolUse("propose_change_project_status", new { project_id = project.Id, change = "hold" }),
+            FakeAnthropic.Text("Confirm to put it on hold."));
+        var again = await AskAsync(superAdmin, new { text = "Now put it on hold again" });
+        again.PendingAction!.Preview.StaysPut.ShouldBeFalse();
+        (await ConfirmAsync(superAdmin, again)).UiCommands
+            .ShouldBe([new ProtonUiCommand(ProtonUiCommandType.OpenProject, project.Title, project.Id, DomainCodes.Design)]);
 
         // "…and take me to it": a requirement opens its project's requirements tab.
         api.Anthropic.Reset();

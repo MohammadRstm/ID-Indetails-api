@@ -467,8 +467,10 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
   - for a change scheduled for later (`run_at`): it runs in the background;
   - for a failed or cancelled one;
   - when the user asked to stay where they are (`open_after: false`, shown on the card as `preview.staysPut`), in the
-    request that change answers: the wish doesn't carry over to their next request, and a record's name or text
-    that says "stay" doesn't count;
+    request that change answers: the model copies their words into `stay_words`, and the tool refuses `open_after:
+    false` unless those words are in this request's own words (typed or said). So the wish doesn't carry over to
+    their next request, and a record's name or text that says "stay" doesn't count (Haiku carried it over in the
+    click-through of 16 December 2026, whatever the prompt said);
   - for the three results no web page shows: a bug report, and a person's push settings and signed-in phones (both
     kept in the phone app).
 - The card names beforehand what opens (`preview.opensAfter`) only for something new (a project, a client, an
