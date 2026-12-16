@@ -245,7 +245,8 @@ public sealed record Nav(
     public static Nav Window(ProtonSurface surface, string? record = null, string? item = null)
         => new(ProtonUiCommandType.OpenSurface, Surface: surface, Record: record, Item: item);
 
-    public static Nav SettingsOn(ProtonSettingsSection section) => new(ProtonUiCommandType.OpenSurface, Surface: ProtonSurface.SettingsSection, Settings: section);
+    public static Nav SettingsOn(ProtonSettingsSection section, string? domain = null)
+        => new(ProtonUiCommandType.OpenSurface, Surface: ProtonSurface.SettingsSection, Settings: section, Domain: domain);
 
     public static Nav CompanyOn(ProtonCompanyTab tab) => new(ProtonUiCommandType.OpenSurface, Surface: ProtonSurface.CompanyOverviewTab, CompanyTab: tab);
 
@@ -329,7 +330,8 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         new("company expenses", "Open the company expenses.", "page", [Nav.OpenPage(ProtonPage.CompanyExpenses)]),
         new("settings page", "Open settings.", "page",
             [Nav.OpenPage(ProtonPage.Settings), Nav.OpenPage(ProtonPage.CompanySettings), Nav.SettingsOn(ProtonSettingsSection.General)]),
-        new("company settings page", "Open the company settings.", "page", [Nav.OpenPage(ProtonPage.CompanySettings)]),
+        new("company settings page", "Open the company settings.", "page",
+            [Nav.OpenPage(ProtonPage.CompanySettings), Nav.SettingsOn(ProtonSettingsSection.General)]),
         new("notifications page", "Open my notifications.", "page", [Nav.OpenPage(ProtonPage.Notifications)]),
         new("messages page", "Take me to my messages.", "page", [Nav.OpenPage(ProtonPage.Messages)]),
         new("help page", "Open help.", "page", [Nav.OpenPage(ProtonPage.Help)]),
@@ -410,7 +412,8 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         new("financials billing tab", "Show me the billing tab in Financials.", "tab", [Nav.OpenPage(ProtonPage.Financials, ProtonPageTab.Billing)]),
         new("financials projects tab", "Open the projects tab of Financials.", "tab", [Nav.OpenPage(ProtonPage.Financials, ProtonPageTab.Projects)]),
         new("financials clients tab", "Go to Financials on the clients tab.", "tab", [Nav.OpenPage(ProtonPage.Financials, ProtonPageTab.Clients)]),
-        new("financials costs tab", "Take me to the costs in Financials.", "tab", [Nav.OpenPage(ProtonPage.Financials, ProtonPageTab.Costs)]),
+        new("financials costs tab", "Take me to the costs in Design's Financials.", "tab",
+            [Nav.OpenPage(ProtonPage.Financials, ProtonPageTab.Costs, DomainCodes.Design)]),
         new("financials insights tab", "Open Design's financial risks and spending trends.", "tab",
             [Nav.OpenPage(ProtonPage.Financials, ProtonPageTab.Insights, DomainCodes.Design)]),
         new("reports utilization tab", "Open the utilization report.", "tab", [Nav.OpenPage(ProtonPage.Reports, ProtonPageTab.Utilization)]),
@@ -498,7 +501,8 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         new("ask pocket", "Open the form to ask the pocket money for money for Faqra Chalet.", "window", [Nav.Window(ProtonSurface.AskPocket, Faqra)]),
         new("project departments", "Open Villa Mounir's departments.", "window", [Nav.Window(ProtonSurface.ProjectDepartments, Villa)]),
         new("project progress", "Open Villa Mounir's progress window.", "window", [Nav.Window(ProtonSurface.ProjectProgress, Villa)]),
-        new("payment history", "Show me the payment history of Villa Mounir.", "window", [Nav.Window(ProtonSurface.PaymentHistory, Villa)]),
+        new("payment history", "Show me the payment history of Villa Mounir.", "window",
+            [Nav.Window(ProtonSurface.PaymentHistory, Villa), Nav.Project(Villa, ProtonProjectSection.Payments)]),
         new("project client window", "Open Villa Mounir's client and type window.", "window", [Nav.Window(ProtonSurface.ProjectClient, Villa)]),
         new("project about", "Show me Villa Mounir's details and photo.", "window", [Nav.Window(ProtonSurface.ProjectAbout, Villa)]),
         new("view invoice", "Open Villa Mounir's invoice.", "window", [Nav.Window(ProtonSurface.ViewInvoice, Villa, ProtonNavigationCompany.Invoice)]),
@@ -532,11 +536,12 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         new("account labels", "Open the account labels.", "settings", [Nav.SettingsOn(ProtonSettingsSection.Labels)]),
         new("project types", "Open the project types settings.", "settings", [Nav.SettingsOn(ProtonSettingsSection.Types)]),
         new("social media settings", "Open the social media settings.", "settings",
-            [Nav.SettingsOn(ProtonSettingsSection.Media), Nav.OpenPage(ProtonPage.SocialSettings)]),
+            [Nav.SettingsOn(ProtonSettingsSection.Media), Nav.OpenPage(ProtonPage.SocialSettings), Nav.SettingsOn(ProtonSettingsSection.General, DomainCodes.Social)]),
         new("admin's departments", "Open the departments.", "settings", [Nav.SettingsOn(ProtonSettingsSection.Teams)], NavWho.Admin),
         new("admin's settings", "Open settings.", "settings", [Nav.OpenPage(ProtonPage.Settings), Nav.SettingsOn(ProtonSettingsSection.General)], NavWho.Admin),
         new("social staff's settings", "Open the social media settings.", "settings",
-            [Nav.SettingsOn(ProtonSettingsSection.Media), Nav.OpenPage(ProtonPage.SocialSettings), Nav.OpenPage(ProtonPage.Settings)], NavWho.SocialStaff),
+            [Nav.SettingsOn(ProtonSettingsSection.Media), Nav.OpenPage(ProtonPage.SocialSettings), Nav.OpenPage(ProtonPage.Settings),
+             Nav.SettingsOn(ProtonSettingsSection.General, DomainCodes.Social)], NavWho.SocialStaff),
 
         // ---- mix-ups: a page and its form, its settings or a project's tab ----
         new("clients not the new client form", "Go to clients.", "mix-up", [Nav.OpenPage(ProtonPage.Clients)]),
@@ -562,7 +567,7 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         new("a client's page not its form", "Open Mounir Family's page.", "mix-up", [Nav.ClientPage(Mounir)]),
         new("a person's page not a chat", "Go to Anna Khoury.", "mix-up", [Nav.Person(Anna)]),
         new("a project's details", "Open Villa Mounir's details.", "mix-up",
-            [Nav.Window(ProtonSurface.ProjectAbout, Villa), Nav.Window(ProtonSurface.EditProject, Villa)]),
+            [Nav.Window(ProtonSurface.ProjectAbout, Villa), Nav.Window(ProtonSurface.EditProject, Villa), Nav.Project(Villa)]),
         new("my profile not my permissions", "Go to my profile page.", "mix-up", [Nav.OpenPage(ProtonPage.CompanyProfile)]),
         new("the financials page from a project", "Open the Financials page.", "mix-up", [Nav.OpenPage(ProtonPage.Financials)], On: OnVilla),
         new("its financials from a project", "Open its financials.", "mix-up", [Nav.Project(Villa, ProtonProjectSection.Financials)], On: OnVilla),
