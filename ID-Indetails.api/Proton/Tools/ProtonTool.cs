@@ -161,6 +161,8 @@ public enum ProtonRefType
 
     // the Talent and Leads areas
     TalentJob,
+    /// <summary>One person's application to a job or the general pool (Talent staff only).</summary>
+    TalentApplication,
     LeadSearchLead,
     /// <summary>One run of Lead Search: a search or a deeper look, with what it cost.</summary>
     LeadSearchRun,
