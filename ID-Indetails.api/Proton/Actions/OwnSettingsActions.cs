@@ -58,8 +58,7 @@ public sealed class ProposeRemoveMyPhotoTool(IAuthService auth, IEmployeeService
 
     // the user's own profile, which no longer shows the photo: an employee's, else the admin's in the company area
     protected override ProtonResultPlace PlaceOf(RemoveMyPhotoArgs args, ProtonActionDone done)
-        => ProtonResultPlace.Either(
-        ProtonResultPlace.OnPage(ProtonPage.MyProfile), ProtonResultPlace.OnPage(ProtonPage.CompanyProfile));
+        => ProtonResultPlace.Either(ProtonResultPlace.OnPage(ProtonPage.MyProfile), ProtonResultPlace.OnPage(ProtonPage.CompanyProfile));
 }
 
 public sealed record MyProtonSuggestionsArgs(MyProtonSuggestionsRequest Request, bool Before);
@@ -114,7 +113,7 @@ public sealed class ProposeMyProtonSuggestionsTool(IAuthService auth, IEmployeeS
     }
 
     // the switch is on the General settings section, with the company's own
-    protected override ProtonResultPlace PlaceOf(MyProtonSuggestionsArgs args, ProtonActionDone done) => PersonalSettings.General;
+    protected override ProtonResultPlace PlaceOf(MyProtonSuggestionsArgs args, ProtonActionDone done) => ProtonResultPlace.InSettings(ProtonSettingsSection.General);
 }
 
 public sealed record MyProtonOffersArgs(MyProtonOffersRequest Request, bool Before);
@@ -172,7 +171,7 @@ public sealed class ProposeMyProtonOffersTool(IAuthService auth, IEmployeeServic
     }
 
     // the switch is on the General settings section, with the company's own
-    protected override ProtonResultPlace PlaceOf(MyProtonOffersArgs args, ProtonActionDone done) => PersonalSettings.General;
+    protected override ProtonResultPlace PlaceOf(MyProtonOffersArgs args, ProtonActionDone done) => ProtonResultPlace.InSettings(ProtonSettingsSection.General);
 }
 
 /// <param name="Before">Their quiet hours and muted categories as proposed (<see cref="NotificationText.Signature"/>).</param>
@@ -327,13 +326,6 @@ public sealed class ProposeRemoveDeviceTool(IDeviceService devices) : ProtonActi
 
     protected override ProtonResultPlace PlaceOf(RemoveDeviceArgs args, ProtonActionDone done)
         => new ProtonResultPlace.Nowhere("A person's signed-in phones are listed only in the phone app: the web app has no page for them.");
-}
-
-/// <summary>Where a person's own Proton switches are.</summary>
-internal static class PersonalSettings
-{
-    public static readonly ProtonResultPlace General = new ProtonResultPlace.Surface(
-        new OpenSurfaceInput { Surface = ProtonSurface.SettingsSection, Section = ProtonSettingsSection.General });
 }
 
 internal static class NotificationText

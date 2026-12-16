@@ -534,8 +534,7 @@ public sealed class ProposeInvitationTool(
     };
 
     // People is Design's page: elsewhere people are listed on the company overview's People tab
-    private static readonly ProtonResultPlace CompanyPeople = new ProtonResultPlace.Surface(
-        new OpenSurfaceInput { Surface = ProtonSurface.CompanyOverviewTab, Tab = ProtonCompanyTab.People });
+    private static readonly ProtonResultPlace CompanyPeople = ProtonResultPlace.OnCompanyTab(ProtonCompanyTab.People);
 
     /// <summary>Who may invite whom, and that the inviter holds everything the role hands out: as the service checks it.</summary>
     private async Task<InvitationPolicy.Decision> CheckMayInviteAsync(ProtonToolContext context, string role, string? domain, CancellationToken cancellationToken)

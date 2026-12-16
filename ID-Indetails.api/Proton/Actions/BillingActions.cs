@@ -56,7 +56,7 @@ public sealed class ProposeCreateInvoiceTool(IProjectService projects, IInvoiceS
 
     protected override bool OpensByDefault => true;
 
-    protected override string OpensLabel(InvoiceDraftArgs args, ProtonRef? target) => "the project's client payments, where its invoices are";
+    protected override string OpensLabel(InvoiceDraftArgs args, ProtonRef? target) => "the project's client payments";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfWrite<InvoicesController>(nameof(InvoicesController.Create));
 

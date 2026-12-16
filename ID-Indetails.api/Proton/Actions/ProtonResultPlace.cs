@@ -59,6 +59,14 @@ public abstract record ProtonResultPlace
     public static ProtonResultPlace OnSurface(ProtonSurface surface, long? id = null, long? itemId = null, string? domain = null)
         => new Surface(new OpenSurfaceInput { Surface = surface, Id = id, ItemId = itemId, Domain = DomainOf(domain) });
 
+    /// <summary>A section of Settings, in the business <paramref name="domain"/> (a code), or the user's own when null.</summary>
+    public static ProtonResultPlace InSettings(ProtonSettingsSection section, string? domain = null)
+        => new Surface(new OpenSurfaceInput { Surface = ProtonSurface.SettingsSection, Section = section, Domain = DomainOf(domain) });
+
+    /// <summary>A tab of the company overview.</summary>
+    public static ProtonResultPlace OnCompanyTab(ProtonCompanyTab tab)
+        => new Surface(new OpenSurfaceInput { Surface = ProtonSurface.CompanyOverviewTab, Tab = tab });
+
     /// <summary>A business's code as open_page and open_surface take it; null for any other (the user's own business then).</summary>
     public static ProtonDomain? DomainOf(string? code) => code switch
     {

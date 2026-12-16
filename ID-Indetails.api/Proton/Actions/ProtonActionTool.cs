@@ -44,9 +44,8 @@ public interface IProtonActionTool : IProtonTool
     /// Where the result of a successful run shows in the app, opened once it is done (16 December 2026): the list, tab,
     /// record or window it went into, from the stored request and what the service did. Pure: no reads and no checks;
     /// the toolbox opens it through open_record, open_page or open_surface, whose checks decide whether this user may.
-    /// Null only for a tool that hasn't said yet.
     /// </summary>
-    ProtonResultPlace? PlaceOf(string arguments, ProtonActionDone done);
+    ProtonResultPlace PlaceOf(string arguments, ProtonActionDone done);
 }
 
 /// <summary>One line of what will change. <paramref name="Before"/> is empty for something new.</summary>
@@ -107,8 +106,7 @@ public sealed record ProtonProposal(string Arguments, ProtonPreview Preview, Pro
 }
 
 /// <summary>What the existing service did, in words, and the record it created or changed.</summary>
-/// <param name="Opens">Where the result lives in the app, for a tool whose <see cref="IProtonActionTool.PlaceOf"/> doesn't say yet.</param>
-public sealed record ProtonActionDone(string Message, string ResultType, long ResultId, IReadOnlyList<ProtonRef> Refs, Ui.ProtonUiCommand? Opens = null);
+public sealed record ProtonActionDone(string Message, string ResultType, long ResultId, IReadOnlyList<ProtonRef> Refs);
 
 /// <summary>The input every action takes besides its own.</summary>
 public abstract record ProtonActionInput
@@ -185,9 +183,9 @@ public abstract class ProtonActionTool<TInput, TArgs> : ProtonTool<TInput>, IPro
     /// request and what the service did (the new record's id is in <paramref name="done"/>), with no reads; or
     /// <see cref="ProtonResultPlace.Nowhere"/> with why nothing opens.
     /// </summary>
-    protected virtual ProtonResultPlace? PlaceOf(TArgs args, ProtonActionDone done) => null;
+    protected abstract ProtonResultPlace PlaceOf(TArgs args, ProtonActionDone done);
 
-    public ProtonResultPlace? PlaceOf(string arguments, ProtonActionDone done)
+    public ProtonResultPlace PlaceOf(string arguments, ProtonActionDone done)
         => PlaceOf(JsonSerializer.Deserialize<TArgs>(arguments, ProtonJson.Options)
             ?? throw new InvalidOperationException($"{Name}: stored arguments are empty."), done);
 

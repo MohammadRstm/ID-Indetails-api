@@ -86,7 +86,7 @@ public sealed class ProposeWorkingTimeTool(IWorkingTimeService workingTime, IEmp
 
     // Design's Time settings, where the default working week sits
     protected override ProtonResultPlace PlaceOf(WorkingTimeArgs args, ProtonActionDone done)
-        => CompanyPlaces.Settings(ProtonSettingsSection.Time, DomainCodes.Design);
+        => ProtonResultPlace.InSettings(ProtonSettingsSection.Time, DomainCodes.Design);
 
     protected override object RequestOf(WorkingTimeArgs args) => args.Request;
 

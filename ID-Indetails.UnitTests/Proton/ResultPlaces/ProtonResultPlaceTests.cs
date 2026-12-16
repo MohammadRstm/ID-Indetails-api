@@ -1,4 +1,3 @@
-using System.Reflection;
 using ID_Indetails.api.Proton.Actions;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Ui;
@@ -35,20 +34,6 @@ public class ProtonResultPlaceTests
     [Fact]
     public void Every_case_is_for_a_built_action()
         => AllCases.Select(c => c.Tool).Where(tool => !BuiltActions.Contains(tool)).ShouldBeEmpty();
-
-    [Fact]
-    public void Every_action_tool_works_its_place_out_itself()
-    {
-        // overridden on the tool's own class, never left to the base's "not said yet"
-        var undeclared = ResultPlaces.All.Values
-            .Where(tool => tool.GetType().GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
-                .Single(m => m.Name == nameof(IProtonActionTool.PlaceOf) && m.GetParameters()[0].ParameterType != typeof(string))
-                .DeclaringType is { IsGenericType: true } declaring && declaring.GetGenericTypeDefinition() == typeof(ProtonActionTool<,>))
-            .Select(tool => tool.Name)
-            .Order()
-            .ToList();
-        undeclared.ShouldBeEmpty();
-    }
 
     [Theory]
     [MemberData(nameof(Cases))]
@@ -88,7 +73,7 @@ public class ProtonResultPlaceTests
     private static string Describe(ProtonResultPlace place) => place switch
     {
         ProtonResultPlace.Record r => $"record {r.Open.Type} {r.Open.Id} {r.Open.Section} {r.Open.Part}",
-        ProtonResultPlace.Page p => $"page {p.Open.Page} {p.Open.Domain} {p.Open.Tab} client {p.Open.ClientId} lead {p.Open.LeadId} job {p.Open.JobId}",
+        ProtonResultPlace.Page p => $"page {p.Open.Page} {p.Open.Domain} {p.Open.Tab} client {p.Open.ClientId} lead {p.Open.LeadId} job {p.Open.JobId} {p.Open.Year}-{p.Open.Month} {p.Open.Day}",
         ProtonResultPlace.Surface s => $"surface {s.Open.Surface} {s.Open.Id} item {s.Open.ItemId} {s.Open.Domain} {s.Open.Section} {s.Open.Tab}",
         ProtonResultPlace.Nowhere => "nowhere",
         ProtonResultPlace.FirstOf f => $"first of [{string.Join("; ", f.Places.Select(Describe))}]",

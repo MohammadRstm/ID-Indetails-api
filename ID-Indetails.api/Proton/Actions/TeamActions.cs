@@ -119,11 +119,7 @@ internal static class TeamText
     /// section (the first that opens for this user).
     /// </summary>
     public static ProtonResultPlace PlaceOf(string? domain) => ProtonResultPlace.Either(
-        new ProtonResultPlace.Surface(new OpenSurfaceInput { Surface = ProtonSurface.CompanyOverviewTab, Tab = ProtonCompanyTab.Teams }),
-        new ProtonResultPlace.Surface(new OpenSurfaceInput
-        {
-            Surface = ProtonSurface.SettingsSection, Section = ProtonSettingsSection.Teams, Domain = ProtonResultPlace.DomainOf(domain),
-        }));
+        ProtonResultPlace.OnCompanyTab(ProtonCompanyTab.Teams), ProtonResultPlace.InSettings(ProtonSettingsSection.Teams, domain));
 
     public static ProtonRef Ref(TeamResponse t) => new(ProtonRefType.Team, t.Id, t.Name, t.Domain);
 

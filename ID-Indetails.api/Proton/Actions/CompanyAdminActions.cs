@@ -491,7 +491,7 @@ public sealed class ProposeAccountLabelTool(IAccountLabelService labels) : Proto
 
     // Settings, on the account labels section
     protected override ProtonResultPlace PlaceOf(AccountLabelArgs args, ProtonActionDone done)
-        => CompanyPlaces.Settings(ProtonSettingsSection.Labels);
+        => ProtonResultPlace.InSettings(ProtonSettingsSection.Labels);
 
     protected override object? RequestOf(AccountLabelArgs args) => (object?)args.Name ?? args.Order;
 
@@ -693,16 +693,9 @@ internal static class CompanyAdminText
     }
 }
 
-/// <summary>Where the company area's changes show: a settings section, a holiday's day, what a delete removed from.</summary>
+/// <summary>Where the company area's changes show: a business's settings section, a holiday's day, what a delete removed from.</summary>
 internal static class CompanyPlaces
 {
-    /// <summary>A settings section, in the business <paramref name="domain"/> (a code) or the user's own when null.</summary>
-    public static ProtonResultPlace Settings(ProtonSettingsSection section, string? domain = null)
-        => new ProtonResultPlace.Surface(new OpenSurfaceInput
-        {
-            Surface = ProtonSurface.SettingsSection, Section = section, Domain = ProtonResultPlace.DomainOf(domain),
-        });
-
     /// <summary>The section that holds what changed: the entry rules in Time, hold logging and archiving in Projects, the rest in Notifications.</summary>
     public static ProtonResultPlace DomainSettingsAt(DomainSettingsArgs args)
     {
@@ -714,7 +707,7 @@ internal static class CompanyPlaces
                 : after.HoldLogging != before.HoldLogging || after.AutoArchive != before.AutoArchive
                     ? ProtonSettingsSection.Projects
                     : ProtonSettingsSection.Notifications;
-        return Settings(section, args.DomainCode);
+        return ProtonResultPlace.InSettings(section, args.DomainCode);
     }
 
     /// <summary>The calendar on the holiday's first day; a removed holiday has none, so the calendar's own month.</summary>

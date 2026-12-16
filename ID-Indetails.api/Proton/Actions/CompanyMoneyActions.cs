@@ -90,7 +90,7 @@ public sealed class ProposeBillingSettingsTool(IBillingSettingsService settings)
 
     // the Finance settings of the business, where invoice numbering and terms sit
     protected override ProtonResultPlace PlaceOf(BillingSettingsArgs args, ProtonActionDone done)
-        => CompanyPlaces.Settings(ProtonSettingsSection.Finance, args.DomainCode);
+        => ProtonResultPlace.InSettings(ProtonSettingsSection.Finance, args.DomainCode);
 
     protected override object? RequestOf(BillingSettingsArgs args) => null;
 
@@ -176,7 +176,7 @@ public sealed class ProposeExchangeRateTool(IBillingSettingsService settings) : 
 
     // the Finance settings, where the exchange rates sit
     protected override ProtonResultPlace PlaceOf(ExchangeRateArgs args, ProtonActionDone done)
-        => CompanyPlaces.Settings(ProtonSettingsSection.Finance);
+        => ProtonResultPlace.InSettings(ProtonSettingsSection.Finance);
 
     protected override object RequestOf(ExchangeRateArgs args) => args.Request;
 
@@ -724,7 +724,7 @@ public sealed class ProposeCompanyCashTool(ICompanyCashService cash) : ProtonAct
 
     // the Finance settings, where the cash book sits
     protected override ProtonResultPlace PlaceOf(CompanyCashArgs args, ProtonActionDone done)
-        => CompanyPlaces.Settings(ProtonSettingsSection.Finance);
+        => ProtonResultPlace.InSettings(ProtonSettingsSection.Finance);
 
     protected override object? RequestOf(CompanyCashArgs args) => (object?)args.Opening ?? args.Adjustment;
 

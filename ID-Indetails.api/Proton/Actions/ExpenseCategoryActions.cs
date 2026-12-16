@@ -173,7 +173,7 @@ public sealed class ProposeExpenseCategoryTool(IExpenseCategoryService categorie
 
     // the business's Finance settings, which list its expense categories
     protected override ProtonResultPlace PlaceOf(ExpenseCategoryArgs args, ProtonActionDone done)
-        => CompanyPlaces.Settings(ProtonSettingsSection.Finance, args.Domain);
+        => ProtonResultPlace.InSettings(ProtonSettingsSection.Finance, args.Domain);
 
     protected override object? RequestOf(ExpenseCategoryArgs args) => (object?)args.Add ?? (object?)args.Rename ?? args.Order;
 

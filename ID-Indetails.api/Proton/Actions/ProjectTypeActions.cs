@@ -173,7 +173,7 @@ public sealed class ProposeProjectTypeTool(IProjectTypeService types) : ProtonAc
 
     // the settings' project types section, where the list of types is kept
     protected override ProtonResultPlace PlaceOf(ProjectTypeArgs args, ProtonActionDone done)
-        => new ProtonResultPlace.Surface(new OpenSurfaceInput { Surface = ProtonSurface.SettingsSection, Section = ProtonSettingsSection.Types });
+        => ProtonResultPlace.InSettings(ProtonSettingsSection.Types);
 }
 
 internal static class ProjectTypeText

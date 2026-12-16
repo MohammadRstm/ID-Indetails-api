@@ -112,7 +112,7 @@ public sealed class ProposeReopenMonthTool(IReopenedMonthService months) : Proto
 
     // Design's Time settings, which list the reopened months
     protected override ProtonResultPlace PlaceOf(ReopenMonthArgs args, ProtonActionDone done)
-        => CompanyPlaces.Settings(ProtonSettingsSection.Time, DomainCodes.Design);
+        => ProtonResultPlace.InSettings(ProtonSettingsSection.Time, DomainCodes.Design);
 
     protected override object? RequestOf(ReopenMonthArgs args) => args.Request;
 

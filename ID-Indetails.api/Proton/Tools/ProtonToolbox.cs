@@ -661,8 +661,7 @@ public sealed class ProtonToolbox(
 
         if (place is null)
         {
-            // a tool that doesn't say where its result shows yet opens what it named itself, as before
-            return done.Opens;
+            return null;
         }
 
         foreach (var each in place is ProtonResultPlace.FirstOf first ? first.Places : [place])
