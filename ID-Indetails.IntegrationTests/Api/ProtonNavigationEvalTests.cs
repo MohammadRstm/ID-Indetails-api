@@ -6,6 +6,7 @@ using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Ui;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -168,6 +169,16 @@ public sealed record ProtonNavigationCompany(
 public sealed class ProtonNavigationEvalApiFactory : ProtonMindEvalApiFactory
 {
     public ProtonNavigationCompany? Navigation { get; private set; }
+
+    /// <summary>
+    /// The people are signed in once, when the company is seeded, and a whole run takes longer than an access token
+    /// lives (15 minutes): their tokens must outlast it, or the last cases fail signed out.
+    /// </summary>
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.UseSetting("Jwt:AccessTokenMinutes", "240");
+    }
 
     protected override async Task SeedMoreAsync(AuthTestSteps steps, ProtonEvalStudio studio)
         => Navigation = await ProtonNavigationCompany.SeedAsync(steps, studio, Services);
