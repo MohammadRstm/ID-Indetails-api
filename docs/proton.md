@@ -1703,6 +1703,16 @@ answer text never go to the logs.
   permission and from the fixed list; post-confirm navigation only after success and when the card said so; page
   context naming a record only if visible; choices only from found records, a pick checked and usable once. The
   real-model evaluation includes navigation cases.
+- Real model, opt-in (`ProtonNavigationEvalTests`): 253 cases of whether Proton opens what it is asked to open, with
+  their own seed (a Design admin, a Design employee, site staff, a Social media admin, a site with a BOQ, a website
+  project, a job, a lead, a campaign, a post, a file and a VO). They cover every page and tab, every project tab and
+  site part, every window and settings section, and asks phrased as people ask them ("open", "take me to", "show me",
+  "go to", Arabic and French). They also cover the mix-ups between a page and its form, its settings or a project's
+  tab; the pages each role may not open, where nothing must open; and the pages the app has that Proton has no target
+  for, where nothing else may open in their place. Each case checks the one place the reply opens: its command, target
+  and fields. Run them like the others, with `--filter "FullyQualifiedName~ProtonNavigationEvalTests"`. Set
+  `PROTON_EVAL_LOG` to a file to get one JSON line per case (asked, expected, opened, tools called). On Sonnet 5.5
+  the first run of all the cases cost about 0.5 USD.
 - The memory file (`ProtonMemoryFileRulesTests`, `ProtonMemoryFileStoreTests`, `ProtonMemoryFileTests`): what a note
   may hold (no order, pay or secret; an address or a long number only as the user gave it) and the caps; the file on
   disk (one a person, replaced notes, an unreadable file set aside, read by the model only for a holder while it is
