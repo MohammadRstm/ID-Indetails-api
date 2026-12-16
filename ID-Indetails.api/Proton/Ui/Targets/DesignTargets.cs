@@ -1,6 +1,20 @@
+using System.Globalization;
+using ID_Indetails.api.Business.Auth;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
+using ID_Indetails.api.DTO.Request.Meetings;
+using ID_Indetails.api.DTO.Request.Projects;
+using ID_Indetails.api.DTO.Request.WorkEntries;
+using ID_Indetails.api.Enums;
+using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Proton.Tools;
+using ID_Indetails.api.Services.Boa.Abstraction;
+using ID_Indetails.api.Services.Common.Abstraction;
+using ID_Indetails.api.Services.Meetings.Abstraction;
+using ID_Indetails.api.Services.Projects.Abstraction;
+using ID_Indetails.api.Services.Requirements.Abstraction;
+using ID_Indetails.api.Services.WorkEntries.Abstraction;
+using ID_Indetails.api.Validators.Employees;
 
 namespace ID_Indetails.api.Proton.Ui.Targets;
 
@@ -21,7 +35,7 @@ public static class DesignTargets
                 ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.List))),
             [ProtonPage.People] = new("people", "Design's list of employees, not a report; one person is open_record person",
                 ProtonEndpoint.Of<EmployeesController>(nameof(EmployeesController.List)), OnlyIn: DomainCodes.Design),
-            [ProtonPage.Meetings] = new("meetings", "the business's meetings list",
+            [ProtonPage.Meetings] = new("meetings", "the business's list of meetings; not the Calendar",
                 ProtonEndpoint.Of<MeetingsController>(nameof(MeetingsController.List))),
             [ProtonPage.Activity] = new("activity", "Design's feed of recent work and changes",
                 ProtonEndpoint.Of<ActivityController>(nameof(ActivityController.List)), OnlyIn: DomainCodes.Design),
@@ -54,11 +68,11 @@ public static class DesignTargets
                 EmployeeOnly = true,
                 TakesProject = true,
             },
-            [ProtonPage.MyTimeOff] = new("your time off", "a Design employee's own time off, not everyone's",
+            [ProtonPage.MyTimeOff] = new("your time off", "an employee's own time off page, not the request form",
                 ProtonEndpoint.Of<MeTimeOffController>(nameof(MeTimeOffController.Mine)), OnlyIn: DomainCodes.Design) { EmployeeOnly = true },
-            [ProtonPage.LogHours] = new("your Home page", "a Design employee's Home page, the Log hours page: log work, this week and open requirements; not the log_work form",
+            [ProtonPage.LogHours] = new("your Home page", "a Design employee's Home page; not the log_work form",
                 ProtonEndpoint.Of<MyWorkController>(nameof(MyWorkController.Summary)), OnlyIn: DomainCodes.Design) { EmployeeOnly = true },
-            [ProtonPage.Requirements] = new("your requirements", "requirements assigned to a Design employee, across projects; optionally one project's",
+            [ProtonPage.Requirements] = new("your requirements", "an employee's assigned requirements across projects, or one project's; not a project's tab",
                 ProtonEndpoint.Of<MyWorkController>(nameof(MyWorkController.Requirements)), OnlyIn: DomainCodes.Design)
             {
                 EmployeeOnly = true,
@@ -85,13 +99,13 @@ public static class DesignTargets
                 TakesDay = true,
                 Options = new HashSet<ProtonOpenOption> { ProtonOpenOption.Overtime },
             },
-            [ProtonSurface.RequestTimeOff] = new("the time off request form", "ask for time off (a Design employee)",
+            [ProtonSurface.RequestTimeOff] = new("the time off request form", "ask for time off; not the my_time_off page",
                 ProtonEndpoint.OfWrite<MeTimeOffController>(nameof(MeTimeOffController.Ask)), OnlyIn: DomainCodes.Design),
             [ProtonSurface.ProjectDepartments] = new("the project's departments", "which departments work on a Design client project",
                 ProtonEndpoint.OfWrite<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.Set)), ProtonRefType.Project, DomainCodes.Design),
-            [ProtonSurface.DepartmentShares] = new("the departments' shares", "split a Design project's payment between its departments",
+            [ProtonSurface.DepartmentShares] = new("the departments' shares", "split a Design project's price between its departments; not payment_history",
                 ProtonEndpoint.OfWrite<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.SetShares)), ProtonRefType.Project, DomainCodes.Design),
-            [ProtonSurface.DepartmentsHistory] = new("the departments' history", "past changes of a Design project's departments and shares",
+            [ProtonSurface.DepartmentsHistory] = new("the departments' history", "a Design project's departments and shares over time; not budget_history",
                 ProtonEndpoint.Of<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.History)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.PlanHours] = new("the planned hours", "planned hours for each of a Design project's departments, not logged hours",
                 ProtonEndpoint.OfWrite<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.Set)), ProtonRefType.Project, DomainCodes.Design),
@@ -132,24 +146,205 @@ public static class DesignTargets
         });
 }
 
-/// <summary>Reads the Design business's records for open_record and find, through their own services. None is read yet.</summary>
-public sealed class DesignRecordReader : IProtonRecordReader
-{
-    public bool Reads(ProtonRefType type) => false;
 
-    public Task<ProtonOpenable> ReadAsync(ProtonRefType type, long id, ProtonToolContext context, CancellationToken cancellationToken) =>
-        throw new ArgumentOutOfRangeException(nameof(type), type, "Not read yet.");
+/// <summary>
+/// Reads the Design business's records for open_record, each through the service its page's GET uses, as the caller:
+/// a work entry only as <see cref="WorkEntriesController.Get"/> allows (an employee reads their own, never a
+/// colleague's hours), a meeting among the ones its list shows them, a requirement and a variation order through their
+/// project. None is searched by name: their ids come from the read tools.
+/// </summary>
+public sealed class DesignRecordReader(
+    IWorkEntryQueryService workEntries,
+    IRequirementService requirements,
+    IMeetingService meetings,
+    IDesignVoService vos,
+    IProjectService projects,
+    IClock clock) : IProtonRecordReader
+{
+    public bool Reads(ProtonRefType type) => type is ProtonRefType.WorkEntry or ProtonRefType.Requirement or ProtonRefType.Meeting or ProtonRefType.DesignVo;
+
+    public async Task<ProtonOpenable> ReadAsync(ProtonRefType type, long id, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var record = type switch
+        {
+            ProtonRefType.WorkEntry => await WorkEntryAsync(id, cancellationToken),
+            ProtonRefType.Requirement => await RequirementAsync(id, cancellationToken),
+            ProtonRefType.Meeting => await MeetingAsync(id, cancellationToken),
+            ProtonRefType.DesignVo => await DesignVoAsync(id, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Not a Design record."),
+        };
+        return new ProtonOpenable(record, ProtonUiCommand.Open(record));
+    }
 
     public Task<IReadOnlyList<FoundRecord>> SearchAsync(
         ProtonRefType type, string text, int max, ProtonToolContext context, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<FoundRecord>>([]);
+
+    /// <summary>Named by its project and day; its parent is the person, whose page (or own profile) shows it.</summary>
+    private async Task<ProtonRef> WorkEntryAsync(long id, CancellationToken cancellationToken)
+    {
+        var entry = (await workEntries.GetAsync(id, cancellationToken)).Entry;
+        var day = clock.ToCompanyDate(entry.StartedAt).ToString("d MMM", CultureInfo.InvariantCulture);
+        return new ProtonRef(ProtonRefType.WorkEntry, entry.Id, $"{entry.Project.Title} on {day}", DomainCodes.Design, entry.Person.Id);
+    }
+
+    /// <summary>
+    /// A requirement has no GET of its own: it is the caller's own open one, or one in a project that lists it. Projects
+    /// the caller can't read requirements of are skipped, so a requirement they can't see reads as not found.
+    /// </summary>
+    private async Task<ProtonRef> RequirementAsync(long id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if ((await requirements.ListMineAsync(cancellationToken)).Items.FirstOrDefault(r => r.Id == id) is { } mine)
+            {
+                return new ProtonRef(ProtonRefType.Requirement, mine.Id, Short(mine.Text), DomainCodes.Design, mine.Project.Id);
+            }
+        }
+        catch (Exception e) when (e is NotFoundException or ForbiddenException)
+        {
+            // not an assignee's list: look through the projects
+        }
+
+        for (var page = 1; ; page++)
+        {
+            var batch = await projects.ListAsync(new ProjectListQuery { Page = page, PageSize = EmployeeListQueryValidator.MaxPageSize }, cancellationToken);
+            foreach (var project in batch.Items)
+            {
+                try
+                {
+                    var found = (await requirements.ListAsync(project.Id, cancellationToken)).Items.FirstOrDefault(r => r.Id == id);
+                    if (found is not null)
+                    {
+                        return new ProtonRef(ProtonRefType.Requirement, found.Id, Short(found.Text), project.Domain, project.Id);
+                    }
+                }
+                catch (ForbiddenException)
+                {
+                    throw new NotFoundException("Requirement not found.");
+                }
+                catch (NotFoundException)
+                {
+                    continue;
+                }
+            }
+
+            if (batch.Items.Count < EmployeeListQueryValidator.MaxPageSize)
+            {
+                throw new NotFoundException("Requirement not found.");
+            }
+        }
+    }
+
+    /// <summary>A meeting has no GET of its own: it is one of the meetings the caller's list shows (a general meeting only to its people).</summary>
+    private async Task<ProtonRef> MeetingAsync(long id, CancellationToken cancellationToken)
+    {
+        var meeting = (await meetings.ListAsync(new MeetingListQuery(), cancellationToken)).FirstOrDefault(m => m.Id == id)
+            ?? throw new NotFoundException("Meeting not found.");
+        var name = !string.IsNullOrWhiteSpace(meeting.Topic) ? Short(meeting.Topic)
+            : meeting.Project is { } project ? $"{project.Title} meeting" : "a general meeting";
+        return new ProtonRef(ProtonRefType.Meeting, meeting.Id, name, meeting.Domain, meeting.Project?.Id);
+    }
+
+    /// <summary>The variation order's document read (financial:view, a Design client project the caller sees).</summary>
+    private async Task<ProtonRef> DesignVoAsync(long id, CancellationToken cancellationToken)
+    {
+        var vo = (await vos.GetDocumentAsync(id, cancellationToken)).Vo;
+        return new ProtonRef(ProtonRefType.DesignVo, vo.Id, $"{vo.Number}: {Short(vo.Title)}", DomainCodes.Design, vo.ProjectId);
+    }
+
+    private static string Short(string text)
+    {
+        var line = text.ReplaceLineEndings(" ").Trim();
+        return line.Length <= NameLength ? line : $"{line[..NameLength].TrimEnd()}…";
+    }
+
+    /// <summary>How much of a requirement's text or a meeting's topic names it.</summary>
+    private const int NameLength = 60;
 }
 
-/// <summary>The item the Design business's windows open on, checked as their pages check it. None is checked yet.</summary>
-public sealed class DesignSurfaceRules : IProtonSurfaceRules
+/// <summary>
+/// The item the Design business's windows open on, checked as their pages check it: a department's, a contributor's
+/// or a BOA row of this project, and the windows only a Design client project with departments has. Reads go through
+/// the services the windows' own pages read.
+/// </summary>
+public sealed class DesignSurfaceRules(
+    IProjectService projects,
+    IProjectDepartmentService departments,
+    IWorkInsightsService workInsights,
+    IBoaService boa) : IProtonSurfaceRules
 {
-    public bool Checks(ProtonSurface surface) => false;
+    private static readonly IReadOnlySet<ProtonSurface> Windows = new HashSet<ProtonSurface>
+    {
+        ProtonSurface.DepartmentShares, ProtonSurface.DepartmentsHistory, ProtonSurface.PlanHours,
+        ProtonSurface.DepartmentCost, ProtonSurface.ProjectContributor, ProtonSurface.BoaEntry,
+    };
 
-    public Task<long?> ItemAsync(OpenSurfaceInput input, ProtonRef? record, ProtonToolContext context, CancellationToken cancellationToken) =>
-        Task.FromResult<long?>(null);
+    public bool Checks(ProtonSurface surface) => Windows.Contains(surface);
+
+    public async Task<long?> ItemAsync(OpenSurfaceInput input, ProtonRef? record, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var project = record ?? throw new ProtonToolInputException("Which project? Give its id from find.");
+        switch (input.Surface)
+        {
+            case ProtonSurface.DepartmentShares:
+                // the page offers it to whoever writes the money, on an unlocked client project with two departments or more
+                await ClientProjectAsync(project, context, cancellationToken, requireMoneyOpen: true);
+                return (await departments.GetAsync(project.Id, cancellationToken)).Departments.Count >= 2
+                    ? null
+                    : throw new ProtonToolInputException("Shares are split between two departments or more.");
+            case ProtonSurface.DepartmentsHistory:
+                await ClientProjectAsync(project, context, cancellationToken);
+                return (await departments.GetAsync(project.Id, cancellationToken)).Departments.Count > 0
+                    ? null
+                    : throw new ProtonToolInputException("The project has no departments, so no history.");
+            case ProtonSurface.PlanHours:
+                return (await departments.GetAsync(project.Id, cancellationToken)).Departments.Count > 0
+                    ? null
+                    : throw new ProtonToolInputException("The project has no departments to plan hours for.");
+            case ProtonSurface.DepartmentCost:
+                // the window shows what each hour cost: only for those who see the money
+                if (!context.Access.Has(PermissionCodes.FinancialView))
+                {
+                    throw new ForbiddenException(ErrorCodes.Forbidden, "This user isn't allowed to see that.");
+                }
+
+                var team = input.ItemId ?? throw new ProtonToolInputException("Which department? Give its team id from get_project_departments.");
+                return (await departments.GetAsync(project.Id, cancellationToken)).Departments.Any(d => d.Id == team)
+                    ? team
+                    : throw new NotFoundException("Not found.");
+            case ProtonSurface.ProjectContributor:
+                var person = input.ItemId ?? throw new ProtonToolInputException("Which person? Give their user id from get_project_work.");
+                // the drawer's own read: it is not found for someone with no work on the project; nothing it holds is passed on
+                await workInsights.ContributorAsync(project.Id, person, new ProjectWorkQuery(), cancellationToken);
+                return person;
+            case ProtonSurface.BoaEntry:
+                // no row is a new one; a row must be this project's
+                if (input.ItemId is not { } row)
+                {
+                    return null;
+                }
+
+                return (await boa.ListAsync(project.Id, cancellationToken)).Entries.Any(e => e.Id == row)
+                    ? row
+                    : throw new NotFoundException("Not found.");
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>The departments' windows are a Design client project's; the shares one also needs its money open to change.</summary>
+    private async Task ClientProjectAsync(ProtonRef project, ProtonToolContext context, CancellationToken cancellationToken, bool requireMoneyOpen = false)
+    {
+        var shown = await projects.GetAsync(project.Id, cancellationToken);
+        if (shown.BillingType != BillingType.Client)
+        {
+            throw new ProtonToolInputException("Departments' shares and history are only on a Design client project.");
+        }
+
+        if (requireMoneyOpen && (!context.Access.Has(PermissionCodes.FinancialView) || !context.Access.Has(PermissionCodes.FinancialWrite) || shown.Money?.IsLocked != false))
+        {
+            throw new ProtonToolInputException("The shares can't be changed here: the project's money is locked, or the user can't write money.");
+        }
+    }
 }
