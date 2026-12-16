@@ -342,6 +342,11 @@ public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonA
     public async Task A_place_the_user_may_not_open_opens_nothing_and_the_change_still_stands()
     {
         var (superAdmin, designAdmin) = await PeopleAsync();
+        // the clients list needs client:view: without it the new client is still made, and nothing opens. The access
+        // changes before the card, as a change after it cancels the card.
+        await (await Client.PutJsonAsync($"/api/users/{designAdmin.User.Id}/permissions",
+            new { changes = new[] { new { code = PermissionCodes.ClientView, action = "revoke", reason = "No client list" } } }, superAdmin.AccessToken))
+            .Content.ReadAsStringAsync();
         var name = $"Unseen client {Guid.NewGuid():N}"[..28];
         api.Anthropic.Reply(
             FakeAnthropic.ToolUse("propose_create_client",
@@ -350,10 +355,6 @@ public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonA
         var proposed = await AskAsync(designAdmin, new { text = $"Add {name} as a client" });
         proposed.PendingAction.ShouldNotBeNull(Result(1).ToJsonString());
 
-        // the clients list needs client:view: without it the new client is made and nothing opens
-        await (await Client.PutJsonAsync($"/api/users/{designAdmin.User.Id}/permissions",
-            new { changes = new[] { new { code = PermissionCodes.ClientView, action = "revoke", reason = "No client list" } } }, superAdmin.AccessToken))
-            .Content.ReadAsStringAsync();
         var outcome = await ConfirmAsync(designAdmin, proposed);
         outcome.Status.ShouldBe(ProtonActionStatus.Succeeded);
         outcome.UiCommands.ShouldBeEmpty();
