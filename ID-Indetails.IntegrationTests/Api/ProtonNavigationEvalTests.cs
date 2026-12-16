@@ -187,6 +187,7 @@ public sealed class ProtonNavigationEvalApiFactory : ProtonMindEvalApiFactory
 /// <param name="Record">The name of the record opened (a project, client, person, website project, team, lead or job).</param>
 /// <param name="Item">The name of the item a window opens on (an invoice, a payment, a BOQ, a file, a VO, a chat group, a campaign).</param>
 /// <param name="Client">The projects page of one client: that client's name.</param>
+/// <param name="Kind">The kind of record <c>open_record</c> opens, other than a project, client or person.</param>
 public sealed record Nav(
     ProtonUiCommandType Type,
     ProtonPage? Page = null,
@@ -200,7 +201,8 @@ public sealed record Nav(
     ProtonHelpTopic? Topic = null,
     string? Item = null,
     string? Domain = null,
-    string? Client = null)
+    string? Client = null,
+    ProtonRefType? Kind = null)
 {
     /// <summary>Nothing opens: a page the person may not open, or one Proton has no way to name.</summary>
     public bool None { get; init; }
@@ -222,6 +224,10 @@ public sealed record Nav(
 
     public static Nav ClientPage(string name) => new(ProtonUiCommandType.OpenClient, Record: name);
 
+    /// <summary>One record of <paramref name="kind"/>: an item (a campaign, a post) or a named record (a job, a lead).</summary>
+    public static Nav Open(ProtonRefType kind, string? item = null, string? record = null, string? domain = null)
+        => new(ProtonUiCommandType.OpenRecord, Record: record, Item: item, Domain: domain, Kind: kind);
+
     public static Nav Person(string name) => new(ProtonUiCommandType.OpenPerson, Record: name);
 
     public override string ToString() => None ? "nothing" : Type switch
@@ -229,6 +235,7 @@ public sealed record Nav(
         ProtonUiCommandType.OpenPage => $"open_page {Snake(Page)}{Field("tab", Tab)}{Field("topic", Topic)}{Field("domain", Domain)}{Field("on", Record)}{Field("client", Client)}",
         ProtonUiCommandType.OpenSurface => $"open_surface {Snake(Surface)}{Field("section", Settings)}{Field("tab", CompanyTab)}{Field("for", Record)}{Field("item", Item)}",
         ProtonUiCommandType.OpenProject => $"open_record {Record}{Field("tab", Section)}{Field("part", Part)}",
+        ProtonUiCommandType.OpenRecord => $"open_record {Snake(Kind)} {Record ?? Item}{Field("domain", Domain)}",
         _ => $"{Snake(Type)} {Record}",
     };
 
@@ -242,7 +249,7 @@ public sealed record Nav(
 /// <param name="Project">The project they have open, by name.</param>
 public sealed record NavOn(string Area, ProtonPage? Page = null, string? Project = null, ProtonProjectSection? Section = null, ProtonSurface? Surface = null);
 
-/// <param name="Kind">page, tab, record, window, settings, mix-up, refusal or gap: how the report groups it.</param>
+/// <param name="Kind">page, tab, record, window, settings, mix-up or refusal: how the report groups it.</param>
 /// <param name="Expect">Any one of these is right; <see cref="Nav.Nothing"/> when nothing may open.</param>
 public sealed record ProtonNavCase(string Name, string Ask, string Kind, Nav[] Expect, NavWho Who = NavWho.Owner, NavOn? On = null)
 {
@@ -332,11 +339,13 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         new("social enquiries", "Open the enquiries people sent through the website's contact form.", "page", [Nav.OpenPage(ProtonPage.SocialEnquiries)]),
         // the Leads and Talent areas
         new("lead search leads", "Open Lead Search's leads.", "page", [Nav.OpenPage(ProtonPage.LeadSearchLeads)]),
-        new("one lead", "Open the Jbeil Public School lead.", "page", [Nav.OpenPage(ProtonPage.LeadSearchLeads, record: "Jbeil Public School")]),
+        new("one lead", "Open the Jbeil Public School lead.", "page",
+            [Nav.OpenPage(ProtonPage.LeadSearchLeads, record: "Jbeil Public School"), Nav.Open(ProtonRefType.LeadSearchLead, record: "Jbeil Public School")]),
         new("lead searches", "Open the lead searches and what they cost.", "page", [Nav.OpenPage(ProtonPage.LeadSearchSearches)]),
         new("lead search setup", "Open Lead Search's setup.", "page", [Nav.OpenPage(ProtonPage.LeadSearchSetup)]),
         new("talent jobs", "Open the job openings.", "page", [Nav.OpenPage(ProtonPage.TalentJobs)]),
-        new("one job", "Open the Senior Architect job opening.", "page", [Nav.OpenPage(ProtonPage.TalentJobs, record: "Senior Architect")]),
+        new("one job", "Open the Senior Architect job opening.", "page",
+            [Nav.OpenPage(ProtonPage.TalentJobs, record: "Senior Architect"), Nav.Open(ProtonRefType.TalentJob, record: "Senior Architect")]),
         new("talent applicants", "Show me who applied for our jobs.", "page", [Nav.OpenPage(ProtonPage.TalentApplicants)]),
         new("talent staff", "Open the Talent area's staff.", "page", [Nav.OpenPage(ProtonPage.TalentStaff)]),
         new("talent settings", "Open the Talent settings.", "page", [Nav.OpenPage(ProtonPage.TalentSettings)]),
@@ -553,14 +562,19 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
         new("social staff no projects", "Open the projects page.", "refusal", [Nav.Nothing], NavWho.SocialStaff),
 
         // ---- what the app has and Proton can't name: nothing else opens in its place ----
-        new("employee's log hours page", "Open the Log hours page.", "gap", [Nav.Nothing, Nav.OpenPage(ProtonPage.MyWork)], NavWho.Employee),
-        new("employee's requirements page", "Open my requirements page.", "gap", [Nav.Nothing, Nav.OpenPage(ProtonPage.MyWork)], NavWho.Employee),
-        new("social media staff page", "Open the social media staff.", "gap", [Nav.Nothing]),
-        new("a social media campaign", "Open the Summer villas campaign.", "gap", [Nav.Nothing, Nav.OpenPage(ProtonPage.SocialCampaigns)]),
-        new("social staff's campaign", "Open the Summer villas campaign.", "gap", [Nav.Nothing, Nav.OpenPage(ProtonPage.SocialCampaigns)], NavWho.SocialStaff),
-        new("a social media post", "Open the post about the courtyard full of light.", "gap", [Nav.Nothing, Nav.OpenPage(ProtonPage.SocialPosts)]),
-        new("social staff's post", "Open the courtyard post.", "gap", [Nav.Nothing, Nav.OpenPage(ProtonPage.SocialPosts)], NavWho.SocialStaff),
-        new("social staff's notifications", "Open my notifications.", "gap", [Nav.Nothing, Nav.OpenPage(ProtonPage.Notifications)], NavWho.SocialStaff),
+        // ---- what Proton could not open before 16 Dec 2026: one record of an area, and the pages it had no name for ----
+        new("employee's log hours page", "Open the Log hours page.", "page", [Nav.OpenPage(ProtonPage.LogHours)], NavWho.Employee),
+        new("employee's requirements page", "Open my requirements page.", "page", [Nav.OpenPage(ProtonPage.Requirements)], NavWho.Employee),
+        new("social media staff page", "Open the social media staff.", "page", [Nav.OpenPage(ProtonPage.SocialStaff)]),
+        new("boq sites page", "Open the BOQ sites page.", "page", [Nav.OpenPage(ProtonPage.BoqSites)]),
+        new("a social media campaign", "Open the Summer villas campaign.", "record", [Nav.Open(ProtonRefType.SocialCampaign, ProtonNavigationCompany.Campaign)]),
+        new("social staff's campaign", "Open the Summer villas campaign.", "record",
+            [Nav.Open(ProtonRefType.SocialCampaign, ProtonNavigationCompany.Campaign, domain: DomainCodes.Social)], NavWho.SocialStaff),
+        new("a social media post", "Open the post about the courtyard full of light.", "record", [Nav.Open(ProtonRefType.SocialPost, ProtonNavigationCompany.Post)]),
+        new("social staff's post", "Open the courtyard post.", "record",
+            [Nav.Open(ProtonRefType.SocialPost, ProtonNavigationCompany.Post, domain: DomainCodes.Social)], NavWho.SocialStaff),
+        new("social staff's notifications", "Open my notifications.", "page", [Nav.OpenPage(ProtonPage.Notifications, domain: DomainCodes.Social)], NavWho.SocialStaff),
+        new("social staff's messages", "Take me to my messages.", "page", [Nav.OpenPage(ProtonPage.Messages, domain: DomainCodes.Social)], NavWho.SocialStaff),
     };
 
     [ProtonEvalFact]
@@ -651,6 +665,7 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
                 && First(got.CompanyTab) == First(want.CompanyTab) && (want.Item is null || got.ItemId == company.Items[want.Item]) && DomainFits(),
             ProtonUiCommandType.OpenProject => got.Id == IdOf(want.Record) && got.Section == want.Section && First(got.Part) == First(want.Part),
             ProtonUiCommandType.OpenClient or ProtonUiCommandType.OpenPerson => got.Id == IdOf(want.Record),
+            ProtonUiCommandType.OpenRecord => got.Kind == want.Kind && got.Id == (want.Record is not null ? IdOf(want.Record) : company.Items[want.Item!]) && DomainFits(),
             _ => false,
         };
     }
@@ -665,6 +680,20 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
     /// <summary>The command in the words of <see cref="Nav"/>, with record and item ids named by the kind the command opens.</summary>
     private static string Describe(ProtonUiCommand command, ProtonNavigationCompany company)
     {
+        if (command.Type == ProtonUiCommandType.OpenRecord)
+        {
+            string? Named(string kind) => company.Records.FirstOrDefault(r => r.Value.Kind == kind && r.Value.Id == command.Id).Key;
+            var named = command.Kind switch
+            {
+                ProtonRefType.SocialCampaign when company.Items[ProtonNavigationCompany.Campaign] == command.Id => ProtonNavigationCompany.Campaign,
+                ProtonRefType.SocialPost when company.Items[ProtonNavigationCompany.Post] == command.Id => ProtonNavigationCompany.Post,
+                ProtonRefType.TalentJob => Named("job"),
+                ProtonRefType.LeadSearchLead => Named("lead"),
+                _ => null,
+            };
+            return $"{new Nav(command.Type, Record: named ?? $"#{command.Id}", Domain: command.Domain, Kind: command.Kind)} \"{command.Label}\"";
+        }
+
         var kind = command.Type switch
         {
             ProtonUiCommandType.OpenClient => "client",
