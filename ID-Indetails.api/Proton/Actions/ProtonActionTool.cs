@@ -197,7 +197,8 @@ public abstract class ProtonActionTool<TInput, TArgs> : ProtonTool<TInput>, IPro
     private static bool AskedToStay(string? stayWords, ProtonToolContext context)
     {
         var said = ProtonText.Loose(stayWords);
-        return said.Length > 0 && ProtonText.Loose(context.TurnWords).Contains(said, StringComparison.Ordinal);
+        return said.Length > 0 && ProtonText.AsksToStay(said)
+               && ProtonText.Loose(context.TurnWords).Contains(said, StringComparison.Ordinal);
     }
 
     /// <summary>The step endpoint this change goes through, for a tool with <see cref="StepEndpoints"/>.</summary>
@@ -209,8 +210,9 @@ public abstract class ProtonActionTool<TInput, TArgs> : ProtonTool<TInput>, IPro
         if (input.OpenAfter == false && !AskedToStay(input.StayWords, context))
         {
             throw new ProtonToolInputException(
-                "open_after false needs stay_words: the user's own words in this request asking to stay where they are, copied " +
-                "exactly. If they didn't ask in this request, leave open_after out: the page opens once the change is done.");
+                "open_after false needs stay_words: the user's own words in this request asking to stay where they are " +
+                "(\"keep me here\"), copied exactly. If they didn't ask to stay in this request, leave open_after out: the page " +
+                "opens once the change is done.");
         }
 
         var (args, preview, target) = await ProposeAsync(input, context, cancellationToken);
