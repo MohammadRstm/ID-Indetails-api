@@ -10,24 +10,37 @@ using ID_Indetails.api.Models;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Ui;
 using ID_Indetails.api.Services.Social.Abstraction;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace ID_Indetails.IntegrationTests.Api;
 
+/// <summary>The Proton social media studio with the ad account on, so ads read in from Meta can be opened.</summary>
+public sealed class ProtonOpensSocialApiFactory : ProtonSocialApiFactory
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.UseSetting("Social:Ads:Enabled", "true");
+        builder.UseSetting("Social:Ads:AdAccountId", "333");
+        builder.UseSetting("Social:Ads:ReadingEnabled", "false");
+    }
+}
+
 /// <summary>
 /// Proton opens the Social media area's own records for its staff (16 December 2026): a campaign and a post, found by
 /// name and opened by id, each read through its own page's endpoint first. Its staff see no projects, and the pages
 /// every area has open in their own area. Every test class shares one database, so each test follows its own rows.
 /// </summary>
-public class ProtonOpensSocialTests : IClassFixture<ProtonSocialApiFactory>
+public class ProtonOpensSocialTests : IClassFixture<ProtonOpensSocialApiFactory>
 {
-    private readonly ProtonSocialApiFactory _api;
+    private readonly ProtonOpensSocialApiFactory _api;
     private readonly AuthTestSteps _steps;
     private readonly SocialTestSteps _social;
 
-    public ProtonOpensSocialTests(ProtonSocialApiFactory api)
+    public ProtonOpensSocialTests(ProtonOpensSocialApiFactory api)
     {
         _api = api;
         _steps = new AuthTestSteps(api);

@@ -748,7 +748,9 @@ public sealed record OpenSurfaceInput
                  "Leave out for the user's own.")]
     public ProtonDomain? Domain { get; init; }
 
-    [Description("settings_section only. media is the Social media area's; labels and types are company-wide; a service area (website, social media, talent, leads) has general and contact.")]
+    [Description("settings_section only. general is the company's own details for those who manage them and only the theme for anyone else, " +
+                 "never the company settings page; media is the Social media area's; labels and types are company-wide; " +
+                 "a service area (website, social media, talent, leads) has general and contact.")]
     public ProtonSettingsSection? Section { get; init; }
 
     [Description("company_overview_tab only: overview, people, teams, meetings, forecast or pipeline.")]
