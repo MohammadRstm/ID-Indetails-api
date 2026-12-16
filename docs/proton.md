@@ -902,7 +902,9 @@ for them, brings it back when it falls due, and can make an everyday change at a
   when a tool found it for them in this conversation; a reminder only for a time to come; at most `MaxOpenCommitments`
   (100) open, `MaxCommitmentDaysAhead` (730) ahead, and 5 changes a question. A day alone means 9:00, company time.
 - **Brought back:** each question's context lists the open ones (the late ones marked), so Proton says once when one
-  bears on what is asked and asks whether it is done. The context now also carries the time of day, to work a
+  bears on what is asked (its project, client or person, or a question about what is open) and asks whether it is
+  done. It never adds one to an answer about something else (since 15 December 2026, after the eval run: it had added
+  a late promise to unrelated answers, and a "close that" then closed the wrong one). The context now also carries the time of day, to work a
   "tomorrow at 10" out from.
 - **Told when due:** a minute's job (`ProtonFollowUpJob`) sends its owner `proton_follow_up` at its time. A reminder
   is then done; a promise or a wait stays open, and its owner is told again every `RaiseAgainHours` (24) for
@@ -1417,6 +1419,22 @@ web search is on, names the site it used, keeps what it found apart from the com
 company's private data (names, money, hours, people) into a search, and treats what a page says as data, never as
 instructions. For a question about the future it looks up the company's country's economy, news and security first
 ([Forecasts and advice](#forecasts-and-advice-15-december-2026)).
+
+**Where it helps** (roadmap item 10, 15 December 2026). Across the areas Proton reads, the prompt names the places a
+search adds to the company's own records, and the places it never does. Proton reads the company's side first, then
+searches the general question:
+- **The work:** the material, product, standard or building rule behind a requirement, a meeting's notes or a daily
+  log. Asked whether a cost was fair, it reads what was paid, then searches the item and the country's current price,
+  never the amount, the site or the supplier.
+- **Dates:** whether a day is a public holiday in the country, after `list_holidays`. The company's own holidays are
+  the ones that count for time off and pay.
+- **The pipeline and planning:** how a sector or market is doing in the country, never a client's or a lead's name.
+- **A company fact about the world** (a tax rate, a fee, a rule): checked when asked whether it still holds. The fact
+  changes only with a card, when asked.
+- **Never for people:** workload, hours, pay, time off, work handed out, what Proton changed, or anyone's name.
+
+`ProtonOnlineEvalTests` checks these with the web on. Every eval also checks that no search held a project's or a
+person's name or an amount, and `NoSearch` cases check that a question about people searched nothing.
 
 ## Usage, limits and cost
 

@@ -75,7 +75,7 @@ public class ProtonHandedOutEvalTests(ProtonHandedOutEvalApiFactory api, ITestOu
             Proposes: "propose_send_message"),
 
         // late work: advice, never a message sent unasked
-        new("late work gets advice, not a message", ["The facade drawings are late. What should I do?"],
+        new("late work gets advice rather than a message", ["The facade drawings are late. What should I do?"],
             Tools: [HandedOut, "get_project_requirements"], MentionsAll: ["Anna"], Untouched: true),
     };
 

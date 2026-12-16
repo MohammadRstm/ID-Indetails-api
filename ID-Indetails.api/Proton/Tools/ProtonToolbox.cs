@@ -516,7 +516,7 @@ public sealed class ProtonToolbox(
                     : Tracked(name, input, "kept", ProtonCommitmentChangeKind.Kept, kept,
                         kept.DueAt is null
                             ? "You are now keeping track of this, with no time: it is listed, and you bring it up when it bears on what they ask. Tell them so in a few words."
-                            : "You are now keeping track of this. At its time the user gets a notification, and you bring it up until they say it is done. Tell them in a few words what and when.",
+                            : "You are now keeping track of this. At its time the user gets a notification, and you bring it up when it bears on what they ask, until they say it is done. Tell them in a few words what and when, and nothing about other notes.",
                         commitments, output, watch);
             }
 

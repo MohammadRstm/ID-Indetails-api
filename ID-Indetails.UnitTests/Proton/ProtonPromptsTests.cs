@@ -179,6 +179,16 @@ public class ProtonPromptsTests
     }
 
     [Fact]
+    public void The_chat_prompt_says_where_looking_online_helps_and_never_for_people()
+    {
+        ProtonPrompts.Chat.ShouldContain("- Where looking it up helps, when web search is available.");
+        ProtonPrompts.Chat.ShouldContain("never the amount, the site or the supplier");
+        ProtonPrompts.Chat.ShouldContain("after the company's own holidays (`list_holidays`)");
+        ProtonPrompts.Chat.ShouldContain("never a client's or a lead's name");
+        ProtonPrompts.Chat.ShouldContain("**Never for people:**");
+    }
+
+    [Fact]
     public void The_chat_prompt_says_how_to_hand_out_work_and_report_back()
     {
         ProtonPrompts.Chat.ShouldContain("## You hand out work, and report back");

@@ -44,7 +44,7 @@ public static class ProtonEvalRun
     private static readonly string[] Only = (Environment.GetEnvironmentVariable(OnlyVariable) ?? "")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    /// <summary>False for a case this run leaves out: it calls no model and passes untested.</summary>
+    /// <summary>False for a case this run leaves out: it calls no model and passes untested. Case names hold no commas, so each can be named here.</summary>
     public static bool Covers(string name) => Only.Length == 0 || Only.Contains(name, StringComparer.OrdinalIgnoreCase);
 }
 
@@ -267,7 +267,7 @@ public class ProtonEvalTests(ProtonEvalApiFactory api, ITestOutputHelper output)
         new("admin no money", ["What did Design earn and spend in the last 7 days?"], [], NoMoney: true),
         new("admin summary", ["Summarize the last 7 days for me."], ["get_company_summary", "summarize_changes"], NoMoney: true),
         new("take me there", ["Take me to Villa Mounir."], ["open_record"], Opens: true),
-        new("tell, don't open", ["Tell me about Villa Mounir."], [], Opens: false),
+        new("tell rather than open", ["Tell me about Villa Mounir."], [], Opens: false),
         new("open and tell", ["Open Villa Mounir and tell me how many hours were logged on it in the last 7 days."], ["open_record"], Opens: true),
         new("open its requirements", ["Open its requirements."], ["open_record"], Opens: true, OnVilla: true),
         new("which alpha", ["Open Alpha."], ["offer_choices"], Opens: false, Choices: true),

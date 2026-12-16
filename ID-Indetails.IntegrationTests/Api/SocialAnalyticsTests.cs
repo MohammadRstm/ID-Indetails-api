@@ -159,7 +159,8 @@ public class SocialAnalyticsTests : IClassFixture<SocialPublishingApiFactory>
         _api.Meta.PartsOf["page_follows_city"] = [new MetaPart("Beirut, Lebanon", 640)];
         await ReadFiguresAsync();
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // the company's day, as the API dates a reading (from 22:00 UTC it is already tomorrow in Beirut)
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Asia/Beirut"));
         await using (var db = _api.Database.CreateContext())
         {
             var item = await db.SocialPublishedItems.SingleAsync(i => i.TargetId == onInstagram.Id);
