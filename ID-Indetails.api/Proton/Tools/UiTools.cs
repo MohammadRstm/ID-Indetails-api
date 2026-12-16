@@ -175,7 +175,7 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
     /// The site page's own rules for the parts of its financials tab (the client's siteParts): everyone who sees the
     /// site has its expenses, labour and staff; its money's overview needs financial:view; payments, accounts and
     /// supervision financial:view on a client site; the BOQs, on a client site, whoever writes drafts, sees money or
-    /// manages the pricing.
+    /// manages the pricing, and the site's owner (as the BOQ service lets them read its submitted drafts).
     /// </summary>
     private async Task<bool> CanOpenSitePartAsync(ProtonProjectPart part, ProtonRef site, ProtonToolContext context, CancellationToken cancellationToken)
     {
@@ -194,7 +194,7 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
         var project = await projects.GetAsync(site.Id, cancellationToken);
         var client = project.BillingType == BillingType.Client && project.Client is not null;
         return client && (part == ProtonProjectPart.Boqs
-            ? money || access.Has(PermissionCodes.BoqCreate) || access.Has(PermissionCodes.ProjectPricingManage)
+            ? money || access.Has(PermissionCodes.BoqCreate) || access.Has(PermissionCodes.ProjectPricingManage) || project.Owner.Id == access.UserId
             : money);
     }
 
@@ -723,13 +723,9 @@ public sealed record OpenSurfaceInput
 {
     public required ProtonSurface Surface { get; init; }
 
-    [Description("The record it is for, from find or another tool: a project for edit_project, project_report, " +
-                 "project_payment_terms, add_project_expense, site_pricing, new_invoice, record_payment, " +
-                 "view_project_file, file_comments, portal_discussion, portal_preview, and on an Execution client site view_boq, " +
-                 "to_pocket and ask_pocket, and project_progress, payment_history, project_client, blocked_change, project_about, " +
-                 "view_invoice, send_invoice, auto_invoice, view_receipt, project_budget, budget_history, new_design_vo, send_design_vo " +
-                 "and supervision_taken; a client for edit_client; a person for " +
-                 "message_person; a website project for edit_website_project. Leave out for the others.")]
+    [Description("The record it is for, from find or another tool, where its entry above says \"id: <kind>\" (a project, " +
+                 "client, person, campaign, post, library item, job, application, lead, website project); optional where it says so. " +
+                 "Leave out for the others.")]
     public long? Id { get; init; }
 
     [Description("view_project_file and file_comments (required), portal_discussion (optional, to open one file's thread): the project file's item_id, from get_project_files. view_boq (required): the BOQ's id, from list_boqs. " +
