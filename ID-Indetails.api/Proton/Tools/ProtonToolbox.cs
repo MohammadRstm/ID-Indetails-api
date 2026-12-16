@@ -646,20 +646,44 @@ public sealed class ProtonToolbox(
             return null;
         }
 
+        ProtonResultPlace? place;
         try
         {
-            var place = session.Tools.OfType<IProtonActionTool>().FirstOrDefault(t => t.Name == name)?.PlaceOf(arguments, done);
-            if (place is null)
-            {
-                // a tool that doesn't say where its result shows yet opens what it named itself, as before
-                return done.Opens;
-            }
+            place = session.Tools.OfType<IProtonActionTool>().FirstOrDefault(t => t.Name == name)?.PlaceOf(arguments, done);
+        }
+        catch (Exception exception)
+        {
+            _log.LogWarning(exception, "Proton action {Tool} succeeded; where its result shows couldn't be worked out.", name);
+            return null;
+        }
 
-            if (place.Opener is not { } opener || session.Tools.FirstOrDefault(t => t.Name == opener.Tool) is not { } open)
-            {
-                return null;
-            }
+        if (place is null)
+        {
+            // a tool that doesn't say where its result shows yet opens what it named itself, as before
+            return done.Opens;
+        }
 
+        foreach (var each in place is ProtonResultPlace.FirstOf first ? first.Places : [place])
+        {
+            if (await OpenAsync(session, name, each) is { } command)
+            {
+                return command;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Opens one place as its open tool would for this user, or nothing when it won't open for them.</summary>
+    private async Task<Ui.ProtonUiCommand?> OpenAsync(ProtonToolSession session, string name, ProtonResultPlace place)
+    {
+        if (place.Opener is not { } opener || session.Tools.FirstOrDefault(t => t.Name == opener.Tool) is not { } open)
+        {
+            return null;
+        }
+
+        try
+        {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.ToolTimeoutSeconds));
             var input = JsonSerializer.SerializeToElement(opener.Input, opener.Input.GetType(), ProtonJson.Options);
             var output = await RunGuardedAsync(open, input, session.Context, timeout.Token);
@@ -670,7 +694,7 @@ public sealed class ProtonToolbox(
             // a place this user can't open (a tab, a page, a record they don't see) is no failure: nothing opens
             var refused = exception is AppException or ProtonToolInputException or ValidationException;
             _log.Log(refused ? LogLevel.Information : LogLevel.Warning, refused ? null : exception,
-                "Proton action {Tool} succeeded; its result's place didn't open ({Reason}).", name, exception.GetType().Name);
+                "Proton action {Tool} succeeded; its result's place ({Opener}) didn't open: {Reason}.", name, opener.Tool, exception.GetType().Name);
             return null;
         }
     }

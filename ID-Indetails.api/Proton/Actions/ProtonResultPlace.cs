@@ -29,6 +29,20 @@ public abstract record ProtonResultPlace
     /// <summary>The result shows nowhere the app can open, and why, in words.</summary>
     public sealed record Nowhere(string Why) : ProtonResultPlace;
 
+    /// <summary>
+    /// The first of these places that opens for this user, for a result that shows in a different place depending on
+    /// who they are: an employee's own page, else the list an admin keeps.
+    /// </summary>
+    public sealed record FirstOf(IReadOnlyList<ProtonResultPlace> Places) : ProtonResultPlace
+    {
+        public bool Equals(FirstOf? other) => other is not null && Places.SequenceEqual(other.Places);
+
+        public override int GetHashCode() => Places.Aggregate(0, (hash, place) => HashCode.Combine(hash, place));
+    }
+
+    /// <inheritdoc cref="FirstOf"/>
+    public static ProtonResultPlace Either(params ProtonResultPlace[] places) => new FirstOf(places);
+
     /// <summary>A record's page, optionally on one of a project's tabs and a part of it.</summary>
     public static ProtonResultPlace Of(ProtonRef record, ProtonProjectSection? section = null, ProtonProjectPart? part = null)
         => Of(record.Type, record.Id, section, part);

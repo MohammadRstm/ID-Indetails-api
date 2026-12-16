@@ -80,6 +80,8 @@ public class ProtonResultPlaceTests
             .ShouldBe(new ProtonResultPlace.Page(new OpenPageInput { Page = ProtonPage.SocialPosts }));
         ProtonResultPlace.OnSurface(ProtonSurface.ViewInvoice, 7, 31)
             .ShouldBe(new ProtonResultPlace.Surface(new OpenSurfaceInput { Surface = ProtonSurface.ViewInvoice, Id = 7, ItemId = 31 }));
+        ProtonResultPlace.Either(ProtonResultPlace.OnPage(ProtonPage.MyTimeOff), ProtonResultPlace.OnPage(ProtonPage.TimeOff))
+            .ShouldBe(ProtonResultPlace.Either(ProtonResultPlace.OnPage(ProtonPage.MyTimeOff), ProtonResultPlace.OnPage(ProtonPage.TimeOff)));
     }
 
     /// <summary>Equality in words: the open tools' inputs are records, but a mismatch reads better this way.</summary>
@@ -89,6 +91,7 @@ public class ProtonResultPlaceTests
         ProtonResultPlace.Page p => $"page {p.Open.Page} {p.Open.Domain} {p.Open.Tab} client {p.Open.ClientId} lead {p.Open.LeadId} job {p.Open.JobId}",
         ProtonResultPlace.Surface s => $"surface {s.Open.Surface} {s.Open.Id} item {s.Open.ItemId} {s.Open.Domain} {s.Open.Section} {s.Open.Tab}",
         ProtonResultPlace.Nowhere => "nowhere",
+        ProtonResultPlace.FirstOf f => $"first of [{string.Join("; ", f.Places.Select(Describe))}]",
         _ => place.ToString()!,
     };
 }
