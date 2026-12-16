@@ -411,7 +411,7 @@ public sealed class ProtonChatAgent(
     }
 
     private static string Describe(ProtonRef record)
-        => $"{record.Type.ToString().ToLowerInvariant()} #{record.Id} \"{record.Name}\"" + (record.Domain is { } d ? $" ({d})" : "");
+        => $"{Ui.Targets.ProtonTargets.Name(record.Type)} #{record.Id} \"{record.Name}\"" + (record.Domain is { } d ? $" ({d})" : "");
 
     private static string Words<T>(T value) where T : struct, Enum
         => string.Concat(value.ToString().Select((c, i) => i > 0 && char.IsUpper(c) ? $" {char.ToLowerInvariant(c)}" : char.ToLowerInvariant(c).ToString()));

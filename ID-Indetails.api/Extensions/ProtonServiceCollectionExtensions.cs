@@ -8,6 +8,7 @@ using ID_Indetails.api.Proton.Files;
 using ID_Indetails.api.Proton.Suggestions;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Ui;
+using ID_Indetails.api.Proton.Ui.Targets;
 using ID_Indetails.api.Proton.Usage;
 using ID_Indetails.api.Proton.Voice;
 using ID_Indetails.api.Repositories.Proton.Abstraction;
@@ -263,6 +264,8 @@ public static class ProtonServiceCollectionExtensions
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.
         services.AddScoped<ProtonRecords>();
         services.AddScoped<ProtonPortalTab>();
+        // what open_record, open_surface and find read in each area (Proton/Ui/Targets): one reader and one set of window rules per area
+        services.AddScoped<IProtonRecordReader, SocialRecordReader>();
         services.AddScoped<IProtonTool, OpenRecordTool>();
         services.AddScoped<IProtonTool, OpenPageTool>();
         services.AddScoped<IProtonTool, OfferChoicesTool>();

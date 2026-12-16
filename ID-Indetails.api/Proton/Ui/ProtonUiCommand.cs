@@ -17,6 +17,19 @@ public enum ProtonUiCommandType
     SetPreference,
     /// <summary>Fetch the current page's data again.</summary>
     Refresh,
+    /// <summary>Open one record of a kind that has no command of its own (a post, a campaign, a meeting): <c>Kind</c>, <c>Id</c>, <c>ParentId</c>.</summary>
+    OpenRecord,
+}
+
+/// <summary>A switch a page or window opens with, when the target takes it.</summary>
+public enum ProtonOpenOption
+{
+    /// <summary>log_work: the overtime window, after the working day.</summary>
+    Overtime,
+    /// <summary>to_pocket: with the site's round-off filled in.</summary>
+    RoundOff,
+    /// <summary>financials on its billing tab: only the overdue invoices.</summary>
+    Overdue,
 }
 
 /// <summary>
@@ -108,6 +121,18 @@ public enum ProtonPage
     TalentStaff,
     /// <summary>The company area: what Higgsfield spends making media for social posts, and its monthly cap.</summary>
     HiggsfieldBudget,
+    /// <summary>The Social media area's staff.</summary>
+    SocialStaff,
+    /// <summary>The Social media area's settings page.</summary>
+    SocialSettings,
+    /// <summary>A Design employee's start page: this week, today, overtime.</summary>
+    LogHours,
+    /// <summary>The requirements assigned to a Design employee, across projects.</summary>
+    Requirements,
+    /// <summary>A BOQ author's own list of sites.</summary>
+    BoqSites,
+    /// <summary>What Proton keeps track of for the person: promises, waits, reminders, set changes.</summary>
+    ProtonFollowUps,
 }
 
 /// <summary>
@@ -196,6 +221,62 @@ public enum ProtonSurface
     SupervisionTaken,
     /// <summary>The user's own permissions, each explained.</summary>
     MyAccess,
+
+    // Added 16 December 2026 ("Proton opens everything"); described in each area's catalog (Proton/Ui/Targets).
+    // Everywhere
+    EditMyProfile,
+    NewChatGroup,
+    AllChatGroups,
+    ManageChatGroup,
+    RenameProjectFile,
+    // Design
+    RequestTimeOff,
+    DepartmentShares,
+    DepartmentsHistory,
+    PlanHours,
+    DepartmentCost,
+    ProjectContributor,
+    BoaEntry,
+    // Execution
+    NewSiteExpense,
+    LabourWeek,
+    SiteStaff,
+    NewBoqDraft,
+    NewClientBoq,
+    NewSiteVo,
+    SendBoq,
+    // the company area and billing
+    EditInvoice,
+    AddSupportStaff,
+    RecordStaffTimeOff,
+    GiveSalaryAdvance,
+    AddCompanyOneOffExpense,
+    // Website
+    NewWebsiteService,
+    NewWebsiteLocation,
+    NewWebsiteSocialLink,
+    // Social media
+    NewSocialCampaign,
+    EditSocialCampaign,
+    PlanSocialPosts,
+    BoostSocialPost,
+    SocialAdCaps,
+    SocialTaggedLinks,
+    SocialConsentLetter,
+    BringWebsitePictures,
+    AddProjectPictures,
+    MakeSocialMedia,
+    InviteSocialStaff,
+    // Talent
+    NewTalentJob,
+    EditTalentJob,
+    AddTalentApplicant,
+    InviteTalentStaff,
+    // Lead Search
+    StartLeadSearch,
+    LeadDeeperLook,
+    EditLeadProfile,
+    NewLeadSearchObjective,
 }
 
 public enum ProtonSettingsSection
@@ -345,6 +426,8 @@ public enum ProtonPageTab
     Paid,
     /// <summary>Pocket money: every move in and out.</summary>
     Transactions,
+    /// <summary>Salaries: the salary advances asked for and given.</summary>
+    Advances,
 }
 
 /// <summary>
@@ -363,6 +446,9 @@ public enum ProtonPageTab
 /// <param name="Year">The company reports and calendar: the year they open on (with <paramref name="Month"/>, that month).</param>
 /// <param name="Day">The company calendar: the day it opens on; the new social media post: the day it starts on.</param>
 /// <param name="HelpTopic">Help: the topic it lists.</param>
+/// <param name="Kind">open_record: the kind of record <paramref name="Id"/> is.</param>
+/// <param name="ParentId">open_record: the record it lives in (an invoice's project, a work entry's person); my_work and requirements: the project they show.</param>
+/// <param name="Option">A switch the page or window opens with (the overtime window, the round-off, overdue invoices only).</param>
 public sealed record ProtonUiCommand(
     ProtonUiCommandType Type,
     string Label,
@@ -383,8 +469,15 @@ public sealed record ProtonUiCommand(
     int? Year = null,
     int? Month = null,
     DateOnly? Day = null,
-    ProtonHelpTopic? HelpTopic = null)
+    ProtonHelpTopic? HelpTopic = null,
+    ProtonRefType? Kind = null,
+    long? ParentId = null,
+    ProtonOpenOption? Option = null)
 {
+    /// <summary>
+    /// How a record opens when its reader names nothing else: the first kinds by their own commands, every other kind
+    /// by open_record, which the app maps to its own route.
+    /// </summary>
     public static ProtonUiCommand Open(ProtonRef record, ProtonProjectSection? section = null, ProtonProjectPart? part = null) => record.Type switch
     {
         ProtonRefType.Project => new(ProtonUiCommandType.OpenProject, record.Name, record.Id, record.Domain,
@@ -395,7 +488,8 @@ public sealed record ProtonUiCommand(
         // a website project opens in its own form, on the Website's projects page
         ProtonRefType.WebsiteProject => new(ProtonUiCommandType.OpenSurface, record.Name, record.Id, record.Domain, Surface: ProtonSurface.EditWebsiteProject),
         // a team has no page of its own: its chat opens through open_surface
-        _ => new(ProtonUiCommandType.OpenSurface, record.Name, record.Id, record.Domain, Surface: ProtonSurface.MessageTeam),
+        ProtonRefType.Team => new(ProtonUiCommandType.OpenSurface, record.Name, record.Id, record.Domain, Surface: ProtonSurface.MessageTeam),
+        _ => new(ProtonUiCommandType.OpenRecord, record.Name, record.Id, record.Domain, Kind: record.Type, ParentId: record.ParentId),
     };
 
     public static ProtonUiCommand Refresh { get; } = new(ProtonUiCommandType.Refresh, "this page");
