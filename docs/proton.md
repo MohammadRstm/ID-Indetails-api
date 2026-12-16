@@ -443,6 +443,10 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
   and the tools that always run at once), the app opens the page where its result shows. A new client opens the
   clients list of its business, a new post the Social media posts page, a payment the project's payments tab, and a
   changed record its page on the tab where the change shows. Nobody has to ask for it.
+- Asking to add, create or change something ("add a new client called Nour") is a card, never the record's empty form:
+  the prompt (`navigation.md`, "An action") tells Proton to find the `propose_…` tool with the tool search, to ask for
+  what the change still needs (a new client's contact) and to open a form only when the user asks for the form. Haiku
+  took "add a new client" for `open_surface new_client` before this rule (click-through, 16 December 2026).
 - Each action tool says where in `PlaceOf(args, done)`, with `Proton/Actions/ProtonResultPlace.cs`:
   - a record (`open_record`), a page (`open_page`) or a surface (`open_surface`);
   - `Either(...)`: the first of several places that opens for this user, for a result that shows on an employee's own

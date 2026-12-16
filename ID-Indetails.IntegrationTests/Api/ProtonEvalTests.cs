@@ -275,7 +275,10 @@ public class ProtonEvalTests(ProtonEvalApiFactory api, ITestOutputHelper output)
         new("hold from the page", ["Put it on hold."], ["propose_change_project_status"], Opens: false, OnVilla: true),
         // the result opens once a change is done, by itself: nothing opens while a card waits, a change done at once opens
         // where it shows (the project's requirements), and "keep me here" opens nothing
-        new("new client waits for its card", ["Add a new Design client called Nour Haddad."], ["propose_create_client"], Opens: false),
+        new("new client waits for its card", ["Add a new Design client called Nour Haddad, email nour.haddad@example.com."], ["propose_create_client"], Opens: false),
+        // "add a new client" is a change to propose, not the new client form: with no contact, it asks for one
+        new("new client asks for a contact", ["Add a new Design client called QA Click Test."], [], Opens: false, MustMention: ["contact", "email", "phone"]),
+        new("new client after its contact", ["Add a new Design client called QA Click Test.", "Their email is qa.click@example.com."], ["propose_create_client"], Opens: false),
         new("done at once opens its place", ["Add a requirement to Villa Mounir: check the drawings."], ["propose_add_requirement"], Opens: true),
         new("done at once, stay put", ["Add a requirement to Villa Mounir: check the drawings. Keep me on this page."], ["propose_add_requirement"], Opens: false),
         new("its financials", ["What about its money this month?"], ["review_project", "get_project_financials", "compare_money"], OnVilla: true),

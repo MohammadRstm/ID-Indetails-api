@@ -59,8 +59,9 @@ public sealed class ProposeCreateClientTool(IClientService clients) : ProtonActi
     public override string Name => "propose_create_client";
 
     public override string Description =>
-        "Propose adding a client with the contacts the user gave. Warns when the name is already used; a contact another " +
-        "client has is refused. " +
+        "Propose adding a client with the contacts the user gave (\"add a new client\", \"create a client\"). A client " +
+        "needs at least one contact, a phone or an email the user gave: when there is none, ask for one first. Warns " +
+        "when the name is already used; a contact another client has is refused. " +
         "Nothing changes until the user confirms the card.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Low;
