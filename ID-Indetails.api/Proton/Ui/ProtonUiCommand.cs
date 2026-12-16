@@ -82,6 +82,8 @@ public enum ProtonPage
     Calendar,
     /// <summary>Design: the employees who have logged nothing this week (report:view).</summary>
     NotLogging,
+    /// <summary>Design or Execution: who is overloaded and who has room, by stated rules (report:view).</summary>
+    Workload,
     /// <summary>The company area: everyone's time off, for those who decide it.</summary>
     TimeOff,
     /// <summary>A Design employee's own time off.</summary>

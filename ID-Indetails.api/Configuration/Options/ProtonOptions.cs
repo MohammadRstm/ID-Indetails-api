@@ -477,6 +477,38 @@ public sealed class ProtonInsightOptions
     /// </summary>
     [Range(0, 31)]
     public int DuplicateDays { get; init; } = 0;
+
+    /// <summary>Workload (15 Dec 2026): overtime in the last 4 weeks that makes a Design employee overloaded on its own.</summary>
+    [Range(1, 200)]
+    public int LoadOvertimeHours { get; init; } = 12;
+
+    /// <summary>Workload: requirements assigned to someone and due in the next 2 weeks that make a sign.</summary>
+    [Range(1, 100)]
+    public int LoadDueRequirements { get; init; } = 3;
+
+    /// <summary>Workload: someone's projects or sites due in the next 2 weeks (or overdue) that make a sign.</summary>
+    [Range(1, 50)]
+    public int LoadDueProjects { get; init; } = 2;
+
+    /// <summary>Workload: open projects a Design employee worked on in the last 2 weeks that make a sign.</summary>
+    [Range(2, 50)]
+    public int LoadSpreadProjects { get; init; } = 4;
+
+    /// <summary>Workload: active sites that make a site staff member overloaded on their own.</summary>
+    [Range(2, 50)]
+    public int LoadManySites { get; init; } = 4;
+
+    /// <summary>Workload: active sites that make a sign.</summary>
+    [Range(2, 50)]
+    public int LoadSites { get; init; } = 3;
+
+    /// <summary>Workload: logged under this percentage of the hours there were to log in the last 4 weeks shows room.</summary>
+    [Range(1, 100)]
+    public int LoadRoomPacePct { get; init; } = 80;
+
+    /// <summary>Workload: off this many working days or more in the next 2 weeks keeps someone from having room.</summary>
+    [Range(1, 14)]
+    public int LoadAwayWorkingDays { get; init; } = 3;
 }
 
 /// <summary>

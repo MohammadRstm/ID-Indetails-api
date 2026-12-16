@@ -117,6 +117,22 @@ public class ProtonPromptsTests
         ProtonPrompts.Chat.ShouldContain("- Utilization:");
     }
 
+    /// <summary>
+    /// Who is overloaded and who has room comes from the tool's rules with their facts, one person is recommended by the
+    /// room rank, logging under the hours is never only "free", and nobody is judged or linked to pay.
+    /// </summary>
+    [Fact]
+    public void The_chat_prompt_says_how_to_present_workload()
+    {
+        ProtonPrompts.Chat.ShouldContain("# Who is overloaded, and who has room");
+        ProtonPrompts.Chat.ShouldContain("`analyze_team_workload`");
+        ProtonPrompts.Chat.ShouldContain("A level comes only from the rules, never your judgement");
+        ProtonPrompts.Chat.ShouldContain("recommend one person by `room_rank`");
+        ProtonPrompts.Chat.ShouldContain("may mean room or hours not yet logged");
+        ProtonPrompts.Chat.ShouldContain("Someone away soon is never said to have room");
+        ProtonPrompts.Chat.ShouldContain("never how well they work");
+    }
+
     /// <summary>Charts and tables come from present_data, built from the data; never drawn in text or invented.</summary>
     [Fact]
     public void The_chat_prompt_shows_figures_only_through_present_data()

@@ -114,6 +114,8 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetWorkOverviewTool>();
         // each Design employee's logged against expected hours in a month: hours only, never pay
         services.AddScoped<IProtonTool, AnalyzeEmployeeUtilizationTool>();
+        // who of a business is overloaded and who has room, from stated rules: hours only, never pay
+        services.AddScoped<IProtonTool, AnalyzeTeamWorkloadTool>();
         services.AddScoped<IProtonTool, GetPersonTool>();
         services.AddScoped<IProtonTool, GetPersonWorkTool>();
         services.AddScoped<IProtonTool, ListPeopleActivityTool>();

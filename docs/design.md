@@ -206,6 +206,7 @@ for the client as a PDF or an Excel workbook, at any point of the project, mainl
 | `GET /api/reports/overview?period=quarter\|month\|last30\|custom` | `report:view` | The Design dashboard for a period and the one before it. `custom` takes `from` and `to` (at most three years; `to` after today counts to today) and compares with as many days just before |
 | `GET /api/reports/utilization?month=` | `report:view` | How much of their expected hours each Design employee and department logged in a month, with excused hours, overtime and each person's project mix. Hours only (see "Utilization" below). `month` is any day of the month, this month when left out; a future month is `400 validation_failed` |
 | `GET /api/reports/not-logging` | `report:view` | The Design employees who have logged no work this week, with their hours so far (see "The Not logging page" below) |
+| `GET /api/reports/workload/{domain}?teamId=&userId=` | `report:view` | Who of the business (`design` or `execution`) is overloaded and who has room, each from stated rules with its facts. Hours and what is due only, never pay (see "Workload" below) |
 | `POST /api/reports/not-logging/{userId}/reminder` | `report:view` | Asks one of them to log their hours: a `hours_reminder` notification. `404` if they are not a Design person; `409 logged_this_week` if they have logged work this week; `409 already_reminded` if anyone reminded them today |
 | `POST /api/reports/not-logging/reminders` | `report:view` | Reminds everyone on the list who was not reminded today. Returns `{ reminded, skipped }`; nobody to remind is `{ reminded: 0, skipped }`, not an error |
 
@@ -233,6 +234,47 @@ Callers who can't see Design (an Execution admin holds `report:view` too) get `4
   - `people[]`, by name: `userId`, `name`, `department`, `hours`, and `projects[]`, the project mix: each project's `projectId`, `title`, `minutes` and `share` of the person's logged minutes (a fraction), the most first.
 - **Never pay.** The shortfall, which overtime made up missing hours (`madeUpMinutes`), the overtime paid, the hours balance and any money are pay information and stay out ([company.md](company.md)).
 - **Who sees per-person hours (owner decision, 11 Nov 2026):** holders of `report:view` (admins and super admins by default) see each Design employee's logged, expected and excused hours, overtime and project mix here, with no pay figure. Until then a person's expected hours were `salary:view` only. These stay `salary:view` only: the hours ledger (`GET /api/employees/{userId}/hours`: the balance, shortfall and made-up hours), `madeUpMinutes` and `paidMinutes` on a person's overtime, Salaries and Project pay.
+
+### Workload
+
+Who is overloaded and who has room (roadmap item 5, owner decisions 15 Dec 2026), on the Workload page and for Proton
+(`analyze_team_workload`). `GET /api/reports/workload/{domain}` (`Services/Reports/Implementation/WorkloadService.cs`,
+pure rules in `Business/Reports/WorkloadRules.cs`) needs `report:view` and the business: `design` or `execution`, one
+the caller sees, else `404` (any other domain too). `teamId` keeps one department, `userId` one person (someone it
+doesn't read gives no one); each is checked to be above 0 (`400`).
+
+- **Who is read:** active employees of the business. Admins and super admins are on fixed salaries and log no hours, so
+  they aren't read.
+- **What is read, Design** (each employee): their hours over the 4 weeks to yesterday, from the hours ledger's
+  calculators (`NotLoggingRules.HoursOf`, as the Not logging page): `loggedMinutes`, `availableMinutes` (expected less
+  excused days and time off), `overtimeMinutes` and `pace` = logged ÷ available (to 4 decimals, `null` under 40 hours
+  to log); the open projects (active or on hold) they logged on in the last 14 days, most minutes first, each with its
+  target date and whether it is due (target date within the next 14 days, or past); their open requirements overdue and
+  due in the next 14 days, and the next deadline still ahead; the meetings they are in over the next 7 days; and their
+  granted time off in the next 14 days, with how many of its days are their working days.
+- **What is read, Execution** (each site staff member): the sites they oversee (`project_staff`), active ones first; on
+  hold ones are listed and never counted. No hours (site staff log none), so no pace, overtime or time off.
+- **Signs** (each with its `fact` and `rule`, in words, and `hard` when it makes someone overloaded on its own):
+  - `overtime` (Design, hard): `LoadOvertimeHours` (12) or more hours of overtime in the 4 weeks;
+  - `many_sites` (Execution, hard): `LoadManySites` (4) or more active sites; else `sites`: `LoadSites` (3) or more;
+  - `overdue`: any requirement assigned to them past its deadline;
+  - `due_soon`: `LoadDueRequirements` (3) or more requirements due in the next 2 weeks, or `LoadDueProjects` (2) or
+    more of their projects or sites due in the next 2 weeks or overdue;
+  - `spread` (Design): `LoadSpreadProjects` (4) or more open projects worked on in the last 2 weeks.
+- **Room** (only with no sign, and never for someone away): `under_hours` (Design: under `LoadRoomPacePct`, 80%, of
+  the hours there were to log logged, which may mean room or hours not logged) and `few_commitments` (at most one open
+  project worked on, or one active site, and nothing due).
+- **Caveats:** `away` (off `LoadAwayWorkingDays`, 3, or more working days in the next 2 weeks: never said to have
+  room) and `limited_history` (under 40 hours to log in the 4 weeks: the pace says nothing).
+- **Levels:** `overloaded` (a hard sign, or two signs or more), `busy` (one sign), `has_room` (no sign, room shown),
+  `steady` (the rest). People come most loaded first; `roomRank` (1 = most room) orders them by level, then fewer
+  signs, not away, the lowest pace (none last), the fewest things due, the fewest projects or sites, and name. `counts`
+  has each level's number, and `basis` the rules and what is left out.
+- **The thresholds** are the owner's, in configuration (`Proton:Insights`, `ProtonInsightOptions`, the `Load*` keys,
+  with the defaults above), like Financial Intelligence's.
+- **Left out:** pay (never part of it), excused minutes that aren't whole days (they stay in the hours there were to
+  log), and meetings as a sign (they are shown, never counted). It says how much is on someone's plate, never how well
+  they work. Employees can't see it, their own row included: they never see colleagues' hours.
 
 ### The Not logging page
 

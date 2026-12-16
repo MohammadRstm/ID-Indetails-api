@@ -171,6 +171,8 @@ public class ProtonToolCatalogTests
                 "forecast_company_cash",
                 // every Design employee's hours ledger for a month
                 "analyze_employee_utilization",
+                // a business's people: every Design employee's hours ledger for 4 weeks, or every site's staff
+                "analyze_team_workload",
                 // up to four of the social media library's pictures or videos, read from storage and sent to the model
                 "look_at_social_pictures",
                 // a work entry's attached file, and up to six of a site's daily log photos, read from storage and sent to the model
@@ -247,6 +249,8 @@ public class ProtonToolCatalogTests
         personRows.Select(t => t.Name).ShouldContain(nameof(DepartmentPersonRow));
         // utilization names each Design employee: their hours only
         personRows.Select(t => t.Name).ShouldContain(nameof(UtilizationPersonRow));
+        // workload names each person and their level: hours and what is due only
+        personRows.Select(t => t.Name).ShouldContain(nameof(WorkloadPersonRow));
         foreach (var type in personRows)
         {
             type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
@@ -277,6 +281,45 @@ public class ProtonToolCatalogTests
         // "Utilization" itself must never read as money
         Regex.IsMatch(nameof(UtilizationHours.UtilizationPct), Money).ShouldBeFalse();
         properties.Where(name => Regex.IsMatch(name, Money + "|Pay(?![a-z])|Salary|Short|MadeUp|Deduct")).ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Workload names people and says who is overloaded and who has room (the owner's 15 Dec decision): hours, what is
+    /// due and the rules behind each level, never money or pay, and no score of a person.
+    /// </summary>
+    [Fact]
+    public void The_workload_output_carries_hours_and_rules_and_no_money()
+    {
+        var properties = new HashSet<string>();
+        var types = new HashSet<Type>();
+        Collect(typeof(TeamWorkload), properties, types);
+
+        types.ShouldContain(typeof(WorkloadPersonRow));
+        types.ShouldContain(typeof(WorkloadHours));
+        types.ShouldContain(typeof(WorkloadProjectRow));
+        types.ShouldContain(typeof(WorkloadSign));
+        properties.ShouldContain(nameof(WorkloadSign.Fact));
+        properties.ShouldContain(nameof(WorkloadSign.Rule));
+        properties.Where(name => Regex.IsMatch(name, Money + "|Pay(?![a-z])|Salary|Short|MadeUp|Deduct|Score|Productiv|Performance")).ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Workload mirrors its endpoint (report:view, either business), reads a whole business so it is heavy and found
+    /// through tool search, and needs nothing: a business, a department or one person narrow it.
+    /// </summary>
+    [Fact]
+    public void The_workload_tool_mirrors_its_endpoint_and_is_deferred_and_heavy()
+    {
+        var workload = Tools.Single(t => t.Name == "analyze_team_workload");
+
+        workload.Endpoint.Name.ShouldBe($"Reports.{nameof(ReportsController.Workload)}");
+        workload.Endpoint.Policies.ShouldBe([AuthorizationPolicies.PermissionPrefix + PermissionCodes.ReportView]);
+        workload.Endpoint.Writes.ShouldBeFalse();
+        workload.Heavy.ShouldBeTrue();
+        workload.OnlyInDomain.ShouldBeNull();
+        ProtonToolSearch.Core.ShouldNotContain(workload.Name);
+        (workload.InputSchema["required"]?.AsArray().Count ?? 0).ShouldBe(0);
+        workload.InputSchema["properties"]!.AsObject().Select(p => p.Key).ShouldBe(["domain", "department_id", "person_id"], ignoreOrder: true);
     }
 
     /// <summary>

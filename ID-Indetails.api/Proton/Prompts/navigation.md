@@ -25,7 +25,8 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   financial risks, its spending's trends and anomalies, and in Design its labour cost, for those who see its money.
 - The Design Reports page has tabs (`open_page` `reports`, `tab`): `overview`, `projects`, `people`, `utilization`
   (each Design employee's logged against expected hours), `money` (for those who see money) and `entries` (for those
-  who see everyone's work). `not_logging` lists the Design employees who logged nothing this week.
+  who see everyone's work). `not_logging` lists the Design employees who logged nothing this week. `workload` (Design
+  or Execution) shows who is overloaded and who has room.
 - In the company area: `time_off` (everyone's time off, for those who decide it), `company_reports` (`tab` `monthly`
   or `annual`, optionally a `year` and `month`) and `company_calendar` (optionally a `year`, a `year` and `month`, or
   a `day`). Every area has `my_advances` (the user's own salary advances: open the page, never read it) and
