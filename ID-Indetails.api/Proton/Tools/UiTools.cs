@@ -731,7 +731,11 @@ public sealed record OpenSurfaceInput
     [Description("view_project_file and file_comments (required), portal_discussion (optional, to open one file's thread): the project file's item_id, from get_project_files. view_boq (required): the BOQ's id, from list_boqs. " +
                  "view_invoice and send_invoice (required), record_payment (optional, to pay one invoice): the invoice's id. view_receipt: the payment's id. " +
                  "blocked_change: the blocked change's id (from get_my_notifications). message_group: the chat group's id (from find_recipient). " +
-                 "new_social_post (optional): the campaign's id. send_design_vo (required): the variation order's id.")]
+                 "new_social_post (optional): the campaign's id. send_design_vo (required): the variation order's id. " +
+                 "send_boq (required): the BOQ's id, from list_boqs. edit_invoice (required): the draft invoice's id, from list_invoices. " +
+                 "manage_chat_group (required): the chat group's id (from find_recipient). rename_project_file (required): the file's item_id, from get_project_files. " +
+                 "department_cost (required): the department's team id, from get_project_departments. project_contributor (required): the person's user id, from get_project_work. " +
+                 "boa_entry (optional, to edit one row): the row's id, from get_project_boa.")]
     public long? ItemId { get; init; }
 
     [Description("The day it opens on, where the surface takes one: new_social_post (today or later), log_work, labour_week (any day of the week).")]
