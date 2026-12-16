@@ -270,6 +270,8 @@ public enum ProtonSurface
     // Talent
     NewTalentJob,
     EditTalentJob,
+    /// <summary>An applicant's CV in its own window; the application is its record.</summary>
+    TalentCv,
     AddTalentApplicant,
     InviteTalentStaff,
     // Lead Search

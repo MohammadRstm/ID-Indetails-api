@@ -132,6 +132,52 @@ public class ProtonOpensServicesTests : IClassFixture<ProtonServicesApiFactory>
     }
 
     [Fact]
+    public async Task Talent_staff_find_an_applicant_by_name_and_open_the_application_and_its_cv_and_others_get_nothing()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, recruiter) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Talent);
+        var grant = await Client.PutJsonAsync($"/api/users/{recruiter.User.Id}/permissions",
+            new { changes = new[] { new { code = PermissionCodes.ProtonUse, action = "grant", reason = "Integration test" } } }, superAdmin.AccessToken);
+        grant.IsSuccessStatusCode.ShouldBeTrue(await grant.Content.ReadAsStringAsync());
+
+        var name = Unique("Sara Khoury");
+        long id;
+        using (var scope = _api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IdIndetailsDbContext>();
+            var applicant = new Applicant { Name = name, Email = $"{Guid.NewGuid():N}@example.com", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
+            applicant.Applications.Add(new JobApplication
+            {
+                CvKey = $"cv/{Guid.NewGuid():N}", CvName = "cv.pdf", CvType = "application/pdf", CvSize = 10,
+                Status = JobApplicationStatus.New, SubmittedAt = DateTime.UtcNow,
+            });
+            db.Applicants.Add(applicant);
+            await db.SaveChangesAsync();
+            id = applicant.Applications.Single().Id;
+        }
+
+        var (_, found) = await CallAsync(recruiter, "find", new { text = name, types = new[] { "talent_application" } });
+        found["data"]!["matches"]!.AsArray().Single()!["id"]!.GetValue<long>().ShouldBe(id);
+
+        var (opened, _) = await CallAsync(recruiter, "open_record", new { type = "talent_application", id });
+        opened.ShouldBe(new ProtonUiCommand(ProtonUiCommandType.OpenRecord, $"{name}, general", id, DomainCodes.Talent, Kind: ProtonRefType.TalentApplication));
+        (await CallAsync(recruiter, "open_surface", new { surface = "talent_cv", id })).Opened!.Surface.ShouldBe(ProtonSurface.TalentCv);
+
+        // opening moved no one and emailed no one
+        using (var scope = _api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IdIndetailsDbContext>();
+            var application = db.JobApplications.Single(a => a.Id == id);
+            (application.Status, application.NotSelectedEmailedAt).ShouldBe((JobApplicationStatus.New, (DateTime?)null));
+        }
+
+        var outsider = await OutsiderAsync(superAdmin);
+        (await CallAsync(outsider, "open_record", new { type = "talent_application", id })).Opened.ShouldBeNull();
+        (await CallAsync(outsider, "open_surface", new { surface = "talent_cv", id })).Opened.ShouldBeNull();
+        (await CallAsync(recruiter, "open_record", new { type = "talent_application", id = long.MaxValue })).Opened.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task A_lead_is_found_by_organisation_and_opened_and_the_deeper_look_window_starts_no_search()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();

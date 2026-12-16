@@ -18,10 +18,27 @@ public class ServicesTargetsTests
     }
 
     [Fact]
-    public void The_talent_reader_reads_the_job_and_nothing_about_who_applied()
+    public void The_talent_reader_reads_the_job_and_the_application()
     {
-        Kinds(new TalentRecordReader(null!)).ShouldBe([ProtonRefType.TalentJob]);
+        Kinds(new TalentRecordReader(null!, null!)).ShouldBe([ProtonRefType.TalentJob, ProtonRefType.TalentApplication], ignoreOrder: true);
+        TalentTargets.Area.Surfaces[ProtonSurface.TalentCv].Record.ShouldBe(ProtonRefType.TalentApplication);
     }
+
+    [Fact]
+    public void An_application_is_named_by_its_applicant_and_job_and_found_by_name_without_repeats()
+    {
+        TalentRecordReader.ApplicationName("Sara Khoury", "Site architect").ShouldBe("Sara Khoury, Site architect");
+        TalentRecordReader.ApplicationName("Sara Khoury", null).ShouldBe("Sara Khoury, general");
+
+        var sara = Application(1, "Sara Khoury", "Site architect");
+        var found = TalentRecordReader.MatchByName([sara, sara, Application(2, "Omar Haddad", null), Application(3, "sara Nassar", null)], " sara ", 5);
+        found.Select(f => (f.Id, f.Name)).ShouldBe([(1L, "Sara Khoury, Site architect"), (3L, "sara Nassar, general")]);
+        TalentRecordReader.MatchByName([sara, Application(3, "Sara Nassar", null)], "sara", 1).Count.ShouldBe(1);
+    }
+
+    private static ID_Indetails.api.DTO.Response.Talent.JobApplicationResponse Application(long id, string name, string? job) =>
+        new(id, id, name, "x@example.com", null, null, null, null, job, ID_Indetails.api.Enums.JobApplicationStatus.New, null, "cv.pdf", "application/pdf", 1,
+            null, null, null, null, null, null, null, false, false, DateTime.UtcNow, null, null, null, []);
 
     [Fact]
     public void The_lead_search_reader_reads_the_lead_the_run_and_the_objective()
