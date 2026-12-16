@@ -407,9 +407,53 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
 | `set_preference` | Light or dark theme; message sounds on or off | Sounds only on a turn in the user's own words |
 | `refresh_page` | Reloads the current page's data | — |
 
+### Opening everything (16 December 2026)
+
+A live test showed Proton refusing "open the campaign X" and "open the post Y". It had no target for one campaign or
+post, `open_record` and `find` needed the project endpoints (so social media's own staff never had them), and `find`
+didn't search the area's records. Since then:
+
+- **One catalog** (`Proton/Ui/Targets`): every page, form, window and record kind Proton opens, one file per area
+  (`SharedTargets`, `DesignTargets`, `ExecutionTargets`, `CompanyTargets`, `WebsiteTargets`, `TalentTargets`,
+  `LeadSearchTargets`, `SocialTargets`). Each target has a short gloss (`Words`: what it is, in the app's words, and
+  "not X" where X is easy to mistake for it) and the endpoint whose policy it needs: the GET its page reads, or for a
+  form the endpoint it saves through. The `open_page`, `open_surface`, `open_record` and `find` descriptions list them
+  from the glosses, so a new target is described where it is declared.
+- **Any record:** `open_record` takes any kind in `ProtonRefType`: a project, client or person as before, and a
+  social post, campaign, ad, lead, enquiry or library item, a website service, location or social link, a job
+  opening, a lead, a lead search or objective, a work entry, a requirement, a meeting, a Design VO, a BOQ, an invoice,
+  a payment, a blocked change, a company expense or one-off expense, a time off request, a holiday and a schedule.
+  Each is read first through its own page's GET for this user (each area's `IProtonRecordReader`), so one that is
+  missing or not theirs is not found and nothing opens. A kind that has its own window (an invoice, a payment's
+  receipt, a blocked change, a BOQ) opens that window on its project. A non-project record opens with the
+  `open_record` command, carrying its `kind`, `id`, area and the record it belongs to (`parentId`).
+- **Found by name:** `find` searches the kinds a page searches by name (posts, campaigns, ads, leads, enquiries,
+  library items, website rows, jobs, leads), through the same list its page's search box uses. A kind with no name to
+  search tells the model which read tool gives its id.
+- **Every area:** `open_record`, `find`, `offer_choices` and the pages and windows every area has need only
+  `proton:use`. Messages, notifications, settings, help, advances, Proton's own pages, chats, the user's permissions
+  and profile, and settings sections open in the user's own area, a service area included: a social media admin's
+  open in Social media. A service area's settings sections are its own (`general`, `contact`, and `media` in Social
+  media).
+- **New pages:** `log_hours` (a Design employee's Home), `requirements` (an employee's, optionally one project's),
+  `boq_sites`, `proton_follow_ups`, `social_staff` and `social_settings`; `my_work` and `requirements` take a
+  `project_id`, `salaries` its `advances` tab and `financials` the `overdue` option. `company_settings` now needs
+  `company:view`, as its route does.
+- **New windows** (`open_surface`): every area's own forms and windows the app opens with a button, from a new
+  social campaign or a boost to a site's labour week, a support staff member's time off or a lead's deeper look. A
+  window that emails someone (sending a BOQ, inviting social media or Talent staff) opens only on a turn the user
+  typed or said. Opening fills, saves, sends, spends or publishes nothing; one-click confirms (approve, publish,
+  delete, void) have no target.
+- **The prompt** (`navigation.md`): "show me" a list, a page or a record opens it, and Proton answers in words only
+  when a question was asked too. A business's admins open departments in settings, and those with the company
+  overview on its teams tab.
+
 **Contract** (`Proton/Ui/ProtonUiCommand.cs`):
-- `{type, label, id?, domain?, section?, page?, clientId?, tab?, surface?, settingsSection?, companyTab?, theme?, sounds?, fill?, part?, itemId?, year?, month?, day?, helpTopic?}`
-  - `type` is `open_project`, `open_client`, `open_person`, `open_page`, `open_surface`, `set_preference` or `refresh`.
+- `{type, label, id?, domain?, section?, page?, clientId?, tab?, surface?, settingsSection?, companyTab?, theme?, sounds?, fill?, part?, itemId?, year?, month?, day?, helpTopic?, kind?, parentId?, option?}`
+  - `type` is `open_project`, `open_client`, `open_person`, `open_page`, `open_surface`, `open_record`, `set_preference` or `refresh`.
+  - `open_record` carries `kind` (a `ProtonRefType`), `id`, `domain` (a business, or a service area: `website`,
+    `social`, `talent`, `leads`) and `parentId` (the project a record is on). `option` (`ProtonOpenOption`:
+    `overtime`, `round_off`, `overdue`) is one of a page's or window's own choices.
   - `tab` (`ProtonPageTab`) goes with `page`: `financials` takes `overview`, `projects`, `clients`, `billing`, `costs`
     or `insights`; `reports` (Design) takes `utilization`. No other page carries one.
   - Pages (Phase 4 adds): settings, notifications, messages, help, and in the company area schedules, salaries,
