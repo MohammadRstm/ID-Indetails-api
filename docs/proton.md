@@ -443,6 +443,9 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
   and the tools that always run at once), the app opens the page where its result shows. A new client opens the
   clients list of its business, a new post the Social media posts page, a payment the project's payments tab, and a
   changed record its page on the tab where the change shows. Nobody has to ask for it.
+- Nothing opens while the card waits. The server never opens anything on a proposal, and the prompt (`navigation.md`)
+  tells Proton not to call an open tool for a change, before the card or after it. In the click-through, Haiku twice
+  opened the record itself before proposing (a meeting move, a Design VO cancel); with that line it didn't.
 - Asking to add, create or change something ("add a new client called Nour") is a card, never the record's empty form:
   the prompt (`navigation.md`, "An action") tells Proton to find the `propose_…` tool with the tool search, to ask for
   what the change still needs (a new client's contact) and to open a form only when the user asks for the form. Haiku

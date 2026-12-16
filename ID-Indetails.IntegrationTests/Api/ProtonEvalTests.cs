@@ -275,6 +275,8 @@ public class ProtonEvalTests(ProtonEvalApiFactory api, ITestOutputHelper output)
         new("hold from the page", ["Put it on hold."], ["propose_change_project_status"], Opens: false, OnVilla: true),
         // the result opens once a change is done, by itself: nothing opens while a card waits, a change done at once opens
         // where it shows (the project's requirements), and "keep me here" opens nothing
+        // asked from another page, the change's record doesn't open while its card waits (Haiku opened it itself first)
+        new("hold from elsewhere opens nothing yet", ["Put Villa Mounir on hold."], ["propose_change_project_status"], Opens: false),
         new("new client waits for its card", ["Add a new Design client called Nour Haddad, email nour.haddad@example.com."], ["propose_create_client"], Opens: false),
         // "add a new client" is a change to propose, not the new client form: with no contact, it asks for one
         new("new client asks for a contact", ["Add a new Design client called QA Click Test."], [], Opens: false, MustMention: ["contact", "email", "phone"]),
