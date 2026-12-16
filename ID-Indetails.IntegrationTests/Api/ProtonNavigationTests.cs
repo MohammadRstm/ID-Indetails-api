@@ -15,7 +15,7 @@ namespace ID_Indetails.IntegrationTests.Api;
 
 /// <summary>
 /// Proton moving the user around the app, with a scripted model: it opens only what the user may open, never an address,
-/// navigates after a confirmed action only when the card said so, and checks every pick and page context it is given.
+/// opens where a confirmed action's result shows (unless the user stays put), and checks every pick and page context it is given.
 /// </summary>
 public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonApiFactory>
 {
@@ -344,9 +344,11 @@ public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonA
         var (superAdmin, designAdmin) = await PeopleAsync();
         var name = $"Unseen client {Guid.NewGuid():N}"[..28];
         api.Anthropic.Reply(
-            FakeAnthropic.ToolUse("propose_create_client", new { name, domain = "design" }),
+            FakeAnthropic.ToolUse("propose_create_client",
+                new { name, domain = "design", contacts = new[] { new { kind = "email", value = AuthTestSteps.NewEmail("unseen") } } }),
             FakeAnthropic.Text("Shall I add it?"));
         var proposed = await AskAsync(designAdmin, new { text = $"Add {name} as a client" });
+        proposed.PendingAction.ShouldNotBeNull(Result(1).ToJsonString());
 
         // the clients list needs client:view: without it the new client is made and nothing opens
         await (await Client.PutJsonAsync($"/api/users/{designAdmin.User.Id}/permissions",
