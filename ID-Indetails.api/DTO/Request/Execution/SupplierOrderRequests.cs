@@ -8,9 +8,10 @@ namespace ID_Indetails.api.DTO.Request.Execution;
 public sealed record CreateSupplierOrderRequest(string? Currency = null, DateOnly? OrderDate = null);
 
 /// <summary>Saves the whole order.</summary>
+/// <param name="SupplierName">Optional: who the order is for, printed on the PDF only when given.</param>
 /// <param name="UpdatedAt">The order's <c>updatedAt</c> as the editor loaded it: if someone saved since, nothing is saved.</param>
 public sealed record SaveSupplierOrderRequest(
-    string Currency, DateOnly OrderDate, SupplierOrderContent Content, DateTime? UpdatedAt = null);
+    string Currency, DateOnly OrderDate, SupplierOrderContent Content, DateTime? UpdatedAt = null, string? SupplierName = null);
 
 public sealed record SupplierOrderListQuery
 {

@@ -129,10 +129,16 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         var first = await CreateAsync(tyre.Id, rami.AccessToken);
         var second = await CreateAsync(tyre.Id, rami.AccessToken);
-        // a supplier name an older client still sends is ignored: orders name no supplier
+        // a new order takes no supplier; one is named, optionally, when the order is saved
         var third = await CreateAsync(sidon.Id, rami.AccessToken, new { supplierName = "Khoury Tiles" });
-        (await _steps.ScalarAsync<string>($"SELECT supplier_name FROM supplier_orders WHERE id = {third.Id}")).ShouldBe("");
+        third.SupplierName.ShouldBeNull();
         (await ListAsync("?search=khoury", rami.AccessToken)).Items.ShouldBeEmpty();
+        var named = await (await Client.PutJsonAsync($"/api/supplier-orders/{third.Id}",
+            new { currency = "USD", orderDate = third.OrderDate, content = third.Content, updatedAt = third.UpdatedAt, supplierName = "  Khoury Tiles  " }, rami.AccessToken))
+            .ReadAsync<SupplierOrderResponse>();
+        named.SupplierName.ShouldBe("Khoury Tiles");
+        (await ListAsync("?search=khoury", rami.AccessToken)).Items.Select(o => o.Id).ShouldBe([third.Id]);
+        third = named;
 
         (await ListAsync($"?search={Uri.EscapeDataString(tyre.Title)}", rami.AccessToken)).Items.Select(o => o.Id).ShouldBe([second.Id, first.Id]);
         (await ListAsync($"?search={first.Number}", rami.AccessToken)).Items.Select(o => o.Id).ShouldBe([first.Id]);

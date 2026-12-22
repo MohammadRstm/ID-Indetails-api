@@ -99,18 +99,23 @@ public static class SupplierOrderPdf
         });
 
     /// <summary>
-    /// The header fields that are filled in on one side, when there are any; the order's number, date, currency and
-    /// project on the other. Orders name no supplier (owner, 22 December 2026).
+    /// The supplier, when the order names one, and the header fields that are filled in, on one side; the order's
+    /// number, date, currency and project on the other. With neither, that side isn't drawn at all.
     /// </summary>
     private static void Parties(IContainer container, SupplierOrderResponse order)
         => container.Row(row =>
         {
             var filled = order.Content.Fields.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
-            if (filled.Count > 0)
+            if (order.SupplierName is not null || filled.Count > 0)
             {
                 row.RelativeItem(3).Element(Box).Column(fields =>
                 {
                     fields.Spacing(3);
+                    if (order.SupplierName is { } supplier)
+                    {
+                        fields.Item().Element(c => Labelled(c, "المورّد", "Supplier", supplier, TextDirection.Auto, strong: true));
+                    }
+
                     foreach (var field in filled)
                     {
                         fields.Item().Element(c => Labelled(c, field.LabelAr, field.LabelEn, field.Value!, field.Direction));

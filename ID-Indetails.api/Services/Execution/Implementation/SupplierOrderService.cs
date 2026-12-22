@@ -89,6 +89,7 @@ public sealed class SupplierOrderService(
         }
 
         var content = Normalise(request.Content, request.Currency);
+        order.SupplierName = request.SupplierName?.Trim() ?? string.Empty;
         order.Currency = request.Currency;
         order.OrderDate = request.OrderDate;
         order.Content = JsonSerializer.Serialize(content, Json);
@@ -104,7 +105,7 @@ public sealed class SupplierOrderService(
         var view = await ReachableAsync(actor, id, cancellationToken);
         await OpenProjectAsync(actor, view.Order.ProjectId, cancellationToken);
         var copy = await AddAsync(actor, view.Order.ProjectId, view.Order.Currency, clock.CompanyToday,
-            Read(view.Order.Content), cancellationToken);
+            Read(view.Order.Content), cancellationToken, view.Order.SupplierName);
         return await GetAsync(copy, cancellationToken);
     }
 
@@ -135,7 +136,8 @@ public sealed class SupplierOrderService(
 
     /// <summary>Numbers and saves a new order; the number is taken under a lock, so it is never handed out twice.</summary>
     private async Task<long> AddAsync(
-        UserAccess actor, long projectId, string currency, DateOnly date, SupplierOrderContent content, CancellationToken cancellationToken)
+        UserAccess actor, long projectId, string currency, DateOnly date, SupplierOrderContent content, CancellationToken cancellationToken,
+        string supplier = "")
     {
         content = Normalise(content, currency);
         var now = clock.UtcNow;
@@ -145,6 +147,7 @@ public sealed class SupplierOrderService(
         {
             ProjectId = projectId,
             Number = SupplierOrderRules.Number(year, await orders.NextSequenceAsync(year, cancellationToken)),
+            SupplierName = supplier,
             Currency = currency,
             OrderDate = date,
             Content = JsonSerializer.Serialize(content, Json),
@@ -202,7 +205,8 @@ public sealed class SupplierOrderService(
             new PersonRefResponse(order.CreatedById, view.CreatedByName),
             order.CreatedAt,
             order.UpdatedAt,
-            CanEdit(actor, view));
+            CanEdit(actor, view),
+            string.IsNullOrWhiteSpace(order.SupplierName) ? null : order.SupplierName);
     }
 
     /// <summary>

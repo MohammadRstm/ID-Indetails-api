@@ -24,6 +24,7 @@ public sealed class SaveSupplierOrderRequestValidator : AbstractValidator<SaveSu
 {
     public SaveSupplierOrderRequestValidator()
     {
+        RuleFor(x => x.SupplierName).ClientText("The supplier", SupplierOrderRules.MaxSupplierNameLength);
         RuleFor(x => x.Currency).Must(c => SupplierOrderRules.Currencies.Contains(c)).WithMessage("Choose USD or LBP.");
         RuleFor(x => x.OrderDate).ThisCentury("The date");
         RuleFor(x => x.Content).NotNull().WithMessage("The order is missing.")

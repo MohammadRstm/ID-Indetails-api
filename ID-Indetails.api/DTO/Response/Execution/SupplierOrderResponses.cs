@@ -41,6 +41,7 @@ public sealed record SupplierOrderTotalsResponse(
 public sealed record AmountInWordsResponse(string Arabic, string English);
 
 /// <summary>The whole order, with each row's amount and the totals as the server works them out.</summary>
+/// <param name="SupplierName">Who the order is for, when the writer named them; null otherwise.</param>
 public sealed record SupplierOrderResponse(
     long Id,
     string Number,
@@ -53,7 +54,8 @@ public sealed record SupplierOrderResponse(
     PersonRefResponse CreatedBy,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    bool CanEdit);
+    bool CanEdit,
+    string? SupplierName);
 
 /// <summary>The company's LBP rate in force on a day, for the editor to show an order's other currency as it is typed.</summary>
 public sealed record SupplierOrderRateResponse(DateOnly Date, decimal? LbpPerUsd, DateOnly? EffectiveFrom);
