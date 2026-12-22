@@ -2,9 +2,11 @@ using System.Net;
 using System.Text.Json.Nodes;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Clients;
 using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.Website;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Ui;
 using Shouldly;
@@ -13,7 +15,7 @@ namespace ID_Indetails.IntegrationTests.Api;
 
 /// <summary>
 /// Proton moving the user around the app, with a scripted model: it opens only what the user may open, never an address,
-/// navigates after a confirmed action only when the card said so, and checks every pick and page context it is given.
+/// opens where a confirmed action's result shows (unless the user stays put), and checks every pick and page context it is given.
 /// </summary>
 public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonApiFactory>
 {
@@ -278,30 +280,54 @@ public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonA
     }
 
     [Fact]
-    public async Task A_new_project_opens_after_confirming_other_changes_only_when_asked_and_never_after_a_failure()
+    public async Task A_confirmed_change_opens_where_its_result_shows_unless_the_user_stays_put_and_never_after_a_failure()
     {
         var (superAdmin, _) = await PeopleAsync();
         var project = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
 
-        // Create: opens the new project by default, and the card says so before the user confirms.
+        // Create: the new project shows in its business's projects list, and the card says so before the user confirms.
         api.Anthropic.Reply(
             FakeAnthropic.ToolUse("propose_create_project",
                 new { title = "Website Redesign", client_id = project.Client!.Id, department_ids = new[] { await _steps.DesignDepartmentAsync() } }),
             FakeAnthropic.Text("Shall I create it?"));
         var created = await AskAsync(superAdmin, new { text = "Create Website Redesign for that client" });
-        created.PendingAction!.Preview.OpensAfter.ShouldBe("the new project");
+        created.PendingAction!.Preview.OpensAfter.ShouldBe("the projects list");
         var outcome = await ConfirmAsync(superAdmin, created);
         var newId = outcome.Refs.ShouldHaveSingleItem().Id;
-        outcome.UiCommands.ShouldBe([new ProtonUiCommand(ProtonUiCommandType.OpenProject, "Website Redesign", newId, DomainCodes.Design)]);
+        var list = outcome.UiCommands.ShouldHaveSingleItem();
+        (list.Type, list.Page, list.Domain).ShouldBe((ProtonUiCommandType.OpenPage, ProtonPage.Projects, DomainCodes.Design));
 
-        // A change the user didn't ask to be taken to: nothing opens.
+        // A change nobody asked to be taken to opens where it shows all the same: the project, now on hold.
         api.Anthropic.Reset();
         api.Anthropic.Reply(
             FakeAnthropic.ToolUse("propose_change_project_status", new { project_id = project.Id, change = "hold" }),
             FakeAnthropic.Text("Confirm to put it on hold."));
         var hold = await AskAsync(superAdmin, new { text = "Put it on hold" });
         hold.PendingAction!.Preview.OpensAfter.ShouldBeNull();
-        (await ConfirmAsync(superAdmin, hold)).UiCommands.ShouldBeEmpty();
+        (await ConfirmAsync(superAdmin, hold)).UiCommands
+            .ShouldBe([new ProtonUiCommand(ProtonUiCommandType.OpenProject, project.Title, project.Id, DomainCodes.Design)]);
+
+        // "…but keep me here": nothing opens, and the card carries it.
+        api.Anthropic.Reset();
+        api.Anthropic.Reply(
+            FakeAnthropic.ToolUse("propose_change_project_status",
+                new { project_id = project.Id, change = "resume", open_after = false, stay_words = "keep me here" }),
+            FakeAnthropic.Text("Confirm to resume it."));
+        var resume = await AskAsync(superAdmin, new { text = "Resume it but keep me here" });
+        resume.PendingAction!.Preview.StaysPut.ShouldBeTrue();
+        (await ConfirmAsync(superAdmin, resume)).UiCommands.ShouldBeEmpty();
+
+        // The wish was for that change only: carried over to the next request, it is refused, and the next card opens.
+        api.Anthropic.Reset();
+        api.Anthropic.Reply(
+            FakeAnthropic.ToolUse("propose_change_project_status",
+                new { project_id = project.Id, change = "hold", open_after = false, stay_words = "keep me here" }),
+            FakeAnthropic.ToolUse("propose_change_project_status", new { project_id = project.Id, change = "hold" }),
+            FakeAnthropic.Text("Confirm to put it on hold."));
+        var again = await AskAsync(superAdmin, new { text = "Now put it on hold again" });
+        again.PendingAction!.Preview.StaysPut.ShouldBeFalse();
+        (await ConfirmAsync(superAdmin, again)).UiCommands
+            .ShouldBe([new ProtonUiCommand(ProtonUiCommandType.OpenProject, project.Title, project.Id, DomainCodes.Design)]);
 
         // "…and take me to it": a requirement opens its project's requirements tab.
         api.Anthropic.Reset();
@@ -323,6 +349,29 @@ public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonA
         var failed = await Client.PostJsonAsync($"/api/proton/actions/{late.PendingAction!.Id}/confirm", new { conversationId = late.ConversationId }, superAdmin.AccessToken);
         ((int)failed.StatusCode).ShouldBeGreaterThanOrEqualTo(400);
         (await failed.Content.ReadAsStringAsync()).ShouldNotContain("uiCommands");
+    }
+
+    [Fact]
+    public async Task A_place_the_user_may_not_open_opens_nothing_and_the_change_still_stands()
+    {
+        var (superAdmin, designAdmin) = await PeopleAsync();
+        // the clients list needs client:view: without it the new client is still made, and nothing opens. The access
+        // changes before the card, as a change after it cancels the card.
+        await (await Client.PutJsonAsync($"/api/users/{designAdmin.User.Id}/permissions",
+            new { changes = new[] { new { code = PermissionCodes.ClientView, action = "revoke", reason = "No client list" } } }, superAdmin.AccessToken))
+            .Content.ReadAsStringAsync();
+        var name = $"Unseen client {Guid.NewGuid():N}"[..28];
+        api.Anthropic.Reply(
+            FakeAnthropic.ToolUse("propose_create_client",
+                new { name, domain = "design", contacts = new[] { new { kind = "email", value = AuthTestSteps.NewEmail("unseen") } } }),
+            FakeAnthropic.Text("Shall I add it?"));
+        var proposed = await AskAsync(designAdmin, new { text = $"Add {name} as a client" });
+        proposed.PendingAction.ShouldNotBeNull(Result(1).ToJsonString());
+
+        var outcome = await ConfirmAsync(designAdmin, proposed);
+        outcome.Status.ShouldBe(ProtonActionStatus.Succeeded);
+        outcome.UiCommands.ShouldBeEmpty();
+        (await (await Client.GetAsync($"/api/clients/{outcome.Refs.Single().Id}", superAdmin.AccessToken)).ReadAsync<ClientResponse>()).Name.ShouldBe(name);
     }
 
     [Fact]
