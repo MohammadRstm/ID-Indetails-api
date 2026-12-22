@@ -228,7 +228,7 @@ public sealed class ScheduleSocialCampaignTool(ISocialCampaignService campaigns,
 
     // the campaigns page, where the campaign and its scheduled posts are
     protected override ProtonResultPlace PlaceOf(SocialScheduledCampaignArgs args, ProtonActionDone done)
-        => ProtonResultPlace.OnPage(ProtonPage.SocialCampaigns);
+        => ProtonResultPlace.InList(ProtonPage.SocialCampaigns, ProtonSpot.CampaignsList, done);
 
     protected override object? RequestOf(SocialScheduledCampaignArgs args) => args.Campaign;
 

@@ -280,7 +280,7 @@ public sealed class ProposeSocialPostTool(ISocialPostService posts, SocialDrafts
 
     // the posts page, where the new or changed draft shows
     protected override ProtonResultPlace PlaceOf(SocialPostArgs args, ProtonActionDone done)
-        => ProtonResultPlace.OnPage(ProtonPage.SocialPosts);
+        => ProtonResultPlace.InList(ProtonPage.SocialPosts, ProtonSpot.PostsList, done);
 
     protected override object RequestOf(SocialPostArgs args) => SocialDrafts.Known(args.Draft, args.CampaignId);
 
@@ -383,7 +383,7 @@ public sealed class ProposeSocialCampaignTool(ISocialCampaignService campaigns, 
 
     // the campaigns page, where the new campaign is
     protected override ProtonResultPlace PlaceOf(SocialCampaignArgs args, ProtonActionDone done)
-        => ProtonResultPlace.OnPage(ProtonPage.SocialCampaigns);
+        => ProtonResultPlace.InList(ProtonPage.SocialCampaigns, ProtonSpot.CampaignsList, done);
 
     protected override object RequestOf(SocialCampaignArgs args) => args.Campaign;
 
@@ -471,7 +471,7 @@ public sealed class ProposeSocialSubmitTool(ISocialPostService posts, SocialDraf
 
     // the posts page, where the post now waits for approval
     protected override ProtonResultPlace PlaceOf(SocialSubmitArgs args, ProtonActionDone done)
-        => ProtonResultPlace.OnPage(ProtonPage.SocialPosts);
+        => ProtonResultPlace.InList(ProtonPage.SocialPosts, ProtonSpot.PostsList, done);
 
     protected override object RequestOf(SocialSubmitArgs args) => args.Request;
 
