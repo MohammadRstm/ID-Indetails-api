@@ -131,7 +131,7 @@ public sealed class SupplierOrderService(
     {
         var order = await GetAsync(id, cancellationToken);
         var head = await documents.LetterheadAsync(cancellationToken);
-        return new PdfFile(SupplierOrderPdf.Render(order, head, clock.UtcNow), order.Number.ToLowerInvariant() + ".pdf");
+        return new PdfFile(SupplierOrderPdf.Render(order, head, clock.CompanyToday), order.Number.ToLowerInvariant() + ".pdf");
     }
 
     /// <summary>Numbers and saves a new order; the number is taken under a lock, so it is never handed out twice.</summary>
