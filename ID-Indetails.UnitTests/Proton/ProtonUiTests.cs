@@ -55,7 +55,7 @@ public class ProtonUiTests
         // plan of them, a receipt or a variation order (the bug report's form opens freely, and is filled only on a typed turn)
         ProtonSurfaces.All.Where(s => s.Value.EmailsSomeone).Select(s => s.Key).ShouldBe(
             [ProtonSurface.InvitePerson, ProtonSurface.InviteWebsiteStaff, ProtonSurface.SendInvoice, ProtonSurface.AutoInvoice, ProtonSurface.ViewReceipt,
-             ProtonSurface.SendDesignVo],
+             ProtonSurface.SendDesignVo, ProtonSurface.SendBoq, ProtonSurface.InviteSocialStaff, ProtonSurface.InviteTalentStaff],
             ignoreOrder: true);
         ProtonSurfaces.All.Values.Where(s => s.Endpoint is not null).ShouldAllBe(s => s.Endpoint!.Policies.Count > 0);
     }
