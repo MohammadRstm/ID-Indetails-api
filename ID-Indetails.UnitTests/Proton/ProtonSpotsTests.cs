@@ -144,6 +144,48 @@ public class ProtonSpotsTests
     }
 
     /// <summary>show_spot's description lists every spot with its words; the page and record glossaries name each page's.</summary>
+    /// <summary>
+    /// The command that opens a spot's place, which the app's tests open it with: open_page on its page and tab, in its
+    /// business, or the record's own command on its tab and part; either way it names the spot.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Spots))]
+    public void A_spots_place_opens_with_the_command_its_tool_sends(ProtonSpot spot)
+    {
+        var spec = ProtonSpots.All[spot];
+        var command = ProtonSpots.Opens(spot, 7);
+        (command.Spot, command.Label).ShouldBe((spot, spec.Label));
+        if (spec.Page is { } page)
+        {
+            (command.Type, command.Page, command.Tab).ShouldBe((ProtonUiCommandType.OpenPage, page, spec.Tab));
+            var target = ProtonTargets.Pages[page];
+            command.Domain.ShouldBe(target.Company ? null : target.OnlyIn ?? spec.OnlyIn ?? DomainCodes.Design, $"{spot}: the business its page opens in");
+            return;
+        }
+
+        command.Id.ShouldBe(7);
+        if (spec.Record == ProtonRefType.Project)
+        {
+            command.Type.ShouldBe(ProtonUiCommandType.OpenProject);
+            command.Domain.ShouldBe(spec.OnlyIn ?? DomainCodes.Design);
+            command.Section.ShouldBe(spec.Section == ProtonProjectSection.Overview ? null : spec.Section);
+            command.Part.ShouldBe(spec.Part);
+        }
+    }
+
+    [Fact]
+    public void A_sites_part_opens_its_financials_part_and_a_service_records_its_area()
+    {
+        var spending = ProtonSpots.Opens(ProtonSpot.SiteSpending, 3);
+        (spending.Type, spending.Domain, spending.Section, spending.Part).ShouldBe((ProtonUiCommandType.OpenProject, DomainCodes.Execution, ProtonProjectSection.Financials, ProtonProjectPart.Accounts));
+
+        var preview = ProtonSpots.Opens(ProtonSpot.PostPreview, 3);
+        (preview.Type, preview.Kind, preview.Domain).ShouldBe((ProtonUiCommandType.OpenRecord, ProtonRefType.SocialPost, DomainCodes.Social));
+
+        var analytics = ProtonSpots.Opens(ProtonSpot.WebsiteSources, 3);
+        (analytics.Page, analytics.Domain).ShouldBe((ProtonPage.WebsiteAnalytics, null));
+    }
+
     [Fact]
     public void The_tools_name_every_spot()
     {

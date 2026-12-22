@@ -637,16 +637,36 @@ Proton now opens a page **on a named part** of it and the app scrolls there.
   meeting opens the project's list of them, deleting a client the clients list. When the spot is refused (a part
   the user isn't shown, a row that is gone), the place opens again without it, at the top.
 - **Client.** Pages mark their parts with `data-proton-spot` (and list rows with `data-proton-row="kind:id"`)
-  through a helper typed from the schema's `ProtonSpot`. The command runner waits up to about 8 seconds for the part,
-  scrolls it into view below the sticky top bar (smoothly unless the person prefers reduced motion), lights it up
-  for 2 seconds, and never takes the keyboard. When the part isn't there, the chat says so in a line.
+  through a helper typed from the schema's `ProtonSpot`, on the component that draws the part, never on a wrapper
+  around it, so a part keeps its marker wherever it is moved on its page. The command runner waits for the part as
+  the page shows it (a `MutationObserver`, up to about 8 seconds), scrolls it into view below the sticky top bar
+  (smoothly unless the person prefers reduced motion), lights it up for 2 seconds, and never takes the keyboard.
+  When the part isn't there, the chat says so in a line.
+- **Following the part** (the owner, 22 December 2026: it should find the part wherever it is on the page). The part
+  is found by its name at the moment it is scrolled to, never by a position, and then followed while the page
+  settles: when what loads above it (charts, pictures, a list) pushes it, it is scrolled to again, until it has kept
+  still for 2 seconds (6 at most). A part the page draws anew is found again by its name. Following stops at once
+  when the person scrolls, clicks or types, or a newer answer takes over. A folded part (the hours balance, the
+  earlier meetings) is opened first through its own open button (marked `data-proton-opener`, its `aria-expanded`
+  false while shut), as the person would; when it stays shut, the chat says so.
+- **Kept in step with the app.** The spots table rides on the API document's `ProtonSpot` schema as
+  `x-proton-spots` (`Proton/Ui/ProtonSpotsSchemaTransformer.cs`): for each spot, the command that opens its place
+  (`ProtonSpots.Opens`, as `open_page` or `open_record` sends it, on record 1) and the kind of its rows. The app's
+  `npm run api:types` writes it to `src/api/protonSpots.json`, and two tests use it: `protonSpots.test.ts` fails when
+  a spot is marked nowhere in the app (a marker removed or renamed), and `protonSpotPages.test.tsx` opens each
+  spot's place through the app's own routes, as Proton would, and fails when the marker isn't there, naming the row
+  of `ProtonSpots.cs` to move. So when a part moves to another page, tab or site part, only its row here changes.
+  The pages with no shared test data yet (Social media, Website, Lead Search, Talent, the Proton and Higgsfield
+  budgets, the pocket, workload, handed-out work) are listed in that test as not drawn, with the reason, and only
+  the first test checks them.
 - **Coverage.** About 170 spots: the clients and projects pages, every project tab and site part with more than one
   thing on it, Financials' tabs, the company overview's cards, Social media's posts and campaigns, and in the other
   areas the parts below a page's top. Left out: pages with one thing on them (they open at the top), Settings
   sections (`open_surface settings_section` opens one already), the company overview's other tabs (they are
   `open_surface company_overview_tab`), and rows of things with no `ProtonRefType` (site logs, pocket entries, short
-  days). Tests: `ProtonSpotsTests` (the table, the checks, the glossary), `ProtonNavigationTests` (open with a spot,
-  a wrong spot, no permission, `show_spot` and its rows) and spot cases in `ProtonNavigationEvalTests`.
+  days). Tests: `ProtonSpotsTests` (the table, the checks, the glossary, each spot's opening command),
+  `ProtonNavigationTests` (open with a spot, a wrong spot, no permission, `show_spot` and its rows, the document's
+  `x-proton-spots`) and spot cases in `ProtonNavigationEvalTests`.
 
 ## How Proton talks (Stage 5)
 

@@ -483,6 +483,29 @@ public static class ProtonSpots
     /// <summary>A spot as the model writes it: <c>clients_list</c>.</summary>
     public static string Name(ProtonSpot spot) => ProtonTargets.Name(spot);
 
+    /// <summary>
+    /// The command that opens the spot's place as open_page or open_record sends it, in the business the spot is in
+    /// (Design when it is in both), on the record <paramref name="id"/> when it is on a record's page. The app's tests
+    /// open every spot's place with it (the API document's x-proton-spots), so a part moved to another page or tab
+    /// fails there until its row here moves with it.
+    /// </summary>
+    public static ProtonUiCommand Opens(ProtonSpot spot, long id)
+    {
+        var spec = All[spot];
+        if (spec.Page is { } page)
+        {
+            var target = ProtonTargets.Pages[page];
+            var domain = target.Company ? null : target.OnlyIn ?? spec.OnlyIn ?? Design;
+            return new ProtonUiCommand(ProtonUiCommandType.OpenPage, spec.Label, Domain: domain, Page: page, Tab: spec.Tab, Spot: spot);
+        }
+
+        var type = spec.Record!.Value;
+        var area = type is ProtonRefType.Project or ProtonRefType.Client or ProtonRefType.Person
+            ? spec.OnlyIn ?? Design
+            : ProtonTargets.Records[type].Area;
+        return ProtonUiCommand.Open(new ProtonRef(type, id, spec.Label, area), spec.Section, spec.Part) with { Spot = spot };
+    }
+
     /// <summary>The spots of a page, in the table's order.</summary>
     public static IReadOnlyList<ProtonSpot> OfPage(ProtonPage page) => All.Where(s => s.Value.Page == page).Select(s => s.Key).ToList();
 

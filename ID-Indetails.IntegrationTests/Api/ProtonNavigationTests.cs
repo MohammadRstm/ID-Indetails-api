@@ -9,6 +9,9 @@ using ID_Indetails.api.DTO.Response.Website;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Ui;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi;
 using Shouldly;
 
 namespace ID_Indetails.IntegrationTests.Api;
@@ -731,6 +734,36 @@ public class ProtonNavigationTests(ProtonApiFactory api) : IClassFixture<ProtonA
             FakeAnthropic.Text("Opening the projects."));
         var both = await AskAsync(designAdmin, new { text = "Show me the list, then the projects", page = onClients });
         both.UiCommands.ShouldHaveSingleItem().Page.ShouldBe(ProtonPage.Projects);
+    }
+
+    /// <summary>
+    /// The API document carries the spots table on its ProtonSpot schema (x-proton-spots), which the app's tests open
+    /// each spot's place with: every spot, with the command its tool sends for it and the kind of its rows.
+    /// </summary>
+    [Fact]
+    public async Task The_api_document_lists_every_spot_with_the_command_that_opens_it()
+    {
+        var document = await api.Services.GetRequiredKeyedService<IOpenApiDocumentProvider>("v1").GetOpenApiDocumentAsync();
+        var extension = document.Components!.Schemas!["ProtonSpot"].Extensions![ProtonSpotsSchemaTransformer.Extension].ShouldBeOfType<JsonNodeExtension>();
+        var table = extension.Node.AsObject();
+
+        table.Select(s => s.Key).ShouldBe(ProtonSpots.All.Keys.Select(ProtonSpots.Name), ignoreOrder: true);
+        table.ShouldAllBe(s => s.Value!["open"]!["spot"]!.GetValue<string>() == s.Key);
+        table["clients_list"]!["rows"]!.GetValue<string>().ShouldBe("client");
+        table["clients_figures"]!.AsObject().ContainsKey("rows").ShouldBeFalse();
+
+        // the command is the one open_page sends for the spot, word for word
+        var (superAdmin, _) = await PeopleAsync();
+        var (sent, _) = await CallAsync(superAdmin, "open_page", new { page = "financials", domain = "design", spot = "financials_invoices" });
+        var invoices = table["financials_invoices"]!["open"]!;
+        (invoices["type"]!.GetValue<string>(), invoices["page"]!.GetValue<string>(), invoices["tab"]!.GetValue<string>(), invoices["domain"]!.GetValue<string>())
+            .ShouldBe(("open_page", "financials", "billing", "design"));
+        (sent!.Page, sent.Tab, sent.Domain, sent.Label).ShouldBe((ProtonPage.Financials, ProtonPageTab.Billing, "design", invoices["label"]!.GetValue<string>()));
+
+        // and a record's: a site's part opens its financials tab on that part
+        var spending = table["site_spending"]!["open"]!;
+        (spending["type"]!.GetValue<string>(), spending["section"]!.GetValue<string>(), spending["part"]!.GetValue<string>(), spending["domain"]!.GetValue<string>(), spending["id"]!.GetValue<long>())
+            .ShouldBe(("open_project", "financials", "accounts", "execution", 1));
     }
 
     private async Task<long> RequirementAsync(AuthResponse who, long projectId)
