@@ -7,6 +7,7 @@ using ID_Indetails.api.DTO.Response.Meetings;
 using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.DTO.Response.Teams;
 using ID_Indetails.api.DTO.Response.WorkEntries;
+using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Ui;
 using Shouldly;
 
@@ -72,6 +73,9 @@ public class ProtonEverydayActionsTests(ProtonApiFactory api) : IClassFixture<Pr
         var list = created.UiCommands.ShouldHaveSingleItem();
         (list.Type, list.Page, list.Domain).ShouldBe((ProtonUiCommandType.OpenPage, ProtonPage.Clients, DomainCodes.Design));
         var clientId = created.Refs.Single().Id;
+        // scrolled down to the list, pointing at the new client's row (22 Dec 2026)
+        list.Spot.ShouldBe(ProtonSpot.ClientsList);
+        (list.Row!.Kind, list.Row.Id, list.Row.Opens.Type).ShouldBe((ProtonRefType.Client, clientId, ProtonUiCommandType.OpenClient));
         var client = await GetAsync<ClientResponse>(superAdmin, $"/api/clients/{clientId}");
         client.Label.ShouldBe("Client");
         client.Contacts.ShouldHaveSingleItem().Value.ShouldBe(email);

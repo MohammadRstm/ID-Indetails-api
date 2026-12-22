@@ -72,8 +72,8 @@ public class ProtonResultPlaceTests
     /// <summary>Equality in words: the open tools' inputs are records, but a mismatch reads better this way.</summary>
     private static string Describe(ProtonResultPlace place) => place switch
     {
-        ProtonResultPlace.Record r => $"record {r.Open.Type} {r.Open.Id} {r.Open.Section} {r.Open.Part}",
-        ProtonResultPlace.Page p => $"page {p.Open.Page} {p.Open.Domain} {p.Open.Tab} client {p.Open.ClientId} lead {p.Open.LeadId} job {p.Open.JobId} {p.Open.Year}-{p.Open.Month} {p.Open.Day}",
+        ProtonResultPlace.Record r => $"record {r.Open.Type} {r.Open.Id} {r.Open.Section} {r.Open.Part} spot {r.Open.Spot} row {r.Open.RowId}",
+        ProtonResultPlace.Page p => $"page {p.Open.Page} {p.Open.Domain} {p.Open.Tab} client {p.Open.ClientId} lead {p.Open.LeadId} job {p.Open.JobId} {p.Open.Year}-{p.Open.Month} {p.Open.Day} spot {p.Open.Spot} row {p.Open.RowId}",
         ProtonResultPlace.Surface s => $"surface {s.Open.Surface} {s.Open.Id} item {s.Open.ItemId} {s.Open.Domain} {s.Open.Section} {s.Open.Tab}",
         ProtonResultPlace.Nowhere => "nowhere",
         ProtonResultPlace.FirstOf f => $"first of [{string.Join("; ", f.Places.Select(Describe))}]",

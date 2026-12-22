@@ -36,6 +36,12 @@ public sealed record OpenRecordInput
 
     [Description("With the files or portal tab: presentation, model or drawing (a section of the files), and on the portal tab also access (who of the client can see it) or discussion (the chat with the client). With an Execution site's financials tab: overview (its money), payments (the client's payments), accounts, boqs (its BOQs and VOs), supervision (supervision taken), expenses, labour (ground labour) or staff (its staff and their daily logs).")]
     public ProtonProjectPart? Part { get; init; }
+
+    [Description(SpotWords.Spot)]
+    public ProtonSpot? Spot { get; init; }
+
+    [Description(SpotWords.Row)]
+    public long? RowId { get; init; }
 }
 
 /// <summary>
@@ -82,7 +88,8 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
         "a calendar), files (the project's files, optionally one section), portal (what its client sees in the client portal, who " +
         "of them has access, and the discussion with them) or boa (a Design project's dated record for the client of requests, " +
         "submissions, meetings and comments). Opening needs no other lookup; only read data too if the user also asked a question " +
-        "about it. A list of them is open_page; a form to make a new one is open_surface. The kinds, by area:" +
+        "about it. A project's tab or a record's page can open on one part of it (spot), as show_spot lists them. A list of " +
+        "them is open_page; a form to make a new one is open_surface. The kinds, by area:" +
         ProtonTargets.RecordGlossary();
 
     /// <summary>Every part a tab can open on: a part no tab has would never open.</summary>
@@ -97,10 +104,28 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
 
     protected override async Task<ProtonToolOutput> RunAsync(OpenRecordInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
+        var spot = input.Spot is { } askedSpot ? ProtonSpots.OnRecord(askedSpot, input.Type, $"a {ProtonTargets.Records[input.Type].Noun}'s page") : null;
+        if (spot?.Section is { } spotSection && input.Section is { } askedSection && askedSection != spotSection)
+        {
+            throw new ProtonToolInputException($"{ProtonSpots.Name(input.Spot!.Value)} is on the {ProtonTargets.Name(spotSection)} tab: open that tab, or leave the spot out.");
+        }
+
+        if (spot?.Part is { } spotPart && input.Part is { } askedPart && askedPart != spotPart)
+        {
+            throw new ProtonToolInputException($"{ProtonSpots.Name(input.Spot!.Value)} is in the {ProtonTargets.Name(spotPart)} part: open that part, or leave the spot out.");
+        }
+
         var opened = await records.OpenAsync(input.Type, input.Id, context, cancellationToken)
             ?? throw new Exceptions.Base.NotFoundException("Not found.");
         var record = opened.Record;
-        var note = "The app opens it when your answer is shown. Say what you opened in a few words.";
+        if (spot is not null)
+        {
+            ProtonSpots.Check(spot, context.Access, record.Domain);
+        }
+
+        var row = await SpotRows.RowAsync(records, spot, input.RowId, record, context, cancellationToken);
+        var refs = row is null ? new List<ProtonRef> { record } : [record, row.Value.Record];
+        var note = SpotRows.Note(spot);
         if (input.Type != ProtonRefType.Project)
         {
             if (input.Section is not null || input.Part is not null)
@@ -108,10 +133,11 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
                 note = "Only a project opens on a tab, so it opens as it is. Say what you opened.";
             }
 
-            return new ProtonToolOutput(new UiOutcome(Describe(opened.Command), note), [record]) { UiCommand = opened.Command };
+            var shown = SpotRows.On(opened.Command, input.Spot, spot, row?.Row, record);
+            return new ProtonToolOutput(new UiOutcome(Describe(shown), note), refs) { UiCommand = shown };
         }
 
-        var section = input.Section;
+        var section = input.Section ?? spot?.Section;
         var site = section == ProtonProjectSection.Financials && record.Domain == DomainCodes.Execution;
         var parts = section switch
         {
@@ -119,25 +145,34 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
             ProtonProjectSection.Portal => PortalParts,
             _ => site ? SiteParts : new HashSet<ProtonProjectPart>(),
         };
-        var part = input.Part is { } wanted && parts.Contains(wanted) ? wanted : (ProtonProjectPart?)null;
+        var asks = input.Part ?? spot?.Part;
+        var part = asks is { } wanted && parts.Contains(wanted) ? wanted : (ProtonProjectPart?)null;
+        var spotOpens = true;
         if (section is { } asked && !await CanOpenAsync(asked, site ? null : part, record, context, cancellationToken))
         {
             note = $"The {asked.ToString().ToLowerInvariant()} tab{(part is { } p ? $" ({p.ToString().ToLowerInvariant()})" : "")} isn't available to this user here, so the project opens on its first tab. Say so.";
             section = null;
             part = null;
+            spotOpens = false;
         }
         else if (site && part is { } sitePart && !await CanOpenSitePartAsync(sitePart, record, context, cancellationToken))
         {
             note = $"The site's {sitePart.ToString().ToLowerInvariant()} isn't available to this user, so its financials tab opens on its first part. Say so.";
             part = null;
+            spotOpens = spot?.Part is null;
         }
-        else if (input.Part is { } ignored && part is null && section is not null)
+        else if (asks is { } ignored && part is null && section is not null)
         {
             note = $"The {section.ToString()!.ToLowerInvariant()} tab has no {ignored.ToString().ToLowerInvariant()} part, so it opens on its first. Say so.";
         }
 
         var command = ProtonUiCommand.Open(record, section, part);
-        return new ProtonToolOutput(new UiOutcome(Describe(command), note), [record]) { UiCommand = command };
+        if (spotOpens)
+        {
+            command = SpotRows.On(command, input.Spot, spot, row?.Row, record);
+        }
+
+        return new ProtonToolOutput(new UiOutcome(Describe(command), note), refs) { UiCommand = command };
     }
 
     /// <summary>The project page's own rules for its tabs: a tab the person may not open isn't asked for.</summary>
@@ -199,7 +234,7 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
     }
 
     internal static string Describe(ProtonUiCommand command)
-        => command.Section is { } section
+        => command.Section is { } section && command.Spot is null
             ? $"{command.Label}: {section.ToString().ToLowerInvariant()}{(command.Part is { } part ? $", {part.ToString().ToLowerInvariant()}" : "")}"
             : command.Label;
 }
@@ -243,6 +278,12 @@ public sealed record OpenPageInput
 
     [Description("notifications only: open what this notification is about, as clicking it would (its id from get_my_notifications).")]
     public long? NotificationId { get; init; }
+
+    [Description(SpotWords.Spot)]
+    public ProtonSpot? Spot { get; init; }
+
+    [Description(SpotWords.Row)]
+    public long? RowId { get; init; }
 }
 
 /// <summary>Opens one of a fixed set of pages, if the user may open it: each page needs what its own endpoint needs.</summary>
@@ -273,7 +314,8 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
     private static readonly string Described =
         "Open a page of the app for the user: a list, an overview or a report. One record (a post, a campaign, a project, an " +
         "invoice) is open_record; a form or window is open_surface. Only these pages exist for Proton; it can't open any " +
-        "address. It never reads what salary or pay pages show. The pages, by area:" + ProtonTargets.PageGlossary();
+        "address. It never reads what salary or pay pages show. A page can open on one part of it (spot, listed with the page; " +
+        "show_spot says what each is). The pages, by area:" + ProtonTargets.PageGlossary();
 
     /// <summary>Every page this tool can open, and every tab one of them has: a value missing here would throw on a user's question.</summary>
     public static IEnumerable<ProtonPage> KnownPages => ProtonTargets.Pages.Keys;
@@ -318,9 +360,16 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
             throw new ProtonToolInputException(refused);
         }
 
+        // a spot names its page's tab, which the page then opens on
+        var spot = input.Spot is { } askedSpot ? ProtonSpots.OnPage(askedSpot, input.Page, label) : null;
+        if (spot?.Tab is { } spotTab && input.Tab is { } askedTab && askedTab != spotTab)
+        {
+            throw new ProtonToolInputException($"{ProtonSpots.Name(input.Spot!.Value)} is on the {ProtonTargets.Name(spotTab)} tab: open that tab, or leave the spot out.");
+        }
+
         // a tab only on a page that has it; another page's tab is left out, as before
         ProtonPageTab? tab = null;
-        if (input.Tab is { } asked && spec.Tabs.Count > 0)
+        if ((input.Tab ?? spot?.Tab) is { } asked && spec.Tabs.Count > 0)
         {
             if (!spec.Tabs.TryGetValue(asked, out var tabEndpoint))
             {
@@ -450,13 +499,36 @@ public sealed class OpenPageTool(ProtonRecords records, ILeadService leads, ITal
                 $"Site staff don't have {label}: they work from my_sites and daily_log.");
         }
 
+        ProtonRow? row = null;
+        if (spot is null && input.RowId is not null)
+        {
+            throw new ProtonToolInputException("row_id goes with a spot that is a list (its entry says row_id).");
+        }
+
+        if (spot is not null)
+        {
+            var found = await SpotRows.RowAsync(records, spot, input.RowId, null, context, cancellationToken);
+            // a business's list shows the row's own business: one of the other business's opens there
+            if (found is { Record: { Domain: DomainCodes.Design or DomainCodes.Execution } shown } && domain is DomainCodes.Design or DomainCodes.Execution)
+            {
+                domain = shown.Domain;
+            }
+
+            ProtonSpots.Check(spot, context.Access, domain);
+            if (found is { } each)
+            {
+                row = each.Row;
+                refs.Add(each.Record);
+            }
+
+            label = label == spec.Label ? spot.Label : $"{spot.Label} ({label})";
+        }
+
         var command = new ProtonUiCommand(
             ProtonUiCommandType.OpenPage, label, recordId, Domain: domain, Page: input.Page, ClientId: client?.Id,
             Tab: tab, ItemId: notificationId, Year: year, Month: month, Day: day, HelpTopic: input.Topic,
-            ParentId: project?.Id, Option: option);
-        return new ProtonToolOutput(
-            new UiOutcome(label, "The app opens it when your answer is shown. Say what you opened in a few words."),
-            refs) { UiCommand = command };
+            ParentId: project?.Id, Option: option, Spot: input.Spot, Row: row);
+        return new ProtonToolOutput(new UiOutcome(label, SpotRows.Note(spot)), refs) { UiCommand = command };
     }
 
     /// <summary>An employee outside Design (site staff), who has no projects or meetings page, no My work and no new meeting form.</summary>

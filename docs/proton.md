@@ -406,6 +406,7 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
 | `open_surface` | Opens a form, dialog or tab on its own page (Stage 5, Phase 4); a project file to look at (`view_project_file`, `item_id`); new project, new client, invite, a project's or client's details, the project report, a project's payment, expense or site pricing, a new invoice, record payment, a new meeting, a company expense, a chat with someone, log work, Contact the developer, a settings section (Contact included), a company overview tab, the company calendar (`holidays`); the new and edit website project forms and the Website's invite form; a file's comments (`item_id`), the discussion with the client (optionally one file's thread, `item_id`) and the client's view of the portal draft | The endpoint it saves through (`Proton/Ui/ProtonSurfaces.cs`); a record it is for must be visible. A file's comments read through the comments endpoint, so a file of another project is `not_found`; the discussion opens only for those taking part in it; the preview only on a Design client project. Opening fills and saves nothing. The invites and the bug report email someone, so they open only on a typed turn. One-click confirm dialogs (complete, void, delete, deactivate, top-up) aren't on the list. The add expense form is Design only (a site records its costs in its expenses list), and site staff get no new meeting form: they add one on the site's Meetings tab. On an Execution client site, `view_boq` opens a BOQ in its editor (`item_id` from `list_boqs`, refused for another site's BOQ), and `to_pocket` and `ask_pocket` open the pocket money windows; the settings section `labels` holds the account labels |
 | `set_preference` | Light or dark theme; message sounds on or off | Sounds only on a turn in the user's own words |
 | `refresh_page` | Reloads the current page's data | — |
+| `show_spot` | Scrolls to a named part of the page the user is on and lights it up (`spot`, optionally one `row_id` in a list), without moving them (22 Dec 2026, below) | Only on that part's page, record and tab, as the page context says; the part's page endpoint, its business and its own permission, as `open_page` and `open_record` check them |
 
 ### Opening everything (16 December 2026)
 
@@ -471,8 +472,10 @@ didn't search the area's records. Since then:
   card.
 
 **Contract** (`Proton/Ui/ProtonUiCommand.cs`):
-- `{type, label, id?, domain?, section?, page?, clientId?, tab?, surface?, settingsSection?, companyTab?, theme?, sounds?, fill?, part?, itemId?, year?, month?, day?, helpTopic?, kind?, parentId?, option?}`
-  - `type` is `open_project`, `open_client`, `open_person`, `open_page`, `open_surface`, `open_record`, `set_preference` or `refresh`.
+- `{type, label, id?, domain?, section?, page?, clientId?, tab?, surface?, settingsSection?, companyTab?, theme?, sounds?, fill?, part?, itemId?, year?, month?, day?, helpTopic?, kind?, parentId?, option?, spot?, row?}`
+  - `type` is `open_project`, `open_client`, `open_person`, `open_page`, `open_surface`, `open_record`, `show_spot`, `set_preference` or `refresh`.
+  - `spot` (`ProtonSpot`) is the part of the page to scroll to; `row` (`{kind, id, opens}`) one record in it, with
+    the command that opens that record when the page hasn't loaded its row.
   - `open_record` carries `kind` (a `ProtonRefType`), `id`, `domain` (a business, or a service area: `website`,
     `social`, `talent`, `leads`) and `parentId` (the project a record is on). `option` (`ProtonOpenOption`:
     `overtime`, `round_off`, `overdue`) is one of a page's or window's own choices.
@@ -485,8 +488,9 @@ didn't search the area's records. Since then:
     those who see it. The page context's `area` can be `website`, and on a project's files or portal tab its `part`.
   - Every field is an enum or a positive id, except `label` (the record's own name) and `domain`. A unit test pins that.
 - Delivery:
-  - `uiCommands` on the reply, in order: one place (a surface wins over a plain page, since it brings its own), then
-    the preferences (the last of each kind); a refresh only when nothing else moves the page.
+  - `uiCommands` on the reply, in order: one place (a surface wins over a plain page, since it brings its own), or
+    else the last `show_spot`, then the preferences (the last of each kind); a refresh only when nothing else moves
+    the page.
   - `choices` on the reply.
   - `uiCommands` on a confirmed action's outcome.
 
@@ -606,6 +610,43 @@ every page, tab and part has its entry:
   articles.
   Service-only staff (social media or website admins with no business) can't open the pages that live in a business
   (notifications, messages, settings, help, my advances, the assistant), as the app has them only there.
+
+### Scrolling to a part (22 December 2026)
+
+"Show me the clients list" opened the clients page at its top, and the list sits below the counts and two charts.
+Proton now opens a page **on a named part** of it and the app scrolls there.
+
+- **Named spots, never positions.** `ProtonSpot` and its table, `Proton/Ui/ProtonSpots.cs`: each spot gives its page
+  (and tab) or its record's page (and a project's tab, and a site's part), a label, the words people use, the business
+  it is only in, the permission it shows only with, and the kind of record its rows are when it is a list. The page
+  and record glossaries of `open_page` and `open_record` list each page's spot names; `show_spot`'s description, a core
+  tool, lists them all with their words.
+- **Tools.** `open_page` and `open_record` take an optional `spot` (and `row_id`). A spot that isn't on that page is
+  refused with the page's own list. A spot on a tab, or on a site's part, opens that tab or part by itself; asking
+  for another tab with it is refused. A spot in another business (a site's part on a Design project) or one the user
+  isn't shown (`financial:view` for the money cards) is refused. `show_spot` scrolls on the page the user is on: it
+  refuses when the page context puts them on another page, record kind, tab or part, and names the open tool to use.
+- **Rows.** A list spot takes `row_id`, the id of a record of its kind. It is read through its own service (not
+  found when the user can't see it), and on a record's page a row of another record (another project's requirement)
+  is refused. The command carries the row with the record's own open command; the app points at the row, or opens
+  the record when the page hasn't loaded it (another page of the list, a filter, an older month).
+- **Prompt** (`navigation.md`, "Showing a part of a page"): Proton names the spot without being asked when it opens a
+  page to show something on it, and leaves it out when the page is asked for as a whole.
+- **Result places.** `ProtonResultPlace.InList` opens a list spot pointing at the result's own row: a new client in
+  the clients list, a new project in the projects list, a post or campaign on its page. Deleting a requirement or a
+  meeting opens the project's list of them, deleting a client the clients list. When the spot is refused (a part
+  the user isn't shown, a row that is gone), the place opens again without it, at the top.
+- **Client.** Pages mark their parts with `data-proton-spot` (and list rows with `data-proton-row="kind:id"`)
+  through a helper typed from the schema's `ProtonSpot`. The command runner waits up to about 8 seconds for the part,
+  scrolls it into view below the sticky top bar (smoothly unless the person prefers reduced motion), lights it up
+  for 2 seconds, and never takes the keyboard. When the part isn't there, the chat says so in a line.
+- **Coverage.** About 170 spots: the clients and projects pages, every project tab and site part with more than one
+  thing on it, Financials' tabs, the company overview's cards, Social media's posts and campaigns, and in the other
+  areas the parts below a page's top. Left out: pages with one thing on them (they open at the top), Settings
+  sections (`open_surface settings_section` opens one already), the company overview's other tabs (they are
+  `open_surface company_overview_tab`), and rows of things with no `ProtonRefType` (site logs, pocket entries, short
+  days). Tests: `ProtonSpotsTests` (the table, the checks, the glossary), `ProtonNavigationTests` (open with a spot,
+  a wrong spot, no permission, `show_spot` and its rows) and spot cases in `ProtonNavigationEvalTests`.
 
 ## How Proton talks (Stage 5)
 
