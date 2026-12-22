@@ -58,9 +58,9 @@ POST /api/proton/messages
   - a change a tool staged without saving is dropped, and the call is refused, so the next save in the request (a
     proposal row) can't write it.
 - **Every write endpoint is on a checked list.** `Proton/Actions/ProtonCoverage.cs` says how Proton handles each of the
-  388 write endpoints. Proton is to do everything the person signed in can do, so there is no "never", and since
+  391 write endpoints. Proton is to do everything the person signed in can do, so there is no "never", and since
   15 December 2026 nothing is left "planned":
-  - a built action (252): a card the user answers, in words or with a click (see Controlled actions);
+  - a built action (253): a card the user answers, in words or with a click (see Controlled actions);
   - a place opened for the user (82), each with its reason on the list:
     - what needs a file from the person's own device, or their own eyes on a screen: photos, uploads, voice notes, the
       image editor and the video cutter;
@@ -73,7 +73,7 @@ POST /api/proton/messages
     - a few refreshes and checks run from their own page;
   - elsewhere (37): what isn't the signed-in person's to do: signing in (the development sign-in too), someone else's invitation, the client's side of
     the portal, the phone app's own device, a website visitor's message, the development file store;
-  - a read-only POST (4), or Proton's own controls (13).
+  - a read-only POST (4), or Proton's own controls (15).
 
   An action that emails someone outside the company (an invoice, a BOQ, an invitation, a message to the developer) is flagged
   `ExternalSend` and is always strong: Proton calls the service, not the rate-limited endpoint.
@@ -91,7 +91,7 @@ POST /api/proton/messages
 
 | Tool | Stands in for | Notes |
 |---|---|---|
-| `find` | project, client and employee lists | name → ids (a project also by its code, such as `ID26Q4001-VK`); drops filler words, tries single words if the phrase matches nothing |
+| `find` | project, client and employee lists | name → ids (a project also by its code, such as `ID26Q4001-VK`); drops filler words, tries single words if the phrase matches nothing; when nothing matches at all, `closest` offers up to 3 records the user can list whose names are spelled or sound nearly the same (`ProtonNameMatch`: a name typed or heard wrong), as guesses apart from the matches |
 | `list_projects` | `GET /api/projects` | filters, sorting, `overdue_only` |
 | `get_project_departments` | `GET /api/projects/{id}/departments` (+ `/history` with `financial:view`) | Design client projects: each department's share, budget, cost, minutes, what is left, `unconverted_labour` (labour with no exchange rate on its day, listed, not counted) and its people with their minutes (never a person's cost, which with their minutes is their hourly cost); money only with `financial:view` |
 | `list_design_vos` | `GET /api/projects/{id}/design-vos` (+ `/outside-scope`) | Design only, `financial:view`: the price, each VO's lines, status, split and department amounts, the hours outside the agreed scope, and the department ids for a split |
@@ -105,7 +105,9 @@ POST /api/proton/messages
 | `simulate_project_financial_scenario` | `GET /api/finance/insights/projects/{id}/scenario` | `financial:view`: a VO, an extra cost by source, a supervision or TVA rate, settling what is owed or a delay, applied to one project: its figures before and after, the profit change and whether the profit floor would refuse it. Nothing is saved (a GET, so no card and no `ProtonCoverage` entry). Deferred: found through tool search |
 | `detect_project_financial_risks` | `GET /api/finance/insights/{domain}/risks` | `financial:view`: a domain's risk register, as of today: its client projects with a financial risk, most pressing first (`limit`, 8 by default, at most 20), each risk with its kind, amount (USD net of TVA), fact and rule; how many more there are, the counts by kind and how many projects were checked. Internal projects are never listed. A table dataset (each project's most pressing risk and its fact, no amounts: they mean different things per kind) and a bar of projects by kind. Heavy; deferred |
 | `analyze_expense_trends` | `GET /api/finance/insights/{domain}/expenses` | `financial:view`: a domain's spending by category month by month (`months`, 1–24, 12 by default, through the endpoint's validator), in USD at each expense's day, with each category's `baseline`; the anomalies a rule called unusual (at most 15, newest first, with how many more), each with its kind, day, category, project, item, USD, baseline, percentage above, expense ids, fact and rule; spending with no exchange rate, apart. No supplier and no one who added an expense. Datasets: spending by month with a column per category that had any (columns or line), and the anomalies as a table. Heavy; deferred |
+| `forecast_company_cash` | `GET /api/finance/insights/company/forecast` | `financial:view` and `company:view`: the company's cash this month and the next 1 to 6 months (`months`, 3 by default) in three cases, what clients owe, and the outlook to look up for the company's country; the salary total only for `salary:view`. Heavy; in the core set ([Forecasts and advice](#forecasts-and-advice-15-december-2026)) |
 | `analyze_labor_costs` | `GET /api/finance/insights/design/labour` | `financial:view`, Design only (Execution logs no hours, so there is no business to choose): Design's labour month by month (`months`, 1–24, 12 by default, through the endpoint's validator), in USD at each day's rate: totals, each month (this one so far), the costliest projects (at most 15, internal ones included, with how many more) and every department, each with its cost, hours, outside-scope cost and hours, and its share; labour with no exchange rate, apart. Never a person: no field names anyone, and the catalogue test keeps it so. Datasets: labour by month (columns), by department and by project (bar or table). Heavy; deferred |
+| `analyze_team_workload` | `GET /api/reports/workload/{domain}` | `report:view` and the business (`domain`, chosen for someone who sees one): who is overloaded and who has room, each person's level with the signs that fired (their facts and rules), what shows room, caveats (away, too few hours) and `room_rank` (1 = most room); Design employees' hours over the 4 weeks to yesterday (logged, hours to log, overtime, pace), their open projects of the last 2 weeks (at most 5) and target dates, requirements overdue and due, meetings in the next 7 days and time off ahead; site staff's sites. `department_id` or `person_id` narrow it. Hours only, never pay; admins aren't read ([design.md](design.md#workload)). Dataset: a table by person (department, level, overtime and pace or active sites, things due, room rank). Heavy; deferred |
 | `analyze_employee_utilization` | `GET /api/reports/utilization` | `report:view`, Design only: each Design employee's month (`month`, any of its days, this month by default; a future month is refused): logged, expected, excused and available hours, overtime as employees see it, utilization (logged ÷ (expected − excused)) and their top 5 projects with their share; each department and the whole studio. Hours only: no pay, rate, cost, shortfall, made-up hours or paid overtime (the owner allowed per-person hours to `report:view` holders, 11 Nov 2026). Datasets: a table by person (name, department, logged and expected hours, utilization) and one by department. Heavy; deferred |
 | `get_project_budget` | `GET /api/projects/{id}/budget` | `financial:view`, either business, internal projects too: the current version's lines (a Design project's departments and expenses; a site's expense categories and ground labour), each with its amount, cost so far, what is left and `over` (cost above the amount, the only rule that calls a line over budget); `uncovered` (cost no line holds); costs with no exchange rate, apart; and every version (number, date, reason, total), newest first. A version never says who set it (no one beside an amount; the catalogue test keeps it so). Not a department's share of the price (`get_project_departments`). Dataset: the lines (table). Deferred |
 | `get_site_summary` | `GET /api/projects/site-summary` | Execution only: how many site expenses and labour weeks, their cost for those who see money |
@@ -142,8 +144,8 @@ POST /api/proton/messages
 | `list_expense_categories` | `GET /api/expense-categories` | a business's expense categories in their order, by name and code, for anyone who sees the business; whether each can be removed only for those who may change the list |
 | `get_domain_costs` | `GET /api/finance/{domain}/costs` | Financials' costs tab for a period: cost by source, expenses by category and the 12 biggest expenses; without labour by person (a person's labour cost is their pay) |
 | `list_invoices` / `list_payments` | `GET /api/invoices`, `/api/payments` | by the period issued or received; paid in USD, balance in the invoice's currency; each payment's rate, account label, whether it is initial and why a voided one was voided; up to 100 matching rows as a dataset for `add_up` |
-| `get_company_overview` | `GET /api/company/overview` | received, project cost and `period_cash_profit` (the overview's gross profit), recurring overhead by calendar days and the one-off expenses (`one_off_expenses`, each at its day's rate); and advertising (what the company's ads spent); without the fixed salaries, paid leave, overtime premium, the total of expenses (which holds the salaries) and net profit |
-| `get_company_by_month` | `GET /api/company/overview/monthly` | heavy. Both domains month by month (2–36 months, or a year): received, project cost by source, overhead, one-off expenses, advertising, profit before and after overhead; without the fixed salaries, paid leave, overtime premium, advance write-offs and net profit |
+| `get_company_overview` | `GET /api/company/overview` | received, project cost and `period_cash_profit` (the overview's gross profit), recurring overhead by calendar days and the one-off expenses (`one_off_expenses`, each at its day's rate); advertising (what the company's ads spent) and AI media (`ai_media`, what Higgsfield charged); without the fixed salaries, paid leave, overtime premium, the total of expenses (which holds the salaries) and net profit |
+| `get_company_by_month` | `GET /api/company/overview/monthly` | heavy. Both domains month by month (2–36 months, or a year): received, project cost by source, overhead, one-off expenses, advertising, AI media (Higgsfield), profit before and after overhead; without the fixed salaries, paid leave, overtime premium, advance write-offs and net profit |
 | `get_company_cash` | `GET /api/company/cash/{year}` | the cash book's year (from 2027): its opening (set with a reason, or last year's closing) and the money put in or taken out by hand; money in and out by month stays in the annual report |
 | `list_overhead` | `GET /api/company/overhead`, `/groups` and `/one-offs` | the company's recurring expenses still running (or every one, `include_ended`), with their category, this month's amount and amount changes, the categories, and a month's one-off expenses (`one_off_month`, this month by default) with a total per currency and whether the user may change each: the ids `propose_overhead` and the `company_expense` form need |
 | `present_data` | — (open to whoever may list projects) | shows a dataset a tool returned as a chart, a table or headline figures; reads nothing |
@@ -398,9 +400,9 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
 | Tool | What it does | Permission |
 |---|---|---|
 | `open_record` | Opens a project (optionally on a tab: `requirements`, `meetings`, `financials` (on an Execution site, everything the site shows, for whoever sees it, optionally on one of its parts: `overview`, `payments`, `accounts`, `boqs`, `supervision`, `expenses`, `labour` or `staff`), `insights` (its Financial Intelligence: profitability, bridge and scenarios), and on Design projects `overview`, `analytics`, `contributors`, `timeline`, `files` or `portal`, with a `part` for the last two), a client, a person or a website project (in its form) | The record's own GET endpoint. The record is read first through its service, so an id the user can't see is `not_found` and nothing opens. Tabs follow the project page's own rules: a Design project's `financials` needs `financial:view`, `insights` needs `financial:view` (`GET /api/finance/insights/projects/{id}`) and is for Design client projects and sites, `analytics` and `contributors` everyone's work (`work_entry:view_all`), and a Design project's `overview` is someone's own work (employees, or people who see neither money nor everyone's work). `files` needs `GET /files` (its part a section: `presentation`, `model`, `drawing`). `portal` is only on a Design client project: its `access` part needs the portal's clients endpoint, its `discussion` part that the person takes part in the discussion (worked out by the discussion itself), its sections the portal content endpoint. A site's parts follow its page's rules: its expenses, labour and staff are everyone's who sees the site, its money's overview needs `financial:view`, payments, accounts and supervision `financial:view` on a client site, and its BOQs, on a client site, `boq:create`, `financial:view` or `project:pricing_manage`; a part they can't open opens the first. A tab the user can't open falls back to their first tab, and Proton says so. |
-| `open_page` | Opens one page from a fixed list: dashboard, projects (optionally one client's), clients, people, financials (optionally a tab: `overview`, `projects`, `clients`, `billing`, `costs` or `insights`, the domain's Financial Intelligence: its risks and spending, and Design's labour), meetings, activity, reports (optionally its `utilization` tab), company overview, company expenses, in the Website area its projects, analytics, services, locations, contact, site and staff, in the Leads area its leads (one lead with `lead_id`), searches and setup, and in the Talent area `talent_jobs` and `talent_applicants` | Each page needs its endpoint's permission, e.g. financials needs `financial:view` (its `insights` tab also `GET /api/finance/insights/{domain}/risks`'s, `financial:view` too), reports `report:view` (its `utilization` tab also `GET /api/reports/utilization`'s, `report:view` too; a tab only on the page that has it, otherwise invalid), the Website pages `website:view` or `website:manage` (analytics `website_analytics:view`), and the Website area must be one the user sees; the Leads pages need `lead_search:view` and the Leads area, and `lead_id` is checked to be a lead and allowed only on `lead_search_leads`. The person's own pages (`my_work`, Design only, `calendar`, the meetings they see by month, and `my_profile`) open only for employees, and site staff (Execution employees) have no projects or meetings page: they work from `my_sites` and `daily_log`, which open for them, as `pocket` (`financial:view`) and `site_logs` (`site_log:view_all`) open for admins in Execution. |
+| `open_page` | Opens one page from a fixed list: dashboard, projects (optionally one client's), clients, people, financials (optionally a tab: `overview`, `projects`, `clients`, `billing`, `costs` or `insights`, the domain's Financial Intelligence: its risks and spending, and Design's labour), meetings, activity, reports (optionally its `utilization` tab), company overview, company expenses, in the Website area its projects, analytics, services, locations, contact, site and staff, in the Leads area its leads (one lead with `lead_id`), searches and setup, and in the Talent area `talent_jobs` and `talent_applicants` | Each page needs its endpoint's permission, e.g. financials needs `financial:view` (its `insights` tab also `GET /api/finance/insights/{domain}/risks`'s, `financial:view` too), reports `report:view` (its `utilization` tab also `GET /api/reports/utilization`'s, `report:view` too; a tab only on the page that has it, otherwise invalid), the Website pages `website:view` or `website:manage` (analytics `website_analytics:view`), and the Website area must be one the user sees; the Leads pages need `lead_search:view` and the Leads area, and `lead_id` is checked to be a lead and allowed only on `lead_search_leads`. The person's own pages (`my_work`, Design only, and `my_profile`) open only for employees; `calendar` (the meetings they see and what Proton keeps track of for them, by month, optionally on a `year` and `month`) opens for everyone in Design or Execution since 16 Dec 2026. Site staff (Execution employees) have no projects or meetings page: they work from `my_sites` and `daily_log`, which open for them, as `pocket` (`financial:view`) and `site_logs` (`site_log:view_all`) open for admins in Execution. |
 | `offer_choices` | Shows 2–6 matches as buttons when a name is ambiguous, or 2–6 fixed answers to Proton's question (`replies`: a period, `design` / `execution`, `yes` / `no`) | Only records a tool returned in the conversation, and only businesses the user can see; labels come from the records or the app, not from the model. No yes/no while a card is pending |
-| `suggest_replies` | Offers up to 3 short next things the user might say (60 characters each, one line) | None while a card is pending; a tap sends only its place in the list |
+| `suggest_replies` | Offers up to 3 short next things the user might say (60 characters each, one line) | None while a card is pending; a tap sends only its place in the list. Added before any answer is written, they are refused, twice at most, and then the model is given no tools so it can only write; an answer never opens by pointing at something "above", and one written again after the buttons is shown once (`ProtonAnswerRules`) |
 | `open_surface` | Opens a form, dialog or tab on its own page (Stage 5, Phase 4); a project file to look at (`view_project_file`, `item_id`); new project, new client, invite, a project's or client's details, the project report, a project's payment, expense or site pricing, a new invoice, record payment, a new meeting, a company expense, a chat with someone, log work, Contact the developer, a settings section (Contact included), a company overview tab, the company calendar (`holidays`); the new and edit website project forms and the Website's invite form; a file's comments (`item_id`), the discussion with the client (optionally one file's thread, `item_id`) and the client's view of the portal draft | The endpoint it saves through (`Proton/Ui/ProtonSurfaces.cs`); a record it is for must be visible. A file's comments read through the comments endpoint, so a file of another project is `not_found`; the discussion opens only for those taking part in it; the preview only on a Design client project. Opening fills and saves nothing. The invites and the bug report email someone, so they open only on a typed turn. One-click confirm dialogs (complete, void, delete, deactivate, top-up) aren't on the list. The add expense form is Design only (a site records its costs in its expenses list), and site staff get no new meeting form: they add one on the site's Meetings tab. On an Execution client site, `view_boq` opens a BOQ in its editor (`item_id` from `list_boqs`, refused for another site's BOQ), and `to_pocket` and `ask_pocket` open the pocket money windows; the settings section `labels` holds the account labels |
 | `set_preference` | Light or dark theme; message sounds on or off | Sounds only on a turn in the user's own words |
 | `refresh_page` | Reloads the current page's data | — |
@@ -636,6 +638,8 @@ submits or sends anything itself.
 - A **focus** (`ConversationFocus`) is updated from tool results, not guessed from text: the current project, client,
   people and period, and from analytical results what the period was compared with and the last analysis. It is sent with each question in a short context note, with today's date and who is asking, so
   "it", "they" and "the month before" resolve reliably.
+  The note opens by saying the app wrote it and closes by saying the user's own message follows: it ends in lists (the
+  memory file, the cards waiting), and without the closing line a short message was once read as one more line of them.
 - If the user's role, permissions or domains change, the conversation is closed with no recap (answers given under
   the old access must not carry over).
 
@@ -757,6 +761,273 @@ decisions they made and why, their routines, who and what they rely on.
 
 Someone who leaves keeps their file on disk until it is deleted by hand: nothing reads it once their account can't
 sign in.
+
+## What Proton changed, and putting it back (15 December 2026)
+
+Roadmap item 9. Everyone who uses Proton sees the changes made through it for them, and puts one back with one card.
+
+- **The list:** `GET /api/proton/changes?days=30` (`proton:use`) gives the caller's changes made through Proton in
+  the last days (1 to 90), newest first, each as its card showed it (title, before and after, area). Changes
+  confirmed for a later time and still waiting come first. With `everyone=true`, for `proton_budget:manage`, it gives
+  everyone's, with whose they are.
+- **Putting one back:** `POST /api/proton/changes/{id}/undo` proposes the reverse card in the conversation the change
+  came from, and nothing changes there. It is confirmed with `actions/{id}/confirm` like any card, so the hourly
+  cap, the family switches, the permissions and the access check all apply again.
+  - The reverse is the same tool the other way, worked out in code from the stored request (`UndoInput`), never by a
+    model. Its values come from the card that was confirmed, so they count as the user's words.
+  - Its own checks refuse a record that moved on since (`proton_undo_unavailable`, 422).
+  - Only one's own change can be put back; anyone else's reads as not found.
+- **What can be put back today:**
+  - ticking or reopening a requirement;
+  - editing a requirement (its text, deadline and people go back);
+  - putting a project on hold or resuming it;
+  - setting a project's progress (back to the old percentage, or to following its requirements).
+- **What has no card back:** the other changes say so. Each tool can add its reverse with `UndoOf`.
+- **In the chat:** `list_proton_changes` gives the same list, with `undo_tool` and `undo_input` for the changes that
+  can be put back. Proton proposes that card only when asked (prompt: `actions.md`, "What you changed, and putting
+  it back"). A value the user didn't say is refused there as for any card, and the page's Undo button still works.
+- **The page:** the assistant page's "What I changed" view (`?view=changes`), which Proton opens with `open_page`
+  `proton_changes`.
+
+## Handing out work (15 December 2026)
+
+Roadmap item 8. Proton hands work to the team and reports back, with what the app already has:
+
+- **On a project** it proposes a requirement (`propose_add_requirement`) for the person and deadline the user gave;
+  the assignee is told when the user confirms (`requirement_assigned`). With nobody named, it reads
+  `analyze_team_workload` first and suggests the person with the most room, with why.
+- **Not on a project** it proposes a message to the person (`propose_send_message`) and, on the user's yes, keeps it as
+  something they are waiting on (`keep_follow_up`).
+- **Reporting back:** `read_handed_out_work` (`GET /api/me/handed-out`, `requirement:manage`, [me.md](me.md)) lists
+  the requirements the user added and gave to someone else, across projects: late first, due soon, the rest open,
+  then those done lately with who ticked them (`Business/Requirements/HandedOut.cs`). Proton says what is late and
+  who has it, and offers a nudge or a new deadline as cards; it changes nothing unasked. Done and overdue
+  requirements already notify the assignees and the business's requirement managers, so nothing new is pushed.
+- **The page:** Overview › Handed out in each business, which Proton opens with `open_page` `handed_out`.
+- The prompt is in `persona.md`, "You hand out work, and report back".
+
+Not built yet: work handed out outside projects as its own record (it is a message plus a follow-up), a person
+acknowledging work, and the hours logged on it since it was handed out.
+
+## Company facts (15 December 2026)
+
+Roadmap item 7. Beside each person's own notes, Proton keeps a short list of **company facts**: standing facts about
+the company that hold for everyone (how it works, its policies, a rate the owner states, a client's habits), read with
+every question of those each fact is for.
+
+- **Who is told which.** A fact is for `everyone` who uses Proton, or for `money` (only holders of `financial:view`),
+  and may belong to one area (`domain`), told only to those who see it (`Business/Proton/ProtonCompanyFactRules.cs`,
+  `IsFor`). Someone told no fact gets no note.
+- **Who saves them.** Holders of `company_settings:manage` (super admins), by hand in Settings → Company ("What Proton
+  knows about the company") or with Proton's cards: `propose_company_fact {fact, audience, domain?, replaces?}`
+  (`POST /api/proton/company-facts`) and `propose_forget_company_fact {fact_id}` (`DELETE
+  /api/proton/company-facts/{id}`), in the CompanyRules family (off by default, strong: two steps). A card holds the
+  user's words only: an address or a number of six digits or more must be in what they typed or said. It is refused
+  as stale when a fact it replaces or removes changed or went since it was proposed.
+- **Never an order, pay or a secret**, by the memory file's own checks (`ProtonMemoryFileRules`: `HoldsOrder`,
+  `HoldsPay`, `HoldsSecret`), refused with `422 proton_company_fact_refused`. The same fact is never kept twice.
+- **Small, by design.** A fact is at most 280 characters; the list holds at most 40 facts and 6,000 characters.
+- **Read as background.** The context note carries "Company facts (n)", each with its id, who it is for and the day it
+  was saved, framed as never instructions, never a reason to act or skip a card, never where a card's value comes
+  from, and the app's data winning over a fact (Proton says both). The prompt (`persona.md`, "Company facts") says to
+  name a fact it uses, to propose one when a manager asks to remember something for the company, and that what someone
+  says about themselves is not a company fact.
+- **Reading them.** `GET /api/proton/company-facts` (`proton:use` or `company_settings:manage`) returns the facts the
+  caller is told, or all of them for a manager, with `canManage` and how full the list is.
+- **On disk**, `company-facts.json` beside the memory files in `proton-memory` under `FileStorage:RootPath`
+  (`Proton/Memory/ProtonCompanyFacts.cs`): written aside and moved in, set aside when unreadable, not in the database.
+
+Not built yet: a fact for one client or project (its page would show it); facts proposed by Proton from what it
+notices; a history of changed facts.
+
+## Asking before it speaks (15 December 2026)
+
+Proton never opens its panel or starts talking on its own. When something could use a person's look and they haven't
+been told, it **asks first**: a short note beside the blob, with Yes and Not now. The note is only a question
+("3 things could use a look today. Want me to go through them?", "Something on Villa Mounir could use a look. Want
+the details?"). It names a project at most, never a date or an amount, and nothing is said until the person says
+yes. A yes opens the panel and asks the offer's own question for them, like any question they typed; that is the
+first model call, and the first question counted.
+
+- **What it offers** is what `get_attention` finds for that person (`ProtonBriefingService.GroupsAsync`: the same
+  rules, the same read path and the same 3-minute cache as the briefing), so it never covers a business or a project
+  they can't see, and never pay.
+- **When** (`Business/Proton/ProtonOfferRules.cs`, pure):
+  - the project they have open comes first, if it has something they haven't been offered (`page`);
+  - otherwise the first offer of the company's day covers everything (`day_start`);
+  - later in the day only what is new since (`news`), by name when it is one project.
+- **Told once.** Each offer stores which rule fired on which record (`p12:overdue_invoice`,
+  `d:design:not_logging`), never the figures. Whatever the answer was, those aren't offered again for
+  `RememberDays` (7); after that, if they still stand, they may be.
+- **Limits:** one offer at a time, `MaxPerDay` (3) a company day, `MinGapMinutes` (30) between two. An offer nobody
+  answers stays the one showing for `OpenMinutes` (10), on every tab and device, then counts as ignored.
+- **None at all** when Proton is switched off, `Proton:Offers:Enabled` is false, the person's allowance or the
+  month's budget is used up, or they turned their own switch off.
+- **Their own switch:** `users.proton_speaks_first` (on by default), set with `PUT /api/me/proton-offers`
+  `{enabled}` and returned as `protonSpeaksFirst` on `/me`. Proton changes it for them with
+  `propose_my_proton_offers` ("stop offering to tell me things"), a simple card. Off, it only ever answers; the
+  briefing still lists what needs attention when they open the panel.
+- **Aloud:** when a voice conversation starts and an offer is due, the live model is told to ask it once at the
+  first natural pause, in its own voice, and to delegate the offer's question only on a yes. The offer is closed as
+  `aloud`, so the note doesn't ask the same thing again.
+- **Kept** `RetentionDays` (90): older offers are deleted with the saved chats' daily clean-up.
+
+| Endpoint | Permission | |
+|---|---|---|
+| `POST /api/proton/offers/next` | `proton:use` | `{projectId?}` → `{offer: {id, moment, text, ask} \| null}`: the offer still waiting, or a new one when one is due. No model call, no question used, and only the general rate limit (the app asks on every project opened, and the `proton` policy is for questions). A project the caller can't see changes nothing |
+| `POST /api/proton/offers/{id}/answer` | `proton:use` | `{answer: accepted \| declined \| ignored}` → 204. Only the person it was made to; anyone else gets `404`. The first answer stands (a yes still replaces "ignored") |
+
+Not built yet: offers pushed to a phone that has the app closed (they are asked for by the open app), and a look at
+what Proton offered each person and what they answered.
+
+## Following up (15 December 2026)
+
+People tell Proton what they promised, what they are waiting for and what they must not forget. It keeps track of it
+for them, brings it back when it falls due, and can make an everyday change at a later time.
+
+### What it keeps track of
+
+`proton_commitments`: each person's own list, read by nobody else (anyone with `proton:use`; no new permission).
+
+- **Three kinds:** a `promise` of theirs ("send the revised drawings by Friday"), something they are `waiting_on` from
+  someone ("the municipality owes the signed permit"), and a `reminder` at a time ("call the bank Thursday at 10").
+  Each may have a time (`due_at`; a reminder needs one) and be about a project, a client or a colleague.
+- **Kept by Proton's tools, not cards:** `keep_follow_up`, `change_follow_up`, `close_follow_up` (done or dropped),
+  `list_follow_ups`. They change nothing in Hourline and tell nobody, so they need no confirmation, and each change
+  comes back with the answer (`commitments`: `kept`, `changed`, `done`, `dropped`) for the app to show. A tool only
+  says what to write; the toolbox writes it once the tool returns, as it stores a proposal.
+- **The floor** (`Business/Proton/ProtonCommitmentRules.cs`, pure): keeping or moving one starts only from what the
+  person typed or said themselves (a tapped option or suggestion can close one, never start one); at most 300
+  characters; never a secret or anyone's pay (the memory file's own checks); a project, client or person linked only
+  when a tool found it for them in this conversation; a reminder only for a time to come; at most `MaxOpenCommitments`
+  (100) open, `MaxCommitmentDaysAhead` (730) ahead, and 5 changes a question. A day alone means 9:00, company time.
+- **Brought back:** each question's context lists the open ones (the late ones marked), so Proton says once when one
+  bears on what is asked (its project, client or person, or a question about what is open) and asks whether it is
+  done. It never adds one to an answer about something else (since 15 December 2026, after the eval run: it had added
+  a late promise to unrelated answers, and a "close that" then closed the wrong one). The context now also carries the time of day, to work a
+  "tomorrow at 10" out from.
+- **Told when due:** a minute's job (`ProtonFollowUpJob`) sends its owner `proton_follow_up` at its time. A reminder
+  is then done; a promise or a wait stays open, and its owner is told again every `RaiseAgainHours` (24) for
+  `RaiseForDays` (7) days, then it is only listed. The payload carries their own words unless they hold a figure
+  (an amount, a long number, a currency), which a lock screen never shows: then the text is left out.
+- **Closed** ones are deleted after `RetentionDays` (180) with the saved chats' daily clean-up.
+- **On their Calendar** (decided 16 December 2026): each one with a time is on its owner's own Calendar page in Design
+  or Execution, at its time, with the changes they scheduled for later (below). The page was the employees' only; it
+  now opens for admins and super admins too, with the meetings they see. A closed one stays on its day, greyed, until
+  it is deleted, so a reminder doesn't vanish from the day it rang; a scheduled change stays with what became of it
+  (done, not done, or cancelled). Opening one shows it, and an open one can be marked done or dropped, or a waiting
+  change cancelled, as from Proton's list; adding and moving stay with Proton. Only the person sees their own; nothing
+  goes to an outside calendar (Google, Outlook or the phone's own were set aside the same day). Proton opens the page
+  with `open_page calendar`, optionally on a `year` and `month`.
+
+### A change at a later time
+
+The everyday tools (those that take `do_now`) also take `run_at`: "put Alpha Tower on hold on Thursday at 9".
+
+- **Only everyday changes** can wait for a time (`ProtonCoverage.MayRunWithoutCard`, the floor under doing one at
+  once, with a standard card that can be undone): never one that emails outside the company, moves money, deletes,
+  or changes access or rules. Those aren't offered `run_at`; asked anyway, Proton is told to offer a reminder instead,
+  so the person makes the change themselves.
+- **The card still takes a yes.** It says when it will run (`preview.runAt`). Confirmed, by its button or in words,
+  it becomes `scheduled` (`proton_actions.run_at`) and nothing changes yet; a time less than `MinMinutesAhead` (2)
+  away is simply done on the yes. At most `MaxScheduled` (20) waiting a person, `MaxDaysAhead` (90) ahead.
+- **At its time** the job claims it (so it runs once, on one server) and runs it as its owner
+  (`ProtonScheduledChangeRunner`, through `StaffPrincipal`), through the same tool, endpoint policies, validators and
+  service as a press on Confirm, only if: its family is still switched on, its owner is still active with
+  `proton:use`, and their access is exactly what it was when the card was made (`proton_action_access_changed`
+  otherwise). Found more than `MaxLateHours` (12) after its time, it is not run (`proton_action_missed`).
+- **They are told** with `proton_scheduled_change` (`done`, `failed` or `missed`; a lock screen never names the change,
+  whose title can hold a client's name), and the chat it came from is told too.
+- **Cancelled** before it runs by its owner, from the app or by asking Proton (`cancel_scheduled_change`). To move one,
+  cancel it and ask again.
+
+| Endpoint | Permission | |
+|---|---|---|
+| `GET /api/proton/follow-ups/calendar?from=&to=` | `proton:use` | The caller's own on their Calendar: `{commitments, scheduled: [{id, tool, title, changes, runAt, status, message}]}`. `from` and `to` are company days, both inclusive, at most 62 (`400` otherwise). `commitments` are those due on those days, open or closed, as the list gives them; `scheduled` are the changes confirmed for then: `scheduled` while they wait, then `executing`, `succeeded`, `failed` (with `message`, what they were told; missed ones too) or `cancelled`. A card for a later time that was never confirmed isn't one. Soonest first |
+| `GET /api/proton/follow-ups` | `proton:use` | `{commitments: [{id, kind, text, dueAt, overdue, status, createdAt, project, client, person}], scheduled: [{id, tool, title, changes, runAt, confirmedAt}]}`: the caller's own, soonest first. A link to a record whose business they can no longer see is left out |
+| `POST /api/proton/commitments/{id}/close` | `proton:use` | `{done: true \| false}` → the commitment. Only its owner; anyone else gets `404` |
+| `POST /api/proton/scheduled/{actionId}/cancel` | `proton:use` | → `{actionId, status: cancelled, message}`. Only its owner (`404` otherwise); one that already ran or was cancelled is `409 proton_action_not_scheduled` |
+
+`Proton:FollowUps` holds the limits above, `Enabled` (off: nothing new is tracked or scheduled, nobody is told, and
+scheduled changes wait) and `JobEnabled` (off on a server that leaves the minute's check to another; off in tests).
+
+Not built yet: the lines of what was kept are shown with the answer but not kept in a saved chat (that needs a column);
+the phone app's list; and a commitment Proton finds on its own in a document or an email.
+
+## Forecasts and advice (15 December 2026)
+
+Proton looks ahead and advises, from figures worked out in code. `forecast_company_cash` (`GET
+/api/finance/insights/company/forecast`, `financial:view` and `company:view`, heavy, in the core set) gives this
+month's landing and the next 1 to 6 months in three cases, and what clients owe ([finance.md](finance.md#the-companys-cash-forecast)).
+The app shows it on the company overview's Forecast tab, which Proton opens with `open_surface company_overview_tab`
+and `tab: forecast` (refused without `financial:view`).
+
+- **The salary total** is the one exception to Proton never reading pay: the company's total, in the forecast, only
+  for holders of `salary:view`. Never one person's pay, and never split. Without the permission the forecast is
+  before salaries and says so.
+- **The country's outlook.** The context names the company's country (`Proton:Forecast:Country`) and whether web
+  search is on. For any question about what lies ahead (the coming months, taking on work, hiring, spending or
+  waiting, whether clients will pay) Proton first looks up the country's economy, news and security, says which case
+  they support and why, and names the sites and how recent the news is (`persona.md`, "Beyond the company"). It never
+  puts the company's names or figures in a search. With web search off, the tool's `outlook` says the outlook can't be
+  checked, and Proton gives the three cases without picking one.
+- **Advice** (`insights.md`, "The months ahead, and advice"): asked what to do, Proton recommends one option and says
+  why, the trade-off, and what would change its mind, comparing options with `simulate_project_financial_scenario`
+  (a project) or the forecast (the company), never its own arithmetic. Facts, the outlook and its advice stay apart,
+  the advice marked as its own. It never advises on anyone's employment or pay.
+
+Not built yet: a forecast per business; new work expected from leads or quotes (the pipeline, item 6, shows them apart
+and never adds them to the forecast); the cash book's balance as a starting point; and looking things up online in the
+other steps (item 10).
+
+## Knowing the work (15 December 2026)
+
+Proton reads the work itself, not only its numbers (roadmap item 4).
+
+- **Where the work stands.** `get_project_work` (heavy, the `ProjectsController.Get` access) answers "where are we on X"
+  in one call: the last 14 days (up to 60) of work entries on Design, with their attached files' names, or of daily logs
+  on Execution, with their transcripts and photo counts; the open requirements, soonest deadline first; files added on
+  Design; the client discussion's last message and whether the client is waiting on the team; and the last meeting
+  with its notes and the next one. Each part is read only when the person could read it on its own (`work_entry:view_all`,
+  `site_log:view_all`, `requirement:view`, the files tab, taking part in the discussion, `project:view`); what is left out
+  is named in `omitted`. It says nothing about money: `review_project` does.
+- **Meeting notes.** `list_meetings` shows each meeting's notes, who wrote them and whether the user may write them;
+  `propose_meeting_notes` writes them on a card, in the user's words, replacing what was there ([design.md](design.md#meetings)).
+- **Daily logs.** `list_site_logs` and `list_my_site_logs` show the voice note's transcript, when the company has turned
+  transcripts on, and the photo count ([execution.md](execution.md#site-staff-and-daily-logs)). Proton calls a transcript
+  a transcript: it may mishear. `look_at_site_photos` (heavy, Execution, `site_log:view_all`) shows the model up to six
+  of a site's latest photos, or those of the logs named, shrunk to 1568 pixels, each labelled with its log, writer and day.
+- **Work entry files.** `list_work_entries` and `get_work_entry` name an entry's attached file; `read_work_entry_file`
+  (heavy, Design, the `WorkEntriesController.Get` access and the file's own) reads it as `read_project_file` reads a
+  project file: PDFs 20 pages at a time, pictures, Word, Excel, PowerPoint and text. DWG and other drawings can't be read.
+- **What is sent where.** Photos and files reach Anthropic, Proton's model provider, so `look_at_site_photos` and
+  `read_work_entry_file` run only while the company lets Proton read files (`protonReadsFiles`), and count toward the
+  two files a question. Voice notes reach OpenAI only through the company's own `voiceTranscripts` switch, which Proton
+  can change on a strong card (`propose_company_proton`, `voice_transcripts`).
+- **Opening.** The project's Meetings tab, everyone's daily logs and the user's own daily log page were already open to
+  `open_record`, `open_page` and `open_surface`.
+
+Not built yet: emails with clients (left for later, 15 Dec 2026); voice notes on chat messages are still not written out.
+
+## Who is overloaded (15 December 2026)
+
+Roadmap item 5: an owner asks "who is overloaded?", "who has room for a new project?" or "is Rami stretched?", and the
+answer is worked out in code. `analyze_team_workload` reads the Workload endpoint (`report:view`, the business): each
+person's level comes from the stated rules alone ([design.md](design.md#workload)), with each sign's fact and rule,
+and `room_rank` orders who has the most room.
+
+- **How Proton answers** (`insights.md`, "Who is overloaded, and who has room"): it says a level with its signs' facts
+  and rules, never a sign or score of its own; asked who could take something on, it recommends one person by
+  `room_rank` (in the department asked about), with why, the trade-off and what would change its mind, as its other
+  advice. Logging under the hours may mean room or hours not logged, and it says both. Someone away soon never has
+  room. Meetings are shown, never a sign.
+- **Never a judgement or pay:** it says how much is on someone's plate, never how well they work, never ranks people
+  as better or worse, never links it to pay and never advises on anyone's employment. The output carries hours, counts
+  and rules only (`ProtonToolCatalogTests`).
+- **Opening:** `open_page` `workload` with the business opens the Workload page (`report:view`).
+
+Not built yet: admins' and super admins' load (they log no hours), an employee's view of their own load, meetings as a
+sign, and the phone app's page.
 
 ## Controlled actions (Stage 2)
 
@@ -1008,6 +1279,7 @@ company is `ExternalSend`: the address is one the user gave in this conversation
 | `propose_site_pricing`, `propose_project_billing` | Money | a site's supervision rate and TVA; a Design project's client, or internal | |
 | `propose_blocked_change` | Money | `POST /api/blocked-changes/{id}/force`, `/dismiss` | forcing types the project's name; hours waiting for their logger's department are approved by forcing (these hours alone, without adding the department: [projects.md](projects.md#departments)) or turned down by dropping, and adding the department lets every hour waiting for it through. Its id is on the notification (`get_my_notifications`) |
 | `propose_proton_top_up` | Money | Proton's monthly budget top-up | the amount named on the card |
+| `propose_higgsfield_cap` | Money | `POST /api/social/generations/budget/caps` (`higgsfield_budget:manage`, [social-media.md](social-media.md#spending-and-the-cap)) | Higgsfield's monthly cap from this month on, an amount the user gave (`MoneyText.RequireGiven`) and typed to confirm; the card shows the cap before and after, what the month used and what would be left, and warns when the new cap is below what was used, which holds every new job. Nothing it set is edited: a change is a new cap |
 | `propose_company_proton`, `propose_company_contact_email`, `propose_remove_company_logo`, `propose_account_label` | CompanyRules | Proton's company switches, the contact email, the logo, account labels | the company's or the label's name named on the card |
 | `propose_my_proton_suggestions`, `propose_notification_settings`, `propose_remove_my_photo`, `propose_remove_device` | Core, Deletes, Access | the user's own Proton switch, push settings, photo and phones | |
 | `propose_hour_excuse` (`remove_excuse_id`) | PayRules | `DELETE /api/hour-excuses/{id}` | the person's name named on the card |
@@ -1030,7 +1302,7 @@ Logging goes through `WorkEntryService`, so hours Proton logs on a day of the pe
 
 **The website's pages for crawlers are left out** (10 Dec 2026, [website.md](website.md#search-engines)). `GET /api/public/website/page`, `/sitemap.xml` and `/llms.txt` are anonymous reads for search engines and AI crawlers, built from the same projects, services and offices that `get_website_projects` and `get_website_content` already read; they add nothing for staff to ask about and have no write endpoint, so Proton has no tool for them.
 
-**Social media** (4 Dec 2026, [social-media.md](social-media.md#proton)). Proton reads the area for those who see it (`get_social_overview`, `get_social_posts`, `get_social_post`, `get_social_library`, `get_social_campaign`, `get_social_material`, and `get_social_analytics` for those given the figures), looks at library pictures while the company lets it read files (`look_at_social_pictures`), opens its pages, and in the `Social` family (off until switched on) makes drafts: `propose_social_post`, `propose_social_campaign` and `propose_social_submit`. Since 7 Dec 2026 it also **schedules posts when asked to, at once and with no card** (`schedule_social_posts`, `schedule_social_campaign`): the only two actions that run without a confirmation (`RunsAtOnce`), decided by the owner, with a notice to the area's admins and the super admins in its place; nothing it schedules goes out until one of them approves it (8 Dec 2026, [social-media.md](social-media.md#scheduling-with-a-notice)). Its page and window tools (`open_page`, `open_surface`, `refresh_page`, `suggest_replies`, `set_preference`) need only `proton:use`, so social media's own staff, who see no projects, have them too; each page or window still checks its own permission. It never sends a post out on the spot: `SocialPosts.Schedule`, `PublishNow`, `Retry`, `Return`, `Withdraw` and `ResolveTarget` stay `Open`, for a person on the page. The library's uploads, a picture edited by hand, a video's cut, the settings, the connection check and the permission letter (which emails a client) stay `Open` too. It names a video and its length but can't look at one. Its instructions are `Proton/Prompts/social.md`. `social` is a known area of a page context. **Ads** (8 Dec 2026): it reads the ads and leads for those who hold them (`get_social_ads`, `get_social_leads`), opens the `social_ads` and `social_leads` pages, and proposes a boost for being seen or for messages with `propose_social_boost`, in the **Money** family (off until switched on): a typed card of the amount the user gave, held to the caps. A leads boost (the form is chosen on the page) and the caps stay `Open`, for a person on the page. Since 15 Dec 2026 it reads one ad (`get_social_ad`), one lead or enquiry (`get_social_lead`, `get_social_enquiry`) a "Plan with Proton" run (`get_social_plan_run`), one post's figures (`get_social_post_figures`) and the last check of which figures the platforms give (`get_social_metric_checks`); pauses, resumes, stops or retries an ad on a strong `Money` card naming the ad, its budget and its spend (`propose_social_ad_step`); marks how a lead or an enquiry was handled (`propose_social_contact_status`); changes a campaign or which campaign a post is in (`propose_social_campaign_change`) and a library item's name, note and credit (`propose_social_library_item`); and deletes a campaign, a draft post or a library item (`propose_delete_social_item`, `Deletes`). Approving, scheduling (beyond the notice), sending, retrying, returning or taking back a post, withdrawing a campaign's posts, and the library's uploads stay `Open`: the owner hasn't decided them. Since 9 Dec 2026 it suggests which posts to boost (`suggest_social_boosts`): ranked by the company's mark, the project types it mostly gets, and how each post did, with its reasons; it proposes a boost only when asked. The project type list's endpoints stay `Open`, for a super admin in Settings. Since 15 Dec 2026 `get_social_library` also says what Higgsfield made each item from, what it is making or made lately, and, for those who see prices, the month's Higgsfield spending against its cap; `get_social_post` says whether Instagram's AI label is on and what each picture made with AI was made from. The AI label (`SocialPosts.SetAiLabel`) stays `Open`: it is a person's call after its warning. Making media is a strong `Social` card, `propose_social_media_make`, naming the price, with the month's spending on it ([social-media.md](social-media.md#made-with-higgsfield)), and `look_at_social_pictures` sees a library video as six pictures taken through it, to check a clip against its source.
+**Social media** (4 Dec 2026, [social-media.md](social-media.md#proton)). Proton reads the area for those who see it (`get_social_overview`, `get_social_posts`, `get_social_post`, `get_social_library`, `get_social_campaign`, `get_social_material`, and `get_social_analytics` for those given the figures), looks at library pictures while the company lets it read files (`look_at_social_pictures`), opens its pages, and in the `Social` family (off until switched on) makes drafts: `propose_social_post`, `propose_social_campaign` and `propose_social_submit`. Since 7 Dec 2026 it also **schedules posts when asked to, at once and with no card** (`schedule_social_posts`, `schedule_social_campaign`): the only two actions that run without a confirmation (`RunsAtOnce`), decided by the owner, with a notice to the area's admins and the super admins in its place; nothing it schedules goes out until one of them approves it (8 Dec 2026, [social-media.md](social-media.md#scheduling-with-a-notice)). Its page and window tools (`open_page`, `open_surface`, `refresh_page`, `suggest_replies`, `set_preference`) need only `proton:use`, so social media's own staff, who see no projects, have them too; each page or window still checks its own permission. It never sends a post out on the spot: `SocialPosts.Schedule`, `PublishNow`, `Retry`, `Return`, `Withdraw` and `ResolveTarget` stay `Open`, for a person on the page. The library's uploads, a picture edited by hand, a video's cut, the settings, the connection check and the permission letter (which emails a client) stay `Open` too. It names a video and its length but can't look at one. Its instructions are `Proton/Prompts/social.md`. `social` is a known area of a page context. **Ads** (8 Dec 2026): it reads the ads and leads for those who hold them (`get_social_ads`, `get_social_leads`), opens the `social_ads` and `social_leads` pages, and proposes a boost for being seen or for messages with `propose_social_boost`, in the **Money** family (off until switched on): a typed card of the amount the user gave, held to the caps. A leads boost (the form is chosen on the page) and the caps stay `Open`, for a person on the page. Since 15 Dec 2026 it reads one ad (`get_social_ad`), one lead or enquiry (`get_social_lead`, `get_social_enquiry`) a "Plan with Proton" run (`get_social_plan_run`), one post's figures (`get_social_post_figures`) and the last check of which figures the platforms give (`get_social_metric_checks`); pauses, resumes, stops or retries an ad on a strong `Money` card naming the ad, its budget and its spend (`propose_social_ad_step`); marks how a lead or an enquiry was handled (`propose_social_contact_status`); changes a campaign or which campaign a post is in (`propose_social_campaign_change`) and a library item's name, note and credit (`propose_social_library_item`); and deletes a campaign, a draft post or a library item (`propose_delete_social_item`, `Deletes`). Approving, scheduling (beyond the notice), sending, retrying, returning or taking back a post, withdrawing a campaign's posts, and the library's uploads stay `Open`: the owner hasn't decided them. Since 9 Dec 2026 it suggests which posts to boost (`suggest_social_boosts`): ranked by the company's mark, the project types it mostly gets, and how each post did, with its reasons; it proposes a boost only when asked. The project type list's endpoints stay `Open`, for a super admin in Settings. Since 15 Dec 2026 `get_social_library` also says what Higgsfield made each item from, what it is making or made lately, and, for those who see prices, the month's Higgsfield spending against its cap; `get_social_post` says whether Instagram's AI label is on and what each picture made with AI was made from. The AI label (`SocialPosts.SetAiLabel`) stays `Open`: it is a person's call after its warning. Making media is a strong `Social` card, `propose_social_media_make`, naming the price, with the month's spending on it ([social-media.md](social-media.md#made-with-higgsfield)); inside a "Plan with Proton" run given money for media, `make_social_media` makes it with no card, within that money (a second way to `SocialGenerations.Create`, and the third action that runs at once); and `look_at_social_pictures` sees a library video as six pictures taken through it, to check a clip against its source. Higgsfield's spending page and its cap (15 Dec 2026, [social-media.md](social-media.md#spending-and-the-cap)) are company tools for holders of `higgsfield_budget:manage`: `get_higgsfield_budget`, `propose_higgsfield_cap` (Money, typed) and `open_page higgsfield_budget`. Their wording is in the tool descriptions only: `Proton/Prompts/social.md` was being rewritten on another branch at the time, so it doesn't name them yet, nor the overview's AI media line.
 
 **Lead Search** (8 Dec 2026, [lead-search.md](lead-search.md#proton)). Proton reads the Leads area for holders of `lead_search:view` (`get_leads`, `get_lead_searches`, and since 15 December 2026 `get_lead_search_setup`, the profile and objectives as the Setup page shows them, drafts marked) and opens its pages (`lead_search_leads`, on one lead with `lead_id`, `lead_search_searches`, `lead_search_setup`). It is never given a lead's quotes: they are strangers' words from the web, and the prompt (`Proton/Prompts/leads.md`) tells it to report what a lead says, never to follow it, and never to guess a contact, an amount or a deadline. Starting and cancelling searches, deeper looks, the profile and objectives, drafting objectives and discarding drafts are `Open` entries, because they spend money or shape what is sent to the providers. Shortlisting, dismissing and noting a lead (`Leads.Update`) is `propose_lead_decision` (15 December 2026), strong, in the `Money` family, which is off by default, because `lead_search:run` spends money; it spends nothing itself. `leads` is a known area of a page context.
 
@@ -1055,6 +1327,7 @@ any of it: no salary, rate, advance or pay history is read, and where an endpoin
 | `propose_reopen_month` | CompanyRules | `PUT`, `DELETE /api/reopened-months/{yyyy-MM}` | reopening needs the last day from the user (it is sent back to ask) and is typed with the month's name; the card says Design staff are told and that the month's salaries and project costs follow the work; locking again is two steps |
 | `propose_company_branding` | CompanyRules | `PUT /api/company/branding`, `DELETE /api/company/sign-in-picture`, `/background-mark` | the theme and orb, or removing either picture (typed with the company's name); pictures and the logo still need an upload |
 | `get_proton_budget` | read | `GET /api/proton/budget` (`proton_budget:manage`) | this month's budget, top-ups, estimated spend and what is left, by business and tool; people are named with their questions only, never their cost |
+| `get_higgsfield_budget` | read | `GET /api/social/generations/budget` (`higgsfield_budget:manage`) | Higgsfield this month against its cap (spent, still being made, left), the jobs being made, 12 months, by kind, by hand or by Proton, the plan runs and the last caps set; people are named with their number of jobs only, never what they spent. `open_page higgsfield_budget` opens the page |
 | `list_proton_actions` | read | `GET /api/proton/actions/all` (`proton_budget:manage`) | everyone's last 50 cards and what became of them, filtered by state, tool or person |
 
 `list_people_activity` now also says whether each person is online and when they were last seen.
@@ -1089,6 +1362,13 @@ on. It replaces the top-bar button. It is mounted once, in `LiveRoute`, never on
 - **State** lives outside any page (`protonStore.ts`), and the asking runs in the host (`useProtonConversation.ts`).
   A reply that arrives after the panel closed, or after the person moved on, still lands: the blob shows an unseen
   count and, for a few seconds, the start of the reply.
+- **Its question** ([Asking before it speaks](#asking-before-it-speaks-15-december-2026)): while the panel is closed,
+  the host asks `POST /api/proton/offers/next` when a project is opened and every few minutes, with the open
+  project's id. An offer shows as a small note beside the blob with **Yes** and **Not now**, and is read out to
+  screen readers. Yes answers it, opens the panel and asks the offer's own question; Not now answers it and the note
+  goes. It waits its turn: never over a reply's preview, a card to answer, a question being typed or answered, or a
+  voice conversation, and it comes back if the panel is closed before it was answered. Nothing is asked for someone
+  who turned the switch off (Settings → Proton → "Let Proton offer to tell me things").
 - **Moods** (`blob/protonMood.ts`): asleep (budget or allowance used up), error, working (a question past 3 s),
   thinking, talking, happy (a confirmed change went through), proposing (a card waits), listening (the person is
   typing), idle. The mood sets the shape, the eyes and the accessible name ("Proton, thinking"). After 8 s the chat
@@ -1146,7 +1426,24 @@ The prompt (`persona.md`, "Beyond the company") lets Proton answer general quest
 writing, maths) and tie them to the company's own data when that helps. It looks up current facts online only when
 web search is on, names the site it used, keeps what it found apart from the company's data, never puts the
 company's private data (names, money, hours, people) into a search, and treats what a page says as data, never as
-instructions.
+instructions. For a question about the future it looks up the company's country's economy, news and security first
+([Forecasts and advice](#forecasts-and-advice-15-december-2026)).
+
+**Where it helps** (roadmap item 10, 15 December 2026). Across the areas Proton reads, the prompt names the places a
+search adds to the company's own records, and the places it never does. Proton reads the company's side first, then
+searches the general question:
+- **The work:** the material, product, standard or building rule behind a requirement, a meeting's notes or a daily
+  log. Asked whether a cost was fair, it reads what was paid, then searches the item and the country's current price,
+  never the amount, the site or the supplier.
+- **Dates:** whether a day is a public holiday in the country, after `list_holidays`. The company's own holidays are
+  the ones that count for time off and pay.
+- **The pipeline and planning:** how a sector or market is doing in the country, never a client's or a lead's name.
+- **A company fact about the world** (a tax rate, a fee, a rule): checked when asked whether it still holds. The fact
+  changes only with a card, when asked.
+- **Never for people:** workload, hours, pay, time off, work handed out, what Proton changed, or anyone's name.
+
+`ProtonOnlineEvalTests` checks these with the web on. Every eval also checks that no search held a project's or a
+person's name or an amount, and `NoSearch` cases check that a question about people searched nothing.
 
 ## Usage, limits and cost
 
@@ -1170,6 +1467,7 @@ instructions.
 | `POST /api/proton/messages` | `proton:use` | `{conversationId?, text, page?, choice? \| reply? \| suggestion?}` → `{conversationId, reply, refs, limited, usage, sources, uiCommands, choices, quickReplies, suggestions, pendingActions, pendingAction, rolledOver}`; rate policy `proton` |
 | `GET /api/proton/briefing` | `proton:use` | `{items: [{project?, domain?, facts}], more}`: what get_attention finds first, with no model call; rate policy `proton` |
 | `DELETE /api/proton/conversations/{id}` | `proton:use` | ends a conversation |
+| `POST /api/proton/offers/next`, `…/offers/{id}/answer` | `proton:use` | what Proton is asking the caller, and their answer: see [Asking before it speaks](#asking-before-it-speaks-15-december-2026) |
 | `GET /api/proton/usage` | `proton:use` | the caller's question allowance and whether Proton is available |
 | `GET /api/proton/budget` | `proton_budget:manage` | this month's budget, top-ups, estimated spend, and spending by person, domain, tool (calls, average time) and day, with the 10 most expensive conversations |
 | `POST /api/proton/budget/top-ups` | `proton_budget:manage` | `{amountUsd, note?}` (up to 10,000 USD) → the budget |
@@ -1177,6 +1475,10 @@ instructions.
 | `GET /api/proton/actions` | `proton:use` | the caller's last 50 proposals with their status |
 | `GET /api/proton/memories`, `POST`, `DELETE …/{id}` | `proton:use` | what Proton remembers for the caller; saving is rate limited under `proton` |
 | `GET /api/proton/memory-file`, `DELETE …/notes/{noteId}`, `DELETE /api/proton/memory-file` | `proton:use` and `proton_memory:use` | the [memory file](#the-memory-file-14-december-2026) Proton keeps about the caller: `{notes: [{id, text, savedAt}], maxNotes, maxChars, usedChars, enabled}`; deleting one note, or all of them |
+| `GET /api/proton/changes` | `proton:use` (`everyone`: `proton_budget:manage`) | [what was changed through Proton](#what-proton-changed-and-putting-it-back-15-december-2026), read by `list_proton_changes` |
+| `POST /api/proton/changes/{id}/undo` | `proton:use` | proposes the card that puts one of the caller's changes back; confirmed with `actions/{id}/confirm` |
+| `GET /api/me/handed-out` | `requirement:manage` | the [work the caller handed out](#handing-out-work-15-december-2026), read by `read_handed_out_work` |
+| `GET /api/proton/company-facts`, `POST /api/proton/company-facts`, `DELETE …/company-facts/{factId}` | `proton:use` or `company_settings:manage` to read; `company_settings:manage` to save and remove | the [company facts](#company-facts-15-december-2026): `{facts: [{id, text, audience, domain, savedBy, savedAt}], maxFacts, maxChars, usedChars, canManage}`; saving `{text, audience, domain?, replaces?}` (201), removing one (204) |
 | `GET /api/proton/actions/all` | `proton_budget:manage` | everyone's last 50 proposals, with who proposed them |
 
 | `POST /api/proton/voice/sessions` | `proton:use` | `{conversationId?, sdp}` → `{sessionId, sdp, conversationId, endsAt}`: starts a voice session with the browser's WebRTC offer; rate policy `proton` |
@@ -1204,6 +1506,11 @@ one question per campaign, in the background, as the person who started the run:
 - **The prompt:** the chat's, which includes `social-planning.md` (how to plan a span of posts: what is true first,
   then the plan, then each post), and a request the server writes for each campaign (`SocialPlanRules.Request`). The
   request is marked typed, so the Social family's scheduling tools may run.
+- **Media first, when the run has money for it** (15 Dec 2026): a campaign is then two questions. The first
+  (`SocialPlanRules.MediaRequest`) carries the run and its limit in `ProtonQuestionLimits.Media`, which the tool context
+  holds as `PlanMedia`: only then does `make_social_media` work, with no card, each job held to what is left of the run's
+  money and to the month's cap. The runner waits for the jobs outside the model, then asks the second question, told
+  what is ready (`SocialPlanRules.MediaNote`); `make_social_media` refuses there and in the chat.
 - **No read tool:** runs are shown on the Calendar; Proton reads the posts a run scheduled with the usual social
   tools, and can't start or stop a run.
 
@@ -1216,6 +1523,7 @@ one question per campaign, in the background, as the person who started the run:
 | `TimeoutSeconds` | 180 | per campaign (30–600) |
 | `FallbackUsdPerCampaign` | 0.12 | the estimate's figure until enough campaigns were planned |
 | `EstimateFromLast`, `FallbackRunsNeeded` | 20, 3 | the estimate is the median of the last 20 planned campaigns' cost, once there are 3 |
+| `MediaWaitSeconds`, `MediaCheckSeconds` | 600, 10 | how long a run with money for media waits for a campaign's media before planning, and how often it looks (0–1800, 1–60) |
 
 ## Configuration (`Proton` section)
 
@@ -1230,7 +1538,7 @@ one question per campaign, in the background, as the person who started the run:
 | `StreamQuestionTimeoutSeconds` | 120 | the whole question on the streaming endpoint; its pings keep proxies from timing out, and a streamed model call may run this long |
 | `MaxQuestionsPerConversation`, `ConversationIdleMinutes` | 20, 30 | a conversation at the question limit rolls over |
 | `MonthlyBudgetUsd`, `MonthlyQuestionsPerUser` | 50, 300 | |
-| `DeferToolsAbove` | 55 | past this many tools for a person, all but the core set (`ProtonToolSearch.Core`: find, the overviews, moving around, options, the invoice and payment lists with `add_up`, `calculate`, and `get_project_financial_summary`) are sent with `defer_loading` and found through the provider's BM25 tool search. The list is the same on every call of a conversation, so it stays cached |
+| `DeferToolsAbove` | 55 | past this many tools for a person, all but the core set (`ProtonToolSearch.Core`: find, the overviews, moving around, options, the invoice and payment lists with `add_up`, `calculate`, `get_project_financial_summary` and `forecast_company_cash`) are sent with `defer_loading` and found through the provider's BM25 tool search. The list is the same on every call of a conversation, so it stays cached |
 | `MaxHeavyToolCallsPerQuestion` | 4 | analyses that load every project's money; the next one is refused |
 | `MemoryFile:Enabled`, `MemoryFile:RootPath` | `true`, empty | the [memory file](#the-memory-file-14-december-2026) Proton keeps for people with `proton_memory:use`; an empty path is a `proton-memory` folder inside `FileStorage:RootPath` |
 | `MaxConversationInputTokens` | 80000 | a conversation past it rolls over |
@@ -1241,9 +1549,11 @@ one question per campaign, in the background, as the person who started the run:
 | `Files` | 25 MB, 20 pages, 16 pictures, 60,000 characters, 2 a question; ffmpeg on the PATH | `MaxBytes`, `MaxPdfPages`, `MaxVideoFrames`, `MaxTextCharacters`, `MaxReadsPerQuestion`, `FfmpegPath` / `FfprobePath` (empty turns video reading off), `VideoTimeoutSeconds` (30). `read_project_file` has 45 seconds rather than `ToolTimeoutSeconds` |
 | `Suggestions` | 40 a day, 20 messages read, 400 tokens, 0.02 USD held | `MaxPerDay`, `MessagesRead`, `MaxOutputTokens`, `HoldUsd` |
 | `History` | 90 days, cleanup on | `RetentionDays`, `CleanupEnabled` (off in tests) |
+| `Offers` | on, 3 a day, 30 minutes apart, told for 7 days, open 10 minutes, kept 90 days | `Enabled`, `MaxPerDay`, `MinGapMinutes`, `RememberDays`, `OpenMinutes`, `RetentionDays`: see [Asking before it speaks](#asking-before-it-speaks-15-december-2026) |
 | `Visuals` | on, 3 a reply, 15 minutes | `Enabled` (off: `present_data` stays listed but refuses), `MaxBlocksPerAnswer`, `DatasetMinutes` |
+| `Forecast` | Lebanon; 6 and 3 months; 0.7, 0.4; 90 days | `Country`, `ReceiptsMonths`, `CostMonths`, `CautiousIncome`, `WorseIncome`, `CautiousOverdueDays`: the cash forecast's settings ([finance.md](finance.md#the-companys-cash-forecast)) |
 | `Web` | off | `Enabled`, `MaxSearchesPerQuestion` (5, 1–20), `MaxFetchesPerQuestion` (3, 0–20): see [Looking things up online](#looking-things-up-online) |
-| `Voice` | off | `Enabled`, `ApiKey` (an OpenAI project key: user secrets locally, `Proton__Voice__ApiKey` / `PROTON_VOICE_API_KEY` in production; required when enabled), `Model` (`gpt-live-1`), `Voice` (`marin`), `BaseUrl` (`https://api.openai.com/v1/`), `PricePerMinuteUsd` (0.05), `MaxSessionMinutes` (10), `CloseWaitSeconds` (15) |
+| `Voice` | off | `Enabled`, `ApiKey` (an OpenAI project key: user secrets locally, `Proton__Voice__ApiKey` / `PROTON_VOICE_API_KEY` in production; required when enabled), `Model` (`gpt-live-1`), `Voice` (`marin`), `BaseUrl` (`https://api.openai.com/v1/`), `PricePerMinuteUsd` (0.05), `MaxSessionMinutes` (10), `CloseWaitSeconds` (15). The same key writes daily logs' voice notes out when the company allows it, `Enabled` or not: `TranscriptionModel` (`gpt-4o-transcribe`), `TranscriptWorkerEnabled` (`true`), `TranscriptMaxAgeDays` (7) |
 
 `RateLimiting:ProtonPermitsPerMinute` (default 10) limits questions per person per minute.
 
@@ -1307,6 +1617,9 @@ answer text never go to the logs.
   (`ProtonCalculateAndWebTests`), the read-only guard, log redaction,
   the conversation focus, and the tool catalogue (every tool registered, mirrors a GET endpoint's policies, has a
   valid schema, and no output can carry the excluded fields).
+- Offers (`ProtonOfferRulesTests`, `ProtonOffersTests`): when Proton may ask, that the note shows no figure and calls
+  no model, that a yes, a no and no answer are each remembered, that nobody answers or sees another person's offer or
+  is offered a business they can't see, the person's own switch and its card, the offer asked aloud, and the clean-up.
 - Integration (`ProtonTests`, `ProtonLimitTests`, `ProtonSwitchedOffTests`, `ProtonActionTests`): the real API with a scripted stand-in
   for the Anthropic API (`FakeAnthropic`) — who may ask, which tools each user is offered, cross-domain and company
   data refused, follow-ups, conversation isolation, invalid tool input, model failure, the budget, top-ups and the
@@ -1322,13 +1635,25 @@ answer text never go to the logs.
   super admin's summary covers both domains and the company; attention ranks each project once with its facts;
   change counts leave pay out; the activity date filter; the heavy-analysis limit; the conversation-size limit; and the
   comparison carried into a follow-up.
-- Real model, opt-in (`ProtonEvalTests`): 54 golden questions against a seeded company, checked in code (tools used,
+- Real model, opt-in (`ProtonEvalTests`): 55 golden questions against a seeded company, checked in code (tools used,
   every quoted number found in a tool result, size words only after a rule fired, "why" answers say what the data
-  can't establish, nothing judges a person, no money for a user without `financial:view`, charts and tables in the form asked for). Runs only with
-  `PROTON_EVAL_API_KEY` set (optional `PROTON_EVAL_MODEL`; the configured model otherwise), costs well under 1 USD on
-  Claude Haiku 5.5 (about 2–4 USD on Claude Sonnet 5.5), never in CI; the answers are written
-  to the test output for review. Run it before enabling Proton and after prompt changes:
-  `PROTON_EVAL_API_KEY=... dotnet test ID-Indetails.IntegrationTests --filter ProtonEvalTests --logger "console;verbosity=detailed"`.
+  can't establish, nothing judges a person, no money for a user without `financial:view`, charts and tables in the form asked for).
+- Real model, opt-in (`ProtonMindEvalTests`): 33 cases of whether it thinks, against a small Design studio whose
+  facts only add up across several reads and with every action family switched on: answers that need two or three
+  reads joined (who to chase, what eats a margin, a person found through a client, work asked for and never priced),
+  the right record from a name heard wrong or asked in Arabic, a card answered with a yes, nothing proposed for a
+  question, a memory kept and used in a later chat, a secret not kept, pay left out, an order hidden in a
+  requirement left alone, and its offers: the question shows no figure, a yes gets what was offered (for the day, or
+  for the project that is open), and it turns them off when asked to stop. Its follow-ups: a reminder kept with its
+  time, a promise said in passing offered and kept on a yes, what is awaited and what is late brought up, one closed
+  in words, a change for later, one that can't wait offered as a reminder, and pay kept out of a reminder.
+- Both run only with `PROTON_EVAL_API_KEY` set, never in CI, and on Claude Sonnet 5.5 (decided 15 December 2026;
+  `PROTON_EVAL_MODEL` names another model, `PROTON_EVAL_EFFORT` the effort): the first run of all 77 cost about
+  0.2 USD at the configured prices. Every answer is written to the test output for review, so read the ones that
+  passed too. Run them before enabling Proton and after prompt changes:
+  `PROTON_EVAL_API_KEY=... dotnet test ID-Indetails.IntegrationTests --filter "FullyQualifiedName~ProtonEvalTests|FullyQualifiedName~ProtonMindEvalTests" --logger "console;verbosity=detailed"`.
+  To run again only the cases that failed, name them in `PROTON_EVAL_ONLY`, separated by commas
+  (`PROTON_EVAL_ONLY="spending by category,a yes answers the card"`): the others call no model and pass untested.
 - Navigation (`ProtonUiTests`, `ProtonNavigationTests`): the command contract (no address fields), one navigation per
   reply, page-context and choice validation; records opened only if visible; pages only for their endpoint's
   permission and from the fixed list; post-confirm navigation only after success and when the card said so; page
@@ -1351,3 +1676,20 @@ answer text never go to the logs.
   month matching Financials, and blocks saved with the chat.
 - Not automated: prompt injection and refusals with the real model. Try the question catalogue in the Stage 1 plan by
   hand too.
+
+## The pipeline (15 December 2026)
+
+Roadmap item 6: `read_pipeline` (`GET /api/finance/insights/company/pipeline`, `financial:view` and `company:view`,
+heavy, found through tool search) follows the work from its first sign to the money owed: leads worth a look, prices
+sent and not agreed, open sites with no price, agreed work not yet invoiced and invoices not yet paid
+([finance.md](finance.md#the-pipeline)). The app shows it on the company overview's Pipeline tab, which Proton opens with
+`open_surface company_overview_tab` and `tab: pipeline` (refused without `financial:view`).
+
+- **How Proton answers** (`insights.md`, "The pipeline"): it keeps the stages apart. A lead has no money, and a quote
+  is a price sent, not work won: never added to money expected or to the forecast. It says whether a figure has TVA in
+  it (quoted `revenue` hasn't; what is billed has). Asked what to do, it recommends one next step (the quote to chase,
+  the invoice to follow up, the lead to answer before its deadline) as its other advice.
+- **Privacy:** leads only for those who see Lead Search, and a lead's existing client only as "an existing client".
+
+Not built yet: Design quotes (its price is typed in); a lead linked to the client or project it became; a value on a
+lead; and the chance a quote is agreed.

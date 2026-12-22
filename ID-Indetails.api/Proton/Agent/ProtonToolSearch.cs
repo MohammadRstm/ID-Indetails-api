@@ -18,9 +18,13 @@ public static class ProtonToolSearch
         "confirm_action", "cancel_action",
         // Proton's own notes about the user, saved by its own judgment: it can't search for a tool it doesn't know it needs
         "save_to_memory", "forget_from_memory",
+        // what it keeps track of for the user, started and closed by its own judgment of what they said
+        "keep_follow_up", "change_follow_up", "close_follow_up", "list_follow_ups", "cancel_scheduled_change",
         // what a client paid or was invoiced in a period: read together with add_up, so offered with it
         "list_payments", "list_invoices",
         // one project's profitability and where it comes from; its simulator is found through search
         "get_project_financial_summary",
+        // the company's cash ahead: any question about the future or an advice on spending starts from it
+        "forecast_company_cash",
     };
 }

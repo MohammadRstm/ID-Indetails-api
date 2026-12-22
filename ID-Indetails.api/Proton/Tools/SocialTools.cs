@@ -198,17 +198,24 @@ public sealed record SocialMakingRow(long Id, string What, string Status, long? 
 /// <summary>The month's Higgsfield spending, in USD.</summary>
 public sealed record SocialMakingMonth(decimal Used, decimal Cap, decimal Left);
 
+/// <summary>A prompt someone saved for Higgsfield, for the preset own with saved_prompt_id.</summary>
+/// <param name="Kind">The recipe it is for: animate, transition, relight or stage.</param>
+public sealed record SocialSavedPromptRow(long Id, string Kind, string Name, string Text);
+
 /// <param name="Making">What Higgsfield is making now, and what it made or failed to make lately.</param>
 /// <param name="CanMake">Whether Higgsfield is set up and the user may make media.</param>
 /// <param name="HiggsfieldMonth">The month's spending; only for those who see prices.</param>
+/// <param name="SavedPrompts">Prompts people saved for Higgsfield, each for one recipe.</param>
 public sealed record SocialLibraryList(
-    int Count, int KeptDays, IReadOnlyList<SocialLibraryRow> Pictures, IReadOnlyList<SocialMakingRow> Making, bool CanMake, SocialMakingMonth? HiggsfieldMonth);
+    int Count, int KeptDays, IReadOnlyList<SocialLibraryRow> Pictures, IReadOnlyList<SocialMakingRow> Making, bool CanMake, SocialMakingMonth? HiggsfieldMonth,
+    IReadOnlyList<SocialSavedPromptRow> SavedPrompts);
 
 /// <summary>
 /// The library of pictures and videos the company's posts are made from, never the files themselves, with what
 /// Higgsfield is making from them.
 /// </summary>
-public sealed class GetSocialLibraryTool(ISocialAssetService library, ISocialGenerationService generations) : ProtonTool<SocialLibraryInput>
+public sealed class GetSocialLibraryTool(ISocialAssetService library, ISocialGenerationService generations, ISocialPromptService prompts)
+    : ProtonTool<SocialLibraryInput>
 {
     private const int Max = 50;
 
@@ -222,7 +229,8 @@ public sealed class GetSocialLibraryTool(ISocialAssetService library, ISocialGen
         "where it came from (upload, website, project, or generated: made with AI by Higgsfield, with the picture it was made from), " +
         "its size in pixels, a video's length, whether a post uses it and the day it is deleted otherwise, its note and credit. " +
         "Also what Higgsfield is making now or made lately, whether the user can make media, and, for those who see prices, this " +
-        "month's Higgsfield spending against its cap. Propose making media with propose_social_media_make. Use look_at_social_pictures " +
+        "month's Higgsfield spending against its cap, and the prompts people saved for Higgsfield. Propose making media with " +
+        "propose_social_media_make. Use look_at_social_pictures " +
         "to see what pictures and videos show.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SocialAssetsController>(nameof(SocialAssetsController.List));
@@ -235,6 +243,7 @@ public sealed class GetSocialLibraryTool(ISocialAssetService library, ISocialGen
         await context.ValidateAsync(query, cancellationToken);
         var list = await library.ListAsync(query, cancellationToken);
         var making = await generations.ListAsync(cancellationToken);
+        var saved = await prompts.ListAsync(new SocialPromptQuery(), cancellationToken);
         return new ProtonToolOutput(
             new SocialLibraryList(
                 list.TotalCount,
@@ -252,7 +261,8 @@ public sealed class GetSocialLibraryTool(ISocialAssetService library, ISocialGen
                     g.RequestedBy.Name,
                     g.ByProton)).ToList(),
                 making.Available && making.CanMake,
-                making.Month is { } month ? new SocialMakingMonth(month.UsedUsd, month.CapUsd, Math.Max(0, month.CapUsd - month.UsedUsd)) : null),
+                making.Month is { } month ? new SocialMakingMonth(month.UsedUsd, month.CapUsd, Math.Max(0, month.CapUsd - month.UsedUsd)) : null,
+                saved.Select(p => new SocialSavedPromptRow(p.Id, SocialWords.Of(p.Kind), p.Name, p.Text)).ToList()),
             []);
     }
 }

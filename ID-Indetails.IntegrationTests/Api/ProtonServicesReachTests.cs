@@ -594,9 +594,75 @@ public class ProtonServicesReachTests : IClassFixture<ProtonServicesApiFactory>
         _api.Higgsfield.UsdPerPicture = 60m;
         (await StatusAsync(staff, "propose_social_media_make", new { kind = "stage", picture_id = lobby.Id, preset = "classic" })).ShouldBe("invalid");
 
+        // making with no card works only inside a plan run given money for media
+        (await StatusAsync(staff, "make_social_media", new { kind = "relight", picture_id = lobby.Id, preset = "dusk" })).ShouldBe("invalid");
+        _api.Higgsfield.UsdPerPicture = 0.05m;
+
+        // a prompt the user or Proton writes is shown on the card in full
+        var (own, _) = await AskAsync(staff, "propose_social_media_make", new { kind = "relight", picture_id = facade.Id, preset = "own", prompt = "Moonlight, the facade lit from below." });
+        own.PendingAction!.Preview.Changes[0].After.ShouldBe("Another light, own prompt");
+        own.PendingAction.Preview.Changes.ShouldContain(new ProtonChange("Prompt", null, "Moonlight, the facade lit from below."));
+        await ConfirmAsync(staff, own);
+        (await JobsAsync(staff)).Single(j => j.Source.Id == facade.Id && j.Kind == SocialGenerationKind.Relight).Prompt.ShouldBe("Moonlight, the facade lit from below.");
+
+        // or one someone saved, named on the card; the library lists them
+        var name = $"Blue facade {Guid.NewGuid():N}"[..30];
+        var saved = await OkAsync<SocialPromptResponse>(Client.PostJsonAsync("/api/social/prompts", new { kind = "relight", name, text = "Blue hour, every window lit." }, staff.AccessToken));
+        var library = await ReadAsync(staff, "get_social_library", new { });
+        library["saved_prompts"]!.AsArray().ShouldContain(p => p!["id"]!.GetValue<long>() == saved.Id && p["text"]!.GetValue<string>() == "Blue hour, every window lit.");
+        var (fromSaved, _) = await AskAsync(staff, "propose_social_media_make", new { kind = "relight", picture_id = facade.Id, preset = "own", saved_prompt_id = saved.Id });
+        fromSaved.PendingAction!.Preview.Changes.ShouldContain(new ProtonChange($"Prompt (saved: {name})", null, "Blue hour, every window lit."));
+        // a saved prompt is for its own recipe, and comes alone
+        (await StatusAsync(staff, "propose_social_media_make", new { kind = "stage", picture_id = facade.Id, preset = "own", saved_prompt_id = saved.Id })).ShouldBe("invalid");
+        (await StatusAsync(staff, "propose_social_media_make", new { kind = "relight", picture_id = facade.Id, preset = "own", saved_prompt_id = saved.Id, prompt = "Also this." })).ShouldBe("invalid");
+        (await StatusAsync(staff, "propose_social_media_make", new { kind = "relight", picture_id = facade.Id, preset = "own" })).ShouldBe("invalid");
+
         // only someone who makes media may ask
         var viewer = await GrantedAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design, PermissionCodes.SocialView);
         (await StatusAsync(viewer, "propose_social_media_make", new { kind = "relight", picture_id = lobby.Id, preset = "dusk" })).ShouldBe("forbidden");
+    }
+
+    [Fact]
+    public async Task Higgsfield_s_spending_is_read_and_its_cap_set_on_a_typed_card_only_by_those_who_hold_it()
+    {
+        var social = new SocialTestSteps(_api, _steps);
+        var (superAdmin, staff) = await social.PeopleAsync();
+        const string budget = "/api/social/generations/budget";
+        try
+        {
+            var read = await ReadAsync(superAdmin, "get_higgsfield_budget", new { });
+            read["cap_usd"]!.GetValue<decimal>().ShouldBe(50m);
+            read["months"]!.AsArray().Count.ShouldBe(12);
+            read["by_who"]!.AsArray().Select(w => w!["name"]!.GetValue<string>()).ShouldBe(["by_hand", "proton", "plan_run"]);
+            (await StatusAsync(staff, "get_higgsfield_budget", new { }, "What has Higgsfield cost?")).ShouldBe("forbidden");
+
+            // only an amount the user gave
+            var (untyped, _) = await AskAsync(superAdmin, "propose_higgsfield_cap", new { amount_usd = 40m }, "Lower Higgsfield's cap");
+            untyped.PendingAction.ShouldBeNull();
+
+            var (card, _) = await AskAsync(superAdmin, "propose_higgsfield_cap", new { amount_usd = 40m, note = "A quiet month" }, "Set Higgsfield's cap to 40 dollars");
+            var preview = card.PendingAction!.Preview;
+            (preview.Confirm, preview.Phrase).ShouldBe((ProtonConfirm.Typed, "40"));
+            preview.Changes[0].Label.ShouldStartWith("Monthly cap from");
+            preview.Changes[0].After!.ShouldContain("40");
+            preview.Changes.ShouldContain(new ProtonChange("Note", null, "A quiet month"));
+            // nothing changes until the card is confirmed
+            (await OkAsync<HiggsfieldBudgetResponse>(Client.GetAsync(budget, superAdmin.AccessToken))).CapUsd.ShouldBe(50m);
+
+            await ConfirmAsync(superAdmin, card);
+            var set = await OkAsync<HiggsfieldBudgetResponse>(Client.GetAsync(budget, superAdmin.AccessToken));
+            (set.CapUsd, set.Cap!.Note).ShouldBe((40m, "A quiet month"));
+
+            // the library's own figures read the new cap
+            (await ReadAsync(staff, "get_social_library", new { }))["higgsfield_month"]!["cap"]!.GetValue<decimal>().ShouldBe(40m);
+            (await StatusAsync(staff, "propose_higgsfield_cap", new { amount_usd = 60m }, "Set the cap to 60 dollars")).ShouldBe("forbidden");
+        }
+        finally
+        {
+            // the class's other tests count on the configured cap
+            var reset = await Client.PostJsonAsync($"{budget}/caps", new { amountUsd = 50m }, superAdmin.AccessToken);
+            reset.IsSuccessStatusCode.ShouldBeTrue(await reset.Content.ReadAsStringAsync());
+        }
     }
 
     [Fact]

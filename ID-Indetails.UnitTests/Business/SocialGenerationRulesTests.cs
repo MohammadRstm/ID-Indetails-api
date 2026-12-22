@@ -19,9 +19,63 @@ public class SocialGenerationRulesTests
     {
         var prompt = SocialGenerationRules.Prompt(kind, preset, null);
 
-        prompt.ShouldContain(SocialGenerationRules.KeepTheBuilding);
+        prompt.ShouldContain(SocialGenerationRules.IsVideo(kind) ? SocialGenerationRules.KeepInMotion : SocialGenerationRules.KeepTheBuilding);
         prompt.ShouldContain("No people, no text, no logos.");
         prompt.ShouldNotContain("Also:");
+    }
+
+    [Theory]
+    [InlineData(SocialGenerationKind.Animate)]
+    [InlineData(SocialGenerationKind.Transition)]
+    public void A_video_s_prompt_is_short_says_what_is_wanted_and_keeps_the_camera_steady(SocialGenerationKind kind)
+    {
+        foreach (var preset in SocialGenerationRules.PresetsOf(kind))
+        {
+            var prompt = SocialGenerationRules.Prompt(kind, preset, null);
+
+            // Kling's guide: describe the result wanted, since "do not" sentences raise errors
+            prompt.ShouldNotContain("Do not", customMessage: preset);
+            prompt.ShouldNotContain(SocialGenerationRules.KeepTheBuilding, customMessage: preset);
+            prompt.ShouldContain("Steady camera, level horizon, straight vertical lines.", customMessage: preset);
+            prompt.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length.ShouldBeLessThanOrEqualTo(65, customMessage: preset);
+        }
+    }
+
+    [Fact]
+    public void A_still_camera_is_never_also_told_that_only_the_camera_moves()
+    {
+        var prompt = SocialGenerationRules.Prompt(SocialGenerationKind.Animate, "gentle_life", null);
+
+        prompt.ShouldContain("A locked, static camera");
+        prompt.ShouldContain("The architecture does not move.");
+        prompt.ShouldNotContain("Only the camera moves.");
+        SocialGenerationRules.Prompt(SocialGenerationKind.Animate, "push_in", null).ShouldContain("Only the camera moves.");
+    }
+
+    [Theory]
+    [InlineData("day_to_night", "Only the light changes.")]
+    [InlineData("empty_to_furnished", "Only the furnishing changes.")]
+    public void A_transition_that_changes_the_scene_locks_the_camera_and_lets_only_that_change(string preset, string only)
+    {
+        var prompt = SocialGenerationRules.Prompt(SocialGenerationKind.Transition, preset, null);
+
+        prompt.ShouldContain("locked camera at the same viewpoint");
+        prompt.ShouldContain(only);
+        prompt.ShouldNotContain("Only the camera moves.");
+        prompt.ShouldContain(SocialGenerationRules.KeepInMotion);
+    }
+
+    [Fact]
+    public void An_edit_keeps_the_framing_and_every_part_not_asked_to_change()
+    {
+        var relit = SocialGenerationRules.Prompt(SocialGenerationKind.Relight, "dusk", null);
+        relit.ShouldContain("Keep the camera angle, framing, crop and landscaping");
+        relit.ShouldContain("Change only the light, the sky and the weather.");
+
+        var staged = SocialGenerationRules.Prompt(SocialGenerationKind.Stage, "classic", null);
+        staged.ShouldContain("Treat the picture as the source of truth");
+        staged.ShouldContain("Do not repaint, change the flooring");
+        staged.ShouldContain("each sized to the room, with contact shadows under it");
     }
 
     [Fact]
@@ -48,6 +102,7 @@ public class SocialGenerationRulesTests
     public void Each_recipe_offers_its_own_presets_and_only_a_transition_takes_two_pictures()
     {
         SocialGenerationRules.PresetsOf(SocialGenerationKind.Animate).ShouldBe(["push_in", "orbit", "pan", "rise", "gentle_life"]);
+        SocialGenerationRules.PresetsOf(SocialGenerationKind.Transition).ShouldBe(["smooth", "day_to_night", "empty_to_furnished"]);
         SocialGenerationRules.PresetsOf(SocialGenerationKind.Relight).ShouldBe(["golden_hour", "dusk", "night", "overcast", "rain"]);
         SocialGenerationRules.IsPreset(SocialGenerationKind.Relight, "orbit").ShouldBeFalse();
         Enum.GetValues<SocialGenerationKind>().Where(SocialGenerationRules.TakesTwoPictures).ShouldBe([SocialGenerationKind.Transition]);
@@ -71,6 +126,59 @@ public class SocialGenerationRulesTests
         Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Stage, "classic", 5, false)).ShouldBe("durationSeconds");
         Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Transition, "smooth", 5, false)).ShouldBe("secondAssetId");
         Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, "dusk", null, true)).ShouldBe("secondAssetId");
+    }
+
+    [Fact]
+    public void A_prompt_of_one_s_own_takes_the_place_of_the_preset_and_of_the_note()
+    {
+        static string? Field(RuleDenial? denial) => denial?.Field;
+        const string own = SocialGenerationRules.OwnPrompt;
+
+        SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, own, null, false, "Moonlight on the pool.").ShouldBeNull();
+        SocialGenerationRules.CheckChoice(SocialGenerationKind.Animate, own, 10, false, "A slow rise to the roof.").ShouldBeNull();
+        SocialGenerationRules.CheckChoice(SocialGenerationKind.Transition, own, 5, true, "From the render to the photo.").ShouldBeNull();
+
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, own, null, false)).ShouldBe("prompt");
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, own, null, false, "   ")).ShouldBe("prompt");
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, "dusk", null, false, "Moonlight.")).ShouldBe("prompt");
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Relight, own, null, false, "Moonlight.", "And stars.")).ShouldBe("note");
+        // the rest of the recipe still holds
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Animate, own, null, false, "A slow rise.")).ShouldBe("durationSeconds");
+        Field(SocialGenerationRules.CheckChoice(SocialGenerationKind.Transition, own, 5, false, "Render to photo.")).ShouldBe("secondAssetId");
+    }
+
+    [Theory]
+    [InlineData(SocialGenerationKind.Animate)]
+    [InlineData(SocialGenerationKind.Transition)]
+    public void A_video_from_one_s_own_prompt_still_keeps_the_building_and_the_camera_steady(SocialGenerationKind kind)
+    {
+        var prompt = SocialGenerationRules.Prompt(kind, SocialGenerationRules.OwnPrompt, null, "  A slow drone rise over the garden wall.  ");
+
+        prompt.ShouldStartWith("A slow drone rise over the garden wall. ");
+        prompt.ShouldContain(SocialGenerationRules.KeepInMotion);
+        prompt.ShouldEndWith("Steady camera, level horizon, straight vertical lines. No people, no text, no logos.");
+        // nothing of a preset is mixed in
+        prompt.ShouldNotContain("Only the camera moves.");
+    }
+
+    [Fact]
+    public void An_edit_from_one_s_own_prompt_still_keeps_the_building_or_the_room()
+    {
+        var relit = SocialGenerationRules.Prompt(SocialGenerationKind.Relight, SocialGenerationRules.OwnPrompt, null, "Moonlight, the pool lit from below.");
+        relit.ShouldBe($"Moonlight, the pool lit from below. {SocialGenerationRules.KeepTheBuilding} No people, no text, no logos.");
+
+        var staged = SocialGenerationRules.Prompt(SocialGenerationKind.Stage, SocialGenerationRules.OwnPrompt, null, "Japandi, oak and linen.");
+        staged.ShouldBe($"Japandi, oak and linen. {SocialGenerationRules.KeepTheRoom} No people, no text, no logos.");
+    }
+
+    [Fact]
+    public void One_s_own_prompt_is_sent_as_the_prompt()
+    {
+        var request = SocialGenerationRules.Request(
+            SocialGenerationKind.Relight, SocialGenerationRules.OwnPrompt, null, null, "https://store.example/a.jpg", null, 1200, 800, "edit-model",
+            "Moonlight.");
+
+        request.Body["prompt"]!.GetValue<string>().ShouldStartWith("Moonlight. ");
     }
 
     [Fact]
@@ -122,8 +230,13 @@ public class SocialGenerationRulesTests
     public void What_is_made_is_named_after_its_source_and_what_was_done_and_fits_a_name()
     {
         SocialGenerationRules.ResultName(SocialGenerationKind.Relight, "golden_hour", "Villa Rizk - pool").ShouldBe("Villa Rizk - pool (golden hour)");
+        SocialGenerationRules.ResultName(SocialGenerationKind.Transition, "day_to_night", "Villa Rizk").ShouldBe("Villa Rizk (day to night)");
+        SocialGenerationRules.ResultName(SocialGenerationKind.Transition, "smooth", "Villa Rizk").ShouldBe("Villa Rizk (transition)");
         SocialGenerationRules.ResultName(SocialGenerationKind.Animate, "orbit", "Lobby").ShouldBe("Lobby (animated)");
         SocialGenerationRules.ResultName(SocialGenerationKind.Stage, "classic", "Lobby").ShouldBe("Lobby (staged)");
+        SocialGenerationRules.ResultName(SocialGenerationKind.Relight, SocialGenerationRules.OwnPrompt, "Lobby").ShouldBe("Lobby (relit)");
+        SocialGenerationRules.ResultName(SocialGenerationKind.Transition, SocialGenerationRules.OwnPrompt, "Lobby").ShouldBe("Lobby (transition)");
+        SocialGenerationRules.ResultName(SocialGenerationKind.Animate, SocialGenerationRules.OwnPrompt, "Lobby").ShouldBe("Lobby (animated)");
 
         var named = SocialGenerationRules.ResultName(SocialGenerationKind.Transition, "smooth", new string('a', 400));
         named.Length.ShouldBe(SocialMediaRules.MaxNameLength);
@@ -140,6 +253,16 @@ public class SocialGenerationRulesTests
         var refused = SocialGenerationRules.CheckCap(49.45m, 0.56m, 50m).ShouldNotBeNull();
         refused.Code.ShouldBe(ErrorCodes.SocialGenerationCapExceeded);
         refused.Message.ShouldBe("This would take this month's Higgsfield spending to 50.01 USD, past its cap of 50.00 USD.");
+    }
+
+    [Fact]
+    public void A_plan_runs_media_stays_within_what_the_run_was_given()
+    {
+        SocialGenerationRules.CheckRunLimit(0.05m, 0.55m, 0.60m).ShouldBeNull();
+
+        var refused = SocialGenerationRules.CheckRunLimit(0.05m, 0.56m, 0.60m).ShouldNotBeNull();
+        refused.Code.ShouldBe(ErrorCodes.SocialGenerationRunLimit);
+        refused.Message.ShouldBe("This would take this plan's media to 0.61 USD, past the 0.60 USD it was given.");
     }
 
     [Theory]

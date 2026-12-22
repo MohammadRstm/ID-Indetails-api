@@ -1,3 +1,4 @@
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Proton.Tools;
 
 namespace ID_Indetails.api.DTO.Response.Proton;
@@ -40,7 +41,78 @@ public sealed record ProtonReplyResponse(
     /// under the answer, and a voice conversation says it.
     /// </summary>
     public IReadOnlyList<ID_Indetails.api.Proton.Memory.ProtonMemoryChange> Memory { get; init; } = [];
+
+    /// <summary>
+    /// What Proton started or stopped keeping track of for the person while it wrote this answer: the app shows each
+    /// under the answer, with a way to take it back.
+    /// </summary>
+    public IReadOnlyList<ProtonCommitmentChange> Commitments { get; init; } = [];
 }
+
+/// <summary>
+/// Something Proton keeps track of for the person: a promise of theirs, something they wait for, or a reminder.
+/// </summary>
+/// <param name="DueAt">When it is due, or when to be reminded (UTC); null for one with no time.</param>
+/// <param name="Overdue">Open and past its time.</param>
+/// <param name="Project">What it is linked to, left out when the person can no longer see it.</param>
+public sealed record ProtonCommitmentResponse(
+    long Id,
+    ID_Indetails.api.Enums.ProtonCommitmentKind Kind,
+    string Text,
+    DateTime? DueAt,
+    bool Overdue,
+    ID_Indetails.api.Enums.ProtonCommitmentStatus Status,
+    DateTime CreatedAt,
+    ProtonRef? Project,
+    ProtonRef? Client,
+    ProtonRef? Person);
+
+/// <summary>What became of a commitment while an answer was written.</summary>
+public enum ProtonCommitmentChangeKind
+{
+    Kept,
+    Changed,
+    Done,
+    Dropped,
+}
+
+public sealed record ProtonCommitmentChange(ProtonCommitmentChangeKind Kind, ProtonCommitmentResponse Commitment);
+
+/// <summary>A change the person confirmed for a later time, still waiting for it.</summary>
+/// <param name="Changes">What its card showed.</param>
+public sealed record ProtonScheduledChangeResponse(
+    Guid Id,
+    string Tool,
+    string Title,
+    IReadOnlyList<ID_Indetails.api.Proton.Actions.ProtonChange> Changes,
+    DateTime RunAt,
+    DateTime ConfirmedAt);
+
+/// <summary>What Proton is keeping track of and will do later for the person, soonest first.</summary>
+public sealed record ProtonFollowUpsResponse(
+    IReadOnlyList<ProtonCommitmentResponse> Commitments,
+    IReadOnlyList<ProtonScheduledChangeResponse> Scheduled);
+
+/// <summary>A change the person confirmed for a later time, on their Calendar: still waiting for it, or what became of it.</summary>
+/// <param name="Changes">What its card showed.</param>
+/// <param name="Status"><c>scheduled</c> while it waits, then <c>executing</c>, <c>succeeded</c>, <c>failed</c> (missed included) or <c>cancelled</c>.</param>
+/// <param name="Message">Why it wasn't done, for one that failed.</param>
+public sealed record ProtonCalendarChangeResponse(
+    Guid Id,
+    string Tool,
+    string Title,
+    IReadOnlyList<ID_Indetails.api.Proton.Actions.ProtonChange> Changes,
+    DateTime RunAt,
+    ID_Indetails.api.Enums.ProtonActionStatus Status,
+    string? Message);
+
+/// <summary>
+/// What the person's Calendar shows of Proton on some days, soonest first: their commitments due then, open or closed,
+/// and the changes they confirmed for then.
+/// </summary>
+public sealed record ProtonCalendarResponse(
+    IReadOnlyList<ProtonCommitmentResponse> Commitments,
+    IReadOnlyList<ProtonCalendarChangeResponse> Scheduled);
 
 /// <summary>
 /// A person's own Proton allowance this month, in questions — never in money.
@@ -127,6 +199,14 @@ public sealed record ProtonBriefingResponse(IReadOnlyList<ProtonBriefingItem> It
 /// <param name="Facts">What was measured, in words, most pressing first.</param>
 public sealed record ProtonBriefingItem(ProtonRef? Project, string? Domain, IReadOnlyList<string> Facts);
 
+/// <summary>What Proton is asking the person, if anything: it asks before it speaks.</summary>
+/// <param name="Offer">Null when it has nothing to offer now, or may not ask.</param>
+public sealed record ProtonOfferResponse(ProtonOfferItem? Offer);
+
+/// <param name="Text">The question to show: it names a project at most, never a figure.</param>
+/// <param name="Ask">What the app asks Proton for the person when they say yes.</param>
+public sealed record ProtonOfferItem(long Id, ID_Indetails.api.Enums.ProtonOfferMoment Moment, string Text, string Ask);
+
 /// <summary>One change Proton proposed, and what became of it: the record of what Proton did, as the user confirmed it.</summary>
 /// <param name="Who">Who it was proposed to (in the list for those who manage Proton); null in a person's own list.</param>
 /// <param name="ErrorMessage">Why a confirmed change failed, as the service said.</param>
@@ -139,6 +219,18 @@ public sealed record ProtonMemoryResponse(long Id, string Text, DateTime Created
 public sealed record ProtonMemoryFileResponse(IReadOnlyList<ProtonMemoryNoteResponse> Notes, int MaxNotes, int MaxChars, int UsedChars, bool Enabled);
 
 public sealed record ProtonMemoryNoteResponse(string Id, string Text, DateTime SavedAt);
+
+/// <summary>A standing fact about the company that Proton tells those it is for.</summary>
+/// <param name="Domain">The area it is about, told only to those who see it; null for the whole company.</param>
+/// <param name="SavedBy">Who saved it; null when they are no longer in the app.</param>
+public sealed record ProtonCompanyFactResponse(string Id, string Text, ProtonFactAudience Audience, string? Domain, string? SavedBy, DateTime SavedAt);
+
+/// <summary>
+/// The company facts the caller is told (all of them for those who manage the company's settings), and how full the
+/// list is.
+/// </summary>
+/// <param name="CanManage">The caller adds and removes facts (company_settings:manage).</param>
+public sealed record ProtonCompanyFactsResponse(IReadOnlyList<ProtonCompanyFactResponse> Facts, int MaxFacts, int MaxChars, int UsedChars, bool CanManage);
 
 public sealed record ProtonActionSummaryResponse(
     Guid Id,
@@ -191,3 +283,27 @@ public sealed record ProtonStoredCardResponse(
     ID_Indetails.api.Proton.Actions.ProtonPendingAction Card,
     ID_Indetails.api.Enums.ProtonActionStatus Status,
     string? Message);
+
+/// <summary>
+/// A change made through Proton, as its card showed it. <paramref name="At"/> is when it was made, or for a scheduled
+/// one when it will run. <paramref name="CanUndo"/>: it is the caller's own, and a card can put it back.
+/// </summary>
+/// <param name="Who">Whose change it was; only when everyone's are listed.</param>
+public sealed record ProtonChangeResponse(
+    Guid Id,
+    string Tool,
+    string Title,
+    IReadOnlyList<ID_Indetails.api.Proton.Actions.ProtonChange> Changes,
+    string? Area,
+    ProtonActionStatus Status,
+    DateTime? At,
+    string? ResultType,
+    long? ResultId,
+    string? Who,
+    bool CanUndo);
+
+/// <summary>The changes made through Proton in the last <paramref name="Days"/> days, newest first; scheduled ones first of all.</summary>
+public sealed record ProtonChangesResponse(int Days, IReadOnlyList<ProtonChangeResponse> Items);
+
+/// <summary>The card that puts a change back, waiting for a yes in the conversation the change came from.</summary>
+public sealed record ProtonUndoResponse(Guid ConversationId, ID_Indetails.api.Proton.Actions.ProtonPendingAction Card);

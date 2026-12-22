@@ -34,6 +34,16 @@ public class ProtonServiceAreaToolsTests
     }
 
     [Fact]
+    public void A_plan_run_makes_media_with_no_card_through_the_same_endpoint_in_the_same_family()
+    {
+        var tool = Tool(MakeSocialMediaTool.ToolName);
+        ShouldStandFor(tool, ProtonEndpoint.OfWrite<SocialGenerationsController>(nameof(SocialGenerationsController.Create)));
+        (tool as IProtonActionTool).ShouldNotBeNull().RunsAtOnce.ShouldBeTrue();
+        (ProtonCoverage.TierOf(tool.Name), ProtonCoverage.FamilyOf(tool.Name)).ShouldBe((ProtonTier.Strong, ProtonFamily.Social));
+        ProtonCoverage.SecondWays.ShouldContain(e => e.Tool == MakeSocialMediaTool.ToolName);
+    }
+
+    [Fact]
     public void The_make_card_tells_the_model_every_preset_Higgsfield_is_offered_with()
     {
         foreach (var kind in Enum.GetValues<SocialGenerationKind>())

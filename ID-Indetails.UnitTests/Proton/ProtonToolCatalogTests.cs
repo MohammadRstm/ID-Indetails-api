@@ -72,9 +72,10 @@ public class ProtonToolCatalogTests
             (tool.Name.StartsWith("propose_") && tool is IProtonActionTool { RunsAtOnce: true }).ShouldBeFalse(tool.Name);
         }
 
-        // only what the owner decided needs no card: scheduling social media posts, with a notice (business-rules-review S11)
+        // only what the owner decided needs no card: scheduling social media posts, with a notice (business-rules-review S11),
+        // and media made inside a "Plan with Proton" run given money for it (S26)
         var atOnce = Tools.OfType<IProtonActionTool>().Where(t => t.RunsAtOnce).ToList();
-        atOnce.Select(t => t.Name).ShouldBe(["schedule_social_posts", "schedule_social_campaign"], ignoreOrder: true);
+        atOnce.Select(t => t.Name).ShouldBe(["schedule_social_posts", "schedule_social_campaign", "make_social_media"], ignoreOrder: true);
         atOnce.ShouldAllBe(t => ProtonCoverage.FamilyOf(t.Name) == ProtonFamily.Social && ProtonCoverage.NeedsOwnWords(t.Name));
 
         string[] money =
@@ -166,10 +167,20 @@ public class ProtonToolCatalogTests
                 "read_project_file", "read_discussion", "get_website_analytics",
                 // Financial Intelligence across a domain: every project's money, every expense, or every hour priced
                 "detect_project_financial_risks", "analyze_expense_trends", "analyze_labor_costs",
+                // the company's cash ahead: both businesses' billing and the overview's months
+                "forecast_company_cash",
+                // the pipeline: both businesses' billing, their sent BOQs and Lead Search's leads
+                "read_pipeline",
                 // every Design employee's hours ledger for a month
                 "analyze_employee_utilization",
+                // a business's people: every Design employee's hours ledger for 4 weeks, or every site's staff
+                "analyze_team_workload",
                 // up to four of the social media library's pictures or videos, read from storage and sent to the model
-                "look_at_social_pictures"], ignoreOrder: true);
+                "look_at_social_pictures",
+                // a work entry's attached file, and up to six of a site's daily log photos, read from storage and sent to the model
+                "read_work_entry_file", "look_at_site_photos",
+                // a project's recent work, requirements, files, client discussion and meetings together
+                "get_project_work"], ignoreOrder: true);
     }
 
     [Fact]
@@ -240,6 +251,8 @@ public class ProtonToolCatalogTests
         personRows.Select(t => t.Name).ShouldContain(nameof(DepartmentPersonRow));
         // utilization names each Design employee: their hours only
         personRows.Select(t => t.Name).ShouldContain(nameof(UtilizationPersonRow));
+        // workload names each person and their level: hours and what is due only
+        personRows.Select(t => t.Name).ShouldContain(nameof(WorkloadPersonRow));
         foreach (var type in personRows)
         {
             type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
@@ -270,6 +283,89 @@ public class ProtonToolCatalogTests
         // "Utilization" itself must never read as money
         Regex.IsMatch(nameof(UtilizationHours.UtilizationPct), Money).ShouldBeFalse();
         properties.Where(name => Regex.IsMatch(name, Money + "|Pay(?![a-z])|Salary|Short|MadeUp|Deduct")).ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Workload names people and says who is overloaded and who has room (the owner's 15 Dec decision): hours, what is
+    /// due and the rules behind each level, never money or pay, and no score of a person.
+    /// </summary>
+    [Fact]
+    public void The_workload_output_carries_hours_and_rules_and_no_money()
+    {
+        var properties = new HashSet<string>();
+        var types = new HashSet<Type>();
+        Collect(typeof(TeamWorkload), properties, types);
+
+        types.ShouldContain(typeof(WorkloadPersonRow));
+        types.ShouldContain(typeof(WorkloadHours));
+        types.ShouldContain(typeof(WorkloadProjectRow));
+        types.ShouldContain(typeof(WorkloadSign));
+        properties.ShouldContain(nameof(WorkloadSign.Fact));
+        properties.ShouldContain(nameof(WorkloadSign.Rule));
+        properties.Where(name => Regex.IsMatch(name, Money + "|Pay(?![a-z])|Salary|Short|MadeUp|Deduct|Score|Productiv|Performance")).ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// The pipeline mirrors its endpoint (financial:view and company:view), reads both businesses so it is heavy and found
+    /// through tool search, and takes nothing.
+    /// </summary>
+    /// <summary>What was changed through Proton: for everyone who uses it, never heavy, found through tool search.</summary>
+    [Fact]
+    public void The_changes_tool_mirrors_its_endpoint_and_is_deferred()
+    {
+        var tool = Tools.Single(t => t.Name == "list_proton_changes");
+
+        tool.Endpoint.Name.ShouldBe($"Proton.{nameof(ProtonController.Changes)}");
+        tool.Endpoint.Policies.ShouldBe([AuthorizationPolicies.PermissionPrefix + PermissionCodes.ProtonUse]);
+        tool.Endpoint.Writes.ShouldBeFalse();
+        tool.Heavy.ShouldBeFalse();
+        ProtonToolSearch.Core.ShouldNotContain(tool.Name);
+    }
+
+    /// <summary>The work the user handed out: their own requirements given to others, for those who hand work out.</summary>
+    [Fact]
+    public void The_handed_out_tool_mirrors_its_endpoint_and_is_deferred()
+    {
+        var tool = Tools.Single(t => t.Name == "read_handed_out_work");
+
+        tool.Endpoint.Name.ShouldBe($"MyWork.{nameof(MyWorkController.HandedOut)}");
+        tool.Endpoint.Policies.ShouldBe([AuthorizationPolicies.PermissionPrefix + PermissionCodes.RequirementManage]);
+        tool.Endpoint.Writes.ShouldBeFalse();
+        tool.Heavy.ShouldBeFalse();
+        ProtonToolSearch.Core.ShouldNotContain(tool.Name);
+    }
+
+    [Fact]
+    public void The_pipeline_tool_mirrors_its_endpoint_and_is_deferred_and_heavy()
+    {
+        var pipeline = Tools.Single(t => t.Name == "read_pipeline");
+
+        pipeline.Endpoint.Name.ShouldBe($"FinanceInsights.{nameof(FinanceInsightsController.Pipeline)}");
+        pipeline.Endpoint.Policies.ShouldBe([AuthorizationPolicies.PermissionPrefix + PermissionCodes.FinancialView,
+            AuthorizationPolicies.PermissionPrefix + PermissionCodes.CompanyView], ignoreOrder: true);
+        pipeline.Endpoint.Writes.ShouldBeFalse();
+        pipeline.Heavy.ShouldBeTrue();
+        ProtonToolSearch.Core.ShouldNotContain(pipeline.Name);
+        (pipeline.InputSchema["properties"]?.AsObject().Count ?? 0).ShouldBe(0);
+    }
+
+    /// <summary>
+    /// Workload mirrors its endpoint (report:view, either business), reads a whole business so it is heavy and found
+    /// through tool search, and needs nothing: a business, a department or one person narrow it.
+    /// </summary>
+    [Fact]
+    public void The_workload_tool_mirrors_its_endpoint_and_is_deferred_and_heavy()
+    {
+        var workload = Tools.Single(t => t.Name == "analyze_team_workload");
+
+        workload.Endpoint.Name.ShouldBe($"Reports.{nameof(ReportsController.Workload)}");
+        workload.Endpoint.Policies.ShouldBe([AuthorizationPolicies.PermissionPrefix + PermissionCodes.ReportView]);
+        workload.Endpoint.Writes.ShouldBeFalse();
+        workload.Heavy.ShouldBeTrue();
+        workload.OnlyInDomain.ShouldBeNull();
+        ProtonToolSearch.Core.ShouldNotContain(workload.Name);
+        (workload.InputSchema["required"]?.AsArray().Count ?? 0).ShouldBe(0);
+        workload.InputSchema["properties"]!.AsObject().Select(p => p.Key).ShouldBe(["domain", "department_id", "person_id"], ignoreOrder: true);
     }
 
     /// <summary>

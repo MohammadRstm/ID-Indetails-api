@@ -18,7 +18,23 @@ public interface ISocialGenerationService
     /// <summary>The same, marked as asked for through Proton when <paramref name="byProton"/>.</summary>
     Task<SocialGenerationResponse> CreateAsync(CreateSocialGenerationRequest request, bool byProton, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The same for a "Plan with Proton" run, asked for by Proton: refused with <c>422 social_generation_run_limit</c>
+    /// when it would take the run past <paramref name="limitUsd"/>, checked under the same lock as the month's cap.
+    /// </summary>
+    Task<SocialGenerationResponse> CreateForPlanAsync(
+        CreateSocialGenerationRequest request, long planRunId, decimal limitUsd, CancellationToken cancellationToken = default);
+
+    /// <summary>What is left of this month's cap, in USD; null while Higgsfield can't be used.</summary>
+    Task<decimal?> MonthLeftUsdAsync(CancellationToken cancellationToken = default);
+
     Task<SocialGenerationsResponse> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>This month's spending against its cap, where it went, the last 12 months and every cap set.</summary>
+    Task<HiggsfieldBudgetResponse> BudgetAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the monthly cap from this month on, and gives back the spending as it now stands.</summary>
+    Task<HiggsfieldBudgetResponse> SetCapAsync(long setById, SetHiggsfieldCapRequest request, CancellationToken cancellationToken = default);
 
     Task<SocialGenerationResponse> GetAsync(long id, CancellationToken cancellationToken = default);
 }

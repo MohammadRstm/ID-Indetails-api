@@ -47,11 +47,41 @@ public interface IProtonActionRepository
     /// <summary>Everyone's proposals, newest first, with who proposed them: for those who manage Proton.</summary>
     Task<IReadOnlyList<(ProtonAction Action, string Who)>> AllAsync(int take, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The changes made through Proton since then (one person's, or everyone's when null), newest first, and those
+    /// confirmed for a later time still waiting, with whose they are.
+    /// </summary>
+    Task<IReadOnlyList<(ProtonAction Action, string Who)>> ChangesAsync(long? userId, DateTime since, int take, CancellationToken cancellationToken = default);
+
     /// <summary>Pending → executing for its own proposer before it expires. False when another request got there first.</summary>
     Task<bool> TryClaimAsync(Guid publicId, long userId, DateTime at, CancellationToken cancellationToken = default);
 
     /// <summary>Pending → <paramref name="status"/> (cancelled or expired). False when it was no longer pending.</summary>
     Task<bool> CloseAsync(Guid publicId, ProtonActionStatus status, DateTime at, CancellationToken cancellationToken = default);
+
+    /// <summary>Pending → scheduled for its own proposer before it expires: confirmed, and waiting for its time. False when another request got there first.</summary>
+    Task<bool> TryScheduleAsync(Guid publicId, long userId, DateTime at, CancellationToken cancellationToken = default);
+
+    /// <summary>Scheduled → executing once its time has come. False when it was cancelled, or another instance took it.</summary>
+    Task<bool> TryClaimScheduledAsync(Guid publicId, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>Scheduled → cancelled, by its own proposer. False when it was no longer waiting.</summary>
+    Task<bool> TryCancelScheduledAsync(Guid publicId, long userId, DateTime at, CancellationToken cancellationToken = default);
+
+    /// <summary>The person's changes confirmed for later and still waiting, soonest first. Not tracked.</summary>
+    Task<IReadOnlyList<ProtonAction>> ScheduledOfAsync(long userId, CancellationToken cancellationToken = default);
+
+    Task<int> CountScheduledAsync(long userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The person's changes confirmed for a time from <paramref name="from"/> to before <paramref name="until"/>: those
+    /// still waiting, and those that ran, failed or were cancelled while they waited. A card for a later time that was
+    /// never confirmed isn't one. Soonest first, not tracked.
+    /// </summary>
+    Task<IReadOnlyList<ProtonAction>> ScheduledBetweenAsync(long userId, DateTime from, DateTime until, CancellationToken cancellationToken = default);
+
+    /// <summary>The scheduled changes whose time has come, oldest first.</summary>
+    Task<IReadOnlyList<Guid>> DueScheduledAsync(DateTime now, int take, CancellationToken cancellationToken = default);
 
     /// <summary>Executing → succeeded or failed, with what it produced or why it failed.</summary>
     Task FinishAsync(

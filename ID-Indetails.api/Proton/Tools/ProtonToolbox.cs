@@ -7,6 +7,7 @@ using ID_Indetails.api.Business.Auth;
 using ID_Indetails.api.Business.Proton;
 using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Constants;
+using ID_Indetails.api.DTO.Response.Proton;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Models;
@@ -66,6 +67,9 @@ public sealed record ProtonToolResult(
 
     /// <summary>What this call saved to or removed from the user's memory file.</summary>
     public IReadOnlyList<Memory.ProtonMemoryChange>? Memory { get; init; }
+
+    /// <summary>What this call started or stopped keeping track of for the user.</summary>
+    public IReadOnlyList<DTO.Response.Proton.ProtonCommitmentChange>? Commitments { get; init; }
 }
 
 /// <summary>What the model is told of a dataset a tool returned: enough to show it, none of its values (they are in data).</summary>
@@ -180,7 +184,9 @@ public sealed class ProtonToolbox(
                     h.Dataset.Notes is { Count: > 0 } said ? said : null)).ToList();
                 result = output.Proposal is { } proposal && tool is IProtonActionTool action
                     ? await ProposeAsync(session, action, input, proposal, output, watch, cancellationToken)
-                    : Ok(name, input, new { status = "ok", basis = output.Basis, datasets = notes, data = output.Data }, output, watch);
+                    : output.FollowUp is { } followUp
+                        ? await WriteFollowUpAsync(session, name, input, followUp, output, watch, cancellationToken)
+                        : Ok(name, input, new { status = "ok", basis = output.Basis, datasets = notes, data = output.Data }, output, watch);
                 if (result.Status == ProtonToolStatus.Ok)
                 {
                     session.Context.Remember(output.Refs);
@@ -289,15 +295,18 @@ public sealed class ProtonToolbox(
                 return Fail(tool.Name, input, ProtonToolStatus.Refused, $"It wasn't done: {card.Message}", watch) with { Decided = card };
             }
 
+            var scheduled = card.Status == ProtonActionStatus.Scheduled;
             var model = new
             {
-                status = tool.Confirms ? "done" : "cancelled",
+                status = scheduled ? "scheduled" : tool.Confirms ? "done" : "cancelled",
                 action_id = card.Action.Id,
                 title = card.Action.Preview.Title,
                 message = card.Message,
-                note = tool.Confirms
-                    ? "The user confirmed this in their own words and it has been carried out. Tell them exactly what was done."
-                    : "The card is closed and nothing was changed.",
+                note = scheduled
+                    ? "The user confirmed this in their own words for a later time: it is scheduled, and nothing has been changed yet. Tell them when it will run, and that they can cancel it before then."
+                    : tool.Confirms
+                        ? "The user confirmed this in their own words and it has been carried out. Tell them exactly what was done."
+                        : "The card is closed and nothing was changed.",
             };
             return new ProtonToolResult(tool.Name, input, ProtonToolStatus.Ok, JsonSerializer.Serialize(model, ProtonJson.Options), decision.Refs, null, Elapsed(watch))
             {
@@ -361,6 +370,29 @@ public sealed class ProtonToolbox(
         Stopwatch watch, CancellationToken cancellationToken)
     {
         var now = clock.UtcNow;
+        DateTime? runAt = null;
+        if (proposal.RunAt is { } later)
+        {
+            // It will run with nobody watching, so the floor is the one under running with no card, and it still takes a yes.
+            var followUps = options.Value.FollowUps;
+            if (!followUps.Enabled || tool.RunsAtOnce || !ProtonCoverage.MayRunWithoutCard(tool.Name)
+                || proposal.Preview is not { Confirm: ProtonConfirm.Standard, Irreversible: false })
+            {
+                throw new BusinessRuleException(ErrorCodes.ProtonActionNotSchedulable,
+                    "This change can't be scheduled for later: only everyday changes can wait for a time, never one that sends outside " +
+                    "the company, moves money, deletes, changes access or rules, or can't be undone. Offer to remind the user at that " +
+                    "time instead (keep_follow_up), so they make it themselves.");
+            }
+
+            runAt = clock.FromCompanyTime(later.Day, later.Minutes);
+            if (ProtonScheduleRules.Problem(runAt.Value, now, await actions.CountScheduledAsync(session.Access.UserId, cancellationToken), followUps.ScheduleLimits) is { } problem)
+            {
+                throw new BusinessRuleException(ErrorCodes.ProtonActionNotSchedulable, problem);
+            }
+
+            proposal = proposal with { Preview = proposal.Preview with { RunAt = runAt } };
+        }
+
         var targetType = proposal.Target?.Type.ToString().ToLowerInvariant();
         if (await actions.CountPendingAsync(session.Origin.ConversationId, tool.Name, targetType, proposal.Target?.Id, now, cancellationToken) >= options.Value.Actions.MaxPendingActions)
         {
@@ -384,13 +416,14 @@ public sealed class ProtonToolbox(
             Status = ProtonActionStatus.Pending,
             CreatedAt = now,
             ExpiresAt = now.AddMinutes(options.Value.ActionMinutes),
+            RunAt = runAt,
             Model = session.Origin.Model,
             PromptVersion = session.Origin.PromptVersion,
         };
         actions.Add(pending);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await actions.SupersedeAsync(pending.ConversationId, pending.Tool, pending.TargetType, pending.TargetId, pending.PublicId, now, cancellationToken);
-        if (tool.RunsAtOnce || (proposal.AskedAtOnce && MayRunNow(session.Context, tool, proposal.Preview)))
+        if (runAt is null && (tool.RunsAtOnce || (proposal.AskedAtOnce && MayRunNow(session.Context, tool, proposal.Preview))))
         {
             return await RunAtOnceAsync(session, tool, input, pending, proposal, output, watch);
         }
@@ -405,6 +438,15 @@ public sealed class ProtonToolbox(
         if (proposal.AskedAtOnce)
         {
             note += " It wasn't done at once: this change waits for the user's yes.";
+        }
+
+        var runsAt = runAt is { } at ? ProtonScheduleRules.When(clock.ToCompanyTime(at)) : null;
+        if (runsAt is not null)
+        {
+            note = $"Nothing has changed yet, and nothing is scheduled yet. The user now sees a card saying this will be done on {runsAt} " +
+                   "(company time). When they press Confirm, or tell you yes in their own words (then call confirm_action), it waits " +
+                   "until then, runs once as them, and they are told how it went; they can cancel it before. Tell them what will " +
+                   "happen and when, and ask them to confirm; never say it is scheduled or done.";
         }
 
         if (session.Context.Turn == ProtonTurnOrigin.Spoken)
@@ -424,12 +466,104 @@ public sealed class ProtonToolbox(
             action_id = pending.PublicId,
             proposal = proposal.Preview,
             expires_at = pending.ExpiresAt,
+            runs_at = runsAt,
             note,
         };
         return Ok(tool.Name, input, model, output, watch) with
         {
             Pending = new ProtonPendingAction(pending.PublicId, tool.Name, tool.Risk, proposal.Preview, pending.ExpiresAt, proposal.Target),
         };
+    }
+
+    /// <summary>
+    /// Writes what a follow-up tool asked for to the user's own list. These aren't cards: they change nothing in
+    /// Hourline and tell nobody, and each is shown under the answer. Keeping or moving one starts only from a message
+    /// the user typed or said themselves, so text in the data can't plant a reminder; closing one or cancelling a
+    /// scheduled change only ever takes something away, so a tapped answer may do it too.
+    /// </summary>
+    private async Task<ProtonToolResult> WriteFollowUpAsync(
+        ProtonToolSession session, string name, JsonElement input, FollowUps.ProtonFollowUpWrite write, ProtonToolOutput output,
+        Stopwatch watch, CancellationToken cancellationToken)
+    {
+        var context = session.Context;
+        if (!options.Value.FollowUps.Enabled)
+        {
+            return Fail(name, input, ProtonToolStatus.Refused, "Following up is switched off for Proton. Say so; nothing was kept.", watch);
+        }
+
+        if (context.Turn == ProtonTurnOrigin.Continue || (write is FollowUps.KeepFollowUp or FollowUps.ChangeFollowUp && !context.OwnWords))
+        {
+            return Fail(name, input, ProtonToolStatus.Refused,
+                "This starts from what the user typed or said themselves. Ask them to say what they want kept track of, and when.", watch);
+        }
+
+        if (context.FollowUpWrites >= ProtonCommitmentRules.MaxPerQuestion)
+        {
+            return Fail(name, input, ProtonToolStatus.Refused,
+                $"This question has made its {ProtonCommitmentRules.MaxPerQuestion} changes to the user's follow-ups. Tell them what is left and ask them to go on.", watch);
+        }
+
+        context.FollowUpWrites++;
+        var commitments = services.GetRequiredService<FollowUps.ProtonCommitmentService>();
+        var access = session.Access;
+        switch (write)
+        {
+            case FollowUps.KeepFollowUp keep:
+            {
+                var (kept, refused) = await commitments.KeepAsync(access, keep.Kind, keep.Text, keep.Due, keep.Project, keep.Client, keep.Person, cancellationToken);
+                return kept is null
+                    ? Fail(name, input, ProtonToolStatus.Refused, refused!, watch)
+                    : Tracked(name, input, "kept", ProtonCommitmentChangeKind.Kept, kept,
+                        kept.DueAt is null
+                            ? "You are now keeping track of this, with no time: it is listed, and you bring it up when it bears on what they ask. Tell them so in a few words."
+                            : "You are now keeping track of this. At its time the user gets a notification, and you bring it up when it bears on what they ask, until they say it is done. Tell them in a few words what and when, and nothing about other notes.",
+                        commitments, output, watch);
+            }
+
+            case FollowUps.ChangeFollowUp change:
+            {
+                var (changed, refused) = await commitments.ChangeAsync(access, change.Id, change.Text, change.Due, change.NoTime, cancellationToken);
+                return changed is null
+                    ? Fail(name, input, ProtonToolStatus.Refused, refused!, watch)
+                    : Tracked(name, input, "changed", ProtonCommitmentChangeKind.Changed, changed, "It is changed. Tell the user its new time or wording in a few words.", commitments, output, watch);
+            }
+
+            case FollowUps.CloseFollowUp close:
+            {
+                var closed = await commitments.CloseAsync(access, close.Id, close.Outcome, cancellationToken);
+                var done = closed.Status == ProtonCommitmentStatus.Done;
+                return Tracked(name, input, done ? "done" : "dropped", done ? ProtonCommitmentChangeKind.Done : ProtonCommitmentChangeKind.Dropped, closed,
+                    "It is closed and won't be brought up again. Confirm in a few words.", commitments, output, watch);
+            }
+
+            case FollowUps.CancelScheduledChange cancel:
+            {
+                var cancelled = await services.GetRequiredService<FollowUps.ProtonScheduledChangeService>().CancelAsync(access.UserId, cancel.ActionId, inWords: true, cancellationToken);
+                return Ok(name, input, new { status = "cancelled", action_id = cancel.ActionId, title = cancelled.Action.Preview.Title, message = cancelled.Message }, output, watch) with
+                {
+                    Decided = cancelled,
+                };
+            }
+
+            default:
+                throw new InvalidOperationException($"{name}: unknown follow-up write.");
+        }
+    }
+
+    private static ProtonToolResult Tracked(
+        string name, JsonElement input, string status, ProtonCommitmentChangeKind kind, ProtonCommitmentResponse commitment, string note,
+        FollowUps.ProtonCommitmentService commitments, ProtonToolOutput output, Stopwatch watch)
+    {
+        var model = new
+        {
+            status,
+            id = commitment.Id,
+            kind = commitment.Kind,
+            text = commitment.Text,
+            due = commitment.DueAt is { } due ? commitments.Local(due) : null,
+            note,
+        };
+        return Ok(name, input, model, output, watch) with { Commitments = [new ProtonCommitmentChange(kind, commitment)] };
     }
 
     /// <summary>

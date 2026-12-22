@@ -83,6 +83,9 @@ public sealed class ProtonToolContext(
     /// <summary>Notes saved to the user's memory file while this question is answered: one message can't fill the file.</summary>
     public int MemorySaves { get; set; }
 
+    /// <summary>How many times this question has written to the user's follow-ups (ProtonCommitmentRules.MaxPerQuestion).</summary>
+    public int FollowUpWrites { get; set; }
+
     private readonly List<string> _heard = [];
 
     /// <summary>
@@ -164,6 +167,12 @@ public sealed class ProtonToolContext(
 
     /// <summary>How many project files this question may read; null for the chat's own limit (<c>Proton:Files:MaxReadsPerQuestion</c>).</summary>
     public int? MaxFileReads { get; set; }
+
+    /// <summary>
+    /// The "Plan with Proton" run this background question may have Higgsfield make media for; null in the chat, where
+    /// media is only ever proposed on a card.
+    /// </summary>
+    public Agent.ProtonPlanMedia? PlanMedia { get; set; }
 
     /// <summary>The datasets the conversation holds from earlier questions.</summary>
     public void Hold(IEnumerable<Ui.ProtonHeldDataset> datasets, int next)

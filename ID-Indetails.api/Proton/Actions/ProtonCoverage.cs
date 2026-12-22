@@ -130,6 +130,8 @@ public static class ProtonCoverage
     [
         // a project onto the website in one card, filled from its presentation file and its pictures
         Action("Website.CreateProject", ProposeWebsiteFromDesignTool.ToolName, T2, ProtonFamily.Website),
+        // media made with no card, only inside a "Plan with Proton" run given money for it (business-rules-review S26)
+        Action("SocialGenerations.Create", MakeSocialMediaTool.ToolName, T2, ProtonFamily.Social),
     ];
 
     private static IEnumerable<ProtonCoverageEntry> Built => Entries.Concat(SecondWays);
@@ -206,6 +208,7 @@ public static class ProtonCoverage
         Action("Meetings.Create", "propose_schedule_meeting"),
         Action("Meetings.Update", "propose_update_meeting"),
         Action("Meetings.Delete", "propose_delete", T2, ProtonFamily.Deletes),
+        Action("Meetings.SaveNotes", "propose_meeting_notes"),
         Action("Meetings.CreateGeneral", "propose_create_general_meeting"),
         Action("Clients.Create", "propose_create_client"),
         Action("Clients.Update", "propose_update_client"),
@@ -281,7 +284,9 @@ public static class ProtonCoverage
         Action("Company.RemoveBackgroundMark", "propose_company_branding", T2, ProtonFamily.CompanyRules),
         Action("Company.SetProtonSuggestions", "propose_company_proton", T2, ProtonFamily.CompanyRules),
         Action("Profile.SetProtonSuggestions", "propose_my_proton_suggestions", T1, ProtonFamily.Core),
+        Action("Profile.SetProtonOffers", "propose_my_proton_offers", T1, ProtonFamily.Core),
         Action("Company.SetProtonFiles", "propose_company_proton", T2, ProtonFamily.CompanyRules),
+        Action("Company.SetVoiceTranscripts", "propose_company_proton", T2, ProtonFamily.CompanyRules),
         Action("Company.SetContactEmail", "propose_company_contact_email", T2, ProtonFamily.CompanyRules),
         Action("Company.RemoveLogo", "propose_remove_company_logo", T2, ProtonFamily.CompanyRules),
         Action("Company.SetWorkingTime", "propose_working_time", T2, ProtonFamily.PayRules),
@@ -487,6 +492,11 @@ public static class ProtonCoverage
         Open("SocialAssets.ImportProjectPictures", "a project's pictures are brought in from the library"),
         // Higgsfield (docs/social-media.md, "Made with Higgsfield"): it spends money, so a person asks for it where its price shows
         Action("SocialGenerations.Create", ProposeSocialMediaMakeTool.ToolName, T2, ProtonFamily.Social),
+        Open("SocialPrompts.Create", "a person saves a prompt for Higgsfield by choice, in the library's Make window; Proton writes its own on the make card"),
+        Open("SocialPrompts.Update", "a saved Higgsfield prompt is changed in the library's Make window, by whoever makes media"),
+        Open("SocialPrompts.Delete", "a saved Higgsfield prompt is deleted in the library's Make window, by whoever makes media"),
+        // the monthly cap, a company matter for holders of higgsfield_budget:manage, typed like Proton's own top-up
+        Action("SocialGenerations.SetCap", "propose_higgsfield_cap", T2, ProtonFamily.Money),
         Action("SocialCampaigns.Create", "propose_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.CreateScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
         Action("SocialCampaigns.AddScheduled", "schedule_social_campaign", T2, ProtonFamily.Social),
@@ -572,8 +582,17 @@ public static class ProtonCoverage
         Own("Proton.Forget"),
         Own("Proton.ForgetMemoryNote"),
         Own("Proton.ClearMemoryFile"),
+        // a standing fact everyone it is for is told: a company rule, strong, in the user's own words
+        Action("Proton.SaveCompanyFact", "propose_company_fact", T2, ProtonFamily.CompanyRules),
+        Action("Proton.ForgetCompanyFact", "propose_forget_company_fact", T2, ProtonFamily.CompanyRules),
         Own("Proton.DeleteConversation"),
         Own("Proton.RenameConversation"),
+        Own("Proton.NextOffer"),
+        Own("Proton.AnswerOffer"),
+        Own("Proton.CloseCommitment"),
+        Own("Proton.CancelScheduled"),
+        // it only proposes the reverse card; the change itself goes through Proton.Confirm
+        Own("Proton.UndoChange"),
         Own("Proton.StartVoice"),
         Own("Proton.EndVoice"),
         Action("Proton.TopUp", "propose_proton_top_up", T2, ProtonFamily.Money),

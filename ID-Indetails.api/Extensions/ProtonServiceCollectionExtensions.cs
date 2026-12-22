@@ -52,6 +52,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonUsageRepository, ProtonUsageRepository>();
         services.AddScoped<IProtonActionRepository, ProtonActionRepository>();
         services.AddScoped<IProtonMemoryRepository, ProtonMemoryRepository>();
+        services.AddScoped<IProtonOfferRepository, ProtonOfferRepository>();
         services.AddScoped<IProtonHistoryRepository, ProtonHistoryRepository>();
         services.AddScoped<Proton.History.ProtonHistoryService>();
         services.AddHostedService<Jobs.ProtonHistoryCleanupJob>();
@@ -59,6 +60,9 @@ public static class ProtonServiceCollectionExtensions
         // the memory file Proton keeps for the people who hold proton_memory:use, and the two tools that write it
         services.AddSingleton<Proton.Memory.ProtonMemoryFile>();
         services.AddScoped<Proton.Memory.ProtonMemoryFileService>();
+        // the company's standing facts: one file beside the memory files, read with every question of those they are for
+        services.AddSingleton<Proton.Memory.ProtonCompanyFacts>();
+        services.AddScoped<Proton.Memory.ProtonCompanyFactsService>();
         services.AddScoped<IProtonTool, Proton.Memory.SaveToMemoryTool>();
         services.AddScoped<IProtonTool, Proton.Memory.ForgetFromMemoryTool>();
         services.AddScoped<ProtonUsageService>();
@@ -69,6 +73,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<ProtonChatAgent>();
         services.AddScoped<ProtonStreamingService>();
         services.AddScoped<ProtonActionService>();
+        services.AddScoped<ProtonChangesService>();
 
         // Voice: the live model listens and speaks; its questions go to the agent above. The key stays on the server.
         services.AddHttpClient(OpenAiVoiceProvider.ClientName, client => client.Timeout = TimeSpan.FromSeconds(20));
@@ -89,6 +94,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetSiteSummaryTool>();
         services.AddScoped<IProtonTool, ListWorkEntriesTool>();
         services.AddScoped<IProtonTool, GetWorkEntryTool>();
+        services.AddScoped<IProtonTool, ReadWorkEntryFileTool>();
         services.AddScoped<IProtonTool, ListMyWorkTool>();
         services.AddScoped<IProtonTool, ListMyDeletedWorkTool>();
         services.AddScoped<IProtonTool, GetMyBoardLayoutTool>();
@@ -106,11 +112,14 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ListProjectTypesTool>();
         services.AddScoped<IProtonTool, ListReopenedMonthsTool>();
         services.AddScoped<IProtonTool, GetProtonBudgetTool>();
+        services.AddScoped<IProtonTool, GetHiggsfieldBudgetTool>();
         services.AddScoped<IProtonTool, ListProtonActionsTool>();
         services.AddScoped<IProtonTool, GetTimeSummaryTool>();
         services.AddScoped<IProtonTool, GetWorkOverviewTool>();
         // each Design employee's logged against expected hours in a month: hours only, never pay
         services.AddScoped<IProtonTool, AnalyzeEmployeeUtilizationTool>();
+        // who of a business is overloaded and who has room, from stated rules: hours only, never pay
+        services.AddScoped<IProtonTool, AnalyzeTeamWorkloadTool>();
         services.AddScoped<IProtonTool, GetPersonTool>();
         services.AddScoped<IProtonTool, GetPersonWorkTool>();
         services.AddScoped<IProtonTool, ListPeopleActivityTool>();
@@ -146,6 +155,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ListDesignVosTool>();
         services.AddScoped<IProtonTool, GetLabourTool>();
         services.AddScoped<IProtonTool, ListSiteLogsTool>();
+        services.AddScoped<IProtonTool, LookAtSitePhotosTool>();
         services.AddScoped<IProtonTool, ListMySiteLogsTool>();
         services.AddScoped<IProtonTool, ListMySitesTool>();
         services.AddScoped<IProtonTool, GetSiteAccountTool>();
@@ -161,6 +171,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, CompareWorkTool>();
         services.AddScoped<IProtonTool, CompareMoneyTool>();
         services.AddScoped<IProtonTool, ReviewProjectTool>();
+        services.AddScoped<IProtonTool, GetProjectWorkTool>();
         services.AddScoped<IProtonTool, GetCompanySummaryTool>();
         services.AddScoped<IProtonTool, SummarizeChangesTool>();
         services.AddScoped<IProtonTool, GetAttentionTool>();
@@ -170,6 +181,11 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetProjectFinancialSummaryTool>();
         services.AddScoped<IProtonTool, SimulateProjectFinancialScenarioTool>();
         services.AddScoped<IProtonTool, DetectProjectFinancialRisksTool>();
+        services.AddScoped<IProtonTool, ForecastCompanyCashTool>();
+        // the pipeline: leads, prices sent, agreed work to bill and invoices owed, worked out in code
+        services.AddScoped<IProtonTool, ReadPipelineTool>();
+        services.AddScoped<IProtonTool, ReadHandedOutWorkTool>();
+        services.AddScoped<IProtonTool, ListProtonChangesTool>();
         services.AddScoped<IProtonTool, AnalyzeExpenseTrendsTool>();
         services.AddScoped<IProtonTool, AnalyzeLaborCostsTool>();
         // a project's cost budget against its cost so far, without who set each version
@@ -230,6 +246,19 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetJobOpeningsTool>();
         services.AddScoped<IProtonTool, GetJobOpeningTool>();
         services.AddScoped<ProtonBriefingService>();
+        services.AddScoped<Proton.Offers.ProtonOfferService>();
+
+        // Following up: what each person asked Proton to keep track of, and the changes they confirmed for later.
+        services.AddScoped<IProtonCommitmentRepository, ProtonCommitmentRepository>();
+        services.AddScoped<Proton.FollowUps.ProtonCommitmentService>();
+        services.AddScoped<Proton.FollowUps.ProtonScheduledChangeService>();
+        services.AddScoped<Proton.FollowUps.ProtonScheduledChangeRunner>();
+        services.AddScoped<IProtonTool, Proton.FollowUps.KeepFollowUpTool>();
+        services.AddScoped<IProtonTool, Proton.FollowUps.ChangeFollowUpTool>();
+        services.AddScoped<IProtonTool, Proton.FollowUps.CloseFollowUpTool>();
+        services.AddScoped<IProtonTool, Proton.FollowUps.ListFollowUpsTool>();
+        services.AddScoped<IProtonTool, Proton.FollowUps.CancelScheduledChangeTool>();
+        services.AddHostedService<Jobs.ProtonFollowUpJob>();
 
         // UI tools: they read nothing new, they ask the app to open a page or record the user may already open.
         services.AddScoped<ProtonRecords>();
@@ -260,6 +289,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeSetClientArchivedTool>();
         services.AddScoped<IProtonTool, ProposeScheduleMeetingTool>();
         services.AddScoped<IProtonTool, ProposeUpdateMeetingTool>();
+        services.AddScoped<IProtonTool, ProposeMeetingNotesTool>();
         services.AddScoped<IProtonTool, ProposeCreateTeamTool>();
         services.AddScoped<IProtonTool, ProposeRenameTeamTool>();
         services.AddScoped<IProtonTool, ProposeUpdateMyProfileTool>();
@@ -273,12 +303,16 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposePermissionsTool>();
         services.AddScoped<IProtonTool, ProposeInvitationTool>();
         services.AddScoped<IProtonTool, ProposeCompanyProtonTool>();
+        services.AddScoped<IProtonTool, ProposeCompanyFactTool>();
+        services.AddScoped<IProtonTool, ProposeForgetCompanyFactTool>();
         services.AddScoped<IProtonTool, ProposeCompanyContactEmailTool>();
         services.AddScoped<IProtonTool, ProposeRemoveCompanyLogoTool>();
         services.AddScoped<IProtonTool, ProposeAccountLabelTool>();
         services.AddScoped<IProtonTool, ProposeProtonTopUpTool>();
+        services.AddScoped<IProtonTool, ProposeHiggsfieldCapTool>();
         services.AddScoped<IProtonTool, ProposeRemoveMyPhotoTool>();
         services.AddScoped<IProtonTool, ProposeMyProtonSuggestionsTool>();
+        services.AddScoped<IProtonTool, ProposeMyProtonOffersTool>();
         services.AddScoped<IProtonTool, ProposeNotificationSettingsTool>();
         services.AddScoped<IProtonTool, ProposeRemoveDeviceTool>();
         services.AddScoped<IProtonTool, GetPermissionsTool>();
@@ -399,6 +433,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeSocialCampaignChangeTool>();
         services.AddScoped<IProtonTool, ProposeSocialLibraryItemTool>();
         services.AddScoped<IProtonTool, ProposeSocialMediaMakeTool>();
+        services.AddScoped<IProtonTool, MakeSocialMediaTool>();
         services.AddScoped<IProtonTool, ProposeDeleteSocialItemTool>();
         services.AddScoped<IProtonTool, ScheduleSocialPostsTool>();
         services.AddScoped<IProtonTool, ScheduleSocialCampaignTool>();

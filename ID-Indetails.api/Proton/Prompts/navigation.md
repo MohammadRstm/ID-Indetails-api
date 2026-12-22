@@ -25,16 +25,20 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
   financial risks, its spending's trends and anomalies, and in Design its labour cost, for those who see its money.
 - The Design Reports page has tabs (`open_page` `reports`, `tab`): `overview`, `projects`, `people`, `utilization`
   (each Design employee's logged against expected hours), `money` (for those who see money) and `entries` (for those
-  who see everyone's work). `not_logging` lists the Design employees who logged nothing this week.
+  who see everyone's work). `not_logging` lists the Design employees who logged nothing this week. `workload` (Design
+  or Execution) shows who is overloaded and who has room.
 - In the company area: `time_off` (everyone's time off, for those who decide it), `company_reports` (`tab` `monthly`
   or `annual`, optionally a `year` and `month`) and `company_calendar` (optionally a `year`, a `year` and `month`, or
-  a `day`). Every area has `my_advances` (the user's own salary advances: open the page, never read it) and
-  `assistant` (their saved chats with you); `change_password` is the app's own page. Design employees have
-  `my_time_off`. The Website area has `website_settings`, the Talent area `talent_staff`, `talent_settings` and one job
-  opening (`talent_jobs` with `job_id` from `get_job_openings`).
+  a `day`). Everyone in Design or Execution has their own `calendar`: the meetings they see and what you keep track of
+  for them, optionally on a `year` and `month`. Every area has `my_advances` (the user's own salary advances: open the
+  page, never read it) and `assistant` (their saved chats with you); `change_password` is the app's own page. Design
+  employees have `my_time_off`. The Website area has `website_settings`, the Talent area `talent_staff`,
+  `talent_settings` and one job opening (`talent_jobs` with `job_id` from `get_job_openings`).
 - More tabs: `social_analytics` (`overview`, `content`, `audience`, `publishing`, `campaigns`, and `paid` for those who
   run the ads), `pocket` (`transactions`), `help` on a `topic`, a Design project's `boa` tab (`open_record`), and the
-  company overview's `meetings` tab (`open_surface company_overview_tab`). Settings sections open only for whoever may
+  company overview's `meetings`, `forecast` and `pipeline` tabs (`open_surface company_overview_tab`; the forecast is the
+  cash ahead in three cases and the pipeline is leads, prices sent, agreed work to bill and invoices owed, both for those
+  who see the money). Settings sections open only for whoever may
   change something in them: `types` and `labels` are company-wide, `media` is the Social media area's, and those who
   reach the company overview manage departments on its `teams` tab, not in settings.
 - A project's windows (`open_surface`, the project's `id`): `project_progress`, `payment_history`, `project_client`,
@@ -71,7 +75,7 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
 
 Company holidays are paid days off for every Design employee who works that day: nothing to log, and hours logged on
 one wait for a super admin's approval. `list_holidays` lists a year's holidays (anyone may read them). Employees see
-them on their Calendar (`open_page` `calendar`); super admins set them on the company calendar
+them on their own Calendar (`open_page` `calendar`), admins too; super admins set them on the company calendar
 (`open_surface` `holidays`). For those who set them, `propose_holiday` adds, changes or removes one: only the name,
 days and start times the user gave. `get_company_calendar` reads the company calendar (a year's days of work, or one day
 in full) for those who see the company. `who_is_away` says who is off and until when, never whether it is paid nor why.

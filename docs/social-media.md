@@ -560,24 +560,60 @@ library as an item of its own, with source `generated`:
 
 | Kind | What it makes | Presets |
 |---|---|---|
-| `animate` | A 5 or 10 second video of one picture, the camera moving through it | `push_in`, `orbit`, `pan`, `rise`, `gentle_life` |
-| `transition` | A 5 or 10 second video from one picture to another: a render to the photo of the built house | `smooth` |
+| `animate` | A 5 or 10 second video of one picture, the camera moving through it | `push_in`, `orbit` (a quarter turn at most), `pan`, `rise` (a short lift), `gentle_life` (the camera still, only nature moving) |
+| `transition` | A 5 or 10 second video from one picture to a second taken from about the same place | `smooth` (one slow camera move), `day_to_night` (ending on the picture's dusk or night relight), `empty_to_furnished` (ending on the room staged) |
 | `relight` | The same picture in another light | `golden_hour`, `dusk`, `night`, `overcast`, `rain` |
-| `stage` | The same room furnished and lived in | `contemporary`, `warm_minimal`, `classic`, `mediterranean` |
+| `stage` | The same room, lightly furnished | `contemporary`, `warm_minimal`, `classic`, `mediterranean` |
 
 Videos go to Kling 3.0 (`kling-video/v3.0/std/image-to-video`, with `sound: off`) and pictures to Qwen Image 3 Edit
 (`alibaba/qwen-image-3/edit`, at 2K, in the shape nearest the picture's); both are settings. Every prompt is built by
-`SocialGenerationRules`: what the preset asks, then a fixed line that keeps the architecture exactly as it is (its
-proportions, openings, materials and lines), then what may change (only the camera, the light, or the furniture), no
-people, text or logos, and last the person's own note (up to 300 characters).
+`SocialGenerationRules`: what the preset asks, then a fixed line that keeps the architecture exactly as it is, then what
+alone may change, then no people, text or logos, and last the person's own note (up to 300 characters).
+
+**The wording** (15 December 2026) follows what the guides for these models publish for architecture and real estate
+(Higgsfield's, Kling's, and those for Qwen and Nano Banana edits), gathered in a research report kept outside the repo:
+- **Videos** are short and say what is wanted: Kling's guide warns that "do not" sentences raise errors. Their keep line
+  is positive ("Match the architecture in the reference picture exactly: its proportions, openings, materials and
+  colours stay rigid and unchanged.") and they end "Steady camera, level horizon, straight vertical lines." One slow
+  move, close to the picture's own viewpoint: a full orbit or a tall rise shows space the picture never had, where
+  buildings warp most, so `orbit` is a quarter turn at most and `rise` a short lift. `gentle_life` keeps the camera
+  locked, and is told the architecture doesn't move (never "only the camera moves").
+- **Transitions** are truest between two pictures from about the same place. `day_to_night` and `empty_to_furnished`
+  lock the camera and let only the light, or only the furniture, change; their end picture is one the library already
+  made (a `dusk` or `night` relight, or the room staged), so the model invents little.
+- **Edits** (Qwen follows keep and "do not" lists well) also keep the camera angle, framing, crop and landscaping, every
+  window in its place, and every part not asked to change. A staged room treats the picture as the source of truth
+  (no repainting, flooring, fixtures, or moved windows and doors), names the style's pieces and materials, and sizes
+  each piece to the room with contact shadows and clear walkways.
+
+None of it was tried on these two models before it was written: compare each result with its source (lines, windows,
+materials) before it goes in a post.
+
+**Your own prompt** (15 December 2026, [business-rules-review.md](business-rules-review.md) S28). Beside the presets,
+any recipe can be made from a prompt the person writes: the preset `own` with `prompt` (up to 1,000 characters), and
+no note, since the prompt says it all. It takes the preset's place, but Hourline **always adds** its line that keeps the
+building (`KeepInMotion` for a video, `KeepTheBuilding` or `KeepTheRoom` for an edit) and its closing line (a video's
+steady camera and straight lines, then no people, no text, no logos). The job keeps the exact text it was sent
+(`social_generations.prompt`), and a made item is named like any other ("Lobby (relit)").
+
+A prompt is **saved only when someone chooses to**: in the Make window, under a name of up to 80 characters, unique
+within its recipe whatever its case (`409 social_prompt_name_taken`). Saved prompts (`social_prompts`) belong to the
+company, not to whoever wrote them: everyone in the area sees them, and anyone who makes media (`social:manage`) saves,
+changes or deletes any of them. Picking one fills the prompt, which can still be changed before making; a job keeps its
+own copy, so changing or deleting a saved prompt changes nothing already made.
+
+Through Proton: the card (`propose_social_media_make`) takes the preset `own` with a prompt the user or Proton writes,
+or with `saved_prompt_id`, and shows the prompt in full (a saved one by its name too). A "Plan with Proton" run, where
+nobody sees a card, may use a saved prompt but never write its own.
 
 **Decisions** (15 December 2026, [business-rules-review.md](business-rules-review.md) S21 to S26):
 - Any picture already in Hourline may be sent: consent was given when it was added.
 - Imagined scenes of the company's own designs (a staged room, a render at dusk) are allowed, as visualisations, and
   never captioned as built work.
-- The month's spending is capped at **$50** (`Social:Higgsfield:MonthlyCapUsd`), counted per calendar month in company
-  time: what the month's jobs cost, plus the estimates of those still queued or being made, plus the new one. A job
-  past it is refused with `422 social_generation_cap_exceeded`, decided under a lock so two at once can't both fit.
+- The month's spending is capped, at **$50** (`Social:Higgsfield:MonthlyCapUsd`) until a cap is set in the app
+  ([Spending and the cap](#spending-and-the-cap)), counted per calendar month in company time: what the month's jobs
+  cost, plus the estimates of those still queued or being made, plus the new one. A job past it is refused with
+  `422 social_generation_cap_exceeded`, decided under a lock so two at once can't both fit.
 - Prices in dollars show only to whoever can make media (`social:manage`), which super admins always hold.
 - It is asked for in the library's **Make** window, or through Proton's card `propose_social_media_make` (the `Social`
   family); both show the price and the month first ([Proton](#proton)).
@@ -623,6 +659,37 @@ When the post goes out, Instagram's container gets `is_ai_generated=true`: a sin
 carousel's parent (never its items). Facebook's Graph API has no such field, so nothing is sent there. The post's
 response carries `aiLabel { on, automatic, setBy, setAt }`, and each of its media `madeFrom`.
 
+### Spending and the cap
+
+What Higgsfield spends is followed in the company area, on the **Higgsfield** page beside Proton's budget, by holders of
+`higgsfield_budget:manage` (super admins by default; a money permission the area's admins never get by default).
+Making media still needs `social:manage`: the permission only shows the spending and sets the cap.
+
+- **The cap is kept in versions** (`social_generation_caps`: the month it starts from, the amount in dollars, 0 to
+  10,000 with at most two decimals, a note of up to 200 characters, who set it and when). Rows are never edited: a change
+  applies from this month on, under the same lock as a new job, and a cap below what the month already used holds every
+  new job. A month's cap is the newest row starting on or before it, else the server's `MonthlyCapUsd` ($50). Every
+  reader of the cap follows it: the Make window, the estimate, Proton's `get_social_library` and its cards, and a "Plan
+  with Proton" run's media limit.
+- **A job takes from the month it was asked for in** (company time): what it was charged once it ended, or its estimate
+  while it is queued or being made. A failed or refused job costs nothing, unless Higgsfield took too long and kept its
+  estimate.
+- **The page shows** this month against its cap (spent, still being made, used, left, the share used), the jobs still
+  being made, the last 12 months with each month's own cap, and where this month went: by kind, by person (with how many
+  Proton asked for), by hand or by Proton (in a chat, or in a "Plan with Proton" run), each plan run with its limit,
+  and every cap set.
+- **It is a company expense:** what this month's ended jobs were charged is the company overview's **AI media** line,
+  taken off the net profit and never put on a project ([company.md](company.md#company-overview)).
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `GET /api/social/generations/budget` | `higgsfield_budget:manage` | `{ month, available, capUsd, configuredCapUsd, cap, spentUsd, makingUsd, usedUsd, remainingUsd, usedPct, jobs, unsuccessful, making, months, byKind, byPerson, bySource, planRuns, caps }`. `bySource` always has `by_hand`, `proton` and `plan_run`; `cap` is null while the server's own cap is in force |
+| `POST /api/social/generations/budget/caps` | `higgsfield_budget:manage` | `{ amountUsd, note? }`: `201` with the page as it now stands |
+
+Proton reads it with `get_higgsfield_budget` (people are named with their number of jobs only, never what they spent)
+and changes the cap on a typed card, `propose_higgsfield_cap` in the **Money** family, whose amount must be in the
+user's own words ([proton.md](proton.md)).
+
 ### Generation endpoints
 
 | Endpoint | Permission | What |
@@ -630,7 +697,13 @@ response carries `aiLabel { on, automatic, setBy, setAt }`, and each of its medi
 | `GET /api/social/generations` | any of the area's | The newest 50 jobs, the kinds and presets, the lengths, `available`, `canMake`, and `month { usedUsd, capUsd }` for those who see prices |
 | `GET /api/social/generations/estimate?kind=&durationSeconds=` | `social:manage` | `{ usd, month, fits }` |
 | `GET /api/social/generations/{id}` | any of the area's | One job. `estimateUsd` and `costUsd` are null for those who don't see prices |
-| `POST /api/social/generations` | `social:manage` | `{ kind, sourceAssetId, secondAssetId?, preset, durationSeconds?, note? }`: `201` with the queued job |
+| `POST /api/social/generations` | `social:manage` | `{ kind, sourceAssetId, secondAssetId?, preset, durationSeconds?, note?, prompt? }`: `201` with the queued job. `prompt` goes only with the preset `own`, which takes no note |
+| `GET /api/social/prompts?kind=` | any of the area's | The saved prompts, one recipe's or all, by recipe then name: `{ id, kind, name, text, createdBy, createdAt, updatedAt }` |
+| `POST /api/social/prompts` | `social:manage` | `{ kind, name, text }`: `201`. `409 social_prompt_name_taken` when the recipe has the name |
+| `PUT /api/social/prompts/{id}` | `social:manage` | `{ name, text }`; its recipe stays |
+| `DELETE /api/social/prompts/{id}` | `social:manage` | `204`. Media made from it keeps its text |
+| `GET /api/social/generations/budget` | `higgsfield_budget:manage` | The spending page ([Spending and the cap](#spending-and-the-cap)) |
+| `POST /api/social/generations/budget/caps` | `higgsfield_budget:manage` | `{ amountUsd, note? }`: sets the cap from this month on; `201` with the page |
 
 A library item Higgsfield made has `madeFrom { generationId, kind, preset, source { id, name }, sourceThumbnailUrl, byProton }`.
 
@@ -642,7 +715,7 @@ A library item Higgsfield made has `madeFrom { generationId, kind, preset, sourc
 | `KeyId`, `KeySecret` | | **Secret.** The API key from Higgsfield's Console: user secrets locally, `Social__Higgsfield__KeyId` and `Social__Higgsfield__KeySecret` on the server. Sent only in the `Authorization` header, never stored or logged |
 | `BaseUrl` | `https://api.higgsfield.ai` | |
 | `TimeoutSeconds` | `30` | How long one call may take |
-| `MonthlyCapUsd` | `50` | The most spent in a calendar month |
+| `MonthlyCapUsd` | `50` | The most spent in a calendar month, until a cap is set in the app |
 | `WorkerEnabled` | `true` | The integration tests switch it off and run it by hand |
 | `VideoModel`, `EditModel` | Kling 3.0, Qwen Image 3 Edit | The models each kind is sent to |
 | `ResultHosts` | `higgsfield.ai` | The hosts (and their sub-domains) a made file may be downloaded from |
@@ -685,13 +758,15 @@ only on a turn the user typed):
 | `propose_social_submit` | `SocialPosts.Submit` | Sends a draft for approval |
 | `propose_social_campaign_change` | `SocialCampaigns.Update`, `SocialCampaigns.SetPostCampaign` | A campaign's name, brief and what it is about, or which campaign a post is in; its posts are not touched |
 | `propose_social_library_item` | `SocialAssets.Update` | A library item's name, note and credit |
-| `propose_social_media_make` | `SocialGenerations.Create` | Asks Higgsfield to make media from library pictures (`social:manage`): the card shows the recipe, the pictures, the price and the month's spending, and names the price to check. One past the month's cap is refused before the card. The job is marked `byProton` and made in the background like one asked for by hand |
+| `propose_social_media_make` | `SocialGenerations.Create` | Asks Higgsfield to make media from library pictures (`social:manage`): the card shows the recipe, the pictures, the price and the month's spending, and names the price to check. One past the month's cap is refused before the card. The job is marked `byProton` and made in the background like one asked for by hand. With the preset `own` it takes a prompt the user or Proton writes, or a saved one (`saved_prompt_id`), and the card shows it in full |
 | `propose_social_contact_status` | `SocialEnquiries.Update`, `SocialLeads.Update` | How a lead or an enquiry was handled (contacted, became a client with the client linked, not interested, back to new) and its note; a lead needs `social_leads:view` on top, which the area's admins don't hold by default |
 | `propose_delete_social_item` | `SocialCampaigns.Delete`, `SocialPosts.Delete`, `SocialAssets.Delete` | The `Deletes` family: a campaign (its posts stay), a **draft** post (one past that is refused on the card) or a library item no post uses; each named on its card and confirmed strongly |
 | `propose_social_ad_step` | `SocialAds.Pause`, `.Resume`, `.Stop`, `.Retry` | The `Money` family (`social_ads:manage` is a money permission): pauses, resumes, stops or retries an ad, its card naming the ad, its budget and what it spent so far. The service gives no remaining budget, so the card shows none |
 
 Proton still never approves, schedules (other than with a notice, below), sends, retries, returns or takes back a post,
-never boosts for leads and never sets the spending caps: those wait for the owner's decision and stay on the pages.
+never boosts for leads and never sets the ads' spending caps: those wait for the owner's decision and stay on the pages.
+Higgsfield's monthly cap is different: it is a company matter, changed on a typed `Money` card for holders of
+`higgsfield_budget:manage` ([Spending and the cap](#spending-and-the-cap)).
 
 **Scheduling tools** (the same `Social` family and switch; only on a turn the user typed; they run at once):
 
@@ -766,21 +841,39 @@ area's admins and the super admins are told, and they can move the posts back to
   worker can't both end a campaign. `Proton:SocialPlanning:WorkerEnabled` is off in tests, which call the runner.
 - **The estimate:** the median cost of the last 20 planned campaigns (with a cost), times the campaigns chosen; with
   fewer than 3 such campaigns it is `Proton:SocialPlanning:FallbackUsdPerCampaign` (0.12 USD) each and `basedOnRuns`
-  is 0.
+  is 0. With `withMedia=true` the questions and the cost are doubled. `mediaLeftUsd` is what is left of the month's
+  Higgsfield cap, the most a run may be given; `null` while Higgsfield can't be used.
+- **Money for media** (decided 15 December 2026, business-rules-review S26): `mediaLimitUsd` on the start request, 0 by
+  default, is what Proton may spend having Higgsfield make media for the run's campaigns, at most what is left of the
+  month's cap (`400 validation_failed` on `mediaLimitUsd` beyond it, and `503 social_generation_unavailable` while
+  Higgsfield isn't set up). Above 0, each campaign is two questions, and starting needs room for both:
+  1. **Making:** Proton reads the campaign, its material and the library, and has Higgsfield make only what the posts
+     lack, with the run-only tool `make_social_media` (no card; refused anywhere else; presets and saved prompts only,
+     never a prompt of its own). Each job is held to what is left
+     of the run's money and to the month's cap, under the cap's lock (`422 social_generation_run_limit`,
+     `social_generation_cap_exceeded`), is marked `byProton`, and records its run (`social_generations.plan_run_id`).
+     Nothing is scheduled in this step.
+  2. **Waiting**, outside the model: up to `Proton:SocialPlanning:MediaWaitSeconds` (600), looking every
+     `MediaCheckSeconds` (10), until the campaign's jobs are made. Stopping the run ends the wait.
+  3. **Planning,** as without media, told which library items were made for the campaign (to use where they fit, with
+     the AI label on by default) and which weren't ready (not to be used).
+
+  A failed making step leaves the plan to the pictures there are; a used-up Proton budget or allowance ends the run as
+  ever. The run's `mediaLimitUsd` and `mediaSpentUsd` (charged, or estimated while being made) show on it.
 - **Not for Proton itself:** the chat can't start or stop a run (`ProtonCoverage`: `Open`): a person starts one after
   seeing what it takes. It reads a run with `get_social_plan_run` (15 Dec 2026), and the posts it scheduled with the
   usual tools.
 
 | Endpoint | | |
 |---|---|---|
-| `GET /api/social/plan-runs/estimate?campaignIds=1&campaignIds=2` | `{campaigns, questions, questionsLeft, usd \| null, basedOnRuns}` | global rate limit; calls no model |
-| `POST /api/social/plan-runs` | `{campaignIds, from, to}` → `201` the run | rate policy `proton` |
+| `GET /api/social/plan-runs/estimate?campaignIds=1&campaignIds=2&withMedia=true` | `{campaigns, questions, questionsLeft, usd \| null, basedOnRuns, mediaLeftUsd \| null}` | global rate limit; calls no model |
+| `POST /api/social/plan-runs` | `{campaignIds, from, to, mediaLimitUsd}` → `201` the run | rate policy `proton` |
 | `GET /api/social/plan-runs/current` | the latest run while it is queued or running, or within 12 hours after it ended; `204` otherwise | |
 | `GET /api/social/plan-runs/{id}` | the run | |
 | `POST /api/social/plan-runs/{id}/stop` | the run, stopped | |
 
 All five need `social:publish`, `social:manage` (Proton schedules with the drafting tools) and `proton:use`. A run: `{id, status, from, to, startedBy: {id, name}, createdAt,
-startedAt, finishedAt, postsScheduled, usd | null, campaigns: [{campaignId, name, status, postsScheduled, error,
+startedAt, finishedAt, postsScheduled, usd | null, mediaLimitUsd, mediaSpentUsd, campaigns: [{campaignId, name, status, postsScheduled, error,
 summary}]}`; `status` is `queued`, `running`, `done`, `failed` or `stopped`, a campaign's `queued`, `running`, `done`,
 `failed` or `skipped`.
 

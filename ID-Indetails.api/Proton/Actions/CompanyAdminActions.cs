@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using ID_Indetails.api.Business.Social;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Company;
 using ID_Indetails.api.DTO.Request.Proton;
+using ID_Indetails.api.DTO.Request.Social;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
@@ -10,6 +12,7 @@ using ID_Indetails.api.Proton.Tools;
 using ID_Indetails.api.Proton.Usage;
 using ID_Indetails.api.Services.Company.Abstraction;
 using ID_Indetails.api.Services.Employees.Abstraction;
+using ID_Indetails.api.Services.Social.Abstraction;
 
 namespace ID_Indetails.api.Proton.Actions;
 
@@ -17,6 +20,7 @@ public enum ProtonCompanySwitch
 {
     ReplySuggestions,
     ProjectFiles,
+    VoiceTranscripts,
 }
 
 /// <param name="Before">The switch when proposed: if it changed since, the change is refused.</param>
@@ -24,16 +28,16 @@ public sealed record CompanyProtonArgs(ProtonCompanySwitch Setting, CompanyProto
 
 public sealed record CompanyProtonInput : ProtonActionInput
 {
-    [Description("reply_suggestions (Proton suggests replies in the discussions with clients, for everyone) or project_files (Proton may read project files).")]
+    [Description("reply_suggestions (Proton suggests replies in the discussions with clients, for everyone), project_files (Proton may read project files and look at photos), or voice_transcripts (daily logs' voice notes are written out in words by OpenAI).")]
     public required ProtonCompanySwitch Setting { get; init; }
 
     public required bool Enabled { get; init; }
 }
 
 /// <summary>
-/// Switches one of Proton's company-wide settings, through PUT /api/company/proton-suggestions or /proton-files once
-/// confirmed. Reading project files sends their content to Anthropic, Proton's model provider. The company's name is
-/// shown on the card to check.
+/// Switches one of Proton's company-wide settings, through PUT /api/company/proton-suggestions, /proton-files or
+/// /voice-transcripts once confirmed. Reading project files sends their content to Anthropic, Proton's model provider;
+/// writing voice notes out sends the recordings to OpenAI. The company's name is shown on the card to check.
 /// </summary>
 public sealed class ProposeCompanyProtonTool(ICompanySettingsService settings, IEmployeeService employees)
     : ProtonActionTool<CompanyProtonInput, CompanyProtonArgs>
@@ -42,8 +46,9 @@ public sealed class ProposeCompanyProtonTool(ICompanySettingsService settings, I
 
     public override string Description =>
         "Propose switching one of Proton's own company-wide settings: whether it suggests replies in the discussions with " +
-        "clients for everyone, or whether it may read project files (which sends their content to Anthropic, its model " +
-        "provider). The user checks the company's name on the card before confirming.";
+        "clients for everyone, whether it may read project files and look at photos (which sends their content to Anthropic, " +
+        "its model provider), or whether daily logs' voice notes are written out in words (which sends the recordings to " +
+        "OpenAI). The user checks the company's name on the card before confirming.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
@@ -55,18 +60,15 @@ public sealed class ProposeCompanyProtonTool(ICompanySettingsService settings, I
     {
         var current = await settings.GetAsync(cancellationToken);
         var before = CompanyAdminText.Switch(current, input.Setting);
-        var files = input.Setting == ProtonCompanySwitch.ProjectFiles;
+        var (name, title, label, note) = Wording(input.Setting);
         if (before == input.Enabled)
         {
-            throw new ProtonToolInputException($"{(files ? "Reading project files" : "Reply suggestions")} is already {SettingsText.OnOff(before).ToLowerInvariant()} for the company.");
+            throw new ProtonToolInputException($"{name} is already {SettingsText.OnOff(before).ToLowerInvariant()} for the company.");
         }
 
-        var note = files
-            ? "Reading a project file sends its content to Anthropic, Proton's model provider. It applies to everyone who asks Proton about a project."
-            : "Proton suggests replies in the discussions with clients for everyone; each person can still turn it off for themselves.";
         return (new CompanyProtonArgs(input.Setting, new CompanyProtonSwitchRequest { Enabled = input.Enabled }, before),
-            new ProtonPreview(files ? "Change whether Proton reads project files" : "Change Proton's reply suggestions",
-                [new ProtonChange(files ? "Proton reads project files" : "Proton's reply suggestions (company-wide)", SettingsText.OnOff(before), SettingsText.OnOff(input.Enabled))],
+            new ProtonPreview(title,
+                [new ProtonChange(label, SettingsText.OnOff(before), SettingsText.OnOff(input.Enabled))],
                 note, Confirm: ProtonConfirm.Typed, Phrase: CompanyAdminText.Phrase(current), Area: "company",
                 Reach: await SettingsText.ReachAsync(employees, null, cancellationToken)),
             null);
@@ -81,20 +83,28 @@ public sealed class ProposeCompanyProtonTool(ICompanySettingsService settings, I
             throw new BusinessRuleException(ErrorCodes.ProtonActionStale, "The company's setting changed since Proton proposed this. Ask again.");
         }
 
-        var files = args.Setting == ProtonCompanySwitch.ProjectFiles;
-        if (files)
+        await (args.Setting switch
         {
-            await settings.SetProtonFilesAsync(args.Request, cancellationToken);
-        }
-        else
-        {
-            await settings.SetProtonSuggestionsAsync(args.Request, cancellationToken);
-        }
+            ProtonCompanySwitch.ProjectFiles => settings.SetProtonFilesAsync(args.Request, cancellationToken),
+            ProtonCompanySwitch.VoiceTranscripts => settings.SetVoiceTranscriptsAsync(args.Request, cancellationToken),
+            _ => settings.SetProtonSuggestionsAsync(args.Request, cancellationToken),
+        });
 
         return new ProtonActionDone(
-            $"{(files ? "Reading project files" : "Reply suggestions")} is {SettingsText.OnOff(args.Request.Enabled).ToLowerInvariant()} for the company.",
+            $"{Wording(args.Setting).Name} is {SettingsText.OnOff(args.Request.Enabled).ToLowerInvariant()} for the company.",
             "company_settings", 1, []);
     }
+
+    /// <summary>What a switch is called in a refusal, on the card and in its row, and what the card says about it.</summary>
+    private static (string Name, string Title, string Label, string Note) Wording(ProtonCompanySwitch setting) => setting switch
+    {
+        ProtonCompanySwitch.ProjectFiles => ("Reading project files", "Change whether Proton reads project files", "Proton reads project files",
+            "Reading a project file or looking at a photo sends its content to Anthropic, Proton's model provider. It applies to everyone who asks Proton about a project."),
+        ProtonCompanySwitch.VoiceTranscripts => ("Writing voice notes out", "Change whether daily logs' voice notes are written out", "Voice notes written out in words",
+            "Each daily log's voice note is sent to OpenAI to be written out in words, from the last few days on; the words show on the log and Proton reads them."),
+        _ => ("Reply suggestions", "Change Proton's reply suggestions", "Proton's reply suggestions (company-wide)",
+            "Proton suggests replies in the discussions with clients for everyone; each person can still turn it off for themselves."),
+    };
 }
 
 public sealed record CompanyContactEmailArgs(CompanyContactEmailRequest Request, string? Before);
@@ -556,13 +566,83 @@ public sealed class ProposeProtonTopUpTool(ProtonUsageService usage) : ProtonAct
     }
 }
 
+public sealed record HiggsfieldCapArgs(SetHiggsfieldCapRequest Request);
+
+public sealed record HiggsfieldCapInput : ProtonActionInput
+{
+    [Description("The most Higgsfield may spend in a month, in US dollars, exactly as the user gave it (0 to 10,000). 0 stops anything new being made.")]
+    public required decimal AmountUsd { get; init; }
+
+    [Description("A short note kept with the cap, such as why.")]
+    public string? Note { get; init; }
+}
+
+/// <summary>
+/// Sets Higgsfield's monthly cap from this month on, through POST /api/social/generations/budget/caps once confirmed. It
+/// is kept, and can be set again. The amount must be one the user gave in this conversation, and is shown on the card to check.
+/// </summary>
+public sealed class ProposeHiggsfieldCapTool(ISocialGenerationService generations) : ProtonActionTool<HiggsfieldCapInput, HiggsfieldCapArgs>
+{
+    public override string Name => "propose_higgsfield_cap";
+
+    public override string Description =>
+        "Propose a new monthly cap for Higgsfield (what making media for social posts may spend in a month), in US dollars, " +
+        "from this month on. Jobs already being made go on; new ones past the cap are refused. Use only an amount the user " +
+        "gave. The user checks the amount on the card before confirming.";
+
+    public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfWrite<SocialGenerationsController>(nameof(SocialGenerationsController.SetCap));
+
+    protected override async Task<(HiggsfieldCapArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
+        HiggsfieldCapInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        MoneyText.RequireGiven(context, input.AmountUsd);
+        var budget = await generations.BudgetAsync(cancellationToken);
+        var request = new SetHiggsfieldCapRequest { AmountUsd = input.AmountUsd, Note = SettingsText.Clean(input.Note ?? string.Empty) };
+        var changes = new List<ProtonChange>
+        {
+            new($"Monthly cap from {OverheadText.Month(budget.Month)}", MoneyText.Amount(budget.CapUsd, "USD"), MoneyText.Amount(request.AmountUsd, "USD")),
+            new("Used this month", null, MoneyText.Amount(budget.UsedUsd, "USD")),
+            new("Left this month", MoneyText.Amount(budget.RemainingUsd, "USD"),
+                MoneyText.Amount(SocialGenerationSpending.Remaining(budget.UsedUsd, request.AmountUsd), "USD")),
+        };
+        if (request.Note is not null)
+        {
+            changes.Add(new ProtonChange("Note", null, request.Note));
+        }
+
+        return (new HiggsfieldCapArgs(request),
+            new ProtonPreview("Change Higgsfield's monthly cap", changes,
+                request.AmountUsd < budget.UsedUsd
+                    ? "It applies from this month on. This month has already used more, so nothing new can be made until next month; jobs being made go on."
+                    : "It applies from this month on and is kept with who set it. It can be set again; jobs being made go on.",
+                Confirm: ProtonConfirm.Typed, Phrase: MoneyText.Phrase(request.AmountUsd), Area: "company"),
+            null);
+    }
+
+    protected override object RequestOf(HiggsfieldCapArgs args) => args.Request;
+
+    protected override async Task<ProtonActionDone> ExecuteAsync(HiggsfieldCapArgs args, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var budget = await generations.SetCapAsync(context.Access.UserId, args.Request, cancellationToken);
+        return new ProtonActionDone(
+            $"Higgsfield's monthly cap is now {MoneyText.Amount(budget.CapUsd, "USD")}, from {OverheadText.Month(budget.Month)}.",
+            "higgsfield_cap", budget.Cap?.Id ?? 0, []);
+    }
+}
+
 internal static class CompanyAdminText
 {
     /// <summary>What the user checks to confirm a company-wide change on the card: the company's name (its default one until it is set up).</summary>
     public static string Phrase(CompanySettingsResponse settings) => string.IsNullOrWhiteSpace(settings.Name) ? "company" : settings.Name;
 
-    public static bool Switch(CompanySettingsResponse settings, ProtonCompanySwitch setting)
-        => setting == ProtonCompanySwitch.ProjectFiles ? settings.ProtonReadsFiles : settings.ProtonReplySuggestions;
+    public static bool Switch(CompanySettingsResponse settings, ProtonCompanySwitch setting) => setting switch
+    {
+        ProtonCompanySwitch.ProjectFiles => settings.ProtonReadsFiles,
+        ProtonCompanySwitch.VoiceTranscripts => settings.VoiceTranscripts,
+        _ => settings.ProtonReplySuggestions,
+    };
 
     /// <summary>The labels and their order: if any of it differs at Confirm, a label changed since the card.</summary>
     public static string Signature(IEnumerable<AccountLabelResponse> labels)

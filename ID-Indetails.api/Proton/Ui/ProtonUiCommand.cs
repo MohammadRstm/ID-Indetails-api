@@ -82,6 +82,13 @@ public enum ProtonPage
     Calendar,
     /// <summary>Design: the employees who have logged nothing this week (report:view).</summary>
     NotLogging,
+    /// <summary>Design or Execution: who is overloaded and who has room, by stated rules (report:view).</summary>
+    Workload,
+    /// <summary>Design or Execution: the work the person handed out and where it stands (requirement:manage).</summary>
+    HandedOut,
+
+    /// <summary>What Proton changed for the person, with Undo where a card can put a change back (proton:use).</summary>
+    ProtonChanges,
     /// <summary>The company area: everyone's time off, for those who decide it.</summary>
     TimeOff,
     /// <summary>A Design employee's own time off.</summary>
@@ -99,6 +106,8 @@ public enum ProtonPage
     WebsiteSettings,
     TalentSettings,
     TalentStaff,
+    /// <summary>The company area: what Higgsfield spends making media for social posts, and its monthly cap.</summary>
+    HiggsfieldBudget,
 }
 
 /// <summary>
@@ -216,6 +225,10 @@ public enum ProtonCompanyTab
     Teams,
     /// <summary>Everyone's meetings, for those who manage them.</summary>
     Meetings,
+    /// <summary>The company's cash ahead in three cases, for those who see the money.</summary>
+    Forecast,
+    /// <summary>The pipeline: leads, prices sent, agreed work to bill and invoices owed, for those who see the money.</summary>
+    Pipeline,
 }
 
 /// <summary>The topics of Help, as the app lists them.</summary>
