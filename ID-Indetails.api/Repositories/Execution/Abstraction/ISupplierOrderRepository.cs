@@ -11,7 +11,7 @@ public sealed record SupplierOrderView(SupplierOrder Order, SupplierOrderProject
 
 /// <summary>
 /// Orders on Execution projects, newest made first. <paramref name="CreatedById"/> narrows them to one person's;
-/// <paramref name="Text"/> matches the number, the supplier, or the project's title or code.
+/// <paramref name="Text"/> matches the number, or the project's title or code.
 /// </summary>
 public sealed record SupplierOrderSearch(long? CreatedById, long? ProjectId, string? Text, int Page, int PageSize);
 

@@ -14,6 +14,10 @@ public class SupplierOrder
     /// <summary>PO-YYYY-NNN, one sequence a year for the whole company.</summary>
     public string Number { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Always empty: orders name no supplier (owner, 22 December 2026). The column was approved with the table and is
+    /// kept rather than changing the schema again.
+    /// </summary>
     public string SupplierName { get; set; } = string.Empty;
 
     /// <summary>USD or LBP.</summary>

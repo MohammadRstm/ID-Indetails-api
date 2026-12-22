@@ -33,7 +33,7 @@ public sealed class SupplierOrderRepository(IdIndetailsDbContext db) : ISupplier
         if (!string.IsNullOrWhiteSpace(search.Text))
         {
             var text = search.Text.Trim();
-            orders = orders.Where(o => o.Number.Contains(text) || o.SupplierName.Contains(text)
+            orders = orders.Where(o => o.Number.Contains(text)
                 || o.Project.Title.Contains(text) || o.Project.ProjectCode.Contains(text));
         }
 
@@ -85,7 +85,6 @@ public sealed class SupplierOrderRepository(IdIndetailsDbContext db) : ISupplier
                     Id = o.Id,
                     ProjectId = o.ProjectId,
                     Number = o.Number,
-                    SupplierName = o.SupplierName,
                     Currency = o.Currency,
                     OrderDate = o.OrderDate,
                     Total = o.Total,

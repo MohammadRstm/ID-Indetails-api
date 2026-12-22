@@ -12,7 +12,6 @@ public sealed record SupplierOrderProjectResponse(long Id, string Title, string 
 public sealed record SupplierOrderSummaryResponse(
     long Id,
     string Number,
-    string SupplierName,
     string Currency,
     DateOnly OrderDate,
     decimal Total,
@@ -43,7 +42,6 @@ public sealed record AmountInWordsResponse(string Arabic, string English);
 public sealed record SupplierOrderResponse(
     long Id,
     string Number,
-    string SupplierName,
     string Currency,
     DateOnly OrderDate,
     SupplierOrderContent Content,

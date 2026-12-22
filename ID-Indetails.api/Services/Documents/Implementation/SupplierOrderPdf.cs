@@ -98,20 +98,27 @@ public static class SupplierOrderPdf
             });
         });
 
-    /// <summary>The supplier and its fields on one side; the order's number, date, currency and project on the other.</summary>
+    /// <summary>
+    /// The header fields that are filled in on one side, when there are any; the order's number, date, currency and
+    /// project on the other. Orders name no supplier (owner, 22 December 2026).
+    /// </summary>
     private static void Parties(IContainer container, SupplierOrderResponse order)
         => container.Row(row =>
         {
-            row.RelativeItem(3).Element(Box).Column(supplier =>
+            var filled = order.Content.Fields.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
+            if (filled.Count > 0)
             {
-                supplier.Spacing(3);
-                supplier.Item().Element(c => Labelled(c, "المورّد", "Supplier", Blank(order.SupplierName), TextDirection.Auto, strong: true));
-                foreach (var field in order.Content.Fields)
+                row.RelativeItem(3).Element(Box).Column(fields =>
                 {
-                    supplier.Item().Element(c => Labelled(c, field.LabelAr, field.LabelEn, Blank(field.Value), field.Direction));
-                }
-            });
-            row.ConstantItem(10);
+                    fields.Spacing(3);
+                    foreach (var field in filled)
+                    {
+                        fields.Item().Element(c => Labelled(c, field.LabelAr, field.LabelEn, field.Value!, field.Direction));
+                    }
+                });
+                row.ConstantItem(10);
+            }
+
             row.RelativeItem(2).Element(Box).Column(details =>
             {
                 details.Spacing(3);
@@ -279,6 +286,4 @@ public static class SupplierOrderPdf
     private static string Plain(decimal value) => value.ToString("0.####", Invariant);
 
     private static string CurrencyName(string currency) => currency == SupplierOrderRules.Lbp ? "ليرة لبنانية · LBP" : "دولار أمريكي · USD";
-
-    private static string Blank(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;
 }

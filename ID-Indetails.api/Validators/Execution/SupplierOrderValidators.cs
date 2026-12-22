@@ -15,7 +15,6 @@ public sealed class CreateSupplierOrderRequestValidator : AbstractValidator<Crea
 {
     public CreateSupplierOrderRequestValidator()
     {
-        RuleFor(x => x.SupplierName).ClientText("The supplier", SupplierOrderRules.MaxSupplierNameLength);
         RuleFor(x => x.Currency).Must(c => c is null || SupplierOrderRules.Currencies.Contains(c)).WithMessage("Choose USD or LBP.");
         RuleFor(x => x.OrderDate).ThisCentury("The date");
     }
@@ -25,7 +24,6 @@ public sealed class SaveSupplierOrderRequestValidator : AbstractValidator<SaveSu
 {
     public SaveSupplierOrderRequestValidator()
     {
-        RuleFor(x => x.SupplierName).ClientText("The supplier", SupplierOrderRules.MaxSupplierNameLength);
         RuleFor(x => x.Currency).Must(c => SupplierOrderRules.Currencies.Contains(c)).WithMessage("Choose USD or LBP.");
         RuleFor(x => x.OrderDate).ThisCentury("The date");
         RuleFor(x => x.Content).NotNull().WithMessage("The order is missing.")
