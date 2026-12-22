@@ -143,6 +143,12 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
         await SaveAsync(first, first.Content, rami.AccessToken);
         var listed = (await ListAsync($"?projectId={tyre.Id}", rami.AccessToken)).Items;
         listed.Select(o => (o.Id, o.LastEdited)).ShouldBe([(second.Id, false), (first.Id, true)]);
+
+        // a project's only order is never flagged: there is nothing to tell it apart from
+        await SaveAsync(third, third.Content, rami.AccessToken);
+        (await ListAsync($"?projectId={sidon.Id}", rami.AccessToken)).Items.Single().LastEdited.ShouldBeFalse();
+        // each order carries its project's look, for its tile
+        listed[0].Project.Tint.ShouldBe(tyre.Tint);
     }
 
     [Fact]

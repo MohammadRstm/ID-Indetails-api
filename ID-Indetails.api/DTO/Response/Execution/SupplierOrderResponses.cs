@@ -5,7 +5,9 @@ using ID_Indetails.api.Models;
 namespace ID_Indetails.api.DTO.Response.Execution;
 
 /// <summary>An Execution project orders can be kept under. Only open ones take new orders or changes.</summary>
-public sealed record SupplierOrderProjectResponse(long Id, string Title, string Code, string? Location, ProjectStatus Status, bool IsOpen);
+/// <param name="Icon">With <paramref name="Tint"/> and <paramref name="PhotoFileId"/>, how the project looks: its tile, or its photo when it has one.</param>
+public sealed record SupplierOrderProjectResponse(
+    long Id, string Title, string Code, string? Location, ProjectStatus Status, bool IsOpen, string? Icon, string? Tint, long? PhotoFileId);
 
 /// <summary>An order in the list, newest made first.</summary>
 /// <param name="LastEdited">The most recently changed of the project's orders the caller sees.</param>

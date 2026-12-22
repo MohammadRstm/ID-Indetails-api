@@ -17,7 +17,7 @@ public class SupplierOrderPdfTests
         SupplierOrderRules.DefaultContent() with { Rows = rows, Columns = columns ?? SupplierOrderRules.DefaultContent().Columns },
         new SupplierOrderTotalsResponse(0, 0, 0, 0, 0, 0, "USD", null, null, null),
         new AmountInWordsResponse("", ""),
-        new SupplierOrderProjectResponse(1, "Site", "ID26Q1001-S", null, ProjectStatus.Active, true),
+        new SupplierOrderProjectResponse(1, "Site", "ID26Q1001-S", null, ProjectStatus.Active, true, null, null, null),
         new PersonRefResponse(1, "Someone"), DateTime.UtcNow, DateTime.UtcNow, true);
 
     private static float[] Points(SupplierOrderResponse order)

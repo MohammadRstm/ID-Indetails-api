@@ -253,7 +253,7 @@ public sealed class SupplierOrderService(
         => project.Status is ProjectStatus.Active or ProjectStatus.Hold && !project.RevenueLocked;
 
     private static SupplierOrderProjectResponse ToResponse(SupplierOrderProjectRow p)
-        => new(p.Id, p.Title, ProjectCodeRules.Full(p.ProjectCode, p.BuildingCode), p.Location, p.Status, IsOpen(p));
+        => new(p.Id, p.Title, ProjectCodeRules.Full(p.ProjectCode, p.BuildingCode), p.Location, p.Status, IsOpen(p), p.Icon, p.Tint, p.PhotoFileId);
 
     private static string? Trim(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
