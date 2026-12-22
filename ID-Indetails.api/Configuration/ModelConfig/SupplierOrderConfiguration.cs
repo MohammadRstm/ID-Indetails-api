@@ -35,3 +35,15 @@ public class SupplierOrderConfiguration : IEntityTypeConfiguration<SupplierOrder
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+public class SupplierOrderSequenceConfiguration : IEntityTypeConfiguration<SupplierOrderSequence>
+{
+    public void Configure(EntityTypeBuilder<SupplierOrderSequence> builder)
+    {
+        builder.ToTable("supplier_order_sequences", t => t.HasCheckConstraint("ck_supplier_order_sequences_number_non_negative", "`last_number` >= 0"));
+
+        builder.HasKey(x => x.Year);
+
+        builder.Property(x => x.Year).ValueGeneratedNever();
+    }
+}
