@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace ID_Indetails.api.Data.Migrations
 {
-    /// <inheritdoc />
     /// <summary>
     /// Supplier orders: papers Execution employees draft to send to suppliers, kept under an Execution project and apart
     /// from its money (supplier_orders, with their header, columns and rows as JSON, and supplier_order_sequences for
