@@ -35,9 +35,9 @@ public class SupplierOrderPdfTests
         var at = (string id) => order.Content.Columns.Select(c => c.Id).ToList().IndexOf(id);
 
         // "Quantity" in 8 pt bold, "Unit Price"'s "2,237,500" in 9 pt: each fits on one line, with the cell's padding
-        points[at("quantity")].ShouldBeGreaterThanOrEqualTo("Quantity".Length * 8 * 0.6f + 8, 0.5f);
-        points[at("unit_price")].ShouldBeGreaterThanOrEqualTo("2,237,500".Length * 9 * 0.6f + 8, 0.5f);
-        points[at("box")].ShouldBeGreaterThanOrEqualTo("صندوق".Length * 8 * 0.6f + 8, 0.5f);
+        (points[at("quantity")] + 0.5f).ShouldBeGreaterThanOrEqualTo("Quantity".Length * 8 * 0.6f + 8);
+        (points[at("unit_price")] + 0.5f).ShouldBeGreaterThanOrEqualTo("2,237,500".Length * 9 * 0.6f + 8);
+        (points[at("box")] + 0.5f).ShouldBeGreaterThanOrEqualTo("صندوق".Length * 8 * 0.6f + 8);
         // the description, wide to begin with, is what gives the room up
         points[at("description")].ShouldBeLessThan(5f / 16 * Table);
         points.Sum().ShouldBe(Table, 0.5f);
