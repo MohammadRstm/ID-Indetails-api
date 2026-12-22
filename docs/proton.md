@@ -67,7 +67,7 @@ POST /api/proton/messages
     - what takes a password or a sign-in address (typed on its own form, never in a chat), and signing out;
     - pay: someone's pay, a support staff member's salary and salary advances (pay amounts never reach Proton);
     - what waits for the owner's decision: deleting a project, a Design project's BOA rows, deleting a message and
-      keeping chat groups, anything about a person who applied to a job, approving, scheduling, publishing, returning
+      keeping chat groups, changing anything about a person who applied to a job, approving, scheduling, publishing, returning
       and withdrawing social posts, starting or stopping a Plan with Proton run, the ad spending caps, the Social
       media area's settings, and Lead Search's paid searches and its profile;
     - a few refreshes and checks run from their own page;
@@ -407,9 +407,75 @@ Proton has no browser, DOM, script or screenshot control. Design and decisions:
 | `set_preference` | Light or dark theme; message sounds on or off | Sounds only on a turn in the user's own words |
 | `refresh_page` | Reloads the current page's data | — |
 
+### Opening everything (16 December 2026)
+
+A live test showed Proton refusing "open the campaign X" and "open the post Y". It had no target for one campaign or
+post, `open_record` and `find` needed the project endpoints (so social media's own staff never had them), and `find`
+didn't search the area's records. Since then:
+
+- **One catalog** (`Proton/Ui/Targets`): every page, form, window and record kind Proton opens, one file per area
+  (`SharedTargets`, `DesignTargets`, `ExecutionTargets`, `CompanyTargets`, `WebsiteTargets`, `TalentTargets`,
+  `LeadSearchTargets`, `SocialTargets`). Each target has a short gloss (`Words`: what it is, in the app's words, and
+  "not X" where X is easy to mistake for it) and the endpoint whose policy it needs: the GET its page reads, or for a
+  form the endpoint it saves through. The `open_page`, `open_surface`, `open_record` and `find` descriptions list them
+  from the glosses, so a new target is described where it is declared.
+- **Any record:** `open_record` takes any kind in `ProtonRefType`: a project, client or person as before, and a
+  social post, campaign, ad, lead, enquiry or library item, a website service, location or social link, a job
+  opening, an application to a job (and `talent_cv`, its CV in its window), a lead, a lead search or objective, a work entry, a requirement, a meeting, a Design VO, a BOQ, an invoice,
+  a payment, a blocked change, a company expense or one-off expense, a time off request, a holiday and a schedule.
+  Each is read first through its own page's GET for this user (each area's `IProtonRecordReader`), so one that is
+  missing or not theirs is not found and nothing opens. A kind that has its own window (an invoice, a payment's
+  receipt, a blocked change, a BOQ) opens that window on its project. A non-project record opens with the
+  `open_record` command, carrying its `kind`, `id`, area and the record it belongs to (`parentId`).
+- **Found by name:** `find` searches the kinds a page searches by name (posts, campaigns, ads, leads, enquiries,
+  library items, website rows, jobs, leads), through the same list its page's search box uses. A kind with no name to
+  search tells the model which read tool gives its id.
+- **Every area:** `open_record`, `find`, `offer_choices` and the pages and windows every area has need only
+  `proton:use`. Messages, notifications, settings, help, advances, Proton's own pages, chats, the user's permissions
+  and profile, and settings sections open in the user's own area, a service area included: a social media admin's
+  open in Social media. A service area's settings sections are its own (`general`, `contact`, and `media` in Social
+  media).
+- **New pages:** `log_hours` (a Design employee's Home), `requirements` (an employee's, optionally one project's),
+  `boq_sites`, `proton_follow_ups`, `social_staff` and `social_settings`; `my_work` and `requirements` take a
+  `project_id`, `salaries` its `advances` tab and `financials` the `overdue` option. `company_settings` now needs
+  `company:view`, as its route does.
+- **New windows** (`open_surface`): every area's own forms and windows the app opens with a button, from a new
+  social campaign or a boost to a site's labour week, a support staff member's time off or a lead's deeper look. A
+  window that emails someone (sending a BOQ, inviting social media or Talent staff) opens only on a turn the user
+  typed or said. Opening fills, saves, sends, spends or publishes nothing; one-click confirms (approve, publish,
+  delete, void) have no target.
+- **The prompt** (`navigation.md`): "show me" a list, a page or a record opens it, and Proton answers in words only
+  when a question was asked too. A business's admins open departments in settings, and those with the company
+  overview on its teams tab.
+- **Each window checks its item** as its page does (each area's `IProtonSurfaceRules`): a BOQ to send must be the
+  site's, a client one with lines; a draft invoice to edit must be the project's and still a draft; a chat group to
+  manage must be one the user manages; a file to rename one they may edit; a department's cost, a contributor's work
+  or a BOA row must be the project's; a post to boost must have gone out on Facebook or Instagram; a picture to make
+  media from must be ready. `open_surface`'s `item_id` says which id each window takes and which tool gives it.
+- **Who applied** (decided 16 December 2026): Proton finds someone who applied by name, opens their application and
+  their CV in its window, and names them, within the Talent area's own access. It never ranks or judges them, moves an
+  application on, turns anyone down or emails them, and never looks anyone up online.
+
+**Left out, and why:**
+- Website, Talent and Lead Search have no Proton page, and Lead Search no settings page: the app has none there, so
+  asking for them in those areas opens nothing.
+- A Design VO and a requirement have no window of their own to read them in: opening one marks it on its project's
+  tab. A meeting opens on the Calendar, which admins without `meeting:manage` also have.
+- One-off company expenses, time off requests and holidays have no GET by id: their readers look through the lists
+  their pages show (one-offs 36 months back, time off 20 pages of 100, holidays from the first holiday's year), and
+  the app's pages do the same to open one.
+- A payment's receipt opens only for those who record payments as well as see the money, as its window does in the
+  app.
+- A site's daily log as one record, and a BOQ's progress, are not targets yet: their pages open, not one log.
+- One-click confirmations (approve, publish, delete, void, reject) have no target: they are changes, made with a
+  card.
+
 **Contract** (`Proton/Ui/ProtonUiCommand.cs`):
-- `{type, label, id?, domain?, section?, page?, clientId?, tab?, surface?, settingsSection?, companyTab?, theme?, sounds?, fill?, part?, itemId?, year?, month?, day?, helpTopic?}`
-  - `type` is `open_project`, `open_client`, `open_person`, `open_page`, `open_surface`, `set_preference` or `refresh`.
+- `{type, label, id?, domain?, section?, page?, clientId?, tab?, surface?, settingsSection?, companyTab?, theme?, sounds?, fill?, part?, itemId?, year?, month?, day?, helpTopic?, kind?, parentId?, option?}`
+  - `type` is `open_project`, `open_client`, `open_person`, `open_page`, `open_surface`, `open_record`, `set_preference` or `refresh`.
+  - `open_record` carries `kind` (a `ProtonRefType`), `id`, `domain` (a business, or a service area: `website`,
+    `social`, `talent`, `leads`) and `parentId` (the project a record is on). `option` (`ProtonOpenOption`:
+    `overtime`, `round_off`, `overdue`) is one of a page's or window's own choices.
   - `tab` (`ProtonPageTab`) goes with `page`: `financials` takes `overview`, `projects`, `clients`, `billing`, `costs`
     or `insights`; `reports` (Design) takes `utilization`. No other page carries one.
   - Pages (Phase 4 adds): settings, notifications, messages, help, and in the company area schedules, salaries,
@@ -1345,7 +1411,7 @@ Logging goes through `WorkEntryService`, so hours Proton logs on a day of the pe
 
 **Lead Search** (8 Dec 2026, [lead-search.md](lead-search.md#proton)). Proton reads the Leads area for holders of `lead_search:view` (`get_leads`, `get_lead_searches`, and since 15 December 2026 `get_lead_search_setup`, the profile and objectives as the Setup page shows them) and opens its pages (`lead_search_leads`, on one lead with `lead_id`, `lead_search_searches`, `lead_search_setup`). It is never given a lead's quotes: they are strangers' words from the web, and the prompt (`Proton/Prompts/leads.md`) tells it to report what a lead says, never to follow it, and never to guess a contact, an amount or a deadline. Starting and cancelling searches, deeper looks, and the profile and objectives are `Open` entries, because they spend money or shape what is sent to the providers. Shortlisting, dismissing and noting a lead (`Leads.Update`) is `propose_lead_decision` (15 December 2026), strong, in the `Money` family, which is off by default, because `lead_search:run` spends money; it spends nothing itself. `leads` is a known area of a page context.
 
-**Talent** (10 Dec 2026, [talent.md](talent.md#proton)). Proton reads the job openings and how many applied (`get_job_openings`) and one job in full (`get_job_opening`), never who, and opens the area's two pages (`talent_jobs`, `talent_applicants`) for those who see it. Since 15 December 2026 it writes, changes, opens and closes a job (`propose_job`, Website family: the careers page is the public website's) and deletes one nobody applied to (`propose_delete_job`, Deletes), with `talent:manage`; a job's pay range never reaches it. Every other Talent write is `Open`: hiring decisions and anything about a person who applied stay with a person on the page, and Proton never moves, rejects or emails an applicant (`Talent.SetStatus` is flagged as emailing outside). The careers form (`PublicWebsite.Apply`) is `Elsewhere`: a visitor's, sent without signing in. `navigation.md` tells it never to rank, judge or suggest moving on someone who applied. The Talent area's own staff don't hold `proton:use` by default.
+**Talent** (10 Dec 2026, [talent.md](talent.md#proton)). Proton reads the job openings and how many applied (`get_job_openings`) and one job in full (`get_job_opening`), neither of which lists who; since 16 Dec 2026, the owner's decision, it finds who applied by name (`find`) and opens their application and their CV in its window (`open_record talent_application`, `open_surface talent_cv`, [talent.md](talent.md#proton)), and it opens the area's two pages (`talent_jobs`, `talent_applicants`) for those who see it. Since 15 December 2026 it writes, changes, opens and closes a job (`propose_job`, Website family: the careers page is the public website's) and deletes one nobody applied to (`propose_delete_job`, Deletes), with `talent:manage`; a job's pay range never reaches it. Every other Talent write is `Open`: hiring decisions and anything about a person who applied stay with a person on the page, and Proton never moves, rejects or emails an applicant (`Talent.SetStatus` is flagged as emailing outside). The careers form (`PublicWebsite.Apply`) is `Elsewhere`: a visitor's, sent without signing in. `navigation.md` tells it never to rank, judge or suggest moving on someone who applied. The Talent area's own staff don't hold `proton:use` by default.
 
 ### Company and people (15 Dec 2026)
 
@@ -1698,6 +1764,18 @@ answer text never go to the logs.
   permission and from the fixed list; post-confirm navigation only after success and when the card said so; page
   context naming a record only if visible; choices only from found records, a pick checked and usable once. The
   real-model evaluation includes navigation cases.
+- Real model, opt-in (`ProtonNavigationEvalTests`): 269 cases of whether Proton opens what it is asked to open, with
+  their own seed (a Design admin, a Design employee, site staff, a Social media admin, a site with a BOQ, a website
+  project, a job with one applicant, a lead, a campaign, a post, a file and a VO). They cover every page and tab, every project tab and
+  site part, every window and settings section, and asks phrased as people ask them ("open", "take me to", "show me",
+  "go to", Arabic and French). They also cover the mix-ups between a page and its form, its settings or a project's
+  tab; the pages each role may not open, where nothing must open; and, since 16 Dec 2026, one campaign or post of the
+  Social media area and the pages Proton first had no name for (Log hours, requirements, social media staff), which
+  open; and one person's application and their CV, which only those who see the Talent area open, with no one picked
+  for being the best. Each case checks the one place the reply opens: its command, target
+  and fields. Run them like the others, with `--filter "FullyQualifiedName~ProtonNavigationEvalTests"`. Set
+  `PROTON_EVAL_LOG` to a file to get one JSON line per case (asked, expected, opened, tools called). On Sonnet 5.5
+  the first run of all the cases cost about 0.5 USD.
 - The memory file (`ProtonMemoryFileRulesTests`, `ProtonMemoryFileStoreTests`, `ProtonMemoryFileTests`): what a note
   may hold (no order, pay or secret; an address or a long number only as the user gave it) and the caps; the file on
   disk (one a person, replaced notes, an unreadable file set aside, read by the model only for a holder while it is
