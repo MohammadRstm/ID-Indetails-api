@@ -38,8 +38,6 @@ public interface ISupplierOrderRepository
     /// <summary>Execution's projects, newest first: the places orders can be kept.</summary>
     Task<IReadOnlyList<SupplierOrderProjectRow>> ProjectsAsync(CancellationToken cancellationToken = default);
 
-    Task<SupplierOrderProjectRow?> ProjectAsync(long projectId, CancellationToken cancellationToken = default);
-
     /// <summary>The next number of the year, taken under a row lock: call it inside a transaction.</summary>
     Task<int> NextSequenceAsync(int year, CancellationToken cancellationToken = default);
 }

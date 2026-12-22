@@ -52,11 +52,13 @@ public sealed class SupplierOrderRepository(IdIndetailsDbContext db) : ISupplier
         return edited.GroupBy(o => o.ProjectId).Select(g => g.MaxBy(o => o.UpdatedAt)!.Id).ToHashSet();
     }
 
+    /// <summary>Ordered before the rows are made: a query can't sort by a record's constructor arguments.</summary>
     public async Task<IReadOnlyList<SupplierOrderProjectRow>> ProjectsAsync(CancellationToken cancellationToken = default)
-        => await Projects().OrderByDescending(p => p.Id).ToListAsync(cancellationToken);
-
-    public Task<SupplierOrderProjectRow?> ProjectAsync(long projectId, CancellationToken cancellationToken = default)
-        => Projects().FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
+        => await db.Projects.AsNoTracking()
+            .Where(p => p.DomainCode == DomainCodes.Execution)
+            .OrderByDescending(p => p.Id)
+            .Select(p => new SupplierOrderProjectRow(p.Id, p.Title, p.ProjectCode, p.BuildingCode, p.Location, p.Status, p.RevenueLockedAt != null))
+            .ToListAsync(cancellationToken);
 
     public async Task<int> NextSequenceAsync(int year, CancellationToken cancellationToken = default)
     {
@@ -71,11 +73,6 @@ public sealed class SupplierOrderRepository(IdIndetailsDbContext db) : ISupplier
 
     private IQueryable<SupplierOrder> Live()
         => db.SupplierOrders.AsNoTracking().Where(o => o.DeletedAt == null && o.Project.DomainCode == DomainCodes.Execution);
-
-    private IQueryable<SupplierOrderProjectRow> Projects()
-        => db.Projects.AsNoTracking()
-            .Where(p => p.DomainCode == DomainCodes.Execution)
-            .Select(p => new SupplierOrderProjectRow(p.Id, p.Title, p.ProjectCode, p.BuildingCode, p.Location, p.Status, p.RevenueLockedAt != null));
 
     /// <summary>The list leaves out each order's content, which only the order itself needs.</summary>
     private static async Task<IReadOnlyList<SupplierOrderView>> Views(IQueryable<SupplierOrder> orders, bool withContent, CancellationToken cancellationToken)
