@@ -120,6 +120,8 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
 
     public DbSet<SiteLogPhoto> SiteLogPhotos => Set<SiteLogPhoto>();
 
+    public DbSet<SupplierOrder> SupplierOrders => Set<SupplierOrder>();
+
     public DbSet<PocketEntry> PocketEntries => Set<PocketEntry>();
 
     public DbSet<PocketRequest> PocketRequests => Set<PocketRequest>();
