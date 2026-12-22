@@ -227,8 +227,8 @@ Rules (`Business/Execution/SupplierOrderRules.cs`, the shape in `Validators/Exec
   - `fields`: the header's labelled values (`{ labelAr, labelEn, value, direction }`), up to 20. New orders start with
     Address, Phone, Reference and Account No.; any can be renamed, changed or taken out.
   - `columns`: the table's columns in order (`{ id, kind, labelAr, labelEn, direction, width }`), 1 to 20. A column is
-    named in Arabic, English or both; `direction` is `rtl`, `ltr` or `auto`; `width` (1–6) is its share of the table's
-    width. `kind` is `text` or `number` (free columns), or `quantity`, `unit_price`, `discount` or `amount`. Every order has
+    named in Arabic, English or both; `direction` is `rtl`, `ltr` or `auto`; `width` (0.5–12, to two
+    decimals, so a column dragged wider moves smoothly) is its share of the table's width. `kind` is `text` or `number` (free columns), or `quantity`, `unit_price`, `discount` or `amount`. Every order has
     exactly one quantity, unit price and amount column: they can be renamed and moved, never removed. The discount
     column is optional. New orders start with the paper's columns: Product Code, Description, Filling, Box, Part,
     Quantity, Unit Price, Discount % and Amount.

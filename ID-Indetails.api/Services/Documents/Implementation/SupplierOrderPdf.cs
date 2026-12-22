@@ -138,7 +138,7 @@ public static class SupplierOrderPdf
             {
                 foreach (var column in columns)
                 {
-                    definition.RelativeColumn(column.Width);
+                    definition.RelativeColumn((float)column.Width);
                 }
             });
             table.Header(header =>

@@ -87,9 +87,9 @@ public static class SupplierOrderContentCheck
                 yield return failure;
             }
 
-            if (column.Width is < 1 or > SupplierOrderRules.MaxWidth)
+            if (column.Width is < SupplierOrderRules.MinWidth or > SupplierOrderRules.MaxWidth)
             {
-                yield return new($"{at}.width", $"A column's width is 1 to {SupplierOrderRules.MaxWidth}.");
+                yield return new($"{at}.width", $"A column's width is {SupplierOrderRules.MinWidth} to {SupplierOrderRules.MaxWidth}.");
             }
         }
 

@@ -214,7 +214,7 @@ public sealed class SupplierOrderService(
         var normal = new SupplierOrderContent
         {
             Fields = (content.Fields ?? []).Select(f => f with { LabelAr = Trim(f.LabelAr), LabelEn = Trim(f.LabelEn), Value = Trim(f.Value) }).ToList(),
-            Columns = (content.Columns ?? []).Select(c => c with { LabelAr = Trim(c.LabelAr), LabelEn = Trim(c.LabelEn) }).ToList(),
+            Columns = (content.Columns ?? []).Select(c => c with { LabelAr = Trim(c.LabelAr), LabelEn = Trim(c.LabelEn), Width = Math.Round(c.Width, 2) }).ToList(),
             Rows = (content.Rows ?? []).Select(r => r with
             {
                 Amount = SupplierOrderRules.RowAmount(r, currency),
