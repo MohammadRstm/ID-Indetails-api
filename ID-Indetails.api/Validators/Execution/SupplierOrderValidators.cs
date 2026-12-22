@@ -124,7 +124,8 @@ public static class SupplierOrderContentCheck
             yield return new("content.rows", $"An order has at most {SupplierOrderRules.MaxRows} rows.");
         }
 
-        var free = columns.Where(c => !SupplierOrderRules.IsSingle(c.Kind) && c.Id is not null).ToDictionary(c => c.Id, c => c.Kind);
+        // a repeated key is reported above; the first column with it stands for the rows
+        var free = columns.Where(c => !SupplierOrderRules.IsSingle(c.Kind) && c.Id is not null).DistinctBy(c => c.Id).ToDictionary(c => c.Id, c => c.Kind);
         for (var i = 0; i < rows.Count; i++)
         {
             foreach (var failure in Row($"content.rows[{i}]", rows[i], free))
