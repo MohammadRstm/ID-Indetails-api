@@ -36,7 +36,7 @@ mkdir -p incoming
 ```
 
 - **`COMPOSE_FILE`:** keep it as the example has it: it is what makes this server the demo.
-- **`PUBLIC_DOMAIN`, `ACME_EMAIL`:** the demo's domain and your email. `ROBOTS_TAG` keeps search engines out.
+- **`PUBLIC_DOMAIN`, `ACME_EMAIL`:** the demo's domain and your email. `ROBOTS_TAG` keeps search engines off the website.
 - **`MYSQL_DATABASE=id_indetails_demo`:** keep it: the API refuses to run as the demo on any other database.
 - **Passwords and `JWT_SIGNING_KEY`:** long and random, new ones (`openssl rand -base64 48`; letters and digits only for
   `MYSQL_API_PASSWORD`: `openssl rand -hex 32`).

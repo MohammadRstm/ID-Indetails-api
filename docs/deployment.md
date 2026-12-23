@@ -16,7 +16,7 @@ Website visitor ──HTTPS :443──▶ caddy ──▶ website: the website's
 
 | Service | Image | What it does |
 |---|---|---|
-| `caddy` | `caddy:2.11-alpine` | HTTPS for `PUBLIC_DOMAIN` and `WEBSITE_DOMAIN` (and `www.` of it, redirected to the bare domain). It gets and renews the certificates by itself, redirects HTTP to HTTPS, sends HSTS and keeps no access log. The only service with published ports (80 and 443). Config: `deploy/Caddyfile`. |
+| `caddy` | `caddy:2.11-alpine` | HTTPS for `PUBLIC_DOMAIN` and `WEBSITE_DOMAIN` (and `www.` of it, redirected to the bare domain). It gets and renews the certificates by itself, redirects HTTP to HTTPS, sends HSTS, keeps search engines off the system (`X-Robots-Tag: noindex, nofollow`; the website has its own, `ROBOTS_TAG`, `all` in production) and keeps no access log. The only service with published ports (80 and 443). Config: `deploy/Caddyfile`. |
 | `website` | `ghcr.io/mohammadrstm/id-indetails-website` | The company's public website (its own repo): nginx serving the static site and passing only `/api/public/website/` to the API, so it needs no CORS. Deployed by the website's own Publish workflow, not by `deploy.sh` (see below). |
 | `web` | `ghcr.io/mohammadrstm/id-indetails-client` | Serves the app and proxies `/api` and `/hubs` to the API, so the browser sees one origin (the refresh cookie is `SameSite=Strict`). |
 | `api` | `ghcr.io/mohammadrstm/id-indetails-api` | The API: Production environment, plain HTTP on 8080, an unprivileged user, a read-only filesystem, uploads on the `files` volume. |
