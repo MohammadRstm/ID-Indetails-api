@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="tool/TalentSearchPilot.csproj" />
+  <Project Path="tool-tests/TalentSearchPilot.Tests.csproj" />
+</Solution>

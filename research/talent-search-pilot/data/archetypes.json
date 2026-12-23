@@ -1,0 +1,121 @@
+{
+  "note": "The five sample hiring requests of decision 3, for the owner to approve before any paid run. Requirements name skills, qualifications, licences, years, project types, languages and the place of work only: never age, gender, religion, nationality, origin, marital status, family, health or looks.",
+  "archetypes": [
+    {
+      "id": "BIM-BEY",
+      "role": "BIM coordinator",
+      "city": "Beirut",
+      "country": "Lebanon",
+      "languages": ["en", "ar", "fr"],
+      "titles": {
+        "en": ["BIM coordinator", "BIM modeler", "Revit coordinator"],
+        "ar": ["منسق BIM", "مهندس BIM", "منسق نمذجة معلومات البناء"],
+        "fr": ["coordinateur BIM", "projeteur BIM", "BIM manager"]
+      },
+      "mandatory": [
+        { "id": "M1", "category": "qualification", "text": "Degree in architecture or civil engineering", "check": "A degree in architecture or civil engineering is named" },
+        { "id": "M2", "category": "years", "text": "At least 4 years of BIM work on building projects", "check": "Dated roles or a stated number of years add up to 4 or more years of BIM work" },
+        { "id": "M3", "category": "software", "text": "Revit used on recent projects", "check": "Revit is named on a role or project from the last 3 years" },
+        { "id": "M4", "category": "software", "text": "Clash detection with Navisworks or a similar tool", "check": "Clash detection, Navisworks, Solibri or BIM 360 coordination is named" },
+        { "id": "M5", "category": "language", "text": "Working English", "check": "English is listed as a working language, or the page itself is written in fluent English by the person" }
+      ],
+      "preferred": [
+        { "id": "P1", "category": "licence", "text": "Member of the Order of Engineers and Architects (Beirut or Tripoli)", "check": "OEA membership or registration is named" },
+        { "id": "P2", "category": "qualification", "text": "Knows ISO 19650", "check": "ISO 19650 or a BIM execution plan is named" },
+        { "id": "P3", "category": "software", "text": "Dynamo or scripting for Revit", "check": "Dynamo, Python for Revit or the Revit API is named" },
+        { "id": "P4", "category": "language", "text": "Working Arabic or French", "check": "Arabic or French is listed as a working language" }
+      ]
+    },
+    {
+      "id": "SITE-ACC",
+      "role": "Site engineer",
+      "city": "Accra",
+      "country": "Ghana",
+      "languages": ["en"],
+      "titles": {
+        "en": ["site engineer", "civil site engineer", "construction site engineer"]
+      },
+      "mandatory": [
+        { "id": "M1", "category": "qualification", "text": "BSc or HND in civil engineering or building technology", "check": "A civil engineering or building technology degree or HND is named" },
+        { "id": "M2", "category": "years", "text": "At least 3 years on building construction sites", "check": "Dated site roles or a stated number of years add up to 3 or more" },
+        { "id": "M3", "category": "project type", "text": "Supervised reinforced concrete works", "check": "Supervision of concrete, formwork, reinforcement or structural works is named" },
+        { "id": "M4", "category": "qualification", "text": "Reads drawings and bills of quantities", "check": "Drawings, setting out, BOQ or quantity take-off is named" },
+        { "id": "M5", "category": "location", "text": "Can work on sites in and around Accra", "check": "Based in Greater Accra or says they can work there" }
+      ],
+      "preferred": [
+        { "id": "P1", "category": "licence", "text": "Member of the Ghana Institution of Engineering", "check": "GhIE membership, graduate or professional, is named" },
+        { "id": "P2", "category": "software", "text": "AutoCAD", "check": "AutoCAD is named" },
+        { "id": "P3", "category": "qualification", "text": "Health and safety training", "check": "NEBOSH, OSHA or another site safety course is named" },
+        { "id": "P4", "category": "project type", "text": "Residential villas or apartment buildings", "check": "Villa, house or apartment building projects are named" }
+      ]
+    },
+    {
+      "id": "INT-RUH",
+      "role": "Interior designer",
+      "city": "Riyadh",
+      "country": "Saudi Arabia",
+      "languages": ["ar", "en"],
+      "titles": {
+        "ar": ["مصمم داخلي", "مصممة داخلية", "مهندس ديكور", "مصمم ديكور داخلي"],
+        "en": ["interior designer", "interior architect", "fit-out designer"]
+      },
+      "mandatory": [
+        { "id": "M1", "category": "qualification", "text": "Degree in interior design or architecture", "check": "An interior design or architecture degree is named" },
+        { "id": "M2", "category": "years", "text": "At least 3 years designing residential or hospitality interiors", "check": "Dated roles or a stated number of years add up to 3 or more on homes, villas, hotels or restaurants" },
+        { "id": "M3", "category": "software", "text": "3ds Max with V-Ray, or Enscape or Lumion, for renderings", "check": "One of those tools is named" },
+        { "id": "M4", "category": "software", "text": "AutoCAD for detailed drawings", "check": "AutoCAD or shop drawings are named" },
+        { "id": "M5", "category": "qualification", "text": "A portfolio that can be viewed online", "check": "A portfolio link, Behance or a personal site with projects is given" }
+      ],
+      "preferred": [
+        { "id": "P1", "category": "licence", "text": "Classified with the Saudi Council of Engineers", "check": "SCE classification or membership is named" },
+        { "id": "P2", "category": "language", "text": "Working Arabic", "check": "Arabic is listed as a working language, or the page is written in Arabic by the person" },
+        { "id": "P3", "category": "qualification", "text": "FF&E specification", "check": "FF&E, furniture or material specification is named" },
+        { "id": "P4", "category": "software", "text": "Revit", "check": "Revit is named" }
+      ]
+    },
+    {
+      "id": "QS-FNA",
+      "role": "Quantity surveyor",
+      "city": "Freetown",
+      "country": "Sierra Leone",
+      "languages": ["en"],
+      "titles": {
+        "en": ["quantity surveyor", "QS", "cost engineer"]
+      },
+      "mandatory": [
+        { "id": "M1", "category": "qualification", "text": "Degree or HND in quantity surveying or civil engineering", "check": "A quantity surveying or civil engineering degree or HND is named" },
+        { "id": "M2", "category": "years", "text": "At least 3 years preparing bills of quantities", "check": "Dated roles or a stated number of years add up to 3 or more of BOQ work" },
+        { "id": "M3", "category": "qualification", "text": "Measures and values variations", "check": "Variations, valuations or interim payment certificates are named" },
+        { "id": "M4", "category": "qualification", "text": "Cost reporting on building projects", "check": "Cost reports, cost control or budgets on building projects are named" },
+        { "id": "M5", "category": "location", "text": "Can work in Freetown", "check": "Based in Sierra Leone or says they can work in Freetown" }
+      ],
+      "preferred": [
+        { "id": "P1", "category": "licence", "text": "Member of a recognised quantity surveying body", "check": "RICS, NIQS, GhIS or a national quantity surveying institute is named" },
+        { "id": "P2", "category": "software", "text": "CostX, Candy or similar estimating software", "check": "One of those tools is named" },
+        { "id": "P3", "category": "qualification", "text": "FIDIC contracts", "check": "FIDIC is named" }
+      ]
+    },
+    {
+      "id": "CIV-BZV",
+      "role": "Civil engineer",
+      "city": "Brazzaville",
+      "country": "Republic of the Congo",
+      "languages": ["fr"],
+      "titles": {
+        "fr": ["ingénieur génie civil", "ingénieur en génie civil", "ingénieur travaux", "ingénieur structure"]
+      },
+      "mandatory": [
+        { "id": "M1", "category": "qualification", "text": "Engineering degree in civil engineering", "check": "Un diplôme d'ingénieur ou un master en génie civil est cité" },
+        { "id": "M2", "category": "years", "text": "At least 4 years on building or road works", "check": "Dated roles or a stated number of years add up to 4 or more" },
+        { "id": "M3", "category": "qualification", "text": "Reinforced concrete design (Eurocode or BAEL)", "check": "Béton armé, Eurocode 2, BAEL or structural calculation is named" },
+        { "id": "M4", "category": "language", "text": "Working French", "check": "French is a working language, or the page is written in fluent French by the person" },
+        { "id": "M5", "category": "project type", "text": "Site follow-up", "check": "Suivi de chantier, conduite de travaux or site supervision is named" }
+      ],
+      "preferred": [
+        { "id": "P1", "category": "software", "text": "Robot Structural Analysis or a similar tool", "check": "Robot, ETABS, SAP2000 or Arche is named" },
+        { "id": "P2", "category": "software", "text": "AutoCAD", "check": "AutoCAD is named" },
+        { "id": "P3", "category": "language", "text": "Working English", "check": "English is listed as a working language" }
+      ]
+    }
+  ]
+}
