@@ -70,6 +70,8 @@ public sealed class LeadSearchViews(
         run.Id,
         run.Kind,
         run.LeadId,
+        run.Market,
+        run.Language,
         names.TryGetValue(run.StartedById, out var name) ? new PersonRefResponse(run.StartedById, name) : null,
         run.Status,
         run.StopReason,

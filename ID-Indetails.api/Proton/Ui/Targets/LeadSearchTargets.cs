@@ -41,7 +41,7 @@ public static class LeadSearchTargets
             [ProtonRefType.LeadSearchLead] = new("lead", "one prospective client Lead Search found, not an ad lead",
                 ProtonEndpoint.Of<LeadsController>(nameof(LeadsController.Get)),
                 ProtonEndpoint.Of<LeadsController>(nameof(LeadsController.List)), Area: DomainCodes.Leads),
-            [ProtonRefType.LeadSearchRun] = new("lead search", "one search or deeper look: what it found and cost",
+            [ProtonRefType.LeadSearchRun] = new("lead search", "one search, deeper look or objective drafting: what it found and cost",
                 ProtonEndpoint.Of<LeadSearchesController>(nameof(LeadSearchesController.Get)), IdsFrom: "get_lead_searches", Area: DomainCodes.Leads),
             [ProtonRefType.LeadSearchObjective] = new("search objective", "one kind of lead searches look for, not a goal",
                 ProtonEndpoint.Of<LeadSearchSetupController>(nameof(LeadSearchSetupController.ListObjectives)),
@@ -65,7 +65,7 @@ public sealed class LeadSearchRecordReader(ILeadService leads, ILeadSearchRunSer
         var name = type switch
         {
             ProtonRefType.LeadSearchLead => await LeadNameAsync(id, cancellationToken),
-            ProtonRefType.LeadSearchRun => RunName((await runs.GetAsync(id, cancellationToken)).Run),
+            ProtonRefType.LeadSearchRun => await RunNameAsync(id, cancellationToken),
             ProtonRefType.LeadSearchObjective => (await setup.ListObjectivesAsync(cancellationToken)).Items.FirstOrDefault(o => o.Id == id)?.Code
                 ?? throw new NotFoundException("That objective doesn't exist."),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Not a Lead Search record."),
@@ -96,10 +96,25 @@ public sealed class LeadSearchRecordReader(ILeadService leads, ILeadSearchRunSer
         return LeadName(lead.Organisation, lead.Url);
     }
 
+    private async Task<string> RunNameAsync(long id, CancellationToken cancellationToken)
+    {
+        var run = (await runs.GetAsync(id, cancellationToken)).Run;
+        return RunName(run.Kind, run.QueuedAt);
+    }
+
     private static string LeadName(string? organisation, string url) => string.IsNullOrWhiteSpace(organisation) ? url : organisation;
 
-    private static string RunName(DTO.Response.LeadSearch.LeadSearchRunResponse run) =>
-        $"{(run.Kind == Enums.LeadSearchRunKind.DeeperLook ? "deeper look" : "search")} of {run.QueuedAt:d MMMM yyyy}";
+    /// <summary>A run as people say it: a search, a deeper look or an objective drafting, and the day it was queued.</summary>
+    public static string RunName(Enums.LeadSearchRunKind kind, DateTime queuedAt)
+    {
+        var what = kind switch
+        {
+            Enums.LeadSearchRunKind.DeeperLook => "deeper look",
+            Enums.LeadSearchRunKind.ObjectiveDraft => "objective drafting",
+            _ => "search",
+        };
+        return $"{what} of {queuedAt:d MMMM yyyy}";
+    }
 }
 
 /// <summary>The item the Lead Search area's windows open on, checked as their pages check it. None is checked yet.</summary>

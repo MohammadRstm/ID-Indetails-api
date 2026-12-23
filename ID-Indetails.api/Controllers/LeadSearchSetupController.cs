@@ -9,7 +9,8 @@ namespace ID_Indetails.api.Controllers;
 
 /// <summary>
 /// Lead Search's setup: the profile every search is given, and the objectives. Reading needs <c>lead_search:view</c>;
-/// changing needs <c>lead_search:run</c>. Objectives are switched off, never deleted. See docs/lead-search.md, "Setup".
+/// changing needs <c>lead_search:run</c>. Objectives are switched off, never deleted, except a draft that was never switched
+/// on. Claude drafts objectives on request, for a cost. See docs/lead-search.md, "Setup" and "Drafting objectives".
 /// </summary>
 [ApiController]
 [Route("api/lead-search")]
@@ -37,4 +38,24 @@ public sealed class LeadSearchSetupController(ILeadSearchSetupService setup) : C
     [HasPermission(PermissionCodes.LeadSearchRun)]
     public Task<LeadObjectiveResponse> UpdateObjective(long id, LeadObjectiveRequest request, CancellationToken cancellationToken)
         => setup.UpdateObjectiveAsync(id, request, cancellationToken);
+
+    /// <summary>Discards a draft that was never switched on.</summary>
+    [HttpDelete("objectives/{id:long}")]
+    [HasPermission(PermissionCodes.LeadSearchRun)]
+    public async Task<IActionResult> DeleteObjective(long id, CancellationToken cancellationToken)
+    {
+        await setup.DeleteObjectiveAsync(id, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpGet("objectives/drafts/estimate")]
+    [HasPermission(PermissionCodes.LeadSearchView)]
+    public Task<LeadObjectiveDraftEstimateResponse> DraftEstimate(CancellationToken cancellationToken)
+        => setup.DraftEstimateAsync(cancellationToken);
+
+    /// <summary>Queues a drafting run; its drafts are added switched off, for review.</summary>
+    [HttpPost("objectives/drafts")]
+    [HasPermission(PermissionCodes.LeadSearchRun)]
+    public async Task<ActionResult<LeadSearchRunResponse>> DraftObjectives(DraftLeadObjectivesRequest request, CancellationToken cancellationToken)
+        => StatusCode(StatusCodes.Status201Created, await setup.DraftObjectivesAsync(request, cancellationToken));
 }

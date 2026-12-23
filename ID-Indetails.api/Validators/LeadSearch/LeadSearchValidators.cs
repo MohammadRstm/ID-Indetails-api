@@ -110,6 +110,21 @@ public sealed class LeadObjectiveRequestValidator : AbstractValidator<LeadObject
     }
 }
 
+public sealed class DraftLeadObjectivesRequestValidator : AbstractValidator<DraftLeadObjectivesRequest>
+{
+    public DraftLeadObjectivesRequestValidator()
+    {
+        RuleFor(x => x).Must(x => string.IsNullOrWhiteSpace(x.Market) == string.IsNullOrWhiteSpace(x.Language))
+            .WithMessage("Give a market and a language, or neither to draft for the gaps.");
+        RuleFor(x => x.Market!).Must(LeadSearchValidation.IsMarketCode).When(x => !string.IsNullOrWhiteSpace(x.Market))
+            .WithMessage("A market is a two-letter country code, such as LB.");
+        RuleFor(x => x.Language!).Must(LeadSearchValidation.IsLanguage).When(x => !string.IsNullOrWhiteSpace(x.Language))
+            .WithMessage("Choose ar, fr or en.");
+        RuleFor(x => x.Count).InclusiveBetween(1, LeadObjectiveDraftRules.MaxForPair).When(x => !string.IsNullOrWhiteSpace(x.Market))
+            .WithMessage($"Ask for 1 to {LeadObjectiveDraftRules.MaxForPair} drafts.");
+    }
+}
+
 internal static partial class LeadSearchValidation
 {
     public static readonly string ListMessage =

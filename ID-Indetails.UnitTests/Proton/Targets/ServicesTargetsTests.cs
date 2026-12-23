@@ -48,6 +48,15 @@ public class ServicesTargetsTests
     }
 
     [Fact]
+    public void A_lead_search_run_is_named_by_its_kind_and_day()
+    {
+        var day = new DateTime(2026, 12, 22, 9, 30, 0, DateTimeKind.Utc);
+        LeadSearchRecordReader.RunName(ID_Indetails.api.Enums.LeadSearchRunKind.Search, day).ShouldBe("search of 22 December 2026");
+        LeadSearchRecordReader.RunName(ID_Indetails.api.Enums.LeadSearchRunKind.DeeperLook, day).ShouldBe("deeper look of 22 December 2026");
+        LeadSearchRecordReader.RunName(ID_Indetails.api.Enums.LeadSearchRunKind.ObjectiveDraft, day).ShouldBe("objective drafting of 22 December 2026");
+    }
+
+    [Fact]
     public void Each_kind_names_its_own_area()
     {
         WebsiteTargets.Area.Records.Values.ShouldAllBe(k => k.Area == DomainCodes.Website);

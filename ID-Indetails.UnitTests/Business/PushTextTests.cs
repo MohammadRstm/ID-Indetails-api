@@ -123,6 +123,21 @@ public class PushTextTests
     }
 
     [Fact]
+    public void A_drafting_run_says_how_many_objectives_it_drafted_and_where_they_wait()
+    {
+        JsonElement Ended(string json) => JsonDocument.Parse(json).RootElement;
+
+        PushText.ForNotification(NotificationKinds.LeadSearchFinished, null, null, Ended("""{"kind":"objective_draft","status":"completed","drafted":3}"""), 1)
+            .ShouldBe(new PushMessageText("Objectives drafted", "3 objectives were drafted. Drafts wait switched off on Lead Search's setup page."));
+        PushText.ForNotification(NotificationKinds.LeadSearchFinished, null, null, Ended("""{"kind":"objective_draft","status":"completed","drafted":0}"""), 1)
+            .Body.ShouldStartWith("No new objective was drafted.");
+        PushText.ForNotification(NotificationKinds.LeadSearchFinished, null, null, Ended("""{"kind":"objective_draft","status":"failed"}"""), 1)
+            .Title.ShouldBe("Drafting stopped");
+        PushText.ForNotification(NotificationKinds.LeadSearchFinished, null, null, Ended("""{"kind":"search","status":"completed","qualified":2}"""), 1)
+            .Title.ShouldBe("Lead search done");
+    }
+
+    [Fact]
     public void A_company_holiday_names_itself_and_its_days()
     {
         var oneDay = JsonDocument.Parse("""{"name":"Independence Day","firstDay":"2026-11-22","lastDay":"2026-11-22"}""").RootElement;
