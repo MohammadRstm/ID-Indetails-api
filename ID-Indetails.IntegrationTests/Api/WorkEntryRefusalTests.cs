@@ -52,7 +52,8 @@ public class WorkEntryRefusalTests(ApiFactory api) : IClassFixture<ApiFactory>
     {
         var response = await RefuseAsync(by, userId, log, from, to, allowRelog);
         ((int)response.StatusCode).ShouldBe(201, await response.Content.ReadAsStringAsync());
-        return (await response.ReadAsync<List<RefusedHoursResponse>>()).Single(r => r.StartedAt == from);
+        // the answer is the whole day: time refused, logged again and refused again is in it twice
+        return (await response.ReadAsync<List<RefusedHoursResponse>>()).Where(r => r.StartedAt == from).MaxBy(r => r.Id).ShouldNotBeNull();
     }
 
     private async Task<MyDayResponse> DayAsync(AuthResponse person)
