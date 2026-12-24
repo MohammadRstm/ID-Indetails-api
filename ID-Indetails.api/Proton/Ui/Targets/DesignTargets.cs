@@ -111,7 +111,7 @@ public static class DesignTargets
                 ProtonEndpoint.Of<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.Get)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.ProjectContributor] = new("their work on the project", "one person's work on a Design project, entry by entry (item_id: the person)",
                 ProtonEndpoint.Of<WorkInsightsController>(nameof(WorkInsightsController.Contributor)), ProtonRefType.Project, DomainCodes.Design),
-            [ProtonSurface.BoaEntry] = new("the BOA row", "add a row to a Design project's BOA, or change one (item_id)",
+            [ProtonSurface.BoaEntry] = new("the CPM row", "add a row to a Design project's CPM (Construction Progress Monitoring), or change one (item_id)",
                 ProtonEndpoint.OfWrite<BoaController>(nameof(BoaController.Add)), ProtonRefType.Project, DomainCodes.Design),
             // a project's own windows, each on its page
             [ProtonSurface.ProjectProgress] = new("the project's progress", "set a project's progress by hand",
@@ -238,7 +238,7 @@ public sealed class DesignRecordReader(
 
 /// <summary>
 /// The item the Design business's windows open on, checked as their pages check it: a department's, a contributor's
-/// or a BOA row of this project, and the windows only a Design client project with departments has. Reads go through
+/// or a CPM row of this project, and the windows only a Design client project with departments has. Reads go through
 /// the services the windows' own pages read.
 /// </summary>
 public sealed class DesignSurfaceRules(

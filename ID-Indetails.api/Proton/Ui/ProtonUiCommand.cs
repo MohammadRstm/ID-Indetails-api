@@ -364,7 +364,7 @@ public enum ProtonProjectSection
     Meetings,
     Files,
     Portal,
-    /// <summary>A Design project's BOA: the dated record for the client of requests, submissions, meetings and comments (boa:manage).</summary>
+    /// <summary>A Design project's CPM: the dated record for the client of requests, submissions, meetings and comments (boa:manage).</summary>
     Boa,
 }
 
