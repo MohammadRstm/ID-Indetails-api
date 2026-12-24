@@ -86,7 +86,7 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
         "where its profit comes from and what-if simulations) on a Design client project or a site for those who see its money, and " +
         "on Design projects analytics (charts of its work), contributors (who worked on it and how much), timeline (its history as " +
         "a calendar), files (the project's files, optionally one section), portal (what its client sees in the client portal, who " +
-        "of them has access, and the discussion with them) or boa (a Design project's dated record for the client of requests, " +
+        "of them has access, and the discussion with them) or boa (the CPM tab, Construction Progress Monitoring: a Design project's dated record for the client of requests, " +
         "submissions, meetings and comments). Opening needs no other lookup; only read data too if the user also asked a question " +
         "about it. A project's tab or a record's page can open on one part of it (spot), as show_spot lists them. A list of " +
         "them is open_page; a form to make a new one is open_surface. The kinds, by area:" +
@@ -200,7 +200,7 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
             ProtonProjectSection.Meetings => await context.CanCallAsync(Meetings),
             ProtonProjectSection.Files => await portal.CanOpenFilesAsync(project, part, context),
             ProtonProjectSection.Portal => await portal.CanOpenPortalAsync(project, part, context, cancellationToken),
-            // a Design project's BOA, for those who keep it
+            // a Design project's CPM, for those who keep it
             ProtonProjectSection.Boa => design && await context.CanCallAsync(Boa),
             _ => false,
         };

@@ -146,7 +146,7 @@ public static class PermissionCatalog
         P.EmployeeInvite, P.EmployeePayManage, P.MessageAnnounce, P.MessageManageGroups, P.ProjectDelete,
         // refused hours lower someone's pay (24 Dec 2026)
         P.WorkEntryRefuse,
-        // the BOA is the CEO's own record for the client (1 Dec 2026)
+        // the CPM is the CEO's own record for the client (1 Dec 2026)
         P.BoaManage,
         // ads spend the company's money, and leads are people's details (8 Dec 2026)
         P.SocialAdsManage, P.SocialLeadsView,

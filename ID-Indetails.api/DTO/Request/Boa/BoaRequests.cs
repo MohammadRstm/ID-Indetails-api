@@ -1,6 +1,6 @@
 namespace ID_Indetails.api.DTO.Request.Boa;
 
-/// <summary>A BOA row as typed: its day and what happened. Saving replaces every field.</summary>
+/// <summary>A CPM row as typed: its day and what happened. Saving replaces every field.</summary>
 public sealed record SaveBoaEntryRequest
 {
     public DateOnly Date { get; init; }

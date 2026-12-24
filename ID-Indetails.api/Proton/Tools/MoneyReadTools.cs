@@ -437,7 +437,7 @@ public sealed record ProjectBoa(
     IReadOnlyList<BoaRow> Latest,
     string Note);
 
-/// <summary>A Design project's BOA, as GET /api/projects/{id}/boa returns it, read only: it is the CEO's own record, typed on its tab.</summary>
+/// <summary>A Design project's CPM, as GET /api/projects/{id}/boa returns it, read only: it is the CEO's own record, typed on its tab.</summary>
 public sealed class GetProjectBoaTool(IProjectService projects, IBoaService boa) : ProtonTool<ProjectIdInput>
 {
     public const int MaxRows = 40;
@@ -447,9 +447,9 @@ public sealed class GetProjectBoaTool(IProjectService projects, IBoaService boa)
     public override string Name => "get_project_boa";
 
     public override string Description =>
-        "A Design project's BOA, newest day first: by day, what was received from the client, what was submitted to them, " +
+        "A Design project's CPM (Construction Progress Monitoring, once called BOA), newest day first: by day, what was received from the client, what was submitted to them, " +
         "meeting minutes, the client's comments, and whether it was outside the original scope. Read only: it is written " +
-        "on the project's BOA tab.";
+        "on the project's CPM tab.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<BoaController>(nameof(BoaController.List));
 

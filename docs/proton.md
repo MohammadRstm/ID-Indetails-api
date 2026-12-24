@@ -66,7 +66,7 @@ POST /api/proton/messages
       image editor and the video cutter;
     - what takes a password or a sign-in address (typed on its own form, never in a chat), and signing out;
     - pay: someone's pay, a support staff member's salary and salary advances (pay amounts never reach Proton);
-    - what waits for the owner's decision: deleting a project, a Design project's BOA rows, deleting a message and
+    - what waits for the owner's decision: deleting a project, a Design project's CPM rows, deleting a message and
       keeping chat groups, changing anything about a person who applied to a job, approving, scheduling, publishing, returning
       and withdrawing social posts, starting or stopping a Plan with Proton run, the ad spending caps, the Social
       media area's settings, and Lead Search's paid searches and its profile;
@@ -124,7 +124,7 @@ POST /api/proton/messages
 | `get_payment` | `GET /api/payments/{id}` | one payment: amount, currency, the rate it was converted at and its USD value, the day, method, reference and note, the invoice it pays, whether it is a site's initial payment, its account label, and why it was voided |
 | `get_payment_history` | `GET /api/projects/{id}/payment-changes` | every change of a project's agreed payment, newest first (50 at most): the amount before and after, the TVA rate, on sites the supervision rate and permits, why, who and when |
 | `get_blocked_change` | `GET /api/blocked-changes/{id}` | `financial:view`: one change the profit floor refused, by the id on its notification: what it was, the project, who asked and when, where it stands and the project's profit today. A held pay change is refused (pay never reaches Proton). There is no list endpoint, so there is no list tool |
-| `get_project_boa` | `GET /api/projects/{id}/boa` | Design, `boa:manage`: the BOA's counts and its 40 latest days (received, submitted, minutes, client comments, outside scope), long texts cut; read only, the BOA is the CEO's own record typed on its tab |
+| `get_project_boa` | `GET /api/projects/{id}/boa` | Design, `boa:manage`: the CPM's counts and its 40 latest days (received, submitted, minutes, client comments, outside scope), long texts cut; read only, the CPM is the CEO's own record typed on its tab |
 | `list_work_entries` | `GET /api/work-entries` | with descriptions; Design only |
 | `get_time_summary` | `GET /api/reports/work` | by project, person, client; no labour cost per person |
 | `get_work_overview` | `GET /api/reports/overview` | Design dashboard and attention items |
@@ -451,7 +451,7 @@ didn't search the area's records. Since then:
 - **Each window checks its item** as its page does (each area's `IProtonSurfaceRules`): a BOQ to send must be the
   site's, a client one with lines; a draft invoice to edit must be the project's and still a draft; a chat group to
   manage must be one the user manages; a file to rename one they may edit; a department's cost, a contributor's work
-  or a BOA row must be the project's; a post to boost must have gone out on Facebook or Instagram; a picture to make
+  or a CPM row must be the project's; a post to boost must have gone out on Facebook or Instagram; a picture to make
   media from must be ready. `open_surface`'s `item_id` says which id each window takes and which tool gives it.
 - **Who applied** (decided 16 December 2026): Proton finds someone who applied by name, opens their application and
   their CV in its window, and names them, within the Talent area's own access. It never ranks or judges them, moves an
@@ -587,7 +587,7 @@ every page, tab and part has its entry:
 - Tabs: all six of Reports (`money` needs `financial:view`, `entries` `work_entry:view_all`), the social media
   analytics tabs (`paid` behind the ads' own endpoint), the pocket money's transactions, Help on a `topic` (an enum;
   Help's free-text search and its articles stay out, as the contract carries no text and the articles' ids live only in
-  the app), a Design project's BOA tab (`open_record`, the BOA's own GET), and the company overview's meetings tab.
+  the app), a Design project's CPM tab (`open_record`, the CPM's own GET), and the company overview's meetings tab.
 - Settings sections `types` and `media`, each section only for whoever may change something in it (one table,
   `OpenSurfaceTool.SettingsSections`, mirroring the app); outside a business a super admin's section opens in the
   company's Settings for the business named, and their departments are on the company overview's `teams` tab.
