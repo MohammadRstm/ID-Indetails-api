@@ -45,7 +45,8 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
     public Task<IReadOnlyList<WorkEntryView>> DeletedViewsAsync(long userId, DateTime since, int count, CancellationToken cancellationToken = default)
         => ViewsAsync(
             db.WorkEntries
-                .Where(e => e.UserId == userId && e.DeletedAt != null && e.DeletedAt >= since && e.Project.DomainCode == DomainCodes.Design)
+                .Where(e => e.UserId == userId && e.DeletedAt != null && e.DeletedAt >= since && e.Project.DomainCode == DomainCodes.Design
+                    && !db.WorkEntryRefusals.Any(r => r.WorkEntryId == e.Id && r.UndoneAt == null))
                 .OrderByDescending(e => e.DeletedAt)
                 .ThenByDescending(e => e.Id)
                 .Take(count),
@@ -56,6 +57,12 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
 
     public Task<IReadOnlyList<WorkEntryView>> ViewsByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default)
         => ViewsAsync(db.WorkEntries.Where(e => ids.Contains(e.Id) && e.DeletedAt == null), cancellationToken);
+
+    public Task<IReadOnlyList<WorkEntryView>> ViewsWithRefusedAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default)
+        => ViewsAsync(
+            db.WorkEntries.Where(e => ids.Contains(e.Id)
+                && (e.DeletedAt == null || db.WorkEntryRefusals.Any(r => r.WorkEntryId == e.Id && r.UndoneAt == null))),
+            cancellationToken);
 
     public async Task<(IReadOnlyList<WorkEntryView> Items, int TotalCount)> SearchAsync(
         WorkEntrySearch search,

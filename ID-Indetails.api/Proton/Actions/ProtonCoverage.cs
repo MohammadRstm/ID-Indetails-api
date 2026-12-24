@@ -227,6 +227,11 @@ public static class ProtonCoverage
         Action("WorkEntries.Restore", "propose_restore_my_work"),
         Action("WorkEntries.SetScope", "propose_set_work_entry_scope"),
         Action("WorkEntries.AddComment", "propose_comment_work_entry"),
+        // refusing someone's hours lowers their pay (24 Dec 2026): a person decides it, seeing its effect
+        ReadOnly("WorkEntryRefusals.Preview", "the refuse window, which shows the effect on hours and pay before it is confirmed"),
+        Open("WorkEntryRefusals.Refuse", "it lowers someone's pay, so a person picks the hours and sees the effect: Proton opens their day or profile"),
+        Open("WorkEntryRefusals.Open", "whether refused hours may be logged again is the super admin's to decide: Proton opens the person's day or profile"),
+        Open("WorkEntryRefusals.Undo", "it raises someone's pay, so a person undoes it: Proton opens the person's day or profile"),
         Action("BoardLayouts.Save", "propose_arrange_board"),
         // a person's own board layout: a preference, not a record
         Action("BoardLayouts.Delete", "propose_arrange_board"),

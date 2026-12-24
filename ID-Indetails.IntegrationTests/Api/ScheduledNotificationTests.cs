@@ -208,14 +208,15 @@ public class ScheduledNotificationTests(ApiFactory api) : IClassFixture<ApiFacto
         var (_, _, executionAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Execution);
         var (_, _, shortDay) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
         var (_, _, fullDay) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var (_, _, refusedDay) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
         var (_, _, siteWorker) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
         var project = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
 
         // The day the check judges (yesterday from 09:00 in Beirut). Every day of the week is a working day for these
-        // three, 8 to 4 with the paid break (7h required), so it always asks for work.
+        // people, 8 to 4 with the paid break (7h required), so it always asks for work.
         var beirut = TimeZoneInfo.FindSystemTimeZoneById("Asia/Beirut");
         var day = MissedHours.DayToCheck(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, beirut));
-        foreach (var person in new[] { shortDay, fullDay, siteWorker })
+        foreach (var person in new[] { shortDay, fullDay, refusedDay, siteWorker })
         {
             await _steps.SetJoinedOnAsync(person.User.Id, day.AddDays(-30).ToString("yyyy-MM-dd"));
             (await Client.PutJsonAsync($"/api/employees/{person.User.Id}/schedule",
@@ -234,6 +235,14 @@ public class ScheduledNotificationTests(ApiFactory api) : IClassFixture<ApiFacto
                 ("@u", person.User.Id), ("@p", project.Id), ("@s", eight), ("@e", eight.AddHours(hours)));
         }
 
+        // refused and still blocked: they can't log the day in full, so they aren't reminded of it
+        await ExecuteAsync(
+            "INSERT INTO work_entries (user_id, project_id, description, started_at, ended_at, created_at, deleted_at) " +
+            "VALUES (@u, @p, 'Drawings', @s, @e, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)); " +
+            "INSERT INTO work_entry_refusals (work_entry_id, log_started_at, log_ended_at, reason, refused_by_id, refused_at) " +
+            "VALUES (LAST_INSERT_ID(), @s, @e, 'Wrong day', @a, UTC_TIMESTAMP(3))",
+            ("@u", refusedDay.User.Id), ("@p", project.Id), ("@s", eight), ("@e", eight.AddHours(7)), ("@a", superAdmin.User.Id));
+
         await RunTwiceAsync(ScheduledCheck.MissedHours);
 
         var reminder = (await OfKindAsync(shortDay, NotificationKinds.HoursMissed)).ShouldHaveSingleItem();
@@ -242,6 +251,7 @@ public class ScheduledNotificationTests(ApiFactory api) : IClassFixture<ApiFacto
         reminder.Payload!.Value.GetProperty("loggedMinutes").GetInt32().ShouldBe(180);
         reminder.Payload!.Value.GetProperty("requiredMinutes").GetInt32().ShouldBe(420);
         (await OfKindAsync(fullDay, NotificationKinds.HoursMissed)).ShouldBeEmpty();
+        (await OfKindAsync(refusedDay, NotificationKinds.HoursMissed)).ShouldBeEmpty();
         (await OfKindAsync(siteWorker, NotificationKinds.HoursMissed)).ShouldBeEmpty();
 
         // Other tests' people may be named too, so look at these only. Employees never see who else missed a day.
@@ -252,6 +262,7 @@ public class ScheduledNotificationTests(ApiFactory api) : IClassFixture<ApiFacto
             var named = list.Payload!.Value.GetProperty("people").EnumerateArray().Select(p => p.GetProperty("id").GetInt64()).ToList();
             named.ShouldContain(shortDay.User.Id);
             named.ShouldNotContain(fullDay.User.Id);
+            named.ShouldNotContain(refusedDay.User.Id);
             named.ShouldNotContain(siteWorker.User.Id);
         }
 

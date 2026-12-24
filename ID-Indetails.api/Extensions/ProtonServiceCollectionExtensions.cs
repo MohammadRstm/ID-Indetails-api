@@ -95,6 +95,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetSiteSummaryTool>();
         services.AddScoped<IProtonTool, ListWorkEntriesTool>();
         services.AddScoped<IProtonTool, GetWorkEntryTool>();
+        services.AddScoped<IProtonTool, ListRefusedHoursTool>();
         services.AddScoped<IProtonTool, ReadWorkEntryFileTool>();
         services.AddScoped<IProtonTool, ListMyWorkTool>();
         services.AddScoped<IProtonTool, ListMyDeletedWorkTool>();

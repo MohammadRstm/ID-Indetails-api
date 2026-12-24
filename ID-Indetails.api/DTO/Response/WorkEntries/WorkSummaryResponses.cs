@@ -114,6 +114,7 @@ public sealed record MyProjectWorkResponse(
 /// <param name="OvertimeMinutes">The part of <paramref name="LoggedMinutes"/> that is overtime; the rest is normal time.</param>
 /// <param name="Waiting">Hours of the caller's waiting for approval that day (their department isn't on the project, or it is a day of
 /// their time off): not logged yet, but holding their time.</param>
+/// <param name="Refused">The caller's hours a super admin refused that day: they count nowhere.</param>
 public sealed record MyDayResponse(
     DateOnly Date,
     int LoggedMinutes,
@@ -121,7 +122,8 @@ public sealed record MyDayResponse(
     IReadOnlyList<WorkEntryResponse> Entries,
     IReadOnlyList<MeetingResponse> Meetings,
     IReadOnlyList<WaitingHoursResponse> Waiting,
-    DayExcuseResponse? Excuse = null);
+    DayExcuseResponse? Excuse = null,
+    IReadOnlyList<RefusedHoursResponse>? Refused = null);
 
 /// <summary>
 /// The caller's excuses that logging on this day affects, for the log window's warning: the day excused (<paramref name="Day"/>),

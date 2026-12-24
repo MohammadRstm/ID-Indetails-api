@@ -66,6 +66,7 @@ public sealed class ScheduledNotifications(
     IDomainSettingsService domainSettings,
     ICompanyRepository company,
     IWorkEntryRepository entries,
+    IWorkEntryRefusalRepository refusals,
     IProjectRepository projects,
     IRequirementRepository requirements,
     IInvoiceRepository invoices,
@@ -286,6 +287,14 @@ public sealed class ScheduledNotifications(
         var day = MissedHours.DayToCheck(clock.ToCompanyTime(clock.UtcNow));
         var loggers = (await sender.HoldersAsync(DomainCodes.Design, PermissionCodes.WorkEntryCreate, cancellationToken)).ToHashSet();
         var people = (await sender.DomainMembersAsync(DomainCodes.Design, cancellationToken)).Where(loggers.Contains).ToList();
+        if (people.Count == 0)
+        {
+            return;
+        }
+
+        // someone whose refused hours are still blocked can't log the day in full, so they aren't reminded of it
+        var blocked = await refusals.PeopleBlockedAsync(clock.CompanyDayStartUtc(day), clock.CompanyDayStartUtc(day.AddDays(1)), cancellationToken);
+        people = people.Except(blocked).ToList();
         if (people.Count == 0)
         {
             return;

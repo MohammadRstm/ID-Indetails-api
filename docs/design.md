@@ -41,6 +41,12 @@ Features of the Design domain: domain settings, work entries, comments, meetings
 | `PUT /api/work-entries/{id}/scope` | `work_entry:view_all` | `{ outsideScope }`: an admin's correction of whether anyone's entry is outside the project's original scope (see "Outside the original scope") |
 | `GET /api/work-entries/{id}` | `work_entry:view_all`, or `work_entry:view_own` for your own | The entry, its comments, and the same person's other entries on the project that day |
 
+| `GET /api/work-entries/refusals?userId=&from=&to=` | `work_entry:view_all`, or `work_entry:view_own` for your own | Refused hours that stand (see "Refused hours") |
+| `POST /api/work-entries/refusals/preview` | `work_entry:refuse` | What refusing hours would do to the person's day, month and pay. Changes nothing |
+| `POST /api/work-entries/refusals` | `work_entry:refuse` | Refuses part or all of a person's logs of a day. Returns `201` with the day's refused hours |
+| `POST /api/work-entries/refusals/open` | `work_entry:refuse` | `{ userId, day }`: lets the person log that day's refused time again |
+| `DELETE /api/work-entries/refusals/{id}` | `work_entry:refuse` | Undoes a refusal: the time counts again. Returns `204` |
+
 People log, edit, delete and restore only their **own** entries; anyone else's reads as `404`, whatever the caller may view. The rules are in `Business/WorkEntries/WorkEntryRules.cs`:
 
 - **Projects:** Design only (`422 not_for_this_domain`). A project accepts work while it is active, or on hold when `holdLogging` is on (`422 project_not_accepting_work`). Completed and archived projects never do.
@@ -58,7 +64,16 @@ People log, edit, delete and restore only their **own** entries; anyone else's r
 - **An entry can carry one photo, video or document** (PDF, Word, Excel, PowerPoint or CSV, from `POST /api/files/document`; 24 Nov 2026) (`attachmentFileId`, one of the author's own uploads, attached once), returned as `attachment`. Whoever may read the entry can download it ([files.md](files.md)).
 - Logging never adds the person to the project's members.
 
-**Events:** `work_entry_logged`, `work_entry_updated` (also once per moved entry), `work_entry_deleted`, `work_entry_restored`, with the entry as the subject and its minutes in the payload.
+**Refused hours** (24 Dec 2026, `Business/WorkEntries/RefusalRules.cs`). A super admin (`work_entry:refuse`) refuses any part of a person's logs on a day, across projects, or whole logs, with a reason. Refused time counts nowhere: not in hours, pay, overtime or project cost.
+- **What is sent:** `{ userId, logs: [{ entryId, startedAt, endedAt, parts: [{ startedAt, endedAt }] }], reason, allowRelog }`, all of one company day. `startedAt` and `endedAt` are the log's times as seen, so a log changed meanwhile is refused with `422 hours_changed`. Every piece kept or refused is at least 5 minutes.
+- **How it is kept:** the refused stretch becomes a soft-deleted entry with a row in `work_entry_refusals`. The log keeps its first remaining piece, with its comments and file; further pieces are new entries, as old as the log for the edit window. An undone refusal leaves the pieces as separate entries.
+- **When:** only in a month open to changes (`422 month_closed`): the current one, or one a super admin reopened. The project may be completed. Nobody refuses their own hours (`403 own_hours_refusal`).
+- **Preview:** what counts that day (with the paid break where it counts), the month's short hours, and its pay with `salary:view`, before and after. A month still running is worked out as if its remaining days were worked in full. `excuseGaveWay` says an excuse of that month gave way to logged hours: refusing them doesn't bring it back.
+- **Logging again:** refused time is blocked for the person, even where entries may overlap (`422 hours_refused`), unless `allowRelog` was set or a super admin opens the day later. What they log counts at once, and whoever refused or opened it is told. A refused entry can't be restored by its author.
+- **Undo:** not once the time was logged again or waits for approval (`422 refused_time_logged_again`). Like any returning work, it can make an excuse give way.
+- **Who sees it:** the person, on their day (`refused` in `GET /api/me/day`), and everyone with `work_entry:view_all`. A day with blocked refused time gets no missed-hours reminder.
+
+**Events:** `work_entry_refused`, `work_entry_refusal_undone`, `work_entry_refusal_opened`, `work_entry_logged`, `work_entry_updated` (also once per moved entry), `work_entry_deleted`, `work_entry_restored`, with the entry as the subject and its minutes in the payload.
 
 **Notifications** go to the active people who see everyone's work in Design (`work_entry:view_all`), never the author, following `notifyEntry`:
 

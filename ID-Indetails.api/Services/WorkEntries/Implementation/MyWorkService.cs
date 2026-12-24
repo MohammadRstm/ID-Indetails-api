@@ -39,6 +39,7 @@ public sealed class MyWorkService(
     IMeetingRepository meetings,
     IOvertimeService overtime,
     IBlockedChangeRepository blockedChanges,
+    IWorkEntryRefusalRepository refusals,
     IPayrollRepository payroll,
     IPayrollInputs payrollInputs,
     IOpenMonths openMonths,
@@ -188,7 +189,8 @@ public sealed class MyWorkService(
                 .Select(x => new WaitingHoursResponse(x.w.Change.Id, x.w.Change.ProjectId, x.w.ProjectTitle, x.Request!.Description ?? string.Empty,
                     WorkEntryRules.AsUtc(x.Request.StartedAt), WorkEntryRules.AsUtc(x.Request.EndedAt), x.w.Change.Kind == BlockedChangeKind.WorkEntryTimeOff))
                 .ToList(),
-            await ExcuseOnAsync(actor.UserId, day, cancellationToken));
+            await ExcuseOnAsync(actor.UserId, day, cancellationToken),
+            (await refusals.ListAsync(actor.UserId, from, to, cancellationToken)).Select(r => WorkEntryRefusalService.ToResponse(r, clock)).ToList());
     }
 
     /// <summary>The caller's own excuses that logging on the day affects (they see them on their time page too).</summary>

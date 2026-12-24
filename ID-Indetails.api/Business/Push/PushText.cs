@@ -106,6 +106,11 @@ public static class PushText
             NotificationKinds.HolidayChanged => new("Holiday changed", $"{Named(Text(payload, "name"), "A company holiday")} is now{OnDays(payload)}."),
             NotificationKinds.HolidayRemoved => new("Holiday removed", $"{Named(Text(payload, "name"), "A company holiday")}{OnDays(payload)} is no longer a company holiday."),
             NotificationKinds.HolidaySoon => HolidaySoon(payload),
+            NotificationKinds.HoursRefused => new("Hours refused", $"Some hours you logged{OnDay(payload)} were refused. Open ID InDetails to see why."),
+            NotificationKinds.HoursRefusalChanged => Text(payload, "change") == "opened"
+                ? new("Hours can be logged again", $"You can log your refused hours{OnDay(payload)} again.")
+                : new("Hours count again", $"The refusal of your hours{OnDay(payload)} was undone."),
+            NotificationKinds.RefusedHoursLogged => new("Refused hours logged again", $"{Named(Text(payload, "name"), Someone)} logged refused time{OnDay(payload)} again."),
 
             // BOQ drafts: who and which, never the amounts
             NotificationKinds.BoqSubmitted => new("BOQ submitted", $"{Named(Text(payload, "authorName"), actor)} submitted {Named(Text(payload, "title"), "a BOQ draft")} on {project}."),
@@ -335,6 +340,8 @@ public static class PushText
         ({ } first, _) => $" on {Day(first)}",
         _ => "",
     };
+
+    private static string OnDay(JsonElement? payload) => Date(payload, "day") is { } day ? $" on {Day(day)}" : "";
 
     private static PushMessageText HolidaySoon(JsonElement? payload) => new(
         Int(payload, "daysLeft") switch
