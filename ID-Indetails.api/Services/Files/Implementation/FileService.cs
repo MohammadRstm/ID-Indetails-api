@@ -173,7 +173,7 @@ public sealed class FileService(
         }
 
         if (uses.EntryIds.Count > 0
-            && (await entries.ViewsByIdAsync(uses.EntryIds, cancellationToken)).Any(e => WorkEntryQueryService.CanRead(me, e)))
+            && (await entries.ViewsWithRefusedAsync(uses.EntryIds, cancellationToken)).Any(e => WorkEntryQueryService.CanRead(me, e)))
         {
             return true;
         }

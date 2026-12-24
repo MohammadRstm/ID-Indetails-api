@@ -32,6 +32,7 @@ public static class PermissionExplanations
         [PermissionCodes.WorkEntryViewOwn] = "See your own work entries, totals and hours balance.",
         [PermissionCodes.WorkEntryViewAll] = "See everyone's work entries and totals, today's activity, overtime, and export timesheets.",
         [PermissionCodes.WorkEntryComment] = "Leave comments on people's work entries.",
+        [PermissionCodes.WorkEntryRefuse] = "Refuse part or all of the hours someone logged, so they don't count or get paid, undo it, or let them log that time again.",
         [PermissionCodes.ExpenseManage] = "Add and remove the expenses charged to a project, such as printing or travel.",
 
         // Sites

@@ -4100,6 +4100,12 @@ namespace ID_Indetails.api.Data.Migrations
                         },
                         new
                         {
+                            Code = "work_entry:refuse",
+                            Description = "Refuse hours people logged, undo it, or let them log the time again",
+                            DomainCode = "design"
+                        },
+                        new
+                        {
                             Code = "material:create",
                             Description = "Record materials on a site project",
                             DomainCode = "execution"
@@ -7861,6 +7867,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             RoleCode = "super_admin",
                             PermissionCode = "work_entry:comment"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
+                            PermissionCode = "work_entry:refuse"
                         },
                         new
                         {
@@ -12495,6 +12506,80 @@ namespace ID_Indetails.api.Data.Migrations
                     b.ToTable("work_entry_comments", (string)null);
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.WorkEntryRefusal", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("LogEndedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("log_ended_at");
+
+                    b.Property<DateTime>("LogStartedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("log_started_at");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTime>("RefusedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("refused_at");
+
+                    b.Property<long>("RefusedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("refused_by_id");
+
+                    b.Property<DateTime?>("RelogOpenedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("relog_opened_at");
+
+                    b.Property<long?>("RelogOpenedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("relog_opened_by_id");
+
+                    b.Property<DateTime?>("UndoneAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("undone_at");
+
+                    b.Property<long?>("UndoneById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("undone_by_id");
+
+                    b.Property<long>("WorkEntryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("work_entry_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_entry_refusals");
+
+                    b.HasIndex("RefusedById")
+                        .HasDatabaseName("ix_work_entry_refusals_refused_by_id");
+
+                    b.HasIndex("RelogOpenedById")
+                        .HasDatabaseName("ix_work_entry_refusals_relog_opened_by_id");
+
+                    b.HasIndex("UndoneById")
+                        .HasDatabaseName("ix_work_entry_refusals_undone_by_id");
+
+                    b.HasIndex("WorkEntryId")
+                        .HasDatabaseName("ix_work_entry_refusals_work_entry_id");
+
+                    b.ToTable("work_entry_refusals", (string)null);
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.WorkingTimePolicy", b =>
                 {
                     b.Property<long>("Id")
@@ -15426,6 +15511,39 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasConstraintName("fk_work_entry_comments_work_entries_work_entry_id");
 
                     b.Navigation("Author");
+
+                    b.Navigation("WorkEntry");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.WorkEntryRefusal", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", "RefusedBy")
+                        .WithMany()
+                        .HasForeignKey("RefusedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_entry_refusals_users_refused_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("RelogOpenedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_entry_refusals_users_relog_opened_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UndoneById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_entry_refusals_users_undone_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.WorkEntry", "WorkEntry")
+                        .WithMany()
+                        .HasForeignKey("WorkEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_entry_refusals_work_entries_work_entry_id");
+
+                    b.Navigation("RefusedBy");
 
                     b.Navigation("WorkEntry");
                 });

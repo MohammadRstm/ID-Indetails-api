@@ -252,6 +252,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IPayrollRepository, PayrollRepository>();
         services.AddScoped<IHourExcuseRepository, HourExcuseRepository>();
         services.AddScoped<IReopenedMonthRepository, ReopenedMonthRepository>();
+        services.AddScoped<IWorkEntryRefusalRepository, WorkEntryRefusalRepository>();
         services.AddScoped<ITimeOffRepository, TimeOffRepository>();
         services.AddScoped<ISalaryAdvanceRepository, SalaryAdvanceRepository>();
         services.AddScoped<IClientRepository, ClientRepository>();
@@ -534,6 +535,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IWorkEntryService, WorkEntryService>();
         services.AddScoped<IOpenMonths, OpenMonthsService>();
         services.AddScoped<IReopenedMonthService, ReopenedMonthService>();
+        services.AddScoped<IWorkEntryRefusalService, WorkEntryRefusalService>();
+        services.AddScoped<IRefusedTime, RefusedTime>();
         services.AddScoped<IWorkEntryQueryService, WorkEntryQueryService>();
         services.AddScoped<IWorkEntryCommentService, WorkEntryCommentService>();
         services.AddScoped<IMyWorkService, MyWorkService>();

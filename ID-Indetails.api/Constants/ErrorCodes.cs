@@ -112,6 +112,18 @@ public static class ErrorCodes
     public const string EditWindowClosed = "edit_window_closed";
     public const string MonthClosed = "month_closed";
 
+    /// <summary>422. The time was refused by a super admin and isn't open for logging again.</summary>
+    public const string HoursRefused = "hours_refused";
+
+    /// <summary>422. The log changed since the super admin opened it, so nothing was refused.</summary>
+    public const string HoursChanged = "hours_changed";
+
+    /// <summary>422. The refused time was logged again, so its refusal can't be undone.</summary>
+    public const string RefusedTimeLoggedAgain = "refused_time_logged_again";
+
+    /// <summary>403. Nobody refuses their own hours, or undoes a refusal of them.</summary>
+    public const string OwnHoursRefusal = "own_hours_refusal";
+
     /// <summary>400. Only a closed month can be reopened for logging.</summary>
     public const string MonthNotClosed = "month_not_closed";
 

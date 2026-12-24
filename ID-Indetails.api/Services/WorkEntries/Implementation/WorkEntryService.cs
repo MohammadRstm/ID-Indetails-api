@@ -37,7 +37,8 @@ namespace ID_Indetails.api.Services.WorkEntries.Implementation;
 /// reopened it for logging (<see cref="IOpenMonths"/>). Hours put on a day of the person's own time off, or on a company
 /// holiday they work, wait for a super admin's approval (<see cref="TimeOffHoursHeldException"/>); the other days take
 /// hours as always, time off or not. New
-/// work gives way to an excuse that stood in for it (<see cref="IExcuseTrimmer"/>).
+/// work gives way to an excuse that stood in for it (<see cref="IExcuseTrimmer"/>). Time a super admin refused can't be
+/// logged over until it is opened again (<see cref="IRefusedTime"/>).
 /// </summary>
 public sealed class WorkEntryService(
     ICurrentUser currentUser,
@@ -57,6 +58,7 @@ public sealed class WorkEntryService(
     IBlockedChangeRepository blockedChanges,
     IOpenMonths openMonths,
     IExcuseTrimmer excuseTrim,
+    IRefusedTime refusedTime,
     IHolidayCalendar holidays,
     IPayrollInputs payrollInputs,
     IClock clock) : IWorkEntryService
@@ -91,7 +93,9 @@ public sealed class WorkEntryService(
         await DeleteOthersAsync(actor, request.Deletes, settings, cancellationToken);
         var moves = await ApplyMovesAsync(actor, request.Moves, settings, cancellationToken);
         var moved = moves.Select(m => m.Entry).ToList();
-        await CheckOverlapAsync(actor.UserId, [new WorkEntryRules.Span(0, entry.StartedAt, entry.EndedAt, project.Title), .. moved.Select(SpanOf)], settings, cancellationToken);
+        List<WorkEntryRules.Span> changed = [new WorkEntryRules.Span(0, entry.StartedAt, entry.EndedAt, project.Title), .. moved.Select(SpanOf)];
+        await refusedTime.CheckAsync(actor.UserId, changed, cancellationToken);
+        await CheckOverlapAsync(actor.UserId, changed, settings, cancellationToken);
 
         var dayOff = await CheckDaysOffAsync(actor, [(entry, Array.Empty<DateOnly>()), .. moves], cancellationToken);
         entry.TeamId = await DepartmentOnAsync(actor, project, request, holding: dayOff is not null, cancellationToken);
@@ -107,6 +111,7 @@ public sealed class WorkEntryService(
         activity.Add(EntryEvent(entry, ActivityEventKinds.WorkEntryLogged, actor.UserId));
         AddMoveEvents(moved, actor.UserId);
         await notifier.NotifyAsync(entry, project.Title, currentUser.FullName, settings.NotifyEntry, cancellationToken);
+        await refusedTime.TellLoggedAgainAsync(actor.UserId, currentUser.FullName, changed, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await floor.CheckAsync(before, BlockedChangeKind.WorkEntryCreate,
             new BlockedRequest<SaveWorkEntryRequest>(project.Id, request, DayOffOvertime: DayOffApproval), cancellationToken);
@@ -141,6 +146,7 @@ public sealed class WorkEntryService(
 
         var before = await floor.BeforeAsync(project, cancellationToken);
         var daysBefore = DaysOf(entry.StartedAt, entry.EndedAt);
+        var (startBefore, endBefore) = (entry.StartedAt, entry.EndedAt);
 
         entry.ProjectId = project.Id;
         entry.Description = request.Description?.Trim() ?? string.Empty;
@@ -158,7 +164,11 @@ public sealed class WorkEntryService(
         await DeleteOthersAsync(actor, request.Deletes, settings, cancellationToken);
         var moves = await ApplyMovesAsync(actor, request.Moves.Where(m => m.Id != entry.Id).ToList(), settings, cancellationToken);
         var moved = moves.Select(m => m.Entry).ToList();
-        await CheckOverlapAsync(actor.UserId, [new WorkEntryRules.Span(entry.Id, entry.StartedAt, entry.EndedAt, project.Title), .. moved.Select(SpanOf)], settings, cancellationToken);
+        List<WorkEntryRules.Span> changed = [new WorkEntryRules.Span(entry.Id, entry.StartedAt, entry.EndedAt, project.Title), .. moved.Select(SpanOf)];
+        // an entry that keeps its times takes no refused time, even where entries may overlap
+        var retimed = entry.StartedAt == startBefore && entry.EndedAt == endBefore ? changed[1..] : changed;
+        await refusedTime.CheckAsync(actor.UserId, retimed, cancellationToken);
+        await CheckOverlapAsync(actor.UserId, changed, settings, cancellationToken);
         if (await CheckDaysOffAsync(actor, [(entry, daysBefore), .. moves], cancellationToken) is { } day)
         {
             throw Held(project, new BlockedRequest<SaveWorkEntryRequest>(project.Id, request, ItemId: entry.Id), day);
@@ -166,6 +176,7 @@ public sealed class WorkEntryService(
 
         activity.Add(EntryEvent(entry, ActivityEventKinds.WorkEntryUpdated, actor.UserId));
         AddMoveEvents(moved, actor.UserId);
+        await refusedTime.TellLoggedAgainAsync(actor.UserId, currentUser.FullName, retimed, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await floor.CheckAsync(before, BlockedChangeKind.WorkEntryUpdate,
             new BlockedRequest<SaveWorkEntryRequest>(project.Id, request, ItemId: entry.Id, DayOffOvertime: DayOffApproval), cancellationToken);
@@ -205,6 +216,7 @@ public sealed class WorkEntryService(
         var actor = await ActorAsync(cancellationToken);
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await entries.LockPersonAsync(actor.UserId, cancellationToken);
 
         var entry = Own(actor, await entries.GetForUpdateAsync(id, cancellationToken));
         Throw(WorkEntryRules.CheckOpenMonth(await openMonths.CurrentAsync(cancellationToken), entry.StartedAt));
@@ -226,10 +238,13 @@ public sealed class WorkEntryService(
         var entry = Own(actor, await entries.GetDeletedForUpdateAsync(id, cancellationToken));
         Throw(WorkEntryRules.CheckOpenMonth(await openMonths.CurrentAsync(cancellationToken), entry.StartedAt));
         Throw(WorkEntryRules.CheckChangeable(entry.CreatedAt, clock.UtcNow, settings.EditWindow, entry.Project.Status, settings.HoldLogging));
+        await refusedTime.CheckRestoreAsync(entry.Id, cancellationToken);
+        await refusedTime.CheckAsync(actor.UserId, [SpanOf(entry)], cancellationToken);
         await CheckOverlapAsync(actor.UserId, [SpanOf(entry)], settings, cancellationToken);
 
         entry.DeletedAt = null;
         activity.Add(EntryEvent(entry, ActivityEventKinds.WorkEntryRestored, actor.UserId));
+        await refusedTime.TellLoggedAgainAsync(actor.UserId, currentUser.FullName, [SpanOf(entry)], cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

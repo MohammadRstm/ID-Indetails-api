@@ -31,9 +31,9 @@ public class PushTextTests
         """).RootElement;
 
     [Fact]
-    public void There_are_102_notification_kinds_and_each_has_its_own_text()
+    public void There_are_105_notification_kinds_and_each_has_its_own_text()
     {
-        AllKinds.Count.ShouldBe(102);
+        AllKinds.Count.ShouldBe(105);
         foreach (var kind in AllKinds)
         {
             var text = PushText.ForNotification(kind, "Rana Haddad", "Villa Haddad", Revealing, 2);
@@ -152,6 +152,24 @@ public class PushTextTests
         PushText.ForNotification(NotificationKinds.HolidaySoon, null, null, null, 1)
             .ShouldBe(new PushMessageText("Holiday coming up", "A holiday is a company holiday."));
         PushCategories.Of(NotificationKinds.HolidaySoon).ShouldBe(NotificationCategory.Work);
+    }
+
+    [Fact]
+    public void Refused_hours_name_the_day_and_never_the_reason()
+    {
+        var refused = JsonDocument.Parse("""{"day":"2026-12-07","minutes":60,"reason":"Not on this project","relogOpen":false}""").RootElement;
+        var opened = JsonDocument.Parse("""{"day":"2026-12-07","minutes":60,"change":"opened"}""").RootElement;
+        var undone = JsonDocument.Parse("""{"day":"2026-12-07","minutes":60,"change":"undone"}""").RootElement;
+        var again = JsonDocument.Parse("""{"userId":7,"name":"Maya","day":"2026-12-07","minutes":60}""").RootElement;
+
+        PushText.ForNotification(NotificationKinds.HoursRefused, null, null, refused, 1)
+            .ShouldBe(new PushMessageText("Hours refused", "Some hours you logged on 7 Dec were refused. Open ID InDetails to see why."));
+        PushText.ForNotification(NotificationKinds.HoursRefusalChanged, null, null, opened, 1)
+            .ShouldBe(new PushMessageText("Hours can be logged again", "You can log your refused hours on 7 Dec again."));
+        PushText.ForNotification(NotificationKinds.HoursRefusalChanged, null, null, undone, 1)
+            .ShouldBe(new PushMessageText("Hours count again", "The refusal of your hours on 7 Dec was undone."));
+        PushText.ForNotification(NotificationKinds.RefusedHoursLogged, null, null, again, 1)
+            .ShouldBe(new PushMessageText("Refused hours logged again", "Maya logged refused time on 7 Dec again."));
     }
 
     [Fact]
