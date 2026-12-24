@@ -31,9 +31,9 @@ public class PushTextTests
         """).RootElement;
 
     [Fact]
-    public void There_are_101_notification_kinds_and_each_has_its_own_text()
+    public void There_are_102_notification_kinds_and_each_has_its_own_text()
     {
-        AllKinds.Count.ShouldBe(101);
+        AllKinds.Count.ShouldBe(102);
         foreach (var kind in AllKinds)
         {
             var text = PushText.ForNotification(kind, "Rana Haddad", "Villa Haddad", Revealing, 2);
@@ -137,6 +137,21 @@ public class PushTextTests
         PushText.ForNotification(NotificationKinds.HolidayAdded, null, null, null, 1).Body.ShouldBe("A holiday is a company holiday.");
         PushCategories.Of(NotificationKinds.HolidayAdded).ShouldBe(NotificationCategory.Work);
         PushTarget.ForNotification(NotificationKinds.HolidayAdded, null, null, "holiday", 3, oneDay).ShouldBe(PushTarget.Notifications);
+    }
+
+    [Fact]
+    public void A_holiday_reminder_says_how_soon_it_is()
+    {
+        var inFiveDays = JsonDocument.Parse("""{"name":"Eid al-Adha","firstDay":"2027-05-16","lastDay":"2027-05-18","daysLeft":5,"startTime":null}""").RootElement;
+        var tomorrow = JsonDocument.Parse("""{"name":"Christmas Eve","firstDay":"2026-12-24","lastDay":"2026-12-24","daysLeft":1,"startTime":"13:00"}""").RootElement;
+
+        PushText.ForNotification(NotificationKinds.HolidaySoon, null, null, inFiveDays, 1)
+            .ShouldBe(new PushMessageText("Holiday in 5 days", "Eid al-Adha is a company holiday from 16 May to 18 May."));
+        PushText.ForNotification(NotificationKinds.HolidaySoon, null, null, tomorrow, 1)
+            .ShouldBe(new PushMessageText("Holiday tomorrow", "Christmas Eve is a company holiday on 24 Dec, starting at 13:00."));
+        PushText.ForNotification(NotificationKinds.HolidaySoon, null, null, null, 1)
+            .ShouldBe(new PushMessageText("Holiday coming up", "A holiday is a company holiday."));
+        PushCategories.Of(NotificationKinds.HolidaySoon).ShouldBe(NotificationCategory.Work);
     }
 
     [Fact]
