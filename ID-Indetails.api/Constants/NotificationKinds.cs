@@ -305,6 +305,12 @@ public static class NotificationKinds
     /// <summary>A company holiday was removed (subject: the holiday, now gone; the payload keeps its name and days). Same recipients as <see cref="HolidayAdded"/>.</summary>
     public const string HolidayRemoved = "holiday_removed";
 
+    /// <summary>
+    /// A company holiday starts in 5 days, or tomorrow (subject: the holiday; the same payload for the days that follow
+    /// each other, with <c>daysLeft</c>, and <c>startTime</c> when the first day starts at an hour). To every active staff member.
+    /// </summary>
+    public const string HolidaySoon = "holiday_soon";
+
     // Social media (subject: the post). The payload may quote the start of a post's own text, which is on its way to
     // being public anyway; nothing else.
 

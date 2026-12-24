@@ -486,6 +486,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IProjectTypeService, ProjectTypeService>();
         services.AddScoped<IHolidayCalendar, HolidayCalendar>();
         services.AddScoped<IHolidayService, HolidayService>();
+        services.AddScoped<IHolidayReminders, HolidayReminders>();
         services.AddScoped<ICompanyCalendarService, CompanyCalendarService>();
         services.AddScoped<ICompanyOverviewService, CompanyOverviewService>();
         services.AddScoped<IPayrollInputs, PayrollInputs>();

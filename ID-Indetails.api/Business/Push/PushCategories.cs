@@ -33,6 +33,7 @@ public static class PushCategories
         [NotificationKinds.HolidayAdded] = NotificationCategory.Work,
         [NotificationKinds.HolidayChanged] = NotificationCategory.Work,
         [NotificationKinds.HolidayRemoved] = NotificationCategory.Work,
+        [NotificationKinds.HolidaySoon] = NotificationCategory.Work,
 
         [NotificationKinds.RequirementAssigned] = NotificationCategory.Requirements,
         [NotificationKinds.RequirementsAdded] = NotificationCategory.Requirements,

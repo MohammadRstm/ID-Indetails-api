@@ -140,6 +140,21 @@ public class PushTextTests
     }
 
     [Fact]
+    public void A_holiday_reminder_says_how_soon_it_is()
+    {
+        var inFiveDays = JsonDocument.Parse("""{"name":"Eid al-Adha","firstDay":"2027-05-16","lastDay":"2027-05-18","daysLeft":5,"startTime":null}""").RootElement;
+        var tomorrow = JsonDocument.Parse("""{"name":"Christmas Eve","firstDay":"2026-12-24","lastDay":"2026-12-24","daysLeft":1,"startTime":"13:00"}""").RootElement;
+
+        PushText.ForNotification(NotificationKinds.HolidaySoon, null, null, inFiveDays, 1)
+            .ShouldBe(new PushMessageText("Holiday in 5 days", "Eid al-Adha is a company holiday from 16 May to 18 May."));
+        PushText.ForNotification(NotificationKinds.HolidaySoon, null, null, tomorrow, 1)
+            .ShouldBe(new PushMessageText("Holiday tomorrow", "Christmas Eve is a company holiday on 24 Dec, starting at 13:00."));
+        PushText.ForNotification(NotificationKinds.HolidaySoon, null, null, null, 1)
+            .ShouldBe(new PushMessageText("Holiday coming up", "A holiday is a company holiday."));
+        PushCategories.Of(NotificationKinds.HolidaySoon).ShouldBe(NotificationCategory.Work);
+    }
+
+    [Fact]
     public void Missing_names_read_naturally()
         => PushText.ForNotification(NotificationKinds.WorkLogged, null, " ", null, 1).Body.ShouldBe("Someone logged work on a project.");
 

@@ -105,6 +105,7 @@ public static class PushText
             NotificationKinds.HolidayAdded => new("Company holiday", $"{Named(Text(payload, "name"), "A holiday")} is a company holiday{OnDays(payload)}."),
             NotificationKinds.HolidayChanged => new("Holiday changed", $"{Named(Text(payload, "name"), "A company holiday")} is now{OnDays(payload)}."),
             NotificationKinds.HolidayRemoved => new("Holiday removed", $"{Named(Text(payload, "name"), "A company holiday")}{OnDays(payload)} is no longer a company holiday."),
+            NotificationKinds.HolidaySoon => HolidaySoon(payload),
 
             // BOQ drafts: who and which, never the amounts
             NotificationKinds.BoqSubmitted => new("BOQ submitted", $"{Named(Text(payload, "authorName"), actor)} submitted {Named(Text(payload, "title"), "a BOQ draft")} on {project}."),
@@ -334,6 +335,16 @@ public static class PushText
         ({ } first, _) => $" on {Day(first)}",
         _ => "",
     };
+
+    private static PushMessageText HolidaySoon(JsonElement? payload) => new(
+        Int(payload, "daysLeft") switch
+        {
+            1 => "Holiday tomorrow",
+            { } days => $"Holiday in {days} days",
+            null => "Holiday coming up",
+        },
+        $"{Named(Text(payload, "name"), "A holiday")} is a company holiday{OnDays(payload)}"
+            + (Text(payload, "startTime") is { Length: > 0 } time ? $", starting at {time}." : "."));
 
     private static string From(JsonElement? payload) => Date(payload, "firstDay") is { } first ? $" from {Day(first)}" : "";
 
