@@ -336,6 +336,14 @@ The `SupplierOrders` migration (22 Dec 2026) adds supplier orders ([execution.md
 super admins) and `supplier_order:manage` (admins, super admins), both of Execution. No existing row changes; `Down`
 deletes people's grants of the two permissions before the permissions. The model now has 161 tables.
 
+The `WorkEntryRefusals` migration (24 Dec 2026) adds `work_entry_refusals` ([design.md](design.md#work-entries), "Refused
+hours"): `work_entry_id` (the soft-deleted entry holding the refused stretch), `log_started_at` and `log_ended_at` (the
+log's times before it), `reason` `varchar(500)`, `refused_by_id` and `refused_at`, and, nullable, who opened it for logging
+again and when (`relog_opened_by_id`, `relog_opened_at`) and who undid it and when (`undone_by_id`, `undone_at`). Its
+foreign keys to `work_entries` and `users` are RESTRICT and indexed. It seeds `work_entry:refuse` (Design, super admins).
+No existing row changes; `Down` drops the table, leaving refused hours deleted, and deletes people's grants of the
+permission before it. The model now has 162 tables.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

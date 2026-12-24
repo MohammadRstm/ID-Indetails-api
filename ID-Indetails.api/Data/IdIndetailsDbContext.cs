@@ -91,6 +91,7 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     // Design work tracking
     public DbSet<WorkEntry> WorkEntries => Set<WorkEntry>();
     public DbSet<WorkEntryComment> WorkEntryComments => Set<WorkEntryComment>();
+    public DbSet<WorkEntryRefusal> WorkEntryRefusals => Set<WorkEntryRefusal>();
 
     // Execution site costs
     public DbSet<SiteExpense> SiteExpenses => Set<SiteExpense>();
