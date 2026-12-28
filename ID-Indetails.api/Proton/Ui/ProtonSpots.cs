@@ -36,6 +36,7 @@ public enum ProtonSpot
     ProjectContributors,
     ProjectRequirements,
     ProjectTimelineCalendar,
+    SiteWorkTypes,
     ProjectMeetings,
 
     // an Execution site's financials parts
@@ -284,6 +285,7 @@ public static class ProtonSpots
         [ProtonSpot.ProjectContributors] = Project("the contributors", "who worked on it, their hours", ProtonProjectSection.Contributors, Design) with { Rows = ProtonRefType.Person },
         [ProtonSpot.ProjectRequirements] = Project("the requirements", "the project's requirements, open and done", ProtonProjectSection.Requirements) with { Rows = ProtonRefType.Requirement },
         [ProtonSpot.ProjectTimelineCalendar] = Project("the timeline calendar", "its history day by day", ProtonProjectSection.Timeline, Design),
+        [ProtonSpot.SiteWorkTypes] = Project("the site's work types", "work types, dates, how far along each is", ProtonProjectSection.Timeline, Execution),
         [ProtonSpot.ProjectMeetings] = Project("the meetings", "the project's meetings", ProtonProjectSection.Meetings) with { Rows = ProtonRefType.Meeting },
 
         // an Execution site's financials parts

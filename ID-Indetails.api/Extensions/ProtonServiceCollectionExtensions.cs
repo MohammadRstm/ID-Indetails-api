@@ -157,6 +157,8 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ListDesignVosTool>();
         services.AddScoped<IProtonTool, GetLabourTool>();
         services.AddScoped<IProtonTool, ListSiteLogsTool>();
+        services.AddScoped<IProtonTool, GetSiteProgressTool>();
+        services.AddScoped<IProtonTool, ListWorkTypesTool>();
         services.AddScoped<IProtonTool, LookAtSitePhotosTool>();
         services.AddScoped<IProtonTool, ListMySiteLogsTool>();
         services.AddScoped<IProtonTool, ListMySitesTool>();
@@ -379,6 +381,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposePocketRequestTool>();
         services.AddScoped<IProtonTool, ProposeSupervisionTakenTool>();
         services.AddScoped<IProtonTool, ProposeSiteStaffTool>();
+        services.AddScoped<IProtonTool, ProposeSiteProgressTool>();
         services.AddScoped<IProtonTool, ProposeSiteLogTool>();
         services.AddScoped<IProtonTool, ProposeExpenseCategoryTool>();
         services.AddScoped<IProtonTool, ProposeBoqTool>();
@@ -398,6 +401,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, ProposeHolidayTool>();
         services.AddScoped<IProtonTool, ProposeLoggingReminderTool>();
         services.AddScoped<IProtonTool, ProposeProjectTypeTool>();
+        services.AddScoped<IProtonTool, ProposeWorkTypeTool>();
         services.AddScoped<IProtonTool, ProposeReopenMonthTool>();
         services.AddScoped<IProtonTool, ProposeCompanyBrandingTool>();
         services.AddScoped<IProtonTool, ProposeDeleteRecordTool>();
