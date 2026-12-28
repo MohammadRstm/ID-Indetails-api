@@ -75,7 +75,7 @@ public class DesignTargetsTests
 
         Enum.GetValues<ProtonSurface>().Where(rules.Checks).ShouldBe(
         [
-            ProtonSurface.DepartmentShares, ProtonSurface.DepartmentsHistory, ProtonSurface.PlanHours,
+            ProtonSurface.DepartmentShares, ProtonSurface.DepartmentsHistory,
             ProtonSurface.DepartmentCost, ProtonSurface.ProjectContributor, ProtonSurface.BoaEntry,
         ], ignoreOrder: true);
     }
@@ -129,7 +129,6 @@ public class DesignTargetsTests
 
         (await fixture.Rules.ItemAsync(Input(ProtonSurface.DepartmentShares), Villa, money, default)).ShouldBeNull();
         (await fixture.Rules.ItemAsync(Input(ProtonSurface.DepartmentsHistory), Villa, ContextOf(), default)).ShouldBeNull();
-        (await fixture.Rules.ItemAsync(Input(ProtonSurface.PlanHours), Villa, ContextOf(), default)).ShouldBeNull();
         await Should.ThrowAsync<ProtonToolInputException>(() => fixture.Rules.ItemAsync(Input(ProtonSurface.DepartmentShares), Villa, ContextOf(PermissionCodes.FinancialView), default));
 
         fixture.Projects.Setup(p => p.GetAsync(7, It.IsAny<CancellationToken>()))
@@ -140,7 +139,9 @@ public class DesignTargetsTests
             .ReturnsAsync(new ProjectResponse { BillingType = BillingType.Internal });
         await Should.ThrowAsync<ProtonToolInputException>(() => fixture.Rules.ItemAsync(Input(ProtonSurface.DepartmentsHistory), Villa, ContextOf(), default));
 
+        fixture.Projects.Setup(p => p.GetAsync(7, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProjectResponse { BillingType = BillingType.Client });
         fixture.Departments.Setup(d => d.GetAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync(Departments());
-        await Should.ThrowAsync<ProtonToolInputException>(() => fixture.Rules.ItemAsync(Input(ProtonSurface.PlanHours), Villa, ContextOf(), default));
+        await Should.ThrowAsync<ProtonToolInputException>(() => fixture.Rules.ItemAsync(Input(ProtonSurface.DepartmentsHistory), Villa, ContextOf(), default));
     }
 }
