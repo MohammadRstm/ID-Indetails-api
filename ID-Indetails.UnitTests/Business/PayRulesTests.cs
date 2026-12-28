@@ -94,6 +94,37 @@ public class PayRulesTests
         demoted.FixedSalaryMonth(new(2026, 7, 1)).ShouldBeFalse();
     }
 
+    [Fact]
+    public void A_month_with_any_day_outside_Design_is_a_fixed_salary_and_the_months_around_it_keep_their_business()
+    {
+        // employees throughout, who changed business on 15 June
+        static RoleHistory Moved(string from, string to)
+            => new(RoleCodes.Employee, [], to, [new RoleHistory.Change(new(2026, 6, 15), from, to)]);
+        var joinedDesign = Moved(DomainCodes.Execution, DomainCodes.Design);
+        var leftDesign = Moved(DomainCodes.Design, DomainCodes.Execution);
+
+        joinedDesign.FixedSalaryMonth(new(2026, 5, 31)).ShouldBeTrue();
+        joinedDesign.FixedSalaryMonth(new(2026, 6, 30)).ShouldBeTrue();
+        joinedDesign.FixedSalaryMonth(new(2026, 7, 1)).ShouldBeFalse();
+        leftDesign.FixedSalaryMonth(new(2026, 5, 31)).ShouldBeFalse();
+        leftDesign.FixedSalaryMonth(new(2026, 6, 1)).ShouldBeTrue();
+        leftDesign.FixedSalaryMonth(new(2026, 7, 1)).ShouldBeTrue();
+        new RoleHistory(RoleCodes.Employee, [], DomainCodes.Execution).FixedSalaryMonth(new(2025, 1, 1)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_move_undone_on_its_own_day_changes_no_month()
+    {
+        var undone = new RoleHistory(RoleCodes.Employee, [], DomainCodes.Design,
+        [
+            new RoleHistory.Change(new(2026, 6, 15), DomainCodes.Design, DomainCodes.Execution),
+            new RoleHistory.Change(new(2026, 6, 15), DomainCodes.Execution, DomainCodes.Design),
+        ]);
+
+        undone.FixedSalaryMonth(new(2026, 6, 1)).ShouldBeFalse();
+        undone.FixedSalaryMonth(new(2026, 7, 1)).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData(RoleCodes.Employee, RoleCodes.Admin, true)]
     [InlineData(RoleCodes.Employee, RoleCodes.SuperAdmin, true)]

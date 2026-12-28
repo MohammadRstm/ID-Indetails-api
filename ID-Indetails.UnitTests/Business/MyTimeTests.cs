@@ -107,4 +107,18 @@ public class MyTimeTests
         months[0].ShouldBe(new DateOnly(2026, 6, 1));
         months[^1].ShouldBe(new DateOnly(2026, 1, 1));
     }
+
+    [Fact]
+    public void Ledger_months_leave_out_those_that_asked_no_hours()
+    {
+        // on site until July 2025, then in Design: 14 months of it, over two pages
+        var (first, total) = MyTime.MonthsPage(new DateOnly(2025, 3, 17), new DateOnly(2026, 9, 29), page: 1, keptHours: InDesign);
+        var (second, _) = MyTime.MonthsPage(new DateOnly(2025, 3, 17), new DateOnly(2026, 9, 29), page: 2, keptHours: InDesign);
+
+        total.ShouldBe(14);
+        first.Count.ShouldBe(12);
+        second.ShouldBe([new DateOnly(2025, 9, 1), new DateOnly(2025, 8, 1)]);
+
+        static bool InDesign(DateOnly month) => month >= new DateOnly(2025, 8, 1);
+    }
 }

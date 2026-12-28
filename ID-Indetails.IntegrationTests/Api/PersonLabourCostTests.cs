@@ -62,7 +62,9 @@ public class PersonLabourCostTests(ApiFactory api) : IClassFixture<ApiFactory>
         hidden.EntryCount.ShouldBe(0);
         hidden.AllTime.Usd.ShouldBe(0m);
         hidden.ByProject.ShouldBeEmpty();
+        // the month of a move is a fixed salary whole, so in a quarter's first month the evening hour costs projects nothing
+        var keptCost = quarterStart.Month == today.Month ? 0m : eveningCost;
         (await (await Client.GetAsync($"/api/employees/{anna.User.Id}/labour-cost", superAdmin.AccessToken))
-            .ReadAsync<EmployeeLabourCostResponse>()).AllTime.Usd.ShouldBe(103m + eveningCost);
+            .ReadAsync<EmployeeLabourCostResponse>()).AllTime.Usd.ShouldBe(103m + keptCost);
     }
 }
