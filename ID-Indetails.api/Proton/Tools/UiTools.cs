@@ -71,6 +71,7 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
 
     private static readonly ProtonEndpoint Requirements = ProtonEndpoint.Of<RequirementsController>(nameof(RequirementsController.List));
     private static readonly ProtonEndpoint Timeline = ProtonEndpoint.Of<WorkInsightsController>(nameof(WorkInsightsController.Timeline));
+    private static readonly ProtonEndpoint SiteProgress = ProtonEndpoint.Of<SiteProgressController>(nameof(SiteProgressController.Get));
     private static readonly ProtonEndpoint ProjectWork = ProtonEndpoint.Of<WorkInsightsController>(nameof(WorkInsightsController.ProjectWork));
     private static readonly ProtonEndpoint Meetings = ProtonEndpoint.Of<MeetingsController>(nameof(MeetingsController.List));
     private static readonly ProtonEndpoint Insights = ProtonEndpoint.Of<FinanceInsightsController>(nameof(FinanceInsightsController.Project));
@@ -196,7 +197,8 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
                 || (!access.Has(PermissionCodes.FinancialView) && !access.Has(PermissionCodes.WorkEntryViewAll))),
             ProtonProjectSection.Analytics or ProtonProjectSection.Contributors => design && await context.CanCallAsync(ProjectWork),
             ProtonProjectSection.Requirements => await context.CanCallAsync(Requirements),
-            ProtonProjectSection.Timeline => design && await context.CanCallAsync(Timeline),
+            // a site's timeline is its work types, for everyone who sees it
+            ProtonProjectSection.Timeline => await context.CanCallAsync(design ? Timeline : SiteProgress),
             ProtonProjectSection.Meetings => await context.CanCallAsync(Meetings),
             ProtonProjectSection.Files => await portal.CanOpenFilesAsync(project, part, context),
             ProtonProjectSection.Portal => await portal.CanOpenPortalAsync(project, part, context, cancellationToken),
@@ -864,7 +866,7 @@ public sealed class OpenSurfaceTool(
         [ProtonSettingsSection.General] = [],
         [ProtonSettingsSection.Time] = [PermissionCodes.DomainSettingsManage, PermissionCodes.WorkingTimeManage],
         [ProtonSettingsSection.Finance] = [PermissionCodes.BillingSettingsManage, PermissionCodes.ExchangeRateManage, PermissionCodes.CompanySettingsManage, PermissionCodes.WorkingTimeManage],
-        [ProtonSettingsSection.Projects] = [PermissionCodes.DomainSettingsManage],
+        [ProtonSettingsSection.Projects] = [PermissionCodes.DomainSettingsManage, PermissionCodes.SiteProgressManage],
         [ProtonSettingsSection.Notifications] = [PermissionCodes.DomainSettingsManage],
         [ProtonSettingsSection.Teams] = [PermissionCodes.TeamManage],
         [ProtonSettingsSection.Admins] = [PermissionCodes.EmployeeInvite, PermissionCodes.EmployeeInviteSuperAdmin, PermissionCodes.PermissionManage],
@@ -1084,6 +1086,11 @@ public sealed class OpenSurfaceTool(
         {
             case ProtonSurface.ProjectProgress:
                 var open = await projects.GetAsync(project!.Id, cancellationToken);
+                if (open.Domain == DomainCodes.Execution)
+                {
+                    throw new ProtonToolInputException("A site's progress comes from its work types: open its timeline tab instead.");
+                }
+
                 return open.Status is ProjectStatus.Completed or ProjectStatus.Archived
                     ? throw new ProtonToolInputException("The project is completed or archived: its progress no longer changes.")
                     : null;

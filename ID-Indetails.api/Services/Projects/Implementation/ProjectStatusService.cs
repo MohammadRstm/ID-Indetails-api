@@ -76,15 +76,17 @@ public sealed class ProjectStatusService(
 
         if (transition.Finalises)
         {
-            // a closed project's progress follows its requirements again
+            // a closed project's progress is no longer the one set by hand
             project.ProgressSetAt = null;
             project.ProgressSetById = null;
             await FinaliseAsync(project, actor.UserId, now, cancellationToken);
             await notifier.ClosedAsync(project, (await finance.GetAsync(project, cancellationToken)).Summary.Margin, actor.UserId, cancellationToken);
         }
 
+        DateTime? closedAt = null;
         if (transition.Reopens)
         {
+            closedAt = project.FinalizedAt;
             project.CompletedAt = null;
             project.FinalizedAt = null;
             project.RevenueLockedAt = null;
@@ -97,7 +99,7 @@ public sealed class ProjectStatusService(
             await requirements.UntickAutoDoneAsync(project.Id, cancellationToken);
         }
 
-        await progress.RefreshAsync(project, actor.UserId, cancellationToken);
+        await progress.RefreshReopenedAsync(project, actor.UserId, closedAt, cancellationToken);
         await notifier.StatusChangedAsync(project, action, actor.UserId, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -116,7 +118,7 @@ public sealed class ProjectStatusService(
             throw new NotFoundException("Project not found.");
         }
 
-        ProjectProgressRules.CheckSettable(project.Status).ThrowIfDenied();
+        ProjectProgressRules.CheckSettable(project.DomainCode, project.Status).ThrowIfDenied();
         await progress.SetAsync(project, request.ProgressPct is int pct ? (byte)pct : null, actor.UserId, cancellationToken);
         project.UpdatedAt = clock.UtcNow;
         await unitOfWork.SaveChangesAsync(cancellationToken);

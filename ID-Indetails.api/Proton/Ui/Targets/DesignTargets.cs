@@ -112,8 +112,8 @@ public static class DesignTargets
             [ProtonSurface.BoaEntry] = new("the BOA row", "add a row to a Design project's BOA, or change one (item_id)",
                 ProtonEndpoint.OfWrite<BoaController>(nameof(BoaController.Add)), ProtonRefType.Project, DomainCodes.Design),
             // a project's own windows, each on its page
-            [ProtonSurface.ProjectProgress] = new("the project's progress", "set a project's progress by hand",
-                ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.SetProgress)), ProtonRefType.Project),
+            [ProtonSurface.ProjectProgress] = new("the project's progress", "set a Design project's progress by hand",
+                ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.SetProgress)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.ProjectClient] = new("the project's client and type", "a Design project's client, and whether it is internal",
                 ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.UpdateBilling)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.ProjectAbout] = new("the project's details", "a project's details and photo, read-only; not the project page (open_record) and not edit_project", ProtonRecords.ProjectGet, ProtonRefType.Project),

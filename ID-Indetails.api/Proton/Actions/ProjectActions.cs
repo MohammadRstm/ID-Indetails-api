@@ -116,8 +116,9 @@ public sealed class ProposeProjectProgressTool(IProjectService projects, IProjec
     public override string Name => "propose_project_progress";
 
     public override string Description =>
-        "Propose setting a project's progress by hand to the percentage the user said (requirements then leave it alone), or " +
-        "putting it back to following the project's requirements (automatic). Not on a completed or archived project. " +
+        "Propose setting a Design project's progress by hand to the percentage the user said (requirements then leave it alone), or " +
+        "putting it back to following the project's requirements (automatic). Not on a completed or archived project, nor on an " +
+        "Execution site, which is measured by work type (propose_site_progress). " +
         "Nothing changes until the user confirms the card.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Low;
@@ -138,7 +139,7 @@ public sealed class ProposeProjectProgressTool(IProjectService projects, IProjec
         }
 
         var project = await projects.GetAsync(input.ProjectId, cancellationToken);
-        ProjectProgressRules.CheckSettable(project.Status).ThrowIfDenied();
+        ProjectProgressRules.CheckSettable(project.Domain, project.Status).ThrowIfDenied();
         var byHand = project.ProgressSetAt is not null;
         if (input.Automatic && !byHand)
         {

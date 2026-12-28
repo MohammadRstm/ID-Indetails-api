@@ -217,6 +217,11 @@ public static class ActivityEventKinds
     // Project types (company level, subject: the type; the change and its name in the payload)
     public const string ProjectTypeChanged = "project_type_changed";
 
+    // Execution sites' progress by work type: the list, a site's items, and a correction of one
+    public const string WorkTypeChanged = "work_type_changed";
+    public const string WorkItemsSet = "work_items_set";
+    public const string WorkItemProgressSet = "work_item_progress_set";
+
     // Company holidays (company level, subject: the holiday; the change, its name and days in the payload)
     public const string HolidayChanged = "holiday_changed";
 

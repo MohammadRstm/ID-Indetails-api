@@ -212,6 +212,19 @@ The company asked for one place to plan and publish its posts. The full rules ar
 | S27 | **Higgsfield's spending is followed and its cap set in the app** (decided 15 Dec 2026): a company page beside Proton's budget, for a new money permission `higgsfield_budget:manage` (super admins by default). The cap is kept in dated versions (`social_generation_caps`), applies from the month it is set in, and falls back to `Social:Higgsfield:MonthlyCapUsd`. Proton reads it and changes it on a typed card (`propose_higgsfield_cap`, Money family). What Higgsfield charged is a company expense, the overview's AI media line, never a project's. |
 | S28 | **Your own prompt for Higgsfield** (decided 15 Dec 2026): beside the presets, a person may write the whole prompt (up to 1,000 characters), and Hourline always adds its line that keeps the building and no people, text or logos. Nothing is saved on its own: a person saves a prompt by choice, under a name unique within its recipe, for anyone in the area to pick again; whoever makes media may change or delete any saved prompt. Proton may write one, or use a saved one, on its make card, which shows it in full; a "Plan with Proton" run uses presets and saved prompts only. |
 
+## Decided on 28 Dec 2026 (Execution sites' progress)
+
+The full rules are in [execution.md](execution.md#progress-by-work-type).
+
+| # | Rule |
+|---|---|
+| W1 | **A site is measured by its work types**, each with a deadline inside the site's own and an optional start. Requirements stay on sites but no longer move their progress, and nobody sets it by hand. |
+| W2 | **Weights are equal at first** and always add up to 100%; the site's owner or an Execution admin may change them. |
+| W3 | **An item's percentage is its new total.** It may go down. Whoever leads the site corrects it, with a reason. |
+| W4 | **The site's owner picks its work types**, and more can be added later. The Execution admins and super admins lead every site (`site_progress:manage`). |
+| W5 | **The list of work types** is edited in Execution's settings; one a site has is archived, never deleted. |
+| W6 | **Progress by BOQ line is dropped** (it was never merged). |
+
 ## Open questions
 
 These have no decision yet. The schema doesn't depend on them.

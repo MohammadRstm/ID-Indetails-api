@@ -64,6 +64,7 @@ public sealed class ProjectService(
     IProjectDepartmentRepository departments,
     ILabourRepository labour,
     IProjectTypeRepository projectTypes,
+    IWorkItemRepository workItems,
     IUnitOfWork unitOfWork,
     IProfitFloor floor,
     IFileClaims fileClaims,
@@ -389,6 +390,11 @@ public sealed class ProjectService(
         project.Icon = Clean(request.Icon);
         // every project keeps a colour: left out, it stays
         project.Tint = Clean(request.Tint) ?? project.Tint;
+        if (project.DomainCode == DomainCodes.Execution && request.TargetDate != project.TargetDate)
+        {
+            await FitWorkItemsAsync(project.Id, request.TargetDate, request.MoveWorkItems, cancellationToken);
+        }
+
         project.TargetDate = request.TargetDate;
         if (request.CfaPrice is { } cfaPrice)
         {
@@ -419,6 +425,21 @@ public sealed class ProjectService(
         await transaction.CommitAsync(cancellationToken);
 
         return await DescribeAsync(actor, project.Id, cancellationToken);
+    }
+
+    /// <summary>
+    /// A site's work items stay inside its deadline: those that would end after a new one move to it when asked for, and
+    /// the date is refused otherwise.
+    /// </summary>
+    private async Task FitWorkItemsAsync(long siteId, DateOnly? deadline, bool moveItems, CancellationToken cancellationToken)
+    {
+        var live = (await workItems.AllForUpdateAsync(siteId, cancellationToken)).Where(i => i.RemovedAt is null).ToList();
+        Throw(WorkItemRules.CheckSiteDeadline(deadline, live.Select(i => new WorkItemRules.Dated(i.WorkType.Name, i.Deadline)).ToList(), moveItems));
+        foreach (var item in live.Where(i => i.Deadline > deadline))
+        {
+            item.Deadline = deadline!.Value;
+            item.StartsOn = item.StartsOn > item.Deadline ? item.Deadline : item.StartsOn;
+        }
     }
 
     /// <summary>A type must exist; an archived one can't be newly picked, though a project that carries it keeps it.</summary>

@@ -189,6 +189,60 @@ Each log is `{ id, project: { id, title }, person: { id, name }, body, voiceNote
 - Proton's `list_site_logs` and `list_my_site_logs` show each log's voice note transcript (`voice_transcript`, which may mishear: it says so) and how many photos it has; without a transcript Proton can't listen to the voice note. `look_at_site_photos` lets it look at up to six photos ([proton.md](proton.md#knowing-the-work-15-december-2026)).
 - Proton writes the user's own log for today and corrects it on its day (`propose_site_log`, the same rules), and changes a site's staff (`propose_site_staff`), each on a card.
 
+## Progress by work type
+
+How far a site is, measured by the kinds of work it has (HVAC, paint, ...), each with its own deadline inside the site's
+(decided 28 December 2026). It replaces requirements and the percentage set by hand as what moves a site's progress;
+Design projects are unchanged ([projects.md](projects.md#progress)). It also replaces the idea of measuring a site by its
+BOQ lines, which was never merged.
+
+**The list** (`work_types`) is Execution's, edited in its Settings. It started with HVAC, Sanitary, Electrical work,
+Flooring tile, Ceiling work, Paint, Wood work, Glass and doors, and Furniture.
+
+| Method and path | Needs | Purpose |
+|---|---|---|
+| `GET /api/work-types?includeArchived=` | `project:view`, Execution visible (`404` otherwise); `site_progress:manage` for the archived ones | The types, first to last: `[{ id, name, position, archived, inUse }]` |
+| `POST /api/work-types`, `PUT /api/work-types/{id}` | `site_progress:manage` | `{ name }`: a new type, last in the list, or a new name, which every site shows |
+| `POST /api/work-types/{id}/archive`, `/restore`, `DELETE /api/work-types/{id}`, `PUT /api/work-types/order` | `site_progress:manage` | As the project types ([company.md](company.md#project-types)): an archived type can't be newly picked (`422 work_type_archived`) but sites that have it keep it; only one no site ever had can be deleted (`422 work_type_in_use`) |
+
+**A site's items** (`project_work_items`):
+
+| Method and path | Needs | Purpose |
+|---|---|---|
+| `GET /api/projects/{id}/work-items` | `project:view` | The site's progress, its deadline, and each item: its type, dates, weight, percentage, where it should be by today (`plannedPct`), its `state`, the days left and who last said how far it is |
+| `GET /api/projects/{id}/work-items/history` | `project:view` | Every percentage said for its items, oldest first, with who, when and why, and how the whole site moved |
+| `PUT /api/projects/{id}/work-items` | the site's owner, or `site_progress:manage` | `{ siteDeadline, items: [{ workTypeId, startsOn?, deadline, weight?, progressPct? }] }`: every item the site has from now on, with the site's own deadline (its target date) |
+| `POST /api/projects/{id}/work-items/{itemId}/progress` | the same | `{ progressPct, reason }`: corrects how far along one is. It may go down |
+
+Rules (`Business/Execution/WorkItemRules.cs`):
+
+- **Who.** `site_progress:manage` is an Execution admin's and a super admin's by default. A site's owner does the same on
+  their own site without it. Everyone who sees the site reads its progress: percentages, dates and who said them, never
+  anyone's hours. The site must be open (`422 project_locked`).
+- **Dates.** The site and every item have a deadline, and an item's falls on or before the site's. A start is optional;
+  without one, an item counts from the first progress on it. Neither is before the site's start date.
+- **Changing the site's deadline** in its details (`PUT /api/projects/{id}`) to a day before some of its items' is `422
+  work_items_past_deadline`, naming them, unless `moveWorkItems` is true: they then end with the site. A site with items
+  can't lose its deadline.
+- **Weights** are fractions to four places that add up to exactly 1, given for every item or for none. With none, the
+  items share the site equally.
+- **Progress** is the items' percentages by weight, rounded down; it is 100% only when every item is. A completed or
+  archived site reads 100%, and reopening it brings back what its items say.
+- **A site not set up yet** keeps the percentage it had. An item put on a site may start at a percentage
+  (`progressPct`, 0 when left out), so a site under way doesn't fall to 0%; one already on it is corrected instead, with a
+  reason.
+- **Taking an item off** keeps what was said of it, and putting it back picks up there.
+- **State:** `done`; `late`, its deadline passed; `behind`, 20 points or more under where it should be by today, working
+  evenly from its start to the end of its deadline; `not_started`; otherwise `on_track`. An item with no start yet is
+  never behind.
+- **Money.** The site's percentage still feeds its projected cost, what is recognised to date and what the reports say
+  progress earned ([company.md](company.md#monthly-report)), so setting a site up moves those estimates.
+- Events: `work_items_set` (how many, those added and taken off), `work_item_progress_set` (the type, the percentage
+  before and after, and the reason, in the payload) and `work_type_changed`, all in the Projects group, beside the site's
+  own `progress_set`.
+- Proton reads them (`get_site_progress`, `list_work_types`) and changes them on a card (`propose_site_progress`,
+  `propose_work_type`).
+
 ## Supplier orders
 
 Orders the company sends to suppliers (طلبية), drafted by Execution employees and kept under an Execution project

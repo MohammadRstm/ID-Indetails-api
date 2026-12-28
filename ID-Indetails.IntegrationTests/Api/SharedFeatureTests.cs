@@ -42,7 +42,9 @@ public class SharedFeatureTests(ApiFactory api) : IClassFixture<ApiFactory>
         var created = await requirement.ReadAsync<RequirementResponse>();
         await OkAsync<RequirementResponse>(Client.PostEmptyAsync($"/api/projects/{site.Id}/requirements/{created.Id}/done", admin.AccessToken));
         var requirements = await OkAsync<RequirementListResponse>(Client.GetAsync($"/api/projects/{site.Id}/requirements", siteWorker.AccessToken));
-        requirements.ProgressPct.ShouldBe(100);
+        requirements.Done.ShouldBe(1);
+        // a site is measured by its work types: a ticked requirement doesn't move it
+        requirements.ProgressPct.ShouldBe(0);
 
         // a site's costs are its site expenses
         var expense = await Client.PostJsonAsync($"/api/projects/{site.Id}/site-expenses",

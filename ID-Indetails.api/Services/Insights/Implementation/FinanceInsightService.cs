@@ -87,7 +87,7 @@ public sealed class FinanceInsightService(
             project.TvaRate,
             bridge.Select(s => new BridgeStepResponse(s.Kind, s.Amount)).ToList(),
             departmentRows,
-            new InsightBasisResponse(Method, SummaryAssumptions(summary), LeftOut(money, client)));
+            new InsightBasisResponse(Method, SummaryAssumptions(summary, project.DomainCode == DomainCodes.Execution), LeftOut(money, client)));
     }
 
     public async Task<ProjectScenarioResponse> ScenarioAsync(long projectId, ProjectScenarioQuery query, CancellationToken cancellationToken = default)
@@ -269,7 +269,7 @@ public sealed class FinanceInsightService(
     private static ScenarioFiguresResponse FiguresOf(ProjectScenarioRules.Figures f)
         => new(f.Revenue, f.RevenueWithTva, f.Cost, f.Profit, f.Margin, f.Owed, StandingOf(f.Standing));
 
-    private static IReadOnlyList<string> SummaryAssumptions(ProjectFinance.Summary summary)
+    private static IReadOnlyList<string> SummaryAssumptions(ProjectFinance.Summary summary, bool site)
     {
         var assumptions = new List<string>
         {
@@ -277,7 +277,7 @@ public sealed class FinanceInsightService(
         };
         if (summary.Projected is not null)
         {
-            assumptions.Add("The projection divides the cost so far by the progress (requirements done): a straight line, an estimate.");
+            assumptions.Add($"The projection divides the cost so far by the progress ({(site ? "its work types" : "requirements done")}): a straight line, an estimate.");
         }
 
         return assumptions;

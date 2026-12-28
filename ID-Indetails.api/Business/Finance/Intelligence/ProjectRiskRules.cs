@@ -57,7 +57,7 @@ public static class ProjectRiskRules
     public static string ProfitCloseRule { get; } = $"a margin of {Pct(ProfitFloorRules.WarnMargin)} or less, against the profit floor";
 
     public const string ProjectedLossRule =
-        "the cost so far ÷ progress (requirements done) puts the profit at completion at 0 or below: a straight-line estimate, made from 5% along";
+        "the cost so far ÷ progress puts the profit at completion at 0 or below: a straight-line estimate, made from 5% along";
 
     public const string BlockedChangeRule = "a change the profit floor refused, waiting to be forced or dismissed";
 
