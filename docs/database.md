@@ -344,6 +344,8 @@ foreign keys to `work_entries` and `users` are RESTRICT and indexed. It seeds `w
 No existing row changes; `Down` drops the table, leaving refused hours deleted, and deletes people's grants of the
 permission before it. The model now has 162 tables.
 
+The `CpmPermissionTitle` migration (28 Dec 2026) only rewords the title of `boa:manage` in `permissions`: the record is called CPM, not BOA. No table changes.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects
