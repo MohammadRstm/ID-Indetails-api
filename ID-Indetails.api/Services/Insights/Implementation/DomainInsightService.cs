@@ -313,7 +313,7 @@ public sealed class DomainInsightService(
     {
         var assumptions = new List<string>
         {
-            "The projection divides the cost so far by the progress (requirements done): a straight line, an estimate.",
+            "The projection divides the cost so far by the progress (Design: requirements done; a site: its work types): a straight line, an estimate.",
         };
         if (domain == DomainCodes.Execution)
         {

@@ -12,11 +12,15 @@ public class ProjectProgressRulesTests
     [Fact]
     public void Progress_is_set_by_hand_only_on_a_project_still_open_or_on_hold()
     {
-        ProjectProgressRules.CheckSettable(ProjectStatus.Active).ShouldBeNull();
-        ProjectProgressRules.CheckSettable(ProjectStatus.Hold).ShouldBeNull();
-        ProjectProgressRules.CheckSettable(ProjectStatus.Completed)!.Code.ShouldBe(ErrorCodes.ProjectClosed);
-        ProjectProgressRules.CheckSettable(ProjectStatus.Archived)!.Code.ShouldBe(ErrorCodes.ProjectClosed);
+        ProjectProgressRules.CheckSettable(DomainCodes.Design, ProjectStatus.Active).ShouldBeNull();
+        ProjectProgressRules.CheckSettable(DomainCodes.Design, ProjectStatus.Hold).ShouldBeNull();
+        ProjectProgressRules.CheckSettable(DomainCodes.Design, ProjectStatus.Completed)!.Code.ShouldBe(ErrorCodes.ProjectClosed);
+        ProjectProgressRules.CheckSettable(DomainCodes.Design, ProjectStatus.Archived)!.Code.ShouldBe(ErrorCodes.ProjectClosed);
     }
+
+    [Fact]
+    public void A_site_s_progress_is_never_set_by_hand()
+        => ProjectProgressRules.CheckSettable(DomainCodes.Execution, ProjectStatus.Active)!.Code.ShouldBe(ErrorCodes.NotForThisDomain);
 
     [Fact]
     public void Progress_set_by_hand_is_a_whole_percentage_or_none_for_automatic()
