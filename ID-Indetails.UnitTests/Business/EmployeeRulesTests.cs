@@ -201,4 +201,53 @@ public class EmployeeRulesTests
         EmployeeRules.CheckDepartment(RoleCodes.Admin, DomainCodes.Execution, null).ShouldBeNull();
         EmployeeRules.CheckDepartment(RoleCodes.SuperAdmin, null, null).ShouldBeNull();
     }
+
+    private static Target Hybrid => Employee() with { IsHybrid = true };
+
+    private static readonly UserAccess ExecutionAdmin = new(
+        4, RoleCodes.Admin, Execution, [PermissionCodes.EmployeeManage], false, [Execution]);
+
+    [Fact]
+    public void A_hybrid_works_in_both_businesses_and_is_seen_from_both()
+    {
+        EmployeeRules.WorksIn(Design, true, Design).ShouldBeTrue();
+        EmployeeRules.WorksIn(Design, true, Execution).ShouldBeTrue();
+        EmployeeRules.WorksIn(Design, true, DomainCodes.Website).ShouldBeFalse();
+        EmployeeRules.WorksIn(Design, false, Execution).ShouldBeFalse();
+
+        EmployeeRules.CanSee(ExecutionAdmin, Design, isHybrid: true).ShouldBeTrue();
+        EmployeeRules.CanSee(DesignAdmin, Design, isHybrid: true).ShouldBeTrue();
+        // where the flag isn't asked for (their pay and hours), Execution doesn't see them
+        EmployeeRules.CanSee(ExecutionAdmin, Design).ShouldBeFalse();
+
+        EmployeeRules.SeenIn(ExecutionAdmin, Design, true).ShouldBe(Execution);
+        EmployeeRules.SeenIn(DesignAdmin, Design, true).ShouldBe(Design);
+        EmployeeRules.SeenIn(SuperAdmin, Design, true).ShouldBe(Design);
+        EmployeeRules.SeenIn(SuperAdmin, null, false).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Execution_admins_see_a_hybrid_but_do_not_change_their_account()
+    {
+        EmployeeRules.CheckCanChange(ExecutionAdmin, Hybrid)!.Code.ShouldBe(ErrorCodes.EmployeeChangeNotAllowed);
+        EmployeeRules.CheckRoleChange(ExecutionAdmin, Hybrid, RoleCodes.Admin, null, 2).Denial!.Code.ShouldBe(ErrorCodes.EmployeeChangeNotAllowed);
+        EmployeeRules.CheckCanChange(DesignAdmin, Hybrid).ShouldBeNull();
+        EmployeeRules.CheckCanChange(SuperAdmin, Hybrid).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Someone_who_sees_both_businesses_makes_a_design_employee_hybrid_or_undoes_it()
+    {
+        EmployeeRules.CheckHybrid(SuperAdmin, Employee(), true).ShouldBeNull();
+        EmployeeRules.CheckHybrid(CrossDomainAdmin, Hybrid, false).ShouldBeNull();
+        EmployeeRules.CheckHybrid(SuperAdmin, Employee(status: UserStatus.Invited), true).ShouldBeNull();
+
+        EmployeeRules.CheckHybrid(DesignAdmin, Employee(), true)!.Code.ShouldBe(ErrorCodes.EmployeeChangeNotAllowed);
+        EmployeeRules.CheckHybrid(CrossDomainAdmin, Employee() with { Id = CrossDomainAdmin.UserId }, true)!.Code.ShouldBe(ErrorCodes.EmployeeChangeNotAllowed);
+        EmployeeRules.CheckHybrid(SuperAdmin, Employee(Execution), true)!.Code.ShouldBe(ErrorCodes.HybridNotAllowed);
+        EmployeeRules.CheckHybrid(SuperAdmin, new Target(12, RoleCodes.Admin, Design, UserStatus.Active), true)!.Code.ShouldBe(ErrorCodes.HybridNotAllowed);
+        EmployeeRules.CheckHybrid(SuperAdmin, Employee(status: UserStatus.Deactivated), true)!.Code.ShouldBe(ErrorCodes.UserDeactivated);
+        EmployeeRules.CheckHybrid(SuperAdmin, Hybrid, true)!.Code.ShouldBe(ErrorCodes.HybridUnchanged);
+        EmployeeRules.CheckHybrid(SuperAdmin, Employee(), false)!.Code.ShouldBe(ErrorCodes.HybridUnchanged);
+    }
 }

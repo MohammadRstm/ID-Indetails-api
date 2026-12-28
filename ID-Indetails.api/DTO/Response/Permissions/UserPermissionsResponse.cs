@@ -13,6 +13,9 @@ public sealed record UserPermissionsResponse
     /// <summary>Home domain; null for super admins.</summary>
     public string? Domain { get; init; }
 
+    /// <summary>A Design employee who also works in Execution: their defaults are an employee's of both.</summary>
+    public required bool IsHybrid { get; init; }
+
     /// <summary>True for super admins: they always hold every permission and cannot be changed.</summary>
     public required bool IsLocked { get; init; }
 
@@ -21,7 +24,7 @@ public sealed record UserPermissionsResponse
 
     public required IReadOnlyList<string> VisibleDomains { get; init; }
 
-    /// <summary>What the role gives in the user's home domain.</summary>
+    /// <summary>What the role gives in the user's home domain, and in Execution too for a hybrid.</summary>
     public required IReadOnlyList<string> RoleDefaults { get; init; }
 
     /// <summary>What the user actually holds: role defaults plus overrides.</summary>

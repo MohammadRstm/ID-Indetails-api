@@ -19,7 +19,7 @@ public sealed record SiteStaffInput : ProtonActionInput
 {
     public required long ProjectId { get; init; }
 
-    [Description("Execution employees to put on the site (ids from find): active Execution employees.")]
+    [Description("The people to put on the site (ids from find): active employees who work in Execution, hybrids included.")]
     public IReadOnlyList<long>? Add { get; init; }
 
     [Description("People on the site's staff to take off. A site may be left with no staff.")]
@@ -28,7 +28,7 @@ public sealed record SiteStaffInput : ProtonActionInput
 
 /// <summary>
 /// Changes who oversees an Execution site, once confirmed (PUT /api/projects/{id}/staff): people put on and taken off,
-/// by name on the card. Each one on it is an active Execution employee; a site may have none. The endpoint takes the
+/// by name on the card. Each one on it is an active employee who works in Execution; a site may have none. The endpoint takes the
 /// whole list, so the tool sends the staff as they are with the change made.
 /// </summary>
 public sealed class ProposeSiteStaffTool(IProjectService projects, IEmployeeService employees)
@@ -37,7 +37,7 @@ public sealed class ProposeSiteStaffTool(IProjectService projects, IEmployeeServ
     public override string Name => "propose_site_staff";
 
     public override string Description =>
-        "Propose changing who oversees an Execution site: people to add (each an active Execution employee) and people " +
+        "Propose changing who oversees an Execution site: people to add (each an active employee who works in Execution) and people " +
         "to take off. A site may be left with no staff. Taken off, their past daily logs and records stay theirs.";
 
     // the site's staff part
@@ -86,7 +86,7 @@ public sealed class ProposeSiteStaffTool(IProjectService projects, IEmployeeServ
         foreach (var id in after)
         {
             var person = await employees.GetAsync(id, cancellationToken);
-            candidates.Add(new SiteTeamRules.Candidate(person.Id, $"{person.FirstName} {person.LastName}".Trim(), person.Role, person.Domain, person.Status));
+            candidates.Add(new SiteTeamRules.Candidate(person.Id, $"{person.FirstName} {person.LastName}".Trim(), person.Role, person.Domain, person.Status, person.IsHybrid));
         }
 
         SiteTeamRules.CheckStaff(after, candidates).ThrowIfDenied();

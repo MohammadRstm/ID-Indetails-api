@@ -25,6 +25,7 @@ public enum ProtonPersonStep
 {
     ChangeRole,
     Move,
+    SetHybrid,
     RemovePhoto,
 }
 
@@ -36,11 +37,12 @@ public enum ProtonRole
 }
 
 /// <param name="Before">The person as proposed (<see cref="PeopleText.Snapshot"/>): if someone changed them since, the change is refused.</param>
-public sealed record PersonAccessArgs(ProtonPersonStep Step, long UserId, string Before, ChangeRoleRequest? Role, MoveEmployeeRequest? Move);
+public sealed record PersonAccessArgs(
+    ProtonPersonStep Step, long UserId, string Before, ChangeRoleRequest? Role, MoveEmployeeRequest? Move, SetHybridRequest? Hybrid = null);
 
 public sealed record PersonAccessInput : ProtonActionInput
 {
-    [Description("change_role, move (to the other business) or remove_photo (their profile photo).")]
+    [Description("change_role, move (to the other business for good), set_hybrid (a Design employee who also works in Execution, or no longer does) or remove_photo (their profile photo).")]
     public required ProtonPersonStep Step { get; init; }
 
     [Description("From find.")]
@@ -57,13 +59,17 @@ public sealed record PersonAccessInput : ProtonActionInput
 
     [Description("move: a department of the new business (from list_teams). A Design employee needs one; others may have none.")]
     public long? TeamId { get; init; }
+
+    [Description("set_hybrid: true so a Design employee also works in Execution, false so they work in Design only.")]
+    public bool? AlsoExecution { get; init; }
 }
 
 /// <summary>
-/// Changes someone's role, moves them to the other business or removes their profile photo, through PUT
-/// /api/employees/{id}/role, PUT …/domain or DELETE …/photo once confirmed. Role and business changes hand them the new
-/// defaults and clear their personal permission changes. Never oneself, and never pay: a promotion to admin only says
-/// that their pay becomes a fixed monthly salary, which is set in the app. The user checks the person's name on the card.
+/// Changes someone's role, moves them to the other business, makes a Design employee hybrid (they also work in
+/// Execution) or no longer so, or removes their profile photo, through PUT /api/employees/{id}/role, PUT …/domain, PUT
+/// …/hybrid or DELETE …/photo once confirmed. Role and business changes hand them the new defaults and clear their
+/// personal permission changes. Never oneself, and never pay: a promotion to admin only says that their pay becomes a
+/// fixed monthly salary, which is set in the app. The user checks the person's name on the card.
 /// </summary>
 public sealed class ProposeEmployeeAccessTool(
     IEmployeeService employees,
@@ -75,12 +81,13 @@ public sealed class ProposeEmployeeAccessTool(
 
     public override string Description =>
         "Propose changing someone's role (employee, admin, super admin), moving them to the other business (Design or " +
-        "Execution), or removing their profile photo. A new role or business replaces their personal permission " +
-        "changes with its defaults. Pay is never part of it. The user checks the person's name on the card before confirming.";
+        "Execution), letting a Design employee also work in Execution (a hybrid) or ending that, or removing their profile " +
+        "photo. A new role or business replaces their personal permission changes with its defaults. Pay is never part of " +
+        "it. The user checks the person's name on the card before confirming.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Medium;
 
-    // role, domain and photo share one permission
+    // role, domain, hybrid and photo share one permission
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.OfWrite<EmployeesController>(nameof(EmployeesController.ChangeRole));
 
     protected override async Task<(PersonAccessArgs, ProtonPreview, ProtonRef?)> ProposeAsync(
@@ -100,7 +107,7 @@ public sealed class ProposeEmployeeAccessTool(
                     new EmployeeListQuery { Role = RoleCodes.SuperAdmin, Status = UserStatus.Active, PageSize = 1 }, cancellationToken)).TotalCount;
                 var (decision, denial) = EmployeeRules.CheckRoleChange(context.Access, target, role, input.Domain.Code(), superAdmins);
                 PeopleText.Refuse(denial);
-                PeopleText.Refuse(EmployeeRules.CheckRoleHandOut(context.Access, await PeopleText.DefaultsAsync(permissions, decision!.Role, decision.Domain, cancellationToken), []));
+                PeopleText.Refuse(EmployeeRules.CheckRoleHandOut(context.Access, await PeopleText.DefaultsAsync(permissions, decision!.Role, decision.Domain, isHybrid: false, cancellationToken), []));
 
                 // Design's employees and admins each belong to a department, and a new business clears it
                 if (EmployeeRules.NeedsDepartment(decision.Role, decision.Domain) && (decision.Domain != person.Domain || person.Team is null))
@@ -126,6 +133,11 @@ public sealed class ProposeEmployeeAccessTool(
                     changes.Add(new ProtonChange("Position", person.Position ?? "none", position ?? "none"));
                 }
 
+                if (person.IsHybrid)
+                {
+                    changes.Add(PeopleText.WorksInChange(from: true, to: false));
+                }
+
                 var note = "Their personal permission changes are cleared: they get the new role's default permissions.";
                 if (PayRules.FixedPayFrom(person.Role, decision.Role, context.Today) is not null)
                 {
@@ -142,7 +154,7 @@ public sealed class ProposeEmployeeAccessTool(
             {
                 var domain = (input.Domain ?? throw new ProtonToolInputException("Give the business to move them to: design or execution.")).Code();
                 PeopleText.Refuse(EmployeeRules.CheckMove(context.Access, target, domain));
-                PeopleText.Refuse(EmployeeRules.CheckRoleHandOut(context.Access, await PeopleText.DefaultsAsync(permissions, person.Role, domain, cancellationToken), []));
+                PeopleText.Refuse(EmployeeRules.CheckRoleHandOut(context.Access, await PeopleText.DefaultsAsync(permissions, person.Role, domain, isHybrid: false, cancellationToken), []));
                 string? teamName = null;
                 if (input.TeamId is { } teamId)
                 {
@@ -172,6 +184,24 @@ public sealed class ProposeEmployeeAccessTool(
                         Confirm: ProtonConfirm.Typed, Phrase: name, Area: domain),
                     reference);
             }
+            case ProtonPersonStep.SetHybrid:
+            {
+                var hybrid = input.AlsoExecution ?? throw new ProtonToolInputException("Say whether they also work in Execution (also_execution): true or false.");
+                PeopleText.Refuse(EmployeeRules.CheckHybrid(context.Access, target, hybrid));
+                if (hybrid)
+                {
+                    PeopleText.Refuse(EmployeeRules.CheckRoleHandOut(context.Access, await PeopleText.DefaultsAsync(permissions, person.Role, person.Domain, isHybrid: true, cancellationToken), []));
+                }
+
+                return (new PersonAccessArgs(input.Step, person.Id, before, null, null, new SetHybridRequest { IsHybrid = hybrid }),
+                    new ProtonPreview(hybrid ? $"Let {name} also work in Execution" : $"Keep {name} in Design only",
+                        [PeopleText.WorksInChange(from: person.IsHybrid, to: hybrid)],
+                        hybrid
+                            ? "They see Execution's sites and can be put on a site's staff. Design stays their home: their department, schedule, time off and pay don't change."
+                            : "They no longer see Execution and come off every site they oversee. Their past daily logs and records stay.",
+                        Confirm: ProtonConfirm.Typed, Phrase: name, Area: person.Domain),
+                    reference);
+            }
             default:
             {
                 PeopleText.Refuse(EmployeeRules.CheckCanChange(context.Access, target));
@@ -193,6 +223,7 @@ public sealed class ProposeEmployeeAccessTool(
     {
         ProtonPersonStep.ChangeRole => args.Role,
         ProtonPersonStep.Move => args.Move,
+        ProtonPersonStep.SetHybrid => args.Hybrid,
         _ => null,
     };
 
@@ -214,6 +245,11 @@ public sealed class ProposeEmployeeAccessTool(
             case ProtonPersonStep.Move:
                 var moved = await employees.MoveAsync(args.UserId, args.Move!, cancellationToken);
                 return new ProtonActionDone($"Moved {AccessText.Name(moved)} to {PeopleText.DomainWords(moved.Domain)}.", "person", moved.Id, [AccessText.Ref(moved)]);
+            case ProtonPersonStep.SetHybrid:
+                var worker = await employees.SetHybridAsync(args.UserId, args.Hybrid!, cancellationToken);
+                return new ProtonActionDone(
+                    worker.IsHybrid ? $"{AccessText.Name(worker)} also works in Execution now." : $"{AccessText.Name(worker)} works in Design only now.",
+                    "person", worker.Id, [AccessText.Ref(worker)]);
             default:
                 var updated = await employees.RemovePhotoAsync(args.UserId, cancellationToken);
                 return new ProtonActionDone($"Removed {AccessText.Name(updated)}'s profile photo.", "person", updated.Id, [AccessText.Ref(updated)]);
@@ -304,7 +340,8 @@ public sealed class ProposePermissionsTool(
         var plan = PermissionChangePlanner.Build(
             current.Role, current.Domain, catalog, await permissions.GetGrantsByRoleAsync(cancellationToken),
             current.Overrides.Select(o => new EffectivePermissions.Override(o.Code, o.Effect)),
-            changes.Select(c => new PermissionChangePlanner.Change(c.Code, c.Action)));
+            changes.Select(c => new PermissionChangePlanner.Change(c.Code, c.Action)),
+            current.IsHybrid);
         if (changes.Where(c => plan.Applied.All(a => a.Code != c.Code)).Select(c => c.Code).ToList() is { Count: > 0 } unchanged)
         {
             throw new ProtonToolInputException(
@@ -382,7 +419,7 @@ public enum ProtonStaffInvitationStep
 
 /// <param name="Step">Create fills the rest; resend only <paramref name="UserId"/> and the address it goes to.</param>
 public sealed record InvitationArgs(
-    ProtonStaffInvitationStep Step, long? UserId, string Email, string? DomainCode, long? TeamId, string? Position);
+    ProtonStaffInvitationStep Step, long? UserId, string Email, string? DomainCode, long? TeamId, string? Position, bool IsHybrid = false);
 
 public sealed record InvitationInput : ProtonActionInput
 {
@@ -401,6 +438,9 @@ public sealed record InvitationInput : ProtonActionInput
 
     [Description("create: a department of that business (from list_teams). A Design employee needs one.")]
     public long? TeamId { get; init; }
+
+    [Description("create: true when a Design employee will also work in Execution (a hybrid). Only when the user says so.")]
+    public bool AlsoExecution { get; init; }
 
     [Description("create: their job title.")]
     public string? Position { get; init; }
@@ -450,7 +490,7 @@ public sealed class ProposeInvitationTool(
                 throw new ProtonToolInputException("That isn't the address this person was invited at. Use the one the user gave for them.");
             }
 
-            await CheckMayInviteAsync(context, invited.Role, invited.Domain, cancellationToken);
+            await CheckMayInviteAsync(context, invited.Role, invited.Domain, isHybrid: false, cancellationToken);
             return (new InvitationArgs(input.Step, invited.Id, email, null, null, null),
                 new ProtonPreview($"Resend the invitation to {email}",
                     [new ProtonChange("Signup link", "sent earlier", "a new one is emailed; the old one stops working")],
@@ -460,7 +500,7 @@ public sealed class ProposeInvitationTool(
         }
 
         var domain = input.Domain.Code();
-        var decision = await CheckMayInviteAsync(context, RoleCodes.Employee, domain, cancellationToken);
+        var decision = await CheckMayInviteAsync(context, RoleCodes.Employee, domain, input.AlsoExecution, cancellationToken);
         if (input.UserId is not null)
         {
             throw new ProtonToolInputException("user_id is for resend; to invite someone new give their email address.");
@@ -490,7 +530,7 @@ public sealed class ProposeInvitationTool(
         {
             new("Email", null, email),
             new("Role", null, "Employee"),
-            new("Business", null, PeopleText.DomainWords(decision.DomainCode)),
+            new("Business", null, input.AlsoExecution ? "Design and Execution" : PeopleText.DomainWords(decision.DomainCode)),
         };
         if (input.TeamId is not null)
         {
@@ -502,7 +542,7 @@ public sealed class ProposeInvitationTool(
             changes.Add(new ProtonChange("Position", null, position));
         }
 
-        return (new InvitationArgs(input.Step, null, email, decision.DomainCode, input.TeamId, position),
+        return (new InvitationArgs(input.Step, null, email, decision.DomainCode, input.TeamId, position, input.AlsoExecution),
             new ProtonPreview($"Invite {email}", changes,
                 "Sends one email now with a one-time link to sign up. It can't be taken back. Proton sets no pay: it is set in the app once they join.",
                 Confirm: ProtonConfirm.Typed, Phrase: email, Area: decision.DomainCode, Irreversible: true, Reach: $"Sends one email to {email}."),
@@ -511,7 +551,10 @@ public sealed class ProposeInvitationTool(
 
     protected override object? RequestOf(InvitationArgs args)
         => args.Step == ProtonStaffInvitationStep.Create
-            ? new CreateInvitationRequest { Email = args.Email, Role = RoleCodes.Employee, DomainCode = args.DomainCode, TeamId = args.TeamId, Position = args.Position }
+            ? new CreateInvitationRequest
+            {
+                Email = args.Email, Role = RoleCodes.Employee, DomainCode = args.DomainCode, IsHybrid = args.IsHybrid, TeamId = args.TeamId, Position = args.Position,
+            }
             : null;
 
     protected override async Task<ProtonActionDone> ExecuteAsync(InvitationArgs args, ProtonToolContext context, CancellationToken cancellationToken)
@@ -537,7 +580,8 @@ public sealed class ProposeInvitationTool(
     private static readonly ProtonResultPlace CompanyPeople = ProtonResultPlace.OnCompanyTab(ProtonCompanyTab.People);
 
     /// <summary>Who may invite whom, and that the inviter holds everything the role hands out: as the service checks it.</summary>
-    private async Task<InvitationPolicy.Decision> CheckMayInviteAsync(ProtonToolContext context, string role, string? domain, CancellationToken cancellationToken)
+    private async Task<InvitationPolicy.Decision> CheckMayInviteAsync(
+        ProtonToolContext context, string role, string? domain, bool isHybrid, CancellationToken cancellationToken)
     {
         var decision = InvitationPolicy.Evaluate(context.Access, role, domain);
         if (!decision.Allowed)
@@ -545,7 +589,12 @@ public sealed class ProposeInvitationTool(
             throw new ProtonToolInputException(decision.DenialReason!);
         }
 
-        if (InvitationPolicy.CheckDefaultsHeld(context.Access, await PeopleText.DefaultsAsync(permissions, role, decision.DomainCode, cancellationToken)) is { } notHeld)
+        if (isHybrid && InvitationPolicy.CheckHybrid(context.Access, role, decision.DomainCode) is { } notBoth)
+        {
+            throw new ProtonToolInputException(notBoth);
+        }
+
+        if (InvitationPolicy.CheckDefaultsHeld(context.Access, await PeopleText.DefaultsAsync(permissions, role, decision.DomainCode, isHybrid, cancellationToken)) is { } notHeld)
         {
             throw new ProtonToolInputException(notHeld);
         }
@@ -556,11 +605,11 @@ public sealed class ProposeInvitationTool(
 
 internal static class PeopleText
 {
-    public static EmployeeRules.Target TargetOf(EmployeeSummaryResponse p) => new(p.Id, p.Role, p.Domain, p.Status);
+    public static EmployeeRules.Target TargetOf(EmployeeSummaryResponse p) => new(p.Id, p.Role, p.Domain, p.Status) { IsHybrid = p.IsHybrid };
 
     /// <summary>What a change to a person is checked against at Confirm: if any of it differs, someone changed them since the card.</summary>
     public static string Snapshot(EmployeeSummaryResponse p)
-        => string.Join('|', p.Role, p.Domain, p.Team?.Id, p.Position, p.Status, p.PhotoFileId);
+        => string.Join('|', p.Role, p.Domain, p.IsHybrid, p.Team?.Id, p.Position, p.Status, p.PhotoFileId);
 
     public static string Snapshot(DTO.Response.Permissions.UserPermissionsResponse p)
         => string.Join('|', p.Role, string.Join(',', p.Permissions), string.Join(',', p.Overrides.Select(o => $"{o.Code}:{o.Effect}").Order(StringComparer.Ordinal)));
@@ -590,6 +639,10 @@ internal static class PeopleText
         _ => "no business",
     };
 
+    /// <summary>A card's line on whether a Design employee also works in Execution.</summary>
+    public static ProtonChange WorksInChange(bool from, bool to)
+        => new("Works in", from ? "Design and Execution" : "Design only", to ? "Design and Execution" : "Design only");
+
     /// <summary>What a permission is called in the catalog; its code when the code doesn't list it.</summary>
     public static string Describe(string code) => PermissionCatalog.Definitions.FirstOrDefault(d => d.Code == code)?.Description ?? code;
 
@@ -605,10 +658,11 @@ internal static class PeopleText
     };
 
     /// <summary>The permissions a role hands out in a business, as the services work them out.</summary>
-    public static async Task<IReadOnlyCollection<string>> DefaultsAsync(IPermissionService permissions, string role, string? domain, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyCollection<string>> DefaultsAsync(
+        IPermissionService permissions, string role, string? domain, bool isHybrid, CancellationToken cancellationToken)
     {
         var grants = await permissions.GetGrantsByRoleAsync(cancellationToken);
-        return EffectivePermissions.RoleDefaults(role, domain, grants.TryGetValue(role, out var roleGrants) ? roleGrants : []).ToList();
+        return EffectivePermissions.RoleDefaults(role, domain, grants.TryGetValue(role, out var roleGrants) ? roleGrants : [], isHybrid).ToList();
     }
 
     /// <summary>A rule's refusal, as the message the model passes on to the user.</summary>

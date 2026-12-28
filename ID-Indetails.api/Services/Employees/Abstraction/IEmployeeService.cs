@@ -32,6 +32,9 @@ public interface IEmployeeService
 
     Task<EmployeeResponse> MoveAsync(long userId, MoveEmployeeRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Makes a Design employee hybrid (they also work in Execution), or no longer so: then they come off their sites.</summary>
+    Task<EmployeeResponse> SetHybridAsync(long userId, SetHybridRequest request, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PayResponse>> GetPayHistoryAsync(long userId, CancellationToken cancellationToken = default);
 
     Task<PayResponse> ChangePayAsync(long userId, ChangePayRequest request, CancellationToken cancellationToken = default);

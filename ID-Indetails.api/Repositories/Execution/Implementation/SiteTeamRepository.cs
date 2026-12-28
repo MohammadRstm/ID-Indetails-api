@@ -33,9 +33,11 @@ public sealed class SiteTeamRepository(IdIndetailsDbContext db) : ISiteTeamRepos
         var ids = userIds.Distinct().ToList();
         var rows = await db.Users.AsNoTracking()
             .Where(u => ids.Contains(u.Id))
-            .Select(u => new { u.Id, u.FirstName, u.LastName, u.Email, u.RoleCode, u.DomainCode, u.Status })
+            .Select(u => new { u.Id, u.FirstName, u.LastName, u.Email, u.RoleCode, u.DomainCode, u.IsHybrid, u.Status })
             .ToListAsync(cancellationToken);
-        return rows.Select(u => new SiteTeamRules.Candidate(u.Id, PersonName.Of(u.FirstName, u.LastName, u.Email), u.RoleCode, u.DomainCode, u.Status)).ToList();
+        return rows
+            .Select(u => new SiteTeamRules.Candidate(u.Id, PersonName.Of(u.FirstName, u.LastName, u.Email), u.RoleCode, u.DomainCode, u.Status, u.IsHybrid))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<StaffSiteRow>> SitesOfAsync(long userId, CancellationToken cancellationToken = default)
@@ -55,6 +57,11 @@ public sealed class SiteTeamRepository(IdIndetailsDbContext db) : ISiteTeamRepos
     }
 
     public void AddStaff(ProjectStaff staff) => db.ProjectStaff.Add(staff);
+
+    public Task TakeOffSitesAsync(long userId, DateTime at, CancellationToken cancellationToken = default)
+        => db.ProjectStaff
+            .Where(s => s.UserId == userId && s.RemovedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.RemovedAt, at), cancellationToken);
 
     public async Task<(IReadOnlyList<SiteLogRow> Items, int TotalCount)> SearchLogsAsync(SiteLogSearch search, CancellationToken cancellationToken = default)
     {

@@ -16,7 +16,10 @@ public sealed record EmployeeListQuery
     /// <summary>super_admin, admin, employee or staff (support staff).</summary>
     public string? Role { get; init; }
 
-    /// <summary>Home domain. Must be one the caller can see, or nothing is returned.</summary>
+    /// <summary>
+    /// Only the people who work in this domain: Execution's include hybrids, whose home is Design. Must be one the caller
+    /// can see, or nothing is returned.
+    /// </summary>
     public string? Domain { get; init; }
 
     /// <summary>When empty, deactivated accounts are left out.</summary>
@@ -86,6 +89,12 @@ public sealed record MoveEmployeeRequest
 
     /// <summary>A team of the new domain, or null for none.</summary>
     public long? TeamId { get; init; }
+}
+
+/// <summary>Whether a Design employee also works in Execution.</summary>
+public sealed record SetHybridRequest
+{
+    public bool IsHybrid { get; init; }
 }
 
 public sealed record ChangePayRequest

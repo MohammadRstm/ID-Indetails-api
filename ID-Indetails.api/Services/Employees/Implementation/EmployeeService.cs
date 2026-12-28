@@ -18,6 +18,7 @@ using ID_Indetails.api.Repositories.Activity.Abstraction;
 using ID_Indetails.api.Repositories.Auth.Abstraction;
 using ID_Indetails.api.Repositories.Common.Abstraction;
 using ID_Indetails.api.Repositories.Employees.Abstraction;
+using ID_Indetails.api.Repositories.Execution.Abstraction;
 using ID_Indetails.api.Repositories.Invitations.Abstraction;
 using ID_Indetails.api.Repositories.Payroll.Abstraction;
 using ID_Indetails.api.Repositories.Teams.Abstraction;
@@ -45,6 +46,7 @@ public sealed class EmployeeService(
     IRefreshTokenRepository refreshTokens,
     IInvitationRepository invitations,
     IHourExcuseRepository excuses,
+    ISiteTeamRepository siteTeams,
     IFileClaims fileClaims,
     IActivityEventRepository activity,
     INotificationSender notifications,
@@ -383,6 +385,10 @@ public sealed class EmployeeService(
 
         user.UpdatedAt = clock.UtcNow;
 
+        // site staff and hybrids are employees of the role they had
+        user.IsHybrid = false;
+        await siteTeams.TakeOffSitesAsync(user.Id, clock.UtcNow, cancellationToken);
+
         // A manual role change always hands the person over to the new role's defaults.
         await ClearPermissionOverridesAsync(user.Id, cancellationToken);
         activity.Add(UserEvent(user, ActivityEventKinds.RoleChanged, actor.UserId,
@@ -416,8 +422,14 @@ public sealed class EmployeeService(
 
         var previousDomain = user.DomainCode;
         user.DomainCode = request.DomainCode;
+        user.IsHybrid = false;
         user.TeamId = request.TeamId;
         user.UpdatedAt = clock.UtcNow;
+        if (user.DomainCode != DomainCodes.Execution)
+        {
+            await siteTeams.TakeOffSitesAsync(user.Id, clock.UtcNow, cancellationToken);
+        }
+
         if (IsDesignEmployee(user.RoleCode, previousDomain) && !IsDesignEmployee(user.RoleCode, user.DomainCode))
         {
             await timeOff.EndAsync(user, actor.UserId, "They moved out of Design.", cancellationToken);
@@ -428,6 +440,50 @@ public sealed class EmployeeService(
         activity.Add(UserEvent(user, ActivityEventKinds.EmployeeMoved, actor.UserId,
             new { from = previousDomain, to = user.DomainCode }));
         await NotifySelfAsync(NotificationKinds.DomainChanged, user, actor.UserId, new { from = previousDomain, to = user.DomainCode }, cancellationToken);
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        permissions.Forget(user.Id);
+
+        return await DescribeAsync(actor, userId, cancellationToken);
+    }
+
+    public async Task<EmployeeResponse> SetHybridAsync(
+        long userId,
+        SetHybridRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        var user = await VisibleUserForUpdateAsync(actor, userId, cancellationToken);
+        Throw(EmployeeRules.CheckHybrid(actor, TargetOf(user), request.IsHybrid));
+
+        var grants = await permissions.GetGrantsByRoleAsync(cancellationToken);
+        var defaults = EffectivePermissions.RoleDefaults(user.RoleCode, user.DomainCode, grants[user.RoleCode], request.IsHybrid);
+        if (request.IsHybrid)
+        {
+            // their personal permission changes stay, so nothing taken from them by hand comes back
+            Throw(EmployeeRules.CheckRoleHandOut(actor, defaults.ToList(), revoked: []));
+        }
+
+        user.IsHybrid = request.IsHybrid;
+        user.UpdatedAt = clock.UtcNow;
+        foreach (var row in await permissionRepository.GetOverridesAsync(user.Id, forUpdate: true, cancellationToken))
+        {
+            if (!EffectivePermissions.Differs(new EffectivePermissions.Override(row.PermissionCode, row.Effect), defaults))
+            {
+                permissionRepository.RemoveOverride(row);
+            }
+        }
+
+        if (!user.IsHybrid)
+        {
+            await siteTeams.TakeOffSitesAsync(user.Id, clock.UtcNow, cancellationToken);
+        }
+
+        activity.Add(UserEvent(user, ActivityEventKinds.EmployeeHybridChanged, actor.UserId, new { isHybrid = user.IsHybrid }));
+        await NotifySelfAsync(NotificationKinds.HybridChanged, user, actor.UserId, new { isHybrid = user.IsHybrid }, cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -696,24 +752,34 @@ public sealed class EmployeeService(
     private Task<UserAccess> ActorAsync(CancellationToken cancellationToken)
         => permissions.GetAccessAsync(currentUser.Id, cancellationToken);
 
-    /// <summary>The person, tracked and locked; someone the caller can't see reads as not found.</summary>
+    /// <summary>
+    /// The person, tracked and locked, to change their account. Someone the caller can't see reads as not found; a hybrid
+    /// they only see from Execution is changed from Design.
+    /// </summary>
     private async Task<User> VisibleUserForUpdateAsync(UserAccess actor, long userId, CancellationToken cancellationToken)
     {
         var user = await users.GetByIdForUpdateAsync(userId, cancellationToken);
-        return user is not null && EmployeeRules.CanSee(actor, user.DomainCode)
-            ? user
-            : throw new NotFoundException(NotFoundMessage);
+        if (user is null || !EmployeeRules.CanSee(actor, user.DomainCode, user.IsHybrid))
+        {
+            throw new NotFoundException(NotFoundMessage);
+        }
+
+        Throw(EmployeeRules.CheckSeesHome(actor, user.DomainCode));
+        return user;
     }
 
     private async Task<EmployeeResponse> DescribeAsync(UserAccess actor, long userId, CancellationToken cancellationToken)
     {
         var row = await employees.GetAsync(userId, cancellationToken);
-        if (row is null || !EmployeeRules.CanSee(actor, row.Domain))
+        if (row is null || !EmployeeRules.CanSee(actor, row.Domain, row.IsHybrid))
         {
             throw new NotFoundException(NotFoundMessage);
         }
 
-        var showPay = (actor.Has(PermissionCodes.FinancialView) || actor.Has(PermissionCodes.EmployeePayManage)) && SeesPayOf(actor, row.Role);
+        // pay follows the person's home: Execution's admins see a hybrid, never what they are paid
+        var showPay = (actor.Has(PermissionCodes.FinancialView) || actor.Has(PermissionCodes.EmployeePayManage))
+            && SeesPayOf(actor, row.Role)
+            && actor.CanSee(row.Domain);
         var pay = showPay ? await employees.GetPayInForceAsync(userId, clock.CompanyToday, cancellationToken) : null;
 
         return new EmployeeResponse
@@ -724,6 +790,7 @@ public sealed class EmployeeService(
             LastName = row.LastName,
             Role = row.Role,
             Domain = row.Domain,
+            IsHybrid = row.IsHybrid,
             Team = TeamOf(row),
             Position = row.Position,
             PhotoFileId = row.PhotoFileId,
@@ -802,7 +869,7 @@ public sealed class EmployeeService(
         }
     }
 
-    private static EmployeeRules.Target TargetOf(User user) => new(user.Id, user.RoleCode, user.DomainCode, user.Status);
+    private static EmployeeRules.Target TargetOf(User user) => new(user.Id, user.RoleCode, user.DomainCode, user.Status) { IsHybrid = user.IsHybrid };
 
     /// <summary>Only differences from the role defaults are stored, so any override means a joker.</summary>
     private static bool IsJoker(EmployeeRow row) => row.Role != RoleCodes.SuperAdmin && row.HasPermissionOverrides;
@@ -818,6 +885,7 @@ public sealed class EmployeeService(
         LastName = row.LastName,
         Role = row.Role,
         Domain = row.Domain,
+        IsHybrid = row.IsHybrid,
         Team = TeamOf(row),
         Position = row.Position,
         PhotoFileId = row.PhotoFileId,

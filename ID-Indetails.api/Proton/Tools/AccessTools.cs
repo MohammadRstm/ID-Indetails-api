@@ -24,7 +24,7 @@ public sealed record PermissionRow(string Code, string Description, string? Busi
 /// <param name="HeldByHand">Given on top of their role.</param>
 /// <param name="TakenAway">Their role gives them, but they don't hold them.</param>
 public sealed record PersonPermissionsCard(
-    string Role, string? Business, bool IsJoker, IReadOnlyList<string> Holds, IReadOnlyList<string> HeldByHand, IReadOnlyList<string> TakenAway);
+    string Role, string? Business, bool AlsoInExecution, bool IsJoker, IReadOnlyList<string> Holds, IReadOnlyList<string> HeldByHand, IReadOnlyList<string> TakenAway);
 
 public sealed record PermissionsResult(IReadOnlyList<PermissionRow> Permissions, PersonPermissionsCard? Person);
 
@@ -54,7 +54,7 @@ public sealed class GetPermissionsTool(IPermissionManagementService permissions)
         {
             var held = await permissions.GetForUserAsync(userId, cancellationToken);
             person = new PersonPermissionsCard(
-                held.Role, held.Domain, held.IsJoker, held.Permissions,
+                held.Role, held.Domain, held.IsHybrid, held.IsJoker, held.Permissions,
                 held.Overrides.Where(o => o.Effect == PermissionEffect.Grant).Select(o => o.Code).ToList(),
                 held.Overrides.Where(o => o.Effect == PermissionEffect.Revoke).Select(o => o.Code).ToList());
         }

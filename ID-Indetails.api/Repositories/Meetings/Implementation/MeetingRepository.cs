@@ -59,7 +59,7 @@ public sealed class MeetingRepository(IdIndetailsDbContext db) : IMeetingReposit
         => await db.Users
             .AsNoTracking()
             .Where(u => ids.Contains(u.Id) && u.Status == UserStatus.Active && u.RoleCode != RoleCodes.Staff)
-            .Select(u => new MeetingInvitee(u.Id, u.DomainCode))
+            .Select(u => new MeetingInvitee(u.Id, u.DomainCode, u.IsHybrid))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<MeetingPersonCard>> PeopleAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default)

@@ -359,6 +359,7 @@ public static class ProtonCoverage
         ReadOnly("Employees.PreviewPay", "the pay form's preview of what a pay change does"),
         Action("Employees.ChangeRole", "propose_employee_access", T2, ProtonFamily.Access),
         Action("Employees.Move", "propose_employee_access", T2, ProtonFamily.Access),
+        Action("Employees.SetHybrid", "propose_employee_access", T2, ProtonFamily.Access),
         Open("Employees.SetPhoto", "it needs a file from the person's own device, which Proton doesn't have: it opens the place to upload it"),
         Action("Employees.RemovePhoto", "propose_employee_access", T2, ProtonFamily.Access),
         Action("Permissions.Update", "propose_permissions", T2, ProtonFamily.Access),

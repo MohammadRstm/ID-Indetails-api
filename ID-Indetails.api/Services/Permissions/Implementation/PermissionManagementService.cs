@@ -11,6 +11,7 @@ using ID_Indetails.api.Models;
 using ID_Indetails.api.Repositories.Activity.Abstraction;
 using ID_Indetails.api.Repositories.Auth.Abstraction;
 using ID_Indetails.api.Repositories.Common.Abstraction;
+using ID_Indetails.api.Repositories.Execution.Abstraction;
 using ID_Indetails.api.Services.Auth.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Notifications.Abstraction;
@@ -22,6 +23,7 @@ public sealed class PermissionManagementService(
     ICurrentUser currentUser,
     IUserRepository users,
     IPermissionRepository permissionRepository,
+    ISiteTeamRepository siteTeams,
     IPermissionService permissions,
     IActivityEventRepository activity,
     INotificationSender notifications,
@@ -51,7 +53,7 @@ public sealed class PermissionManagementService(
         var me = await users.GetRoleSnapshotAsync(currentUser.Id, cancellationToken) is { Status: UserStatus.Active } user
             ? user
             : throw new UnauthenticatedException(ErrorCodes.Unauthenticated, "Your session has expired. Sign in again.");
-        var mine = await DescribeAsync(me.Id, me.RoleCode, me.DomainCode, previousRole: null, cancellationToken);
+        var mine = await DescribeAsync(me.Id, me.RoleCode, me.DomainCode, me.IsHybrid, previousRole: null, cancellationToken);
         var held = mine.Permissions.ToHashSet();
         var fromRole = mine.RoleDefaults.ToHashSet();
 
@@ -76,7 +78,7 @@ public sealed class PermissionManagementService(
             throw new NotFoundException(UserNotFoundMessage);
         }
 
-        return await DescribeAsync(user.Id, user.RoleCode, user.DomainCode, previousRole: null, cancellationToken);
+        return await DescribeAsync(user.Id, user.RoleCode, user.DomainCode, user.IsHybrid, previousRole: null, cancellationToken);
     }
 
     public async Task<UserPermissionsResponse> UpdateAsync(
@@ -122,7 +124,8 @@ public sealed class PermissionManagementService(
             catalog,
             grants,
             existing.Select(o => new EffectivePermissions.Override(o.PermissionCode, o.Effect)),
-            request.Changes.Select(c => new PermissionChangePlanner.Change(c.Code, c.Action)));
+            request.Changes.Select(c => new PermissionChangePlanner.Change(c.Code, c.Action)),
+            user.IsHybrid);
 
         var now = clock.UtcNow;
         var reasons = request.Changes.ToDictionary(c => c.Code, c => string.IsNullOrWhiteSpace(c.Reason) ? null : c.Reason.Trim());
@@ -135,13 +138,17 @@ public sealed class PermissionManagementService(
         {
             user.RoleCode = plan.Role;
             user.UpdatedAt = now;
+
+            // site staff and hybrids are employees
+            user.IsHybrid = false;
+            await siteTeams.TakeOffSitesAsync(user.Id, now, cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         permissions.Forget(user.Id);
 
-        return (await DescribeAsync(user.Id, plan.Role, user.DomainCode, plan.PreviousRole, cancellationToken)) with
+        return (await DescribeAsync(user.Id, plan.Role, user.DomainCode, user.IsHybrid, plan.PreviousRole, cancellationToken)) with
         {
             FixedPayFrom = plan.PreviousRole is { } previous ? PayRules.FixedPayFrom(previous, plan.Role, clock.CompanyToday) : null,
         };
@@ -257,6 +264,7 @@ public sealed class PermissionManagementService(
         long userId,
         string roleCode,
         string? domainCode,
+        bool isHybrid,
         string? previousRole,
         CancellationToken cancellationToken)
     {
@@ -273,19 +281,21 @@ public sealed class PermissionManagementService(
             domainCode,
             catalog,
             roleGrants,
-            overrides.Select(o => new EffectivePermissions.Override(o.PermissionCode, o.Effect)));
+            overrides.Select(o => new EffectivePermissions.Override(o.PermissionCode, o.Effect)),
+            isHybrid);
 
         return new UserPermissionsResponse
         {
             UserId = userId,
             Role = roleCode,
             Domain = domainCode,
+            IsHybrid = isHybrid,
             IsLocked = access.IsSuperAdmin,
             IsJoker = access.IsJoker,
             VisibleDomains = access.VisibleDomains,
             RoleDefaults = access.IsSuperAdmin
                 ? access.Permissions
-                : EffectivePermissions.RoleDefaults(roleCode, domainCode, roleGrants).Order(StringComparer.Ordinal).ToList(),
+                : EffectivePermissions.RoleDefaults(roleCode, domainCode, roleGrants, isHybrid).Order(StringComparer.Ordinal).ToList(),
             Permissions = access.Permissions,
             Overrides = overrides
                 .Select(o => new PermissionOverrideResponse(o.PermissionCode, o.Effect, o.Reason, o.GrantedById, o.UpdatedAt ?? o.CreatedAt))

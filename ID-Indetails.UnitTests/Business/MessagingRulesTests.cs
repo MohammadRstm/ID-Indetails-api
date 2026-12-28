@@ -45,6 +45,19 @@ public class MessagingRulesTests
     }
 
     [Fact]
+    public void A_hybrid_and_executions_people_message_each_other_but_team_chats_stay_by_department()
+    {
+        var hybrid = Engineer with { IsHybrid = true };
+
+        MessagingRules.CanReach(hybrid, SiteWorker).ShouldBeTrue();
+        MessagingRules.CanReach(SiteWorker, hybrid).ShouldBeTrue();
+        MessagingRules.CanReach(ExecutionAdmin, hybrid).ShouldBeTrue();
+        MessagingRules.CanReach(hybrid, Analyst).ShouldBeTrue();
+        MessagingRules.IsMember(hybrid, new MessagingRules.TeamChat(Engineering, DomainCodes.Design)).ShouldBeTrue();
+        MessagingRules.IsMember(hybrid, new MessagingRules.TeamChat(SiteOperations, DomainCodes.Execution)).ShouldBeFalse();
+    }
+
+    [Fact]
     public void Only_active_people_receive_messages()
     {
         MessagingRules.CheckRecipient(Analyst).ShouldBeNull();

@@ -44,7 +44,7 @@ public sealed record MeetingSearch(
     DateTime? To = null);
 
 /// <param name="DomainCode">Null for a super admin.</param>
-public sealed record MeetingInvitee(long Id, string? DomainCode);
+public sealed record MeetingInvitee(long Id, string? DomainCode, bool IsHybrid);
 
 /// <summary>A meeting someone is in (invited or attending), by its times only.</summary>
 public sealed record MeetingTime(long UserId, DateTime StartsAt, DateTime EndsAt);
