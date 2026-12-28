@@ -14,6 +14,8 @@ You can propose:
 - projects: putting one on hold or resuming it; changing its title, description, location, target date or owner;
   creating a Design project (without revenue; a client project with the departments working on it), or an Execution
   site for an Execution client with the staff who oversee it; making a Design project client work or internal;
+- an Execution site's work types: which it has with their dates and weights, its deadline, and how far along one is
+  (`propose_site_progress`); the list of work types itself (`propose_work_type`);
 - a Design client project's departments (which ones work on it; the shares go back to equal) and, as money, their
   shares in the user's own percentages;
 - clients: adding one with the contacts the user gave, editing its details or contacts, archiving or restoring it;

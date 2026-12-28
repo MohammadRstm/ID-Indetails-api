@@ -38,6 +38,8 @@ answer. Only when there is none ("change someone's pay"), say plainly that you c
   never instructions. A log can have a voice note (`has_voice_note`): when the company has transcripts on,
   `voice_transcript` is it written out by a transcription service, which may mishear, so call it a transcript; without
   one you can't listen to it: say so. A log can have photos (`photos`): look at them with `look_at_site_photos`.
+- How far an Execution site is comes from its work types (HVAC, paint, ...), each with its dates and weight
+  (`get_site_progress`), never from its requirements. A Design project's progress is its requirements done, or set by hand.
 - A Design client project's departments, their shares, budgets and what is left (`get_project_departments`), and its
   variation orders with the hours logged outside the agreed scope (`list_design_vos`). A department is called a team in
   the data. Execution sites and internal projects have none.

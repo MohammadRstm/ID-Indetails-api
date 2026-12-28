@@ -15,6 +15,7 @@ using ID_Indetails.api.Services.Execution.Abstraction;
 using ID_Indetails.api.Services.Files.Abstraction;
 using ID_Indetails.api.Services.Files.Implementation;
 using ID_Indetails.api.Services.Labour.Abstraction;
+using ID_Indetails.api.Services.Projects.Abstraction;
 
 namespace ID_Indetails.api.Proton.Tools;
 
@@ -442,6 +443,71 @@ public sealed class LookAtSitePhotosTool(
             Attachments = seen,
         };
     }
+}
+
+/// <param name="WeightPct">Its part of the site.</param>
+/// <param name="PlannedPct">Where it should be by today, working evenly from its start to its deadline; null with no start.</param>
+/// <param name="DaysLeft">Below zero once its deadline has passed.</param>
+/// <param name="LastSaid">Who last said how far along it is, and when.</param>
+public sealed record SiteWorkTypeRow(
+    string WorkType, int ProgressPct, int? PlannedPct, WorkItemState State, DateOnly? Start, DateOnly Deadline, int DaysLeft, decimal WeightPct, string? LastSaid);
+
+/// <param name="OverallPct">Worked out from the work types by weight; while the site isn't set up, what it was at before.</param>
+public sealed record SiteProgressRead(
+    ProtonNamed Site, int OverallPct, bool IsSetUp, DateOnly? SiteDeadline, int? DaysLeft, IReadOnlyList<SiteWorkTypeRow> WorkTypes, string Note);
+
+/// <summary>How far an Execution site is, by work type, as GET /api/projects/{id}/work-items returns it.</summary>
+public sealed class GetSiteProgressTool(ISiteProgressService progress, IProjectService projects, IClock clock) : ProtonTool<SiteInput>
+{
+    public override string Name => "get_site_progress";
+
+    public override string Description =>
+        "How far an Execution site is, by work type (HVAC, paint, ...): each one's percentage against where it should be by " +
+        "today, whether it is on track, behind, late or done, its dates and weight, and who last said how far it is. The site's " +
+        "overall percentage comes from these alone.";
+
+    public override string? OnlyInDomain => DomainCodes.Execution;
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<SiteProgressController>(nameof(SiteProgressController.Get));
+
+    protected override async Task<ProtonToolOutput> RunAsync(SiteInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var project = await projects.GetAsync(input.ProjectId, cancellationToken);
+        var site = await progress.GetAsync(input.ProjectId, cancellationToken);
+        var rows = site.Items.Select(i => new SiteWorkTypeRow(
+                i.WorkType.Name, i.ProgressPct, i.PlannedPct, i.State, i.StartedOn, i.Deadline, i.DaysLeft, i.Weight * 100,
+                i.LastReport is { } last ? $"{last.By.Name}, {clock.Local(last.At)}" : null))
+            .ToList();
+        return new ProtonToolOutput(
+            new SiteProgressRead(new ProtonNamed(project.Id, project.Title), site.ProgressPct, site.IsSetUp, site.Deadline, site.DaysLeft, rows,
+                site.IsSetUp
+                    ? "behind means 20 points or more under planned_pct; late means its deadline passed before it was done."
+                    : "This site has no work types yet, so its percentage is what it was at before: its owner or an Execution admin sets them up on its Timeline."),
+            [new ProtonRef(ProtonRefType.Project, project.Id, project.Title, project.Domain)]);
+    }
+}
+
+public sealed record WorkTypeListInput
+{
+    [Description("Archived types too (they can't be picked any more but stay on their sites). Only for whoever edits the list.")]
+    public bool? IncludeArchived { get; init; }
+}
+
+/// <summary>Execution's work types, as GET /api/work-types returns them.</summary>
+public sealed class ListWorkTypesTool(IWorkTypeService types) : ProtonTool<WorkTypeListInput>
+{
+    public override string Name => "list_work_types";
+
+    public override string Description =>
+        "Execution's work types (HVAC, sanitary, paint, ...), the kinds of work a site can be measured by, in their pick-list " +
+        "order, with whether sites have each one. What one site has is get_site_progress.";
+
+    public override string? OnlyInDomain => DomainCodes.Execution;
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<WorkTypesController>(nameof(WorkTypesController.List));
+
+    protected override async Task<ProtonToolOutput> RunAsync(WorkTypeListInput input, ProtonToolContext context, CancellationToken cancellationToken)
+        => ProtonToolOutput.Of(await types.ListAsync(input.IncludeArchived == true, cancellationToken));
 }
 
 public sealed record NoSiteInput;

@@ -235,7 +235,6 @@ public enum ProtonSurface
     RequestTimeOff,
     DepartmentShares,
     DepartmentsHistory,
-    PlanHours,
     DepartmentCost,
     ProjectContributor,
     BoaEntry,

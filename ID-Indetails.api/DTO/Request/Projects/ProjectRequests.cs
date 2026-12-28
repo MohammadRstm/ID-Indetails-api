@@ -154,6 +154,12 @@ public sealed record UpdateProjectRequest
 
     public DateOnly? TargetDate { get; init; }
 
+    /// <summary>
+    /// An Execution site only: its work items that end after the new target date move to it. Without it, such a date is
+    /// refused (<c>422 work_items_past_deadline</c>, naming them).
+    /// </summary>
+    public bool MoveWorkItems { get; init; }
+
     /// <summary>Left out, the start date stays as it is.</summary>
     public DateOnly? StartDate { get; init; }
 

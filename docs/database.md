@@ -39,7 +39,7 @@ The database is the second line of defence. The API must still filter every quer
 | Clients | `clients`, `client_contacts` |
 | Projects | `projects`, `project_payment_changes`, `project_requirements`, `requirement_assignees`, `project_meetings` (with general meetings, about no project), `meeting_attendees`, `project_expenses` (Design's), `blocked_changes`, `project_budgets` and `project_budget_lines` (cost budgets, in versions) |
 | Design work | `work_entries`, `work_entry_comments`, `boa_entries` (a Design project's CPM rows for the client) |
-| Execution site costs and pricing | `project_staff`, `site_logs`, `site_log_photos`, `supplier_orders`, `supplier_order_sequences`, `pocket_entries`, `pocket_requests`, `site_expenses`, `supervision_withdrawals`, `labour_weeks`, `labour_week_days`, `project_labour_defaults`, `boqs`, `boq_lines`, `boq_deliveries`, `boq_sequences` |
+| Execution site costs and pricing | `project_staff`, `site_logs`, `site_log_photos`, `work_types`, `project_work_items`, `project_work_item_changes`, `supplier_orders`, `supplier_order_sequences`, `pocket_entries`, `pocket_requests`, `site_expenses`, `supervision_withdrawals`, `labour_weeks`, `labour_week_days`, `project_labour_defaults`, `boqs`, `boq_lines`, `boq_deliveries`, `boq_sequences` |
 | Billing (cash ledger) | `invoices`, `invoice_lines`, `invoice_deliveries`, `invoice_sequences`, `payments`, `billing_settings`, `exchange_rates` |
 | Working time, hours ledger and time off | `working_time_policies`, `user_schedules`, `user_schedule_days`, `hour_excuses`, `hour_excuse_days`, `time_off_requests`, `company_holidays`, `company_holiday_days` |
 | Salary advances | `salary_advances`, `salary_advance_repayments` |
@@ -343,6 +343,14 @@ again and when (`relog_opened_by_id`, `relog_opened_at`) and who undid it and wh
 foreign keys to `work_entries` and `users` are RESTRICT and indexed. It seeds `work_entry:refuse` (Design, super admins).
 No existing row changes; `Down` drops the table, leaving refused hours deleted, and deletes people's grants of the
 permission before it. The model now has 162 tables.
+
+The `SiteWorkTypes` migration (28 Dec 2026) adds Execution's progress by work type
+([execution.md](execution.md#progress-by-work-type)): `work_types` (`name`, unique; `position`, `archived_at`), seeded with
+nine; `project_work_items`, one row per site and type (`starts_on`, `deadline`, `weight` decimal(5,4), `progress_pct`,
+`removed_at`), with checks on the dates, the weight and the percentage; and `project_work_item_changes`, the percentages
+said for an item, with their reason. Every foreign key is RESTRICT. It seeds `site_progress:manage` (admins, super admins),
+an Execution permission. No existing row changes: a site keeps its `progress_pct` until its items are set. `Down` drops the
+three tables and the permission. The model now has 165 tables.
 
 The `CpmPermissionTitle` migration (28 Dec 2026) only rewords the title of `boa:manage` in `permissions`: the record is called CPM, not BOA. No table changes.
 

@@ -36,6 +36,7 @@ public enum ProtonSpot
     ProjectContributors,
     ProjectRequirements,
     ProjectTimelineCalendar,
+    SiteWorkTypes,
     ProjectMeetings,
 
     // an Execution site's financials parts
@@ -45,7 +46,6 @@ public enum ProtonSpot
     SitePaymentsReceived,
     SiteSpending,
     SiteAccountLabels,
-    SiteBoqProgress,
     SiteSupervisionTaken,
     SiteLabourWeeks,
     SiteStaff,
@@ -285,6 +285,7 @@ public static class ProtonSpots
         [ProtonSpot.ProjectContributors] = Project("the contributors", "who worked on it, their hours", ProtonProjectSection.Contributors, Design) with { Rows = ProtonRefType.Person },
         [ProtonSpot.ProjectRequirements] = Project("the requirements", "the project's requirements, open and done", ProtonProjectSection.Requirements) with { Rows = ProtonRefType.Requirement },
         [ProtonSpot.ProjectTimelineCalendar] = Project("the timeline calendar", "its history day by day", ProtonProjectSection.Timeline, Design),
+        [ProtonSpot.SiteWorkTypes] = Project("the site's work types", "work types, dates, how far along each is", ProtonProjectSection.Timeline, Execution),
         [ProtonSpot.ProjectMeetings] = Project("the meetings", "the project's meetings", ProtonProjectSection.Meetings) with { Rows = ProtonRefType.Meeting },
 
         // an Execution site's financials parts
@@ -294,7 +295,6 @@ public static class ProtonSpots
         [ProtonSpot.SitePaymentsReceived] = Site("the payments received", "the client's payments recorded", ProtonProjectPart.Payments) with { Rows = ProtonRefType.Payment },
         [ProtonSpot.SiteSpending] = Site("the site's spending", "spending by category and payee", ProtonProjectPart.Accounts),
         [ProtonSpot.SiteAccountLabels] = Site("the rest by account label", "what is left under each account label", ProtonProjectPart.Accounts),
-        [ProtonSpot.SiteBoqProgress] = Site("the progress by value", "work done by BOQ value", ProtonProjectPart.Boqs),
         [ProtonSpot.SiteSupervisionTaken] = Site("the supervision taken", "the supervision fee withdrawn, each time", ProtonProjectPart.Supervision),
         [ProtonSpot.SiteLabourWeeks] = Site("the weekly ground labour", "labour weeks, workers paid", ProtonProjectPart.Labour),
         [ProtonSpot.SiteStaff] = Site("the site staff", "who is on the site", ProtonProjectPart.Staff) with { Rows = ProtonRefType.Person },

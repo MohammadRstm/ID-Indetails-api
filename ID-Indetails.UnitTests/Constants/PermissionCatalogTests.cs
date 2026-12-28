@@ -88,7 +88,7 @@ public class PermissionCatalogTests
             PermissionCodes.WorkEntryViewAll, PermissionCodes.WorkEntryComment,
             PermissionCodes.MaterialCreate, PermissionCodes.MaterialManage, PermissionCodes.LabourReportCreate, PermissionCodes.LabourReportManage,
             PermissionCodes.SiteLogCreate, PermissionCodes.SiteLogViewAll,
-            PermissionCodes.SupplierOrderCreate, PermissionCodes.SupplierOrderManage,
+            PermissionCodes.SupplierOrderCreate, PermissionCodes.SupplierOrderManage, PermissionCodes.SiteProgressManage,
             PermissionCodes.ClientView, PermissionCodes.ClientCreate, PermissionCodes.ClientManage, PermissionCodes.ClientAccessManage,
             PermissionCodes.ProjectFilesManage,
             PermissionCodes.EmployeeView, PermissionCodes.EmployeeManage, PermissionCodes.TeamManage,

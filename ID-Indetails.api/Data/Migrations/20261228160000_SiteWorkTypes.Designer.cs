@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace ID_Indetails.api.Data.Migrations
 {
     [DbContext(typeof(IdIndetailsDbContext))]
-    [Migration("20261228150000_CpmPermissionTitle")]
-    partial class CpmPermissionTitle
+    [Migration("20261228160000_SiteWorkTypes")]
+    partial class SiteWorkTypes
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -4157,6 +4157,12 @@ namespace ID_Indetails.api.Data.Migrations
                         },
                         new
                         {
+                            Code = "site_progress:manage",
+                            Description = "Set sites' work types, their dates and weights, and correct how far along they are",
+                            DomainCode = "execution"
+                        },
+                        new
+                        {
                             Code = "client:view",
                             Description = "View clients"
                         },
@@ -4191,7 +4197,7 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             Code = "boa:manage",
-                            Description = "Keep Design projects' CPM (Construction Progress Monitoring): what the client asked for, what was issued, meetings and comments, and download it",
+                            Description = "Keep Design projects' BOA: what the client asked for, what was issued, meetings and comments, and download it",
                             DomainCode = "design"
                         },
                         new
@@ -6795,6 +6801,123 @@ namespace ID_Indetails.api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.ProjectWorkItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<DateOnly>("Deadline")
+                        .HasColumnType("date")
+                        .HasColumnName("deadline");
+
+                    b.Property<byte>("ProgressPct")
+                        .HasColumnType("tinyint unsigned")
+                        .HasColumnName("progress_pct");
+
+                    b.Property<long>("ProjectId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("project_id");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("removed_at");
+
+                    b.Property<DateOnly?>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<decimal>("Weight")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)")
+                        .HasColumnName("weight");
+
+                    b.Property<long>("WorkTypeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("work_type_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_project_work_items");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_project_work_items_created_by_id");
+
+                    b.HasIndex("WorkTypeId")
+                        .HasDatabaseName("ix_project_work_items_work_type_id");
+
+                    b.HasIndex("ProjectId", "WorkTypeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_project_work_items_project_id_work_type_id");
+
+                    b.ToTable("project_work_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_project_work_items_dates", "`starts_on` IS NULL OR `starts_on` <= `deadline`");
+
+                            t.HasCheckConstraint("ck_project_work_items_progress_pct", "`progress_pct` <= 100");
+
+                            t.HasCheckConstraint("ck_project_work_items_weight", "`weight` > 0 AND `weight` <= 1");
+                        });
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.ProjectWorkItemChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("changed_at");
+
+                    b.Property<long>("ChangedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("changed_by_id");
+
+                    b.Property<byte>("ProgressPct")
+                        .HasColumnType("tinyint unsigned")
+                        .HasColumnName("progress_pct");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<long>("WorkItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_project_work_item_changes");
+
+                    b.HasIndex("ChangedById")
+                        .HasDatabaseName("ix_project_work_item_changes_changed_by_id");
+
+                    b.HasIndex("WorkItemId", "ChangedAt")
+                        .HasDatabaseName("ix_project_work_item_changes_work_item_id_changed_at");
+
+                    b.ToTable("project_work_item_changes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_project_work_item_changes_progress_pct", "`progress_pct` <= 100");
+                        });
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.ProtonAction", b =>
                 {
                     b.Property<long>("Id")
@@ -7919,6 +8042,11 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             RoleCode = "super_admin",
+                            PermissionCode = "site_progress:manage"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
                             PermissionCode = "client:view"
                         },
                         new
@@ -8300,6 +8428,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             RoleCode = "admin",
                             PermissionCode = "supplier_order:manage"
+                        },
+                        new
+                        {
+                            RoleCode = "admin",
+                            PermissionCode = "site_progress:manage"
                         },
                         new
                         {
@@ -12583,6 +12716,110 @@ namespace ID_Indetails.api.Data.Migrations
                     b.ToTable("work_entry_refusals", (string)null);
                 });
 
+            modelBuilder.Entity("ID_Indetails.api.Models.WorkType", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("archived_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int")
+                        .HasColumnName("position");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_types");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_types_name");
+
+                    b.ToTable("work_types", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "HVAC",
+                            Position = 1
+                        },
+                        new
+                        {
+                            Id = 2L,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Sanitary",
+                            Position = 2
+                        },
+                        new
+                        {
+                            Id = 3L,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Electrical work",
+                            Position = 3
+                        },
+                        new
+                        {
+                            Id = 4L,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Flooring tile",
+                            Position = 4
+                        },
+                        new
+                        {
+                            Id = 5L,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Ceiling work",
+                            Position = 5
+                        },
+                        new
+                        {
+                            Id = 6L,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Paint",
+                            Position = 6
+                        },
+                        new
+                        {
+                            Id = 7L,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Wood work",
+                            Position = 7
+                        },
+                        new
+                        {
+                            Id = 8L,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Glass and doors",
+                            Position = 8
+                        },
+                        new
+                        {
+                            Id = 9L,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Furniture",
+                            Position = 9
+                        });
+                });
+
             modelBuilder.Entity("ID_Indetails.api.Models.WorkingTimePolicy", b =>
                 {
                     b.Property<long>("Id")
@@ -14416,6 +14653,55 @@ namespace ID_Indetails.api.Data.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.ProjectWorkItem", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_work_items_users_created_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_work_items_projects_project_id");
+
+                    b.HasOne("ID_Indetails.api.Models.WorkType", "WorkType")
+                        .WithMany()
+                        .HasForeignKey("WorkTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_work_items_work_types_work_type_id");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("WorkType");
+                });
+
+            modelBuilder.Entity("ID_Indetails.api.Models.ProjectWorkItemChange", b =>
+                {
+                    b.HasOne("ID_Indetails.api.Models.User", "ChangedBy")
+                        .WithMany()
+                        .HasForeignKey("ChangedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_work_item_changes_users_changed_by_id");
+
+                    b.HasOne("ID_Indetails.api.Models.ProjectWorkItem", "WorkItem")
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_work_item_changes_project_work_items_work_item_id");
+
+                    b.Navigation("ChangedBy");
+
+                    b.Navigation("WorkItem");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.ProtonAction", b =>

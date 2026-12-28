@@ -19,6 +19,7 @@ asked for the form. Confirm dialogs (completing a project, deactivating someone,
 - A Design project for a client also has a `payments` tab (the client's payments) and a `vos` tab (its variation
   orders), for those who see its money. Its departments open with `open_surface project_departments`, while the project
   is still open.
+- An Execution site's `timeline` tab shows its work types against their dates.
 - A Design project for a client and an Execution site have an `insights` tab (its profitability, where its profit
   comes from, and what-if simulations), for those who see its money.
 - The Financials page has an `insights` tab too (`open_page` `financials`, `tab` `insights`): a business's projects'
