@@ -105,8 +105,6 @@ public static class DesignTargets
                 ProtonEndpoint.OfWrite<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.SetShares)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.DepartmentsHistory] = new("the departments' history", "a Design project's departments and shares over time; not budget_history",
                 ProtonEndpoint.Of<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.History)), ProtonRefType.Project, DomainCodes.Design),
-            [ProtonSurface.PlanHours] = new("the planned hours", "planned hours for each of a Design project's departments, not logged hours",
-                ProtonEndpoint.OfWrite<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.Set)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.DepartmentCost] = new("the department's cost", "who logged one department's hours on a project and their cost (item_id: the team)",
                 ProtonEndpoint.Of<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.Get)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.ProjectContributor] = new("their work on the project", "one person's work on a Design project, entry by entry (item_id: the person)",
@@ -249,7 +247,7 @@ public sealed class DesignSurfaceRules(
 {
     private static readonly IReadOnlySet<ProtonSurface> Windows = new HashSet<ProtonSurface>
     {
-        ProtonSurface.DepartmentShares, ProtonSurface.DepartmentsHistory, ProtonSurface.PlanHours,
+        ProtonSurface.DepartmentShares, ProtonSurface.DepartmentsHistory,
         ProtonSurface.DepartmentCost, ProtonSurface.ProjectContributor, ProtonSurface.BoaEntry,
     };
 
@@ -271,10 +269,6 @@ public sealed class DesignSurfaceRules(
                 return (await departments.GetAsync(project.Id, cancellationToken)).Departments.Count > 0
                     ? null
                     : throw new ProtonToolInputException("The project has no departments, so no history.");
-            case ProtonSurface.PlanHours:
-                return (await departments.GetAsync(project.Id, cancellationToken)).Departments.Count > 0
-                    ? null
-                    : throw new ProtonToolInputException("The project has no departments to plan hours for.");
             case ProtonSurface.DepartmentCost:
                 // the window shows what each hour cost: only for those who see the money
                 if (!context.Access.Has(PermissionCodes.FinancialView))
