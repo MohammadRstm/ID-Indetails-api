@@ -72,6 +72,7 @@ public enum ProtonSpot
     // the company overview
     CompanyKeeps,
     CompanyAcross,
+    CompanyFlow,
     CompanyDesign,
     CompanyExecution,
 
@@ -321,6 +322,7 @@ public static class ProtonSpots
         // the company overview's cards
         [ProtonSpot.CompanyKeeps] = new("what the company keeps", "net profit after salaries and overhead") { Page = ProtonPage.CompanyOverview },
         [ProtonSpot.CompanyAcross] = new("across the businesses", "totals across Design and Execution") { Page = ProtonPage.CompanyOverview },
+        [ProtonSpot.CompanyFlow] = new("where the money went", "each business's profit, then what each kind of expense took") { Page = ProtonPage.CompanyOverview },
         [ProtonSpot.CompanyDesign] = new("the Design business", "Design's revenue, cost, profit") { Page = ProtonPage.CompanyOverview },
         [ProtonSpot.CompanyExecution] = new("the Execution business", "Execution's revenue, cost, profit") { Page = ProtonPage.CompanyOverview },
 
