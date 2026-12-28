@@ -56,5 +56,12 @@ public static class PeriodMoney
         return new Figures(received, cost, profit, ProjectFinance.MarginOf(profit, received));
     }
 
+    /// <summary>
+    /// How much of the company's expenses the businesses' combined profit covers: profit ÷ expenses to 4 decimal places
+    /// (1 when it covers them all), 0 when they made no profit; null without expenses.
+    /// </summary>
+    public static decimal? ExpenseCoverage(decimal grossProfit, decimal expenses)
+        => expenses > 0 ? Math.Round(Math.Max(grossProfit, 0m) / expenses, 4, MidpointRounding.AwayFromZero) : null;
+
     public static decimal Round(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 }

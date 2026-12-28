@@ -310,6 +310,9 @@ public class CompanyOverviewTests(ApiFactory api) : IClassFixture<ApiFactory>
         overview.Overhead.ShouldBeLessThanOrEqualTo(3000m);
         overview.NetProfit.ShouldBe(overview.GrossProfit - overview.Expenses);
         overview.Expenses.ShouldBe(overview.Overhead + overview.OneOffExpenses + overview.FixedSalaries + overview.PaidLeave + overview.OvertimePremium);
+        // there are expenses, so the overview says how much of them the businesses' profit covers
+        overview.ExpenseCoverage.ShouldNotBeNull().ShouldBe(
+            Math.Round(Math.Max(overview.GrossProfit, 0m) / overview.Expenses, 4, MidpointRounding.AwayFromZero));
 
         var months = await OkAsync<List<CompanyMonthResponse>>(Client.GetAsync("/api/company/overview/monthly?months=1", superAdmin.AccessToken));
         months.ShouldHaveSingleItem().Overhead.ShouldBeGreaterThanOrEqualTo(3000m);
