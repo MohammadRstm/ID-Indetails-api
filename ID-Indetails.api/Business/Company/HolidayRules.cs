@@ -35,6 +35,26 @@ public static class HolidayRules
     /// </summary>
     public static readonly DateOnly FirstDay = new(2026, 11, 1);
 
+    /// <summary>How many days before a holiday everyone is reminded of it (decided 24 December 2026).</summary>
+    public static readonly IReadOnlyList<int> ReminderDays = [5, 1];
+
+    /// <summary>The holiday days following each other from <paramref name="first"/>; none unless a stretch starts that day.</summary>
+    public static IReadOnlyList<DateOnly> StretchFrom(DateOnly first, IReadOnlySet<DateOnly> days)
+    {
+        var stretch = new List<DateOnly>();
+        if (days.Contains(first.AddDays(-1)))
+        {
+            return stretch;
+        }
+
+        for (var day = first; days.Contains(day); day = day.AddDays(1))
+        {
+            stretch.Add(day);
+        }
+
+        return stretch;
+    }
+
     /// <param name="takenByOthers">The days among these that another holiday already covers.</param>
     public static RuleDenial? Check(IReadOnlyCollection<DateOnly> days, IReadOnlyCollection<DateOnly> takenByOthers)
     {

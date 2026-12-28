@@ -160,6 +160,17 @@ public static class NotificationKinds
     /// </summary>
     public const string TimeOffHoursDecided = "time_off_hours_decided";
 
+    // Refused hours (no subject; payload day, minutes). Never what it does to anyone's pay.
+
+    /// <summary>Hours you logged were refused (payload <c>reason</c>, <c>relogOpen</c>). To whoever logged them.</summary>
+    public const string HoursRefused = "hours_refused";
+
+    /// <summary>A refusal of your hours was undone, or the time was opened for logging again (payload <c>change</c>: undone, opened).</summary>
+    public const string HoursRefusalChanged = "hours_refusal_changed";
+
+    /// <summary>Someone logged time that had been refused and opened again (payload <c>userId</c>, <c>name</c>). To whoever refused or opened it.</summary>
+    public const string RefusedHoursLogged = "refused_hours_logged";
+
     // Salary advances (subject: the advance, type "salary_advance"; the leaver for unsettled). Never an amount.
 
     /// <summary>Someone asked for a salary advance. To those who give advances and see them.</summary>
@@ -304,6 +315,12 @@ public static class NotificationKinds
 
     /// <summary>A company holiday was removed (subject: the holiday, now gone; the payload keeps its name and days). Same recipients as <see cref="HolidayAdded"/>.</summary>
     public const string HolidayRemoved = "holiday_removed";
+
+    /// <summary>
+    /// A company holiday starts in 5 days, or tomorrow (subject: the holiday; the same payload for the days that follow
+    /// each other, with <c>daysLeft</c>, and <c>startTime</c> when the first day starts at an hour). To every active staff member.
+    /// </summary>
+    public const string HolidaySoon = "holiday_soon";
 
     // Social media (subject: the post). The payload may quote the start of a post's own text, which is on its way to
     // being public anyway; nothing else.

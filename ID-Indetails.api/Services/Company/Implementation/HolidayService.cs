@@ -259,20 +259,13 @@ public sealed class HolidayService(
         Payload = JsonSerializer.Serialize(new { change, name, days, starts = (starts ?? []).Select(s => new { day = s.Day, minute = s.Minute }) }),
     };
 
-    /// <summary>Every active staff member: each domain's people and the super admins. Clients aren't users, so never them.</summary>
     private async Task NotifyAsync(
         string kind, long holidayId, string name, IReadOnlyList<DateOnly> days, CancellationToken cancellationToken, IReadOnlyList<(DateOnly Day, int Minute)>? starts = null)
     {
-        var staff = new List<long>(await notifications.SuperAdminsAsync(cancellationToken));
-        foreach (var domain in DomainCodes.All)
-        {
-            staff.AddRange(await notifications.DomainMembersAsync(domain, cancellationToken));
-        }
-
         await notifications.SendAsync(
             new NotificationDraft(kind, currentUser.Id, null, null, "holiday", holidayId,
                 new { name, days, firstDay = days[0], lastDay = days[^1], starts = (starts ?? []).Select(s => new { day = s.Day, minute = s.Minute }) }),
-            staff,
+            await notifications.StaffAsync(cancellationToken),
             cancellationToken);
     }
 

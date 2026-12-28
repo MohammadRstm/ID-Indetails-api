@@ -14,6 +14,7 @@ public class SupplierOrder
     /// <summary>PO-YYYY-NNN, one sequence a year for the whole company.</summary>
     public string Number { get; set; } = string.Empty;
 
+    /// <summary>Who the order is for, when the writer names them; empty when they don't (it is optional).</summary>
     public string SupplierName { get; set; } = string.Empty;
 
     /// <summary>USD or LBP.</summary>

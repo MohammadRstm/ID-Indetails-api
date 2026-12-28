@@ -4,7 +4,8 @@ using ID_Indetails.api.Models;
 namespace ID_Indetails.api.Repositories.Execution.Abstraction;
 
 /// <summary>The project an order is kept under, as orders show it.</summary>
-public sealed record SupplierOrderProjectRow(long Id, string Title, string ProjectCode, string BuildingCode, string? Location, ProjectStatus Status, bool RevenueLocked);
+/// <param name="Icon">With <paramref name="Tint"/> and <paramref name="PhotoFileId"/>, how the project looks: its tile or its photo.</param>
+public sealed record SupplierOrderProjectRow(long Id, string Title, string ProjectCode, string BuildingCode, string? Location, ProjectStatus Status, bool RevenueLocked, string? Icon, string? Tint, long? PhotoFileId);
 
 /// <summary>An order with its project and who made it. Its <see cref="SupplierOrder.Content"/> is loaded only when asked for.</summary>
 public sealed record SupplierOrderView(SupplierOrder Order, SupplierOrderProjectRow Project, string CreatedByName);
@@ -31,7 +32,8 @@ public interface ISupplierOrderRepository
 
     /// <summary>
     /// Of these projects' orders (one person's, when <paramref name="createdById"/> is given), the id of the one changed
-    /// most recently on each project, among those changed since they were made.
+    /// most recently on each project that has two or more, among those changed since they were made: with one order,
+    /// there is nothing to tell apart.
     /// </summary>
     Task<IReadOnlySet<long>> LastEditedAsync(IReadOnlyCollection<long> projectIds, long? createdById, CancellationToken cancellationToken = default);
 

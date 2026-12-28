@@ -31,7 +31,7 @@ With it on:
   `demo/presentation.json` under the uploads folder (`FileStorage:RootPath`), so it is loaded and reset with them;
   `404` when the lead has none. The sign-in page starts it (or Alt+Shift+P anywhere). Its shape is the client's
   `src/demo/presentation/script.ts`.
-- Caddy sends `X-Robots-Tag: noindex, nofollow` on the system and the website (`ROBOTS_TAG`).
+- Caddy sends `X-Robots-Tag: noindex, nofollow` on the website (`ROBOTS_TAG`), as it always does on the system.
 
 The only outside services the demo uses are the AI ones, each with the demo's own key and spend limit: Anthropic for
 Proton (with web search on, `PROTON_WEB_ENABLED`), OpenAI for Proton's voice, Exa and Lead Search's Anthropic key.

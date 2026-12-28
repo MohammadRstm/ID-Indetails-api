@@ -108,6 +108,11 @@ public static class ActivityEventKinds
     public const string WorkEntryDeleted = "work_entry_deleted";
     public const string WorkEntryRestored = "work_entry_restored";
 
+    /// <summary>A super admin refused this time, undid it, or let it be logged again (subject: the refused entry).</summary>
+    public const string WorkEntryRefused = "work_entry_refused";
+    public const string WorkEntryRefusalUndone = "work_entry_refusal_undone";
+    public const string WorkEntryRefusalOpened = "work_entry_refusal_opened";
+
     /// <summary>Subject: the work entry; the comment id in the payload.</summary>
     public const string WorkEntryCommented = "work_entry_commented";
 

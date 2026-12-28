@@ -520,7 +520,7 @@ public sealed class ProposeCreateProjectTool(
 
     // the projects list of its business (a Design project or an Execution site), where the new project now is
     protected override ProtonResultPlace PlaceOf(CreateProjectArgs args, ProtonActionDone done)
-        => ProtonResultPlace.OnPage(ProtonPage.Projects, done.Refs.FirstOrDefault()?.Domain);
+        => ProtonResultPlace.InList(ProtonPage.Projects, ProtonSpot.ProjectsList, done, done.Refs.FirstOrDefault()?.Domain);
 }
 
 internal static class ProjectText

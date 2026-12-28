@@ -24,6 +24,20 @@ public class ProtonUiTests
         ProtonUiRules.Pick([]).ShouldBeEmpty();
     }
 
+    /// <summary>A scroll on the page stays put: an opened place wins over it, and alone the last one runs (22 Dec 2026).</summary>
+    [Fact]
+    public void A_scroll_runs_only_when_nothing_opens()
+    {
+        var list = new ProtonUiCommand(ProtonUiCommandType.ShowSpot, "the list of clients", Spot: ProtonSpot.ClientsList);
+        var charts = new ProtonUiCommand(ProtonUiCommandType.ShowSpot, "the client charts", Spot: ProtonSpot.ClientsCharts);
+        var page = ProtonUiCommand.Open(Villa);
+        var dark = new ProtonUiCommand(ProtonUiCommandType.SetPreference, "dark mode", Theme: ProtonTheme.Dark);
+
+        ProtonUiRules.Pick([list, page]).ShouldBe([page]);
+        ProtonUiRules.Pick([list, dark, charts, ProtonUiCommand.Refresh]).ShouldBe([charts, dark]);
+        list.Navigates.ShouldBeFalse();
+    }
+
     /// <summary>A surface brings its own page, then the preferences follow; a refresh only when nothing else moves.</summary>
     [Fact]
     public void A_reply_runs_one_place_then_its_preferences_in_order()

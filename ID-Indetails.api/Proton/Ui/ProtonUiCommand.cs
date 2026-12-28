@@ -19,6 +19,8 @@ public enum ProtonUiCommandType
     Refresh,
     /// <summary>Open one record of a kind that has no command of its own (a post, a campaign, a meeting): <c>Kind</c>, <c>Id</c>, <c>ParentId</c>.</summary>
     OpenRecord,
+    /// <summary>Scroll to a part of the page the person is on (<c>Spot</c>, and <c>Row</c> for one row of it), without moving them.</summary>
+    ShowSpot,
 }
 
 /// <summary>A switch a page or window opens with, when the target takes it.</summary>
@@ -451,6 +453,8 @@ public enum ProtonPageTab
 /// <param name="Kind">open_record: the kind of record <paramref name="Id"/> is.</param>
 /// <param name="ParentId">open_record: the record it lives in (an invoice's project, a work entry's person); my_work and requirements: the project they show.</param>
 /// <param name="Option">A switch the page or window opens with (the overtime window, the round-off, overdue invoices only).</param>
+/// <param name="Spot">The part of the page to scroll to once it is shown (show_spot: on the page the person is on).</param>
+/// <param name="Row">With a spot that is a list: the one row to point at in it.</param>
 public sealed record ProtonUiCommand(
     ProtonUiCommandType Type,
     string Label,
@@ -474,7 +478,9 @@ public sealed record ProtonUiCommand(
     ProtonHelpTopic? HelpTopic = null,
     ProtonRefType? Kind = null,
     long? ParentId = null,
-    ProtonOpenOption? Option = null)
+    ProtonOpenOption? Option = null,
+    ProtonSpot? Spot = null,
+    ProtonRow? Row = null)
 {
     /// <summary>
     /// How a record opens when its reader names nothing else: the first kinds by their own commands, every other kind
@@ -498,8 +504,16 @@ public sealed record ProtonUiCommand(
 
     /// <summary>Takes the person to another page (opening a surface does too: it lives on its own page).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool Navigates => Type is not (ProtonUiCommandType.Refresh or ProtonUiCommandType.SetPreference or ProtonUiCommandType.FillForm);
+    public bool Navigates => Type is not (ProtonUiCommandType.Refresh or ProtonUiCommandType.SetPreference or ProtonUiCommandType.FillForm or ProtonUiCommandType.ShowSpot);
 }
+
+/// <summary>
+/// One row of a list a spot shows (22 December 2026): the record it is (its kind and id, which the app marks the row
+/// with) and what opens that record instead when the row isn't on the page (on another page of the list, filtered
+/// out). Built from a record the user's own read returned, never from the model's words.
+/// </summary>
+/// <param name="Opens">The record's own command, as open_record would send it.</param>
+public sealed record ProtonRow(ProtonRefType Kind, long Id, ProtonUiCommand Opens);
 
 /// <summary>An option the user can pick instead of typing; built from a record a tool returned, never from the model's words.</summary>
 /// <param name="Detail">What tells it apart: kind and business ("Project · Design").</param>
@@ -551,8 +565,9 @@ public static class ProtonUiRules
 
     /// <summary>
     /// What a reply asks the app to do, in the order the app runs it: one place to go (the last asked for, so a later
-    /// "open X" replaces an earlier one; a surface brings its own page, so it wins over a plain page), then one fill
-    /// (the last), then the preferences asked for (the last of each kind). A refresh only when nothing else moves the page.
+    /// "open X" replaces an earlier one; a surface brings its own page, so it wins over a plain page), or when nothing
+    /// moves the page, one part of it to scroll to (the last); then one fill (the last), then the preferences asked for
+    /// (the last of each kind). A refresh only when nothing else moves the page.
     /// </summary>
     public static IReadOnlyList<ProtonUiCommand> Pick(IEnumerable<ProtonUiCommand> commands)
     {
@@ -561,6 +576,10 @@ public static class ProtonUiRules
         if ((all.LastOrDefault(c => c.Type == ProtonUiCommandType.OpenSurface) ?? all.LastOrDefault(c => c.Navigates)) is { } go)
         {
             sequence.Add(go);
+        }
+        else if (all.LastOrDefault(c => c.Type == ProtonUiCommandType.ShowSpot) is { } spot)
+        {
+            sequence.Add(spot);
         }
 
         if (all.LastOrDefault(c => c.Type == ProtonUiCommandType.FillForm) is { } fill)

@@ -12,6 +12,9 @@ public static class ActivityGroups
         [ActivityEventKinds.WorkEntryUpdated] = ActivityGroup.Work,
         [ActivityEventKinds.WorkEntryDeleted] = ActivityGroup.Work,
         [ActivityEventKinds.WorkEntryRestored] = ActivityGroup.Work,
+        [ActivityEventKinds.WorkEntryRefused] = ActivityGroup.Work,
+        [ActivityEventKinds.WorkEntryRefusalUndone] = ActivityGroup.Work,
+        [ActivityEventKinds.WorkEntryRefusalOpened] = ActivityGroup.Work,
         [ActivityEventKinds.WorkEntryCommented] = ActivityGroup.Work,
 
         [ActivityEventKinds.RevenueSet] = ActivityGroup.Money,

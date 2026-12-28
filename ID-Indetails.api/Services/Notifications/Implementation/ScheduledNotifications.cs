@@ -20,6 +20,7 @@ using ID_Indetails.api.Repositories.Requirements.Abstraction;
 using ID_Indetails.api.Repositories.TimeOff.Abstraction;
 using ID_Indetails.api.Repositories.WorkEntries.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
+using ID_Indetails.api.Services.Company.Abstraction;
 using ID_Indetails.api.Services.Finance.Abstraction;
 using ID_Indetails.api.Services.Meetings.Abstraction;
 using ID_Indetails.api.Services.Notifications.Abstraction;
@@ -55,6 +56,7 @@ namespace ID_Indetails.api.Services.Notifications.Implementation;
 /// <item>Auto-archive: see <see cref="IProjectAutoArchive"/>.</item>
 /// <item>Log-your-hours and labour-week reminders, pushes only: see <see cref="IPushReminders"/>.</item>
 /// <item>Time off: see <see cref="ITimeOffSchedule"/>.</item>
+/// <item>Company holidays coming up: see <see cref="IHolidayReminders"/>.</item>
 /// <item>Meeting reminders, every minute: see <see cref="IMeetingReminders"/>.</item>
 /// </list>
 /// </summary>
@@ -64,6 +66,7 @@ public sealed class ScheduledNotifications(
     IDomainSettingsService domainSettings,
     ICompanyRepository company,
     IWorkEntryRepository entries,
+    IWorkEntryRefusalRepository refusals,
     IProjectRepository projects,
     IRequirementRepository requirements,
     IInvoiceRepository invoices,
@@ -77,6 +80,7 @@ public sealed class ScheduledNotifications(
     IPayrollInputs payrollInputs,
     ITimeOffRepository timeOff,
     ITimeOffSchedule timeOffSchedule,
+    IHolidayReminders holidayReminders,
     IMeetingReminders meetingReminders,
     IUnitOfWork unitOfWork,
     ILiveUpdates live,
@@ -107,6 +111,7 @@ public sealed class ScheduledNotifications(
             ScheduledCheck.LabourWeekReminders => reminders.LabourWeeksAsync(cancellationToken),
             ScheduledCheck.MissedHours => MissedHoursAsync(cancellationToken),
             ScheduledCheck.TimeOff => timeOffSchedule.RunAsync(cancellationToken),
+            ScheduledCheck.HolidayReminders => holidayReminders.RunAsync(cancellationToken),
             ScheduledCheck.MeetingReminders => meetingReminders.RunAsync(cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(check)),
         });
@@ -282,6 +287,14 @@ public sealed class ScheduledNotifications(
         var day = MissedHours.DayToCheck(clock.ToCompanyTime(clock.UtcNow));
         var loggers = (await sender.HoldersAsync(DomainCodes.Design, PermissionCodes.WorkEntryCreate, cancellationToken)).ToHashSet();
         var people = (await sender.DomainMembersAsync(DomainCodes.Design, cancellationToken)).Where(loggers.Contains).ToList();
+        if (people.Count == 0)
+        {
+            return;
+        }
+
+        // someone whose refused hours are still blocked can't log the day in full, so they aren't reminded of it
+        var blocked = await refusals.PeopleBlockedAsync(clock.CompanyDayStartUtc(day), clock.CompanyDayStartUtc(day.AddDays(1)), cancellationToken);
+        people = people.Except(blocked).ToList();
         if (people.Count == 0)
         {
             return;

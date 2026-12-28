@@ -43,17 +43,28 @@ public abstract record ProtonResultPlace
     /// <inheritdoc cref="FirstOf"/>
     public static ProtonResultPlace Either(params ProtonResultPlace[] places) => new FirstOf(places);
 
-    /// <summary>A record's page, optionally on one of a project's tabs and a part of it.</summary>
-    public static ProtonResultPlace Of(ProtonRef record, ProtonProjectSection? section = null, ProtonProjectPart? part = null)
-        => Of(record.Type, record.Id, section, part);
+    /// <summary>A record's page, optionally on one of a project's tabs and a part of it, scrolled to <paramref name="spot"/>.</summary>
+    public static ProtonResultPlace Of(ProtonRef record, ProtonProjectSection? section = null, ProtonProjectPart? part = null, ProtonSpot? spot = null)
+        => Of(record.Type, record.Id, section, part, spot);
 
-    /// <inheritdoc cref="Of(ProtonRef, ProtonProjectSection?, ProtonProjectPart?)"/>
-    public static ProtonResultPlace Of(ProtonRefType type, long id, ProtonProjectSection? section = null, ProtonProjectPart? part = null)
-        => new Record(new OpenRecordInput { Type = type, Id = id, Section = section, Part = part });
+    /// <inheritdoc cref="Of(ProtonRef, ProtonProjectSection?, ProtonProjectPart?, ProtonSpot?)"/>
+    public static ProtonResultPlace Of(ProtonRefType type, long id, ProtonProjectSection? section = null, ProtonProjectPart? part = null, ProtonSpot? spot = null)
+        => new Record(new OpenRecordInput { Type = type, Id = id, Section = section, Part = part, Spot = spot });
 
-    /// <summary>A page, in the business <paramref name="domain"/> (a code: design or execution) or the user's own when null.</summary>
-    public static ProtonResultPlace OnPage(ProtonPage page, string? domain = null, ProtonPageTab? tab = null)
-        => new Page(new OpenPageInput { Page = page, Domain = DomainOf(domain), Tab = tab });
+    /// <summary>
+    /// A page, in the business <paramref name="domain"/> (a code: design or execution) or the user's own when null,
+    /// scrolled to <paramref name="spot"/> and pointing at its row <paramref name="rowId"/>.
+    /// </summary>
+    public static ProtonResultPlace OnPage(ProtonPage page, string? domain = null, ProtonPageTab? tab = null, ProtonSpot? spot = null, long? rowId = null)
+        => new Page(new OpenPageInput { Page = page, Domain = DomainOf(domain), Tab = tab, Spot = spot, RowId = rowId });
+
+    /// <summary>
+    /// A list on a page (22 December 2026), scrolled to and pointing at the result's own row when it is one of the
+    /// list's kind: a new client in the clients list. A row the page hasn't loaded opens on its own page instead.
+    /// </summary>
+    public static ProtonResultPlace InList(ProtonPage page, ProtonSpot spot, ProtonActionDone done, string? domain = null)
+        => OnPage(page, domain, spot: spot,
+            rowId: ProtonSpots.All[spot].Rows is { } kind && Ui.Targets.ProtonTargets.Name(kind) == done.ResultType ? done.ResultId : null);
 
     /// <summary>A window, for the record <paramref name="id"/> when it needs one, on its item <paramref name="itemId"/>.</summary>
     public static ProtonResultPlace OnSurface(ProtonSurface surface, long? id = null, long? itemId = null, string? domain = null)
@@ -72,6 +83,17 @@ public abstract record ProtonResultPlace
     {
         DomainCodes.Design => ProtonDomain.Design,
         DomainCodes.Execution => ProtonDomain.Execution,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The same place without its spot and row, for a user the part isn't shown to (or a row that is gone): the page
+    /// itself still opens. Null when it has no spot.
+    /// </summary>
+    internal ProtonResultPlace? WithoutSpot => this switch
+    {
+        Record { Open.Spot: not null } record => new Record(record.Open with { Spot = null, RowId = null }),
+        Page { Open.Spot: not null } page => new Page(page.Open with { Spot = null, RowId = null }),
         _ => null,
     };
 

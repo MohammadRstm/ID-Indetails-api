@@ -77,14 +77,14 @@ public sealed class CompanyResultPlaceCases : IResultPlaceCases
         new("propose_schedule", new ScheduleArgs(7, new SetScheduleRequest()), Done("schedule", 7), ProtonResultPlace.OnPage(ProtonPage.Schedules)),
         new("propose_hour_excuse", new HourExcuseArgs(7, null, 3), Done("hour_excuse", 3), ProtonResultPlace.OnPage(ProtonPage.Salaries)),
         new("propose_delete", new DeleteRecordArgs(ProtonDeleteKind.Requirement, 4, 9), Done("requirement", 4),
-            ProtonResultPlace.Of(ProtonRefType.Project, 9, ProtonProjectSection.Requirements), "a requirement"),
+            ProtonResultPlace.Of(ProtonRefType.Project, 9, ProtonProjectSection.Requirements, spot: ProtonSpot.ProjectRequirements), "a requirement"),
         new("propose_delete", new DeleteRecordArgs(ProtonDeleteKind.ProjectFile, 4, 9), Done("project_file", 4),
             ProtonResultPlace.Of(ProtonRefType.Project, 9, ProtonProjectSection.Files), "a project file"),
         new("propose_delete", new DeleteRecordArgs(ProtonDeleteKind.Meeting, 4, 9), Done("meeting", 4),
-            ProtonResultPlace.Of(ProtonRefType.Project, 9, ProtonProjectSection.Meetings), "a project's meeting"),
+            ProtonResultPlace.Of(ProtonRefType.Project, 9, ProtonProjectSection.Meetings, spot: ProtonSpot.ProjectMeetings), "a project's meeting"),
         new("propose_delete", new DeleteRecordArgs(ProtonDeleteKind.Meeting, 4, null), Done("meeting", 4),
             ProtonResultPlace.OnPage(ProtonPage.Meetings), "a general meeting"),
         new("propose_delete", new DeleteRecordArgs(ProtonDeleteKind.Client, 4, null), Done("client", 4),
-            ProtonResultPlace.OnPage(ProtonPage.Clients), "a client"),
+            ProtonResultPlace.OnPage(ProtonPage.Clients, spot: ProtonSpot.ClientsList), "a client"),
     ];
 }

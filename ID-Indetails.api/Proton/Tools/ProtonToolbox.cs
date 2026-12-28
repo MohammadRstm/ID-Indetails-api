@@ -666,7 +666,10 @@ public sealed class ProtonToolbox(
 
         foreach (var each in place is ProtonResultPlace.FirstOf first ? first.Places : [place])
         {
-            if (await OpenAsync(session, name, each) is { } command)
+            // a part this user isn't shown, or a row that is gone, still opens its page, at the top
+            var command = await OpenAsync(session, name, each)
+                ?? (each.WithoutSpot is { } plain ? await OpenAsync(session, name, plain) : null);
+            if (command is not null)
             {
                 return command;
             }

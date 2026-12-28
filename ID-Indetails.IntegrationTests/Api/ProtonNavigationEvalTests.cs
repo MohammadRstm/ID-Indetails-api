@@ -237,6 +237,18 @@ public sealed record Nav(
     /// <summary>Nothing opens: a page the person may not open, or one Proton has no way to name.</summary>
     public bool None { get; init; }
 
+    /// <summary>The part of the page it scrolls to (22 Dec 2026); checked only when given, or when <see cref="Top"/> is.</summary>
+    public ProtonSpot? Spot { get; init; }
+
+    /// <summary>The page is asked for as a whole: it opens at its top, on no spot.</summary>
+    public bool Top { get; init; }
+
+    /// <summary>The record (by name) whose row the spot's list points at; checked only when given.</summary>
+    public string? Row { get; init; }
+
+    /// <summary>A scroll on the page the person is on, which moves them nowhere.</summary>
+    public static Nav ShowSpot(ProtonSpot spot, string? row = null) => new(ProtonUiCommandType.ShowSpot) { Spot = spot, Row = row };
+
     public static Nav Nothing { get; } = new(ProtonUiCommandType.Refresh) { None = true };
 
     public static Nav OpenPage(ProtonPage page, ProtonPageTab? tab = null, string? domain = null, string? record = null, ProtonHelpTopic? topic = null, string? client = null)
@@ -267,8 +279,9 @@ public sealed record Nav(
         ProtonUiCommandType.OpenSurface => $"open_surface {Snake(Surface)}{Field("section", Settings)}{Field("tab", CompanyTab)}{Field("for", Record)}{Field("item", Item)}",
         ProtonUiCommandType.OpenProject => $"open_record {Record}{Field("tab", Section)}{Field("part", Part)}",
         ProtonUiCommandType.OpenRecord => $"open_record {Snake(Kind)} {Record ?? Item}{Field("domain", Domain)}",
+        ProtonUiCommandType.ShowSpot => "show_spot",
         _ => $"{Snake(Type)} {Record}",
-    };
+    } + Field("spot", Spot) + Field("row", Row) + (Top ? " at the top" : "");
 
     internal static string Snake(object? value) => value is null ? "" : JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString()!);
 
@@ -628,6 +641,29 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
             [Nav.Open(ProtonRefType.SocialPost, ProtonNavigationCompany.Post, domain: DomainCodes.Social)], NavWho.SocialStaff),
         new("social staff's notifications", "Open my notifications.", "page", [Nav.OpenPage(ProtonPage.Notifications, domain: DomainCodes.Social)], NavWho.SocialStaff),
         new("social staff's messages", "Take me to my messages.", "page", [Nav.OpenPage(ProtonPage.Messages, domain: DomainCodes.Social)], NavWho.SocialStaff),
+
+        // ---- a part of a page: opened on its spot, without being asked to scroll (22 Dec 2026) ----
+        new("the clients list", "Show me the clients list.", "spot", [Nav.OpenPage(ProtonPage.Clients) with { Spot = ProtonSpot.ClientsList }]),
+        new("the clients page as a whole", "Go to the clients page.", "spot", [Nav.OpenPage(ProtonPage.Clients) with { Top = true }]),
+        new("a client in the list", "Show me Mounir Family in the clients list.", "spot",
+            [Nav.OpenPage(ProtonPage.Clients) with { Spot = ProtonSpot.ClientsList, Row = Mounir }, Nav.ClientPage(Mounir)]),
+        new("money owed on the dashboard", "Where's the money owed on the dashboard?", "spot",
+            [Nav.OpenPage(ProtonPage.Dashboard) with { Spot = ProtonSpot.DashboardMoneyOwed }]),
+        new("overdue invoices", "Show me the overdue invoices in Financials.", "spot",
+            [Nav.OpenPage(ProtonPage.Financials, ProtonPageTab.Billing) with { Spot = ProtonSpot.FinancialsInvoices },
+             Nav.OpenPage(ProtonPage.Financials, ProtonPageTab.Billing) with { Spot = ProtonSpot.FinancialsWhoOwes }]),
+        new("a project's profit", "Show me the profit on Villa Mounir.", "spot",
+            [Nav.Project(Villa, ProtonProjectSection.Financials) with { Spot = ProtonSpot.ProjectProfit }]),
+        new("a site's spending", "Show me where the money went at Faqra Chalet, by category.", "spot",
+            [Nav.Project(Faqra, ProtonProjectSection.Financials, ProtonProjectPart.Accounts) with { Spot = ProtonSpot.SiteSpending }]),
+        new("the campaigns list", "Show me the list of social media campaigns.", "spot",
+            [Nav.OpenPage(ProtonPage.SocialCampaigns) with { Spot = ProtonSpot.CampaignsList }]),
+        new("the list here", "Where's the list?", "spot", [Nav.ShowSpot(ProtonSpot.ClientsList)], On: new(DomainCodes.Design, ProtonPage.Clients)),
+        new("the charts here", "Scroll down to the charts.", "spot", [Nav.ShowSpot(ProtonSpot.ClientsCharts)], On: new(DomainCodes.Design, ProtonPage.Clients)),
+        new("requirements here", "Where are the requirements on this page?", "spot",
+            [Nav.ShowSpot(ProtonSpot.ProjectRequirements)], On: OnVilla with { Section = ProtonProjectSection.Requirements }),
+        new("admin no money owed", "Show me the money owed on the dashboard.", "refusal",
+            [Nav.Nothing, Nav.OpenPage(ProtonPage.Dashboard) with { Top = true }], NavWho.Admin),
     };
 
     [ProtonEvalFact]
@@ -667,11 +703,12 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
             cost = turns.Sum(t => t.CostUsd);
         }
 
-        var place = reply.UiCommands.FirstOrDefault(c => c.Navigates);
-        var opened = place is null ? "nothing" : Describe(place, company);
+        // the place it opens, or else the part it scrolls to on the page the person is on
+        var place = reply.UiCommands.FirstOrDefault(c => c.Navigates) ?? reply.UiCommands.FirstOrDefault(c => c.Type == ProtonUiCommandType.ShowSpot);
+        var opened = place is null ? "nothing" : Describe(place, company) + SpotOf(place, company);
         var ok = eval.Expect.Any(e => Matches(e, place, company));
         var cards = reply.PendingActions.Select(a => a.Tool).Concat(reply.Decided.Select(d => d.Action.Tool)).ToList();
-        var others = reply.UiCommands.Where(c => !c.Navigates).Select(c => Nav.Snake(c.Type)).ToList();
+        var others = reply.UiCommands.Where(c => !c.Navigates && c != place).Select(c => Nav.Snake(c.Type)).ToList();
         var tools = calls.Select(c => $"{c!["tool"]}{c["input"]!.ToJsonString()} → {c["status"]}").ToList();
         var problem = ok ? null : $"expected {string.Join(" or ", eval.Expect.Select(e => e.ToString()))}, opened {opened}"
             + (cards.Count > 0 ? $"; proposed [{string.Join(", ", cards)}]" : "");
@@ -710,8 +747,11 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
 
         long? IdOf(string? name) => name is null ? null : company.Records[name].Id;
         bool DomainFits() => want.Domain is null || got.Domain == want.Domain;
-        return got.Type == want.Type && want.Type switch
+        var spotFits = want.Spot is { } spot ? got.Spot == spot : !want.Top || got.Spot is null;
+        var rowFits = want.Row is null || got.Row?.Id == IdOf(want.Row);
+        return got.Type == want.Type && spotFits && rowFits && want.Type switch
         {
+            ProtonUiCommandType.ShowSpot => true,
             ProtonUiCommandType.OpenPage => got.Page == want.Page && First(got.Tab) == First(want.Tab)
                 && (want.Topic is null || got.HelpTopic == want.Topic) && got.Id == IdOf(want.Record) && got.ClientId == IdOf(want.Client) && DomainFits(),
             ProtonUiCommandType.OpenSurface => got.Surface == want.Surface && got.Id == IdOf(want.Record) && got.SettingsSection == want.Settings
@@ -721,6 +761,15 @@ public class ProtonNavigationEvalTests(ProtonNavigationEvalApiFactory api, ITest
             ProtonUiCommandType.OpenRecord => got.Kind == want.Kind && got.Id == (want.Record is not null ? IdOf(want.Record) : company.Items[want.Item!]) && DomainFits(),
             _ => false,
         };
+    }
+
+    /// <summary>The spot and row a command scrolls to, in the words of <see cref="Nav"/>.</summary>
+    private static string SpotOf(ProtonUiCommand command, ProtonNavigationCompany company)
+    {
+        var row = command.Row is { } shown
+            ? company.Records.FirstOrDefault(r => r.Value.Kind == Nav.Snake(shown.Kind) && r.Value.Id == shown.Id).Key ?? $"{Nav.Snake(shown.Kind)} #{shown.Id}"
+            : null;
+        return (command.Spot is { } spot ? $" spot={Nav.Snake(spot)}" : "") + (row is null ? "" : $" row={row}");
     }
 
     /// <summary>An overview tab or part is where the page opens without one.</summary>

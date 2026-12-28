@@ -95,6 +95,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, GetSiteSummaryTool>();
         services.AddScoped<IProtonTool, ListWorkEntriesTool>();
         services.AddScoped<IProtonTool, GetWorkEntryTool>();
+        services.AddScoped<IProtonTool, ListRefusedHoursTool>();
         services.AddScoped<IProtonTool, ReadWorkEntryFileTool>();
         services.AddScoped<IProtonTool, ListMyWorkTool>();
         services.AddScoped<IProtonTool, ListMyDeletedWorkTool>();
@@ -288,6 +289,7 @@ public static class ProtonServiceCollectionExtensions
         services.AddScoped<IProtonTool, FillFormTool>();
         services.AddScoped<IProtonTool, SetPreferenceTool>();
         services.AddScoped<IProtonTool, RefreshPageTool>();
+        services.AddScoped<IProtonTool, ShowSpotTool>(); // a part of the page the user is on
         services.AddScoped<IProtonTool, PresentDataTool>();
         services.AddScoped<IProtonTool, AddUpTool>();
         services.AddScoped<IProtonTool, CalculateTool>(); // any other arithmetic

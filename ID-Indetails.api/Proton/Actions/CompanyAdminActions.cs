@@ -719,10 +719,10 @@ internal static class CompanyPlaces
     /// <summary>The list or tab a deleted record was removed from, so its absence shows.</summary>
     public static ProtonResultPlace DeletedFrom(DeleteRecordArgs args) => (args.Kind, args.ProjectId) switch
     {
-        (ProtonDeleteKind.Requirement, { } project) => ProtonResultPlace.Of(ProtonRefType.Project, project, ProtonProjectSection.Requirements),
+        (ProtonDeleteKind.Requirement, { } project) => ProtonResultPlace.Of(ProtonRefType.Project, project, ProtonProjectSection.Requirements, spot: ProtonSpot.ProjectRequirements),
         (ProtonDeleteKind.ProjectFile, { } project) => ProtonResultPlace.Of(ProtonRefType.Project, project, ProtonProjectSection.Files),
-        (ProtonDeleteKind.Meeting, { } project) => ProtonResultPlace.Of(ProtonRefType.Project, project, ProtonProjectSection.Meetings),
-        (ProtonDeleteKind.Client, _) => ProtonResultPlace.OnPage(ProtonPage.Clients),
+        (ProtonDeleteKind.Meeting, { } project) => ProtonResultPlace.Of(ProtonRefType.Project, project, ProtonProjectSection.Meetings, spot: ProtonSpot.ProjectMeetings),
+        (ProtonDeleteKind.Client, _) => ProtonResultPlace.OnPage(ProtonPage.Clients, spot: ProtonSpot.ClientsList),
         _ => ProtonResultPlace.OnPage(ProtonPage.Meetings),
     };
 }

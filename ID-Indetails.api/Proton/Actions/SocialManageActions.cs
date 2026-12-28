@@ -151,8 +151,8 @@ public sealed class ProposeSocialCampaignChangeTool(ISocialCampaignService campa
     // a changed campaign shows on the campaigns page; a post moved into or out of one, on the posts page
     protected override ProtonResultPlace PlaceOf(SocialCampaignChangeArgs args, ProtonActionDone done)
         => args.Step == ProtonSocialCampaignStep.Update
-            ? ProtonResultPlace.OnPage(ProtonPage.SocialCampaigns)
-            : ProtonResultPlace.OnPage(ProtonPage.SocialPosts);
+            ? ProtonResultPlace.InList(ProtonPage.SocialCampaigns, ProtonSpot.CampaignsList, done)
+            : ProtonResultPlace.InList(ProtonPage.SocialPosts, ProtonSpot.PostsList, done);
 
     protected override object? RequestOf(SocialCampaignChangeArgs args) => (object?)args.Campaign ?? args.PostCampaign;
 

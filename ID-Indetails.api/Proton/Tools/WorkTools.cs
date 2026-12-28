@@ -308,6 +308,62 @@ public sealed class GetWorkOverviewTool(IReportService reports) : ProtonTool<Wor
     }
 }
 
+public sealed record RefusedHoursInput
+{
+    [Description("Whose; everyone's when left out. An employee only ever gets their own.")]
+    public long? UserId { get; init; }
+
+    [Description("Default this_month.")]
+    public ProtonPeriod? Period { get; init; }
+
+    public DateOnly? From { get; init; }
+
+    public DateOnly? To { get; init; }
+}
+
+/// <param name="MayLogAgain">Whether the person may log that time again.</param>
+public sealed record RefusedHoursRow(
+    ProtonNamed Person, ProtonNamed Project, string Started, string Ended, int Minutes, string Description, string Reason, string RefusedBy, bool MayLogAgain);
+
+/// <summary>Logged time super admins refused, as GET /api/work-entries/refusals returns it. Never what it did to pay.</summary>
+public sealed class ListRefusedHoursTool(IWorkEntryRefusalService refusals, IClock clock) : ProtonTool<RefusedHoursInput>
+{
+    private const int Max = 50;
+
+    public override string Name => "list_refused_hours";
+
+    public override string Description =>
+        "Logged hours a super admin refused in a period, with the reason, who refused them and whether the person may log " +
+        "that time again. Refused hours count nowhere. Refusing hours, undoing it or opening the time is done by a super " +
+        "admin in the app, never by you. Design only.";
+
+    public override string? OnlyInDomain => DomainCodes.Design;
+
+    public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<WorkEntryRefusalsController>(nameof(WorkEntryRefusalsController.List));
+
+    protected override async Task<ProtonToolOutput> RunAsync(RefusedHoursInput input, ProtonToolContext context, CancellationToken cancellationToken)
+    {
+        var range = context.Period(input.Period, input.From, input.To, ProtonPeriod.ThisMonth);
+        var query = new RefusalListQuery { UserId = input.UserId, From = range.From, To = range.To };
+        await context.ValidateAsync(query, cancellationToken);
+        var rows = (await refusals.ListAsync(query, cancellationToken)).TakeLast(Max).Select(r => new RefusedHoursRow(
+            new ProtonNamed(r.Person.Id, r.Person.Name),
+            new ProtonNamed(r.Project.Id, r.Project.Title),
+            clock.Local(r.StartedAt),
+            clock.Local(r.EndedAt),
+            r.Minutes,
+            ProtonText.Cut(r.Description, 400)!,
+            r.Reason,
+            r.RefusedBy.Name,
+            r.RelogOpen)).ToList();
+        var refs = rows.Select(r => new ProtonRef(ProtonRefType.Person, r.Person.Id, r.Person.Name))
+            .Concat(rows.Select(r => new ProtonRef(ProtonRefType.Project, r.Project.Id, r.Project.Name, DomainCodes.Design)))
+            .Distinct()
+            .ToList();
+        return new ProtonToolOutput(rows, refs, range);
+    }
+}
+
 public sealed record WorkEntryIdInput
 {
     [Description("From list_work_entries.")]

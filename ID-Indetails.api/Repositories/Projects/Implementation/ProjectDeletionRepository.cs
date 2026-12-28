@@ -40,6 +40,7 @@ public sealed class ProjectDeletionRepository(IdIndetailsDbContext db) : IProjec
         await Add(db.LabourWeeks.Where(w => w.ProjectId == projectId), "week of labour", "weeks of labour");
         await Add(db.SiteLogs.Where(l => l.ProjectId == projectId), "site log");
         await Add(db.SupplierOrders.Where(o => o.ProjectId == projectId && o.DeletedAt == null), "supplier order");
+        await Add(db.WorkEntryRefusals.Where(r => r.WorkEntry.ProjectId == projectId && r.UndoneAt == null), "refused stretch of hours", "refused stretches of hours");
         await Add(db.ProjectMeetings.Where(m => m.ProjectId == projectId && m.DeletedAt == null), "meeting");
         await Add(db.BoaEntries.Where(b => b.ProjectId == projectId), "BOA row");
         await Add(db.Invoices.Where(i => i.ProjectId == projectId && i.IssuedAt == null), "draft invoice");
@@ -98,6 +99,7 @@ public sealed class ProjectDeletionRepository(IdIndetailsDbContext db) : IProjec
         await db.Messages.Where(m => m.RefEntryId != null && entries.Contains(m.RefEntryId.Value))
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.RefEntryId, (long?)null), cancellationToken);
         await db.WorkEntryComments.Where(c => entries.Contains(c.WorkEntryId)).ExecuteDeleteAsync(cancellationToken);
+        await db.WorkEntryRefusals.Where(r => entries.Contains(r.WorkEntryId)).ExecuteDeleteAsync(cancellationToken);
         await db.WorkEntries.Where(e => e.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken);
 
         // the work and its costs; lines, days, assignees and attendees go with their rows

@@ -128,7 +128,7 @@ public interface IWorkEntryRepository
     /// <summary>The person's live entries overlapping [from, to). Not tracked.</summary>
     Task<IReadOnlyList<WorkEntryRules.Span>> SpansAsync(long userId, DateTime from, DateTime to, CancellationToken cancellationToken = default);
 
-    /// <summary>The person's Design entries deleted since <paramref name="since"/>, most recently deleted first. Not tracked.</summary>
+    /// <summary>The person's Design entries deleted since <paramref name="since"/>, most recently deleted first; refused hours aren't theirs to restore, so not among them. Not tracked.</summary>
     Task<IReadOnlyList<WorkEntryView>> DeletedViewsAsync(long userId, DateTime since, int count, CancellationToken cancellationToken = default);
 
     /// <summary>A live entry. Not tracked.</summary>
@@ -136,6 +136,9 @@ public interface IWorkEntryRepository
 
     /// <summary>The live ones among the given entries. Not tracked.</summary>
     Task<IReadOnlyList<WorkEntryView>> ViewsByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>The live ones among the given entries, and those refused by a super admin. Not tracked.</summary>
+    Task<IReadOnlyList<WorkEntryView>> ViewsWithRefusedAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);
 
     /// <summary>Newest first (by start). Not tracked.</summary>
     Task<(IReadOnlyList<WorkEntryView> Items, int TotalCount)> SearchAsync(WorkEntrySearch search, CancellationToken cancellationToken = default);

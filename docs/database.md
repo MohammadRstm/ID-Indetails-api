@@ -334,12 +334,20 @@ The `MeetingNotesLogPhotosTranscripts` migration (15 Dec 2026) adds what Proton 
 
 The `SupplierOrders` migration (22 Dec 2026) adds supplier orders ([execution.md](execution.md#supplier-orders)):
 `supplier_orders` (`project_id` and `created_by_id`, foreign keys to `projects` and `users`, RESTRICT; `number`
-`varchar(20)`, unique; `supplier_name` `varchar(200)`; `currency` `char(3)`, `USD` or `LBP` by a CHECK; `order_date`;
+`varchar(20)`, unique; `supplier_name` `varchar(200)`, empty when the order names none (it is optional); `currency` `char(3)`, `USD` or `LBP` by a CHECK; `order_date`;
 `total` `decimal(18,2)`; `content`, a MySQL `json` document of the header fields, columns and rows; `created_at`,
 `updated_at`, `deleted_at`), indexed on `(created_by_id, created_at)` and `(project_id, created_at)`; and
 `supplier_order_sequences` (`year`, `last_number`), one row a year. It seeds `supplier_order:create` (employees, admins,
 super admins) and `supplier_order:manage` (admins, super admins), both of Execution. No existing row changes; `Down`
 deletes people's grants of the two permissions before the permissions. The model now has 161 tables.
+
+The `WorkEntryRefusals` migration (24 Dec 2026) adds `work_entry_refusals` ([design.md](design.md#work-entries), "Refused
+hours"): `work_entry_id` (the soft-deleted entry holding the refused stretch), `log_started_at` and `log_ended_at` (the
+log's times before it), `reason` `varchar(500)`, `refused_by_id` and `refused_at`, and, nullable, who opened it for logging
+again and when (`relog_opened_by_id`, `relog_opened_at`) and who undid it and when (`undone_by_id`, `undone_at`). Its
+foreign keys to `work_entries` and `users` are RESTRICT and indexed. It seeds `work_entry:refuse` (Design, super admins).
+No existing row changes; `Down` drops the table, leaving refused hours deleted, and deletes people's grants of the
+permission before it. The model now has 162 tables.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

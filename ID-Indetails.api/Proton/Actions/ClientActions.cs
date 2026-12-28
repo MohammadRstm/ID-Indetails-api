@@ -132,7 +132,7 @@ public sealed class ProposeCreateClientTool(IClientService clients) : ProtonActi
 
     // the clients list of its business, where the new client now is
     protected override ProtonResultPlace PlaceOf(CreateClientArgs args, ProtonActionDone done)
-        => ProtonResultPlace.OnPage(ProtonPage.Clients, done.Refs.FirstOrDefault()?.Domain);
+        => ProtonResultPlace.InList(ProtonPage.Clients, ProtonSpot.ClientsList, done, done.Refs.FirstOrDefault()?.Domain);
 }
 
 /// <param name="Before">The client as it was when proposed: if it changed since, the update is refused, not applied over it.</param>

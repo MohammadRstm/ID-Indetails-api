@@ -26,6 +26,7 @@ public static class PermissionCodes
     public const string WorkEntryViewOwn = "work_entry:view_own";
     public const string WorkEntryViewAll = "work_entry:view_all";
     public const string WorkEntryComment = "work_entry:comment";
+    public const string WorkEntryRefuse = "work_entry:refuse";
 
     // Execution site costs
     public const string MaterialCreate = "material:create";

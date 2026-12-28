@@ -10,5 +10,8 @@ public sealed class HourExcuseRepository(IdIndetailsDbContext db) : IHourExcuseR
     public Task<HourExcuse?> GetForUpdateAsync(long id, CancellationToken cancellationToken = default)
         => db.HourExcuses.Include(x => x.Days).SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
+    public Task<bool> GaveWayAsync(long userId, DateOnly month, CancellationToken cancellationToken = default)
+        => db.HourExcuses.AnyAsync(x => x.UserId == userId && x.MonthStart == month && x.DeletedAt != null && x.DeletedById == userId, cancellationToken);
+
     public void Add(HourExcuse excuse) => db.HourExcuses.Add(excuse);
 }
