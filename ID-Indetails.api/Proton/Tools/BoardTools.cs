@@ -55,7 +55,7 @@ public static class ProtonBoards
                 AddMoney(cards, access);
                 break;
             case ProtonBoard.CompanyOverview when access.Has(PermissionCodes.CompanyView):
-                cards.AddRange([new("keeps", "What the company keeps"), new("across", "Across both")]);
+                cards.AddRange([new("keeps", "Company net profit"), new("across", "Key figures"), new("flow", "Where the money went")]);
                 cards.AddRange(access.VisibleBusinesses.Select(d => new BoardCard(d, char.ToUpperInvariant(d[0]) + d[1..])));
                 break;
         }
