@@ -198,7 +198,7 @@ Judgements and simulations on one project or a whole domain, kept apart from the
 |---|---|---|
 | `profit_at_zero` | A running project with an agreed amount has an agreed profit of 0 or below (standing `at_zero`) | the agreed profit |
 | `short_runway` | A running site's cash profit is already below 0, or, on an active site, the site money timeline's projection sees it run out within 24 working days (`RunwayWorkingDays`) at today's crew and day rate (owner decision, 10 Nov) | the site's cash profit |
-| `projected_loss` | A running project with an agreed amount, not already at zero: the cost so far ÷ progress (requirements done) puts the profit at completion at 0 or below. A straight-line estimate, made only from 5% along | the projected profit |
+| `projected_loss` | A running project with an agreed amount, not already at zero: the cost so far ÷ progress (Design: requirements done; a site: its work types) puts the profit at completion at 0 or below. A straight-line estimate, made only from 5% along | the projected profit |
 | `profit_close` | A running project with an agreed amount has a margin of 10% or less (standing `close`) | the agreed profit |
 | `blocked_change` | A change the profit floor refused on a running project is still waiting to be forced or dismissed. Hours kept because their logger's department isn't on the project (`work_entry_department`, [projects.md](projects.md#departments)) aren't a money risk and don't count | none |
 | `department_over_budget` | A running Design project with an agreed amount has a department whose labour cost is past its budget (its share of the price, plus its variation orders). One risk per department | how far over |
