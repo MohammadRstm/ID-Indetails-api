@@ -1,5 +1,7 @@
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
+using ID_Indetails.api.DTO.Response.Company;
+using ID_Indetails.api.DTO.Response.Employees;
 using ID_Indetails.api.DTO.Response.Payroll;
 using MySqlConnector;
 using Shouldly;
@@ -146,6 +148,45 @@ public class SalaryTests(ApiFactory api) : IClassFixture<ApiFactory>
             .Rows.Items.ShouldHaveSingleItem();
         now.FullMonthEstimate.ShouldBe(1760m);
         now.EarnedSoFar.ShouldBeLessThanOrEqualTo(1760m);
+    }
+
+    [Fact]
+    public async Task Moving_into_Design_leaves_the_months_on_site_as_they_were_paid()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var worker = await SalariedAsync(superAdmin, DomainCodes.Execution);
+        var department = await _steps.CreateTeamAsync(superAdmin, DomainCodes.Design, "Studio");
+
+        async Task<SalaryRowResponse> SalaryAsync(string month)
+            => (await OkAsync<SalaryDetailResponse>(Client.GetAsync($"/api/company/salaries/{worker.User.Id}?month={month}", superAdmin.AccessToken))).Salary;
+        async Task<decimal> JuneFixedSalariesAsync()
+            => (await OkAsync<CompanyOverviewResponse>(Client.GetAsync("/api/company/overview?from=2026-06-01&to=2026-06-30", superAdmin.AccessToken))).FixedSalaries;
+        Task<MyHoursResponse> HoursAsync()
+            => OkAsync<MyHoursResponse>(Client.GetAsync($"/api/employees/{worker.User.Id}/hours?page=1", superAdmin.AccessToken));
+        var fixedSalaries = await JuneFixedSalariesAsync();
+
+        // Moved today: June was worked on site, so it is still paid whole, with no hours missing from it. The month of the
+        // move asks for none either, so their hours balance has no month yet.
+        await OkAsync<EmployeeResponse>(Client.PutJsonAsync($"/api/employees/{worker.User.Id}/domain",
+            new { domainCode = DomainCodes.Design, teamId = department.Id }, superAdmin.AccessToken));
+        var june = await SalaryAsync("2026-06");
+        june.TracksHours.ShouldBeFalse();
+        june.Total.ShouldBe(1760m);
+        (await JuneFixedSalariesAsync()).ShouldBe(fixedSalaries);
+        (await HoursAsync()).TotalMonths.ShouldBe(0);
+
+        // Moved on Monday 15 June instead (the move the API recorded, set back): June stays a fixed salary to its end, and
+        // from July their hours are asked for.
+        await ExecuteAsync(
+            "UPDATE activity_events SET occurred_at = '2026-06-15 08:00:00' WHERE kind = @kind AND subject_type = 'user' AND subject_id = @u",
+            ("@kind", ActivityEventKinds.EmployeeMoved), ("@u", worker.User.Id));
+        (await SalaryAsync("2026-06")).Total.ShouldBe(1760m);
+        var july = await SalaryAsync("2026-07");
+        july.TracksHours.ShouldBeTrue();
+        july.Flagged.ShouldBeTrue();
+        var hours = await HoursAsync();
+        hours.TotalMonths.ShouldBeGreaterThan(0);
+        hours.Months.ShouldAllBe(m => m.Month >= new DateOnly(2026, 7, 1));
     }
 
     [Fact]
