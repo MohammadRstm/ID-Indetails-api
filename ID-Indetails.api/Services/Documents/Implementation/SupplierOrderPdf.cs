@@ -16,6 +16,7 @@ namespace ID_Indetails.api.Services.Documents.Implementation;
 /// details, the table with each column's two names, the totals, the amount in words, and "Page x of y". Made with
 /// QuestPDF rather than MigraDoc, which can't join Arabic letters or run text right to left. Latin text is in Lato,
 /// which QuestPDF carries, and Arabic in Noto Sans Arabic, built into the assembly, so it looks the same on any server.
+/// The writer's share is only on their own copy, which says so at the foot of each page.
 /// </summary>
 public static class SupplierOrderPdf
 {
@@ -36,7 +37,15 @@ public static class SupplierOrderPdf
         FontManager.RegisterFontFromEmbeddedResource(assembly, "fonts.NotoSansArabic-Bold.ttf");
     }
 
-    public static byte[] Render(SupplierOrderResponse order, Letterhead head, DateOnly printedOn)
+    public static byte[] Render(SupplierOrderResponse order, Letterhead head, DateOnly printedOn, bool withMyShare = false)
+        => Compose(order, head, printedOn, withMyShare).GeneratePdf();
+
+    /// <summary>The client's PDF as pictures, a page each, for showing it while the order is typed.</summary>
+    public static IReadOnlyList<byte[]> Pages(SupplierOrderResponse order, Letterhead head, DateOnly printedOn)
+        => Compose(order, head, printedOn, withMyShare: false)
+            .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = 144 }).ToList();
+
+    private static Document Compose(SupplierOrderResponse order, Letterhead head, DateOnly printedOn, bool withMyShare)
         => Document.Create(document => document.Page(page =>
         {
             page.Size(PageSizes.A4);
@@ -47,8 +56,8 @@ public static class SupplierOrderPdf
             {
                 column.Spacing(12);
                 column.Item().Element(c => Parties(c, order));
-                column.Item().Element(c => Table(c, order));
-                column.Item().Element(c => Totals(c, order));
+                column.Item().Element(c => Table(c, order, withMyShare));
+                column.Item().Element(c => Totals(c, order, withMyShare));
                 column.Item().Element(c => Words(c, order));
                 if (!string.IsNullOrWhiteSpace(order.Content.Note))
                 {
@@ -57,7 +66,7 @@ public static class SupplierOrderPdf
             });
             page.Footer().BorderTop(0.75f).BorderColor(Line).PaddingTop(4).Row(row =>
             {
-                row.RelativeItem().Text($"{order.Number} · Printed {printedOn.ToString("MMM d, yyyy", Invariant)}").FontSize(7.5f).FontColor(Muted);
+                row.RelativeItem().Text($"{order.Number}{(withMyShare ? " · My copy, with my share" : "")} · Printed {printedOn.ToString("MMM d, yyyy", Invariant)}").FontSize(7.5f).FontColor(Muted);
                 row.RelativeItem().AlignRight().Text(t =>
                 {
                     t.DefaultTextStyle(s => s.FontSize(7.5f).FontColor(Muted));
@@ -67,7 +76,7 @@ public static class SupplierOrderPdf
                     t.TotalPages();
                 });
             });
-        })).GeneratePdf();
+        }));
 
     private static void Heading(IContainer container, Letterhead head, SupplierOrderResponse order)
         => container.BorderBottom(0.75f).BorderColor(Line).PaddingBottom(8).Row(row =>
@@ -134,14 +143,17 @@ public static class SupplierOrderPdf
             });
         });
 
-    /// <summary>The order's columns without the writer's share, which is not the supplier's to see.</summary>
-    private static List<SupplierOrderColumn> PrintedColumns(SupplierOrderResponse order)
-        => order.Content.Columns.Where(c => c.Kind != SupplierOrderColumnKind.MyShare).ToList();
-
-    private static void Table(IContainer container, SupplierOrderResponse order)
+    /// <summary>The order's columns; the writer's share only on their own copy, and only when it is given on the rows.</summary>
+    private static List<SupplierOrderColumn> PrintedColumns(SupplierOrderResponse order, bool withMyShare)
     {
-        var columns = PrintedColumns(order);
-        var widths = ColumnWidths(order, TableWidthPt);
+        var share = withMyShare && SupplierOrderRules.HasRowShares(order.Content.Rows);
+        return order.Content.Columns.Where(c => share || c.Kind != SupplierOrderColumnKind.MyShare).ToList();
+    }
+
+    private static void Table(IContainer container, SupplierOrderResponse order, bool withMyShare)
+    {
+        var columns = PrintedColumns(order, withMyShare);
+        var widths = ColumnWidths(order, TableWidthPt, withMyShare);
         container.Table(table =>
         {
             table.ColumnsDefinition(definition =>
@@ -183,22 +195,25 @@ public static class SupplierOrderPdf
         });
     }
 
-    private static void Totals(IContainer container, SupplierOrderResponse order)
+    private static void Totals(IContainer container, SupplierOrderResponse order, bool withMyShare)
     {
         var t = order.Totals;
         container.AlignRight().Width(8, Unit.Centimetre).Element(Box).Column(lines =>
         {
             lines.Spacing(2);
             lines.Item().Element(c => Total(c, "عدد الأصناف", "Item count", Quantity(t.ItemCount)));
-            lines.Item().Element(c => Total(c, "المجموع", "Sum", Money(t.Sum, order.Currency)));
-            lines.Item().Element(c => Total(c, "الضريبة", "Tax", Money(t.Tax, order.Currency)));
-            lines.Item().Element(c => Total(c, "الحسم", "Discount", Money(t.Discount, order.Currency)));
             lines.Item().BorderTop(0.75f).BorderColor(Ink).PaddingTop(2)
                 .Element(c => Total(c, "الإجمالي", "Total", $"{Money(t.Total, order.Currency)} {order.Currency}", strong: true));
             if (t.OtherTotal is { } other)
             {
                 var label = t.OtherCurrency == SupplierOrderRules.Lbp ? ("بالليرة", "In LBP") : ("بالدولار", "In USD");
                 lines.Item().Element(c => Total(c, label.Item1, label.Item2, $"{Money(other, t.OtherCurrency)} {t.OtherCurrency}"));
+            }
+
+            if (withMyShare)
+            {
+                var label = order.Content.MyShare > 0 ? $"My share ({Plain(order.Content.MyShare)}%)" : "My share";
+                lines.Item().Element(c => Total(c, "حصتي", label, $"{Money(t.MyShare, order.Currency)} {order.Currency}"));
             }
         });
     }
@@ -284,6 +299,7 @@ public static class SupplierOrderPdf
         SupplierOrderColumnKind.UnitPrice => (row.UnitPrice is { } p ? Price(p) : "", true),
         SupplierOrderColumnKind.Discount => (row.Discount is { } d ? Plain(d) : "", true),
         SupplierOrderColumnKind.Amount => (row.Amount is { } a ? Money(a, currency) : "", true),
+        SupplierOrderColumnKind.MyShare => (row.MyShare > 0 ? $"{Money(SupplierOrderRules.RowShare(row, currency), currency)} ({Plain(row.MyShare.Value)}%)" : "", true),
         SupplierOrderColumnKind.Number => (row.Cells.GetValueOrDefault(column.Id) ?? "", true),
         _ => (row.Cells.GetValueOrDefault(column.Id) ?? "", false),
     };
@@ -313,9 +329,9 @@ public static class SupplierOrderPdf
     /// would not fit, so no word is broken in two. The others give up the room in proportion. Words are measured with
     /// <see cref="WordWidth"/>.
     /// </summary>
-    public static IReadOnlyList<float> ColumnWidths(SupplierOrderResponse order, float tableWidthPt)
+    public static IReadOnlyList<float> ColumnWidths(SupplierOrderResponse order, float tableWidthPt, bool withMyShare = false)
     {
-        var columns = PrintedColumns(order);
+        var columns = PrintedColumns(order, withMyShare);
         var shares = columns.Select(c => (float)Math.Max(c.Width, 0.1m)).ToArray();
         var needed = columns.Select(c =>
         {

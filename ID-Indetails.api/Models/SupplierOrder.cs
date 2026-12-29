@@ -25,7 +25,7 @@ public class SupplierOrder
     /// <summary>The grand total in <see cref="Currency"/>, worked out from the rows on every save.</summary>
     public decimal Total { get; set; }
 
-    /// <summary>The header fields, columns, rows, tax and discount (<c>SupplierOrderContent</c>), as JSON.</summary>
+    /// <summary>The header fields, columns, rows and writer's share (<c>SupplierOrderContent</c>), as JSON.</summary>
     public string Content { get; set; } = "{}";
 
     public long CreatedById { get; set; }

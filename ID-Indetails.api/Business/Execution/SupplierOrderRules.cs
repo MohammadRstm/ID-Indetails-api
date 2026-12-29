@@ -61,6 +61,9 @@ public static class SupplierOrderRules
     /// <summary>Whether the rows carry the writer's share. The whole order's is then not used, so nothing counts twice.</summary>
     public static bool HasRowShares(IEnumerable<SupplierOrderRow> rows) => rows.Any(r => r.MyShare > 0);
 
+    /// <summary>What the writer gets of a row's amount.</summary>
+    public static decimal RowShare(SupplierOrderRow row, string currency) => Share(RowAmount(row, currency) ?? 0, row.MyShare, currency);
+
     private static decimal Share(decimal amount, decimal? percent, string currency)
         => Math.Round(amount * (percent ?? 0) / 100m, Decimals(currency), MidpointRounding.AwayFromZero);
 
@@ -70,21 +73,21 @@ public static class SupplierOrderRules
             ? content
             : content with { Columns = [.. content.Columns, MyShareColumn] };
 
-    public sealed record Totals(int Rows, decimal ItemCount, decimal Sum, decimal Tax, decimal Discount, decimal Total, decimal MyShare);
+    public sealed record Totals(int Rows, decimal ItemCount, decimal Total, decimal MyShare);
 
     /// <summary>
-    /// The item count is the quantities added up (the paper's "عدد الأصناف"), the sum is the rows' amounts, and the
-    /// total is the sum plus tax less the discount. The writer's share is worked out beside them, of the rows' amounts:
-    /// each row's own percentage, or the whole order's of their sum. It is never part of the total.
+    /// The item count is the quantities added up (the paper's "عدد الأصناف") and the total is the rows' amounts. The
+    /// writer's share is worked out beside them, of the amounts: each row's own percentage, or the whole order's of the
+    /// total. It is never part of the total.
     /// </summary>
     public static Totals Compute(SupplierOrderContent content, string currency)
     {
-        var sum = content.Rows.Sum(r => RowAmount(r, currency) ?? 0);
+        var total = content.Rows.Sum(r => RowAmount(r, currency) ?? 0);
         var count = content.Rows.Sum(r => r.Quantity ?? 0);
         var myShare = HasRowShares(content.Rows)
-            ? content.Rows.Sum(r => Share(RowAmount(r, currency) ?? 0, r.MyShare, currency))
-            : Share(sum, content.MyShare, currency);
-        return new Totals(content.Rows.Count, count, sum, content.Tax, content.Discount, sum + content.Tax - content.Discount, myShare);
+            ? content.Rows.Sum(r => RowShare(r, currency))
+            : Share(total, content.MyShare, currency);
+        return new Totals(content.Rows.Count, count, total, myShare);
     }
 
     /// <summary>

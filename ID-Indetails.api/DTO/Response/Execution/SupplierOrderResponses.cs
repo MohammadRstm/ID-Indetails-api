@@ -30,9 +30,6 @@ public sealed record SupplierOrderSummaryResponse(
 public sealed record SupplierOrderTotalsResponse(
     int Rows,
     decimal ItemCount,
-    decimal Sum,
-    decimal Tax,
-    decimal Discount,
     decimal Total,
     string OtherCurrency,
     decimal? OtherTotal,
@@ -58,6 +55,10 @@ public sealed record SupplierOrderResponse(
     DateTime UpdatedAt,
     bool CanEdit,
     string? SupplierName);
+
+/// <summary>The client's PDF of an order as it is being typed.</summary>
+/// <param name="Pages">Each page as a PNG picture.</param>
+public sealed record SupplierOrderPreviewResponse(IReadOnlyList<byte[]> Pages);
 
 /// <summary>The company's LBP rate in force on a day, for the editor to show an order's other currency as it is typed.</summary>
 public sealed record SupplierOrderRateResponse(DateOnly Date, decimal? LbpPerUsd, DateOnly? EffectiveFrom);

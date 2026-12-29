@@ -206,7 +206,8 @@ activity, and it has nothing to do with BOQs. A project can keep any number of t
 | `POST /api/supplier-orders/{id}/duplicate` | `supplier_order:create` | A new order of the caller's with the same supplier, currency, fields, columns and rows, dated today, with a new number. `201` |
 | `DELETE /api/supplier-orders/{id}` | as the save | Soft delete (`deleted_at`). `204` |
 | `GET /api/supplier-orders/rate?date=` | as the list | The company's LBP rate in force on a day (today by default): `{ date, lbpPerUsd, effectiveFrom }`, null without one. The editor uses it to show the other currency as an order is typed |
-| `GET /api/supplier-orders/{id}/pdf` | as the list | The order as a PDF in Arabic and English (`po-2026-001.pdf`), made when asked for and never stored ([documents.md](documents.md)) |
+| `GET /api/supplier-orders/{id}/pdf?myShare=` | as the list | The order as a PDF in Arabic and English, made when asked for and never stored ([documents.md](documents.md)): the client's (`po-2026-001.pdf`), or with `myShare=true` the writer's own copy with their share (`po-2026-001-my-share.pdf`) |
+| `POST /api/supplier-orders/{id}/preview` | as the list | The body of a save: `{ pages }`, the client's PDF of it, each page a PNG picture (base64). Nothing is saved. The editor asks for it as the order is typed (60 a minute per user, `RateLimiting:PreviewPermitsPerMinute`) |
 
 Rules (`Business/Execution/SupplierOrderRules.cs`, the shape in `Validators/Execution/SupplierOrderValidators.cs`):
 
@@ -234,17 +235,18 @@ Rules (`Business/Execution/SupplierOrderRules.cs`, the shape in `Validators/Exec
     Quantity, Unit Price, Discount %, Amount and My share %.
   - `rows` (up to 500): `{ quantity, unitPrice, discount, amount, myShare, cells }`, where `cells` holds the free columns' values
     by column id (a number column's must be a number). Empty cells are dropped.
-  - `tax` and `discount` on the whole order, as amounts, and an optional `note`.
+  - `myShare`, the writer's share of the whole order (below), and an optional `note`.
 - **The amounts.** A row's amount is quantity × unit price × (1 − discount %) when its quantity and unit price are both
   given, rounded to cents (whole pounds in LBP), and saved so; otherwise the amount typed in, which is then required
   (`400` on `content.rows[i].amount`). The totals: the **item count** is the quantities added up (the paper's
-  "عدد الأصناف"), the **sum** the rows' amounts, and the **total** the sum plus tax less the discount (never below
-  nothing, `400` on `content.discount`).
+  "عدد الأصناف") and the **total** the rows' amounts (never below nothing, `400` on `content`). Orders had a tax and a
+  discount on the whole order until 29 December 2026, when the owner took them out; ones kept in an older order's
+  `content` are not read.
 - **My share** (owner, 29 December 2026): what the order's writer gets of it, as a percentage (0 to 100, 0 by default). It
-  is given on the rows (`rows[i].myShare`, of the row's amount) or on the whole order (`content.myShare`, of the sum,
-  before tax and discount), never on both (`400` on `content.myShare`). The API works it out beside the totals
-  (`totals.myShare`, rounded like the amounts): the amounts and the total don't change, and the PDF, which goes to the
-  supplier, leaves out the column and the figure. An order saved before it existed gets the column when it is read.
+  is given on the rows (`rows[i].myShare`, of the row's amount) or on the whole order (`content.myShare`, of the
+  total), never on both (`400` on `content.myShare`). The API works it out beside the totals
+  (`totals.myShare`, rounded like the amounts): the amounts and the total don't change, and the
+  client's PDF leaves out the column and the figure; only the writer's own copy has them. An order saved before it existed gets the column when it is read.
 - **Currencies.** An order is in `USD` or `LBP`, never both. Its total is also shown in the other currency at the
   company's LBP rate in force on its date (`totals.otherTotal`, with `lbpPerUsd` and `rateFrom`), or not at all without
   a rate: the order still saves. Nothing is stored in the other currency.

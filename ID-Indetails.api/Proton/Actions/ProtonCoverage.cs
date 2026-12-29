@@ -171,6 +171,7 @@ public static class ProtonCoverage
         Open("SupplierOrders.Save", "left out of Proton by the owner (22 Dec 2026): the person writes their supplier orders on the Supplier orders page"),
         Open("SupplierOrders.Duplicate", "left out of Proton by the owner (22 Dec 2026): the person writes their supplier orders on the Supplier orders page"),
         Open("SupplierOrders.Delete", "left out of Proton by the owner (22 Dec 2026): the person writes their supplier orders on the Supplier orders page"),
+        ReadOnly("SupplierOrders.Preview", "the client's PDF shown under a supplier order as it is typed"),
         Action("Pocket.Contribute", "propose_pocket_contribution", T2, ProtonFamily.Money),
         Action("Pocket.Ask", "propose_pocket_request", T2, ProtonFamily.Money),
         Action("Pocket.Approve", "propose_pocket_decision", T2, ProtonFamily.Money),

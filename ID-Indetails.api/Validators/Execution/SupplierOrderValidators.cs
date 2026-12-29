@@ -133,16 +133,6 @@ public static class SupplierOrderContentCheck
             }
         }
 
-        foreach (var failure in Money("content.tax", content.Tax, "The tax"))
-        {
-            yield return failure;
-        }
-
-        foreach (var failure in Money("content.discount", content.Discount, "The discount"))
-        {
-            yield return failure;
-        }
-
         if (content.MyShare is < 0 or > 100)
         {
             yield return new("content.myShare", "Your share is 0 to 100%.");

@@ -29,5 +29,9 @@ public interface ISupplierOrderService
 
     Task<SupplierOrderRateResponse> RateAsync(SupplierOrderRateQuery query, CancellationToken cancellationToken = default);
 
-    Task<PdfFile> PdfAsync(long id, CancellationToken cancellationToken = default);
+    /// <summary>The client's copy, or the writer's own with their share.</summary>
+    Task<PdfFile> PdfAsync(long id, bool withMyShare, CancellationToken cancellationToken = default);
+
+    /// <summary>The client's copy of the order as it is being typed. Nothing is saved.</summary>
+    Task<SupplierOrderPreviewResponse> PreviewAsync(long id, SaveSupplierOrderRequest request, CancellationToken cancellationToken = default);
 }

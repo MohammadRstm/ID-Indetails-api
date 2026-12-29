@@ -59,12 +59,21 @@ public sealed class SupplierOrdersController(ISupplierOrderService orders) : Con
         return NoContent();
     }
 
-    /// <summary>The order as a PDF, in Arabic and English, made when asked for and never stored.</summary>
+    /// <summary>The client's PDF of the order as it is being typed, each page as a picture. Nothing is saved.</summary>
+    [HttpPost("supplier-orders/{id:long}/preview")]
+    [EnableRateLimiting(RateLimitPolicies.Preview)]
+    public Task<SupplierOrderPreviewResponse> Preview(long id, SaveSupplierOrderRequest request, CancellationToken cancellationToken)
+        => orders.PreviewAsync(id, request, cancellationToken);
+
+    /// <summary>
+    /// The order as a PDF, in Arabic and English, made when asked for and never stored: the client's, or with
+    /// <paramref name="myShare"/> the writer's own, which shows their share.
+    /// </summary>
     [HttpGet("supplier-orders/{id:long}/pdf")]
     [EnableRateLimiting(RateLimitPolicies.Export)]
-    public async Task<IActionResult> Pdf(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Pdf(long id, [FromQuery] bool myShare, CancellationToken cancellationToken)
     {
-        var pdf = await orders.PdfAsync(id, cancellationToken);
+        var pdf = await orders.PdfAsync(id, myShare, cancellationToken);
         return File(pdf.Content, "application/pdf", pdf.FileName);
     }
 }

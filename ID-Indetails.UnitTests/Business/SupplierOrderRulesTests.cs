@@ -22,16 +22,14 @@ public class SupplierOrderRulesTests
     }
 
     [Fact]
-    public void The_totals_add_the_quantities_and_amounts_then_the_tax_less_the_discount()
+    public void The_totals_add_the_quantities_and_the_amounts()
     {
         var content = new SupplierOrderContent
         {
             Rows = [new SupplierOrderRow { Quantity = 120, UnitPrice = 2.1m }, new SupplierOrderRow { Quantity = 182, UnitPrice = 1.25m }, new SupplierOrderRow { Quantity = 47, Amount = 399.5m }],
-            Tax = 12,
-            Discount = 2,
         };
 
-        SupplierOrderRules.Compute(content, "USD").ShouldBe(new SupplierOrderRules.Totals(3, 349m, 879m, 12m, 2m, 889m, 0m));
+        SupplierOrderRules.Compute(content, "USD").ShouldBe(new SupplierOrderRules.Totals(3, 349m, 879m, 0m));
     }
 
     [Fact]
@@ -40,15 +38,13 @@ public class SupplierOrderRulesTests
         var rows = new SupplierOrderContent
         {
             Rows = [new SupplierOrderRow { Amount = 1000, MyShare = 10 }, new SupplierOrderRow { Quantity = 3, UnitPrice = 11.11m, MyShare = 5 }, new SupplierOrderRow { Amount = 200 }],
-            Tax = 50,
         };
         var byRow = SupplierOrderRules.Compute(rows, "USD");
         byRow.MyShare.ShouldBe(101.67m);
-        byRow.Total.ShouldBe(1283.33m);
+        byRow.Total.ShouldBe(1233.33m);
 
-        // of the rows' amounts, before the tax and the discount
-        var whole = new SupplierOrderContent { Rows = [new SupplierOrderRow { Amount = 1000 }, new SupplierOrderRow { Amount = 200, MyShare = 0 }], Tax = 50, MyShare = 10 };
-        SupplierOrderRules.Compute(whole, "USD").ShouldSatisfyAllConditions(t => t.MyShare.ShouldBe(120m), t => t.Total.ShouldBe(1250m));
+        var whole = new SupplierOrderContent { Rows = [new SupplierOrderRow { Amount = 1000 }, new SupplierOrderRow { Amount = 200, MyShare = 0 }], MyShare = 10 };
+        SupplierOrderRules.Compute(whole, "USD").ShouldSatisfyAllConditions(t => t.MyShare.ShouldBe(120m), t => t.Total.ShouldBe(1200m));
 
         // pounds are whole
         SupplierOrderRules.Compute(new SupplierOrderContent { Rows = [new SupplierOrderRow { Amount = 1005, MyShare = 10 }] }, "LBP").MyShare.ShouldBe(101m);
@@ -121,7 +117,6 @@ public class SupplierOrderRulesTests
                 new SupplierOrderRow { Discount = 120, Amount = 1, Cells = new Dictionary<string, string?> { ["filling"] = "two" } },
                 new SupplierOrderRow { Quantity = 2 },
             ],
-            Tax = -3,
         };
 
         var failures = SupplierOrderContentCheck.Failures(content).Select(f => (f.PropertyName, f.ErrorMessage)).ToList();
@@ -132,7 +127,6 @@ public class SupplierOrderRulesTests
         failures.ShouldContain(("content.rows[1].discount", "The discount is 0 to 100%."));
         failures.ShouldContain(("content.rows[1].cells.filling", "Enter a number."));
         failures.ShouldContain(("content.rows[2].amount", "Enter the amount, or the quantity and the unit price."));
-        failures.ShouldContain(("content.tax", "The tax can't be negative."));
     }
 }
 
