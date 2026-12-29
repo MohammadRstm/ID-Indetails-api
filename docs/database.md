@@ -140,7 +140,7 @@ These are computed **by MySQL** as stored generated columns:
 - `labour_week_days.cost` (a week reported as one sum keeps it in `labour_weeks.lump_sum` and has no days)
 - `payments.initial_for_project_id`, which backs the one-live-initial-payment rule
 
-One value is a deliberate cache: `projects.progress_pct` (done ÷ total requirements). It is updated in the same transaction as every requirement change, which also writes a `progress_set` event.
+Two values are deliberate caches of progress. `projects.progress_pct` is, on Design, done ÷ total requirements unless set by hand and, on an Execution site that is set up, its work types' percentages by weight. `project_work_items.progress_pct` is the last percentage said for a site's work type, by logged hours or a correction. Each is updated in the same transaction as the change that moves it, and a project's also writes a `progress_set` event.
 
 ## Seed data
 
@@ -342,11 +342,6 @@ hours"): `work_entry_id` (the soft-deleted entry holding the refused stretch), `
 log's times before it), `reason` `varchar(500)`, `refused_by_id` and `refused_at`, and, nullable, who opened it for logging
 again and when (`relog_opened_by_id`, `relog_opened_at`) and who undid it and when (`undone_by_id`, `undone_at`). Its
 foreign keys to `work_entries` and `users` are RESTRICT and indexed. It seeds `work_entry:refuse` (Design, super admins).
-
-The `SiteHours` migration (29 Dec 2026) adds to `work_entries` the site's item (`work_item_id`, a RESTRICT foreign key to
-`project_work_items`, indexed) and how far along it was (`progress_pct`), both NULL on every existing entry and on Design's:
-two checks keep them together and the percentage within 0 to 100. It seeds `site_hours:view` (admins, super admins),
-Execution's ([execution.md](execution.md#hours-on-a-site)).
 No existing row changes; `Down` drops the table, leaving refused hours deleted, and deletes people's grants of the
 permission before it. The model now has 162 tables.
 
@@ -363,6 +358,12 @@ work in Execution ([employees.md](employees.md#hybrid-employees)), with the chec
 an employee whose `domain_code` is `design` can be one. `Down` drops both.
 
 The `CpmPermissionTitle` migration (28 Dec 2026) only rewords the title of `boa:manage` in `permissions`: the record is called CPM, not BOA. No table changes.
+
+The `SiteHours` migration (29 Dec 2026) adds to `work_entries` the site's item (`work_item_id`, a RESTRICT foreign key to
+`project_work_items`, indexed) and how far along it was (`progress_pct`), both NULL on every existing entry and on Design's:
+two checks keep them together and the percentage within 0 to 100. It seeds `site_hours:view` (admins, super admins),
+Execution's ([execution.md](execution.md#hours-on-a-site)). `Down` drops both columns and the permission. No new table: the model still
+has 165.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

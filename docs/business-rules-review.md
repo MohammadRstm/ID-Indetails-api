@@ -224,6 +224,20 @@ The full rules are in [execution.md](execution.md#progress-by-work-type).
 | W4 | **The site's owner picks its work types**, and more can be added later. The Execution admins and super admins lead every site (`site_progress:manage`). |
 | W5 | **The list of work types** is edited in Execution's settings; one a site has is archived, never deleted. |
 | W6 | **Progress by BOQ line is dropped** (it was never merged). |
+| W7 | **Whoever leads the site is warned** (29 Dec 2026) when a deadline is within 7 days or has passed, a work type is 20 points or more behind its plan, or nothing was logged on it for 7 days, and told when a percentage goes down. |
+
+## Decided on 28 and 29 Dec 2026 (hybrid employees and hours on sites)
+
+The full rules are in [employees.md](employees.md#hybrid-employees) and [execution.md](execution.md#hours-on-a-site).
+
+| # | Rule |
+|---|---|
+| H1 | **A hybrid is a Design employee who also works in Execution**, never an admin. They are paid like a Design employee: expected hours, short hours, overtime, time off and holidays. |
+| H2 | **Only hybrids log hours on sites** for now. Whether site staff will is still to be decided. |
+| H3 | **An entry on a site says its work type and how far along it is.** The logging rules are Design's, because it is one person's day. |
+| H4 | **Hours on a site are its cost.** They lower its profit, not the cash in its account, and add nothing to what the client pays. |
+| H5 | **Employees never see a colleague's hours on a site**, only percentages, dates and who reported them. A Design admin sees all of a hybrid's time, with the sites' part as "Execution" and no site named. |
+| H6 | **Moving between businesses never changes past months**: each keeps the business it was worked in, and Design's hour rules start on the 1st of the next month. |
 
 ## Open questions
 
