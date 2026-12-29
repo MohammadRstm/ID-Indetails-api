@@ -1,12 +1,14 @@
 using ID_Indetails.api.Business.Common;
+using ID_Indetails.api.Business.Employees;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Enums;
 
 namespace ID_Indetails.api.Business.Execution;
 
 /// <summary>
-/// Who oversees an Execution site, and their daily logs: staff are active Execution employees, put on a site when it needs
-/// them (a site may have none, from its creation on), and a log can be changed only on the company day it was written.
+/// Who oversees an Execution site, and their daily logs: staff are active employees who work in Execution (hybrids
+/// included), put on a site when it needs them (a site may have none, from its creation on), and a log can be changed only
+/// on the company day it was written.
 /// </summary>
 public static class SiteTeamRules
 {
@@ -19,9 +21,9 @@ public static class SiteTeamRules
     public const int MaxTranscriptLength = 20_000;
 
     /// <summary>A person being put on a site.</summary>
-    public sealed record Candidate(long Id, string Name, string Role, string? Domain, UserStatus Status);
+    public sealed record Candidate(long Id, string Name, string Role, string? Domain, UserStatus Status, bool IsHybrid = false);
 
-    /// <summary>The staff chosen for a site: none, or each an active Execution employee, each once.</summary>
+    /// <summary>The staff chosen for a site: none, or each an active employee who works in Execution, each once.</summary>
     public static RuleDenial? CheckStaff(IReadOnlyList<long> chosen, IReadOnlyCollection<Candidate> found)
     {
         if (chosen.Distinct().Count() != chosen.Count)
@@ -34,10 +36,12 @@ public static class SiteTeamRules
             return RuleDenial.Invalid(ErrorCodes.ValidationFailed, "staffIds", "A chosen staff member doesn't exist.");
         }
 
-        var wrong = found.FirstOrDefault(c => c.Role != RoleCodes.Employee || c.Domain != DomainCodes.Execution || c.Status != UserStatus.Active);
+        var wrong = found.FirstOrDefault(c => c.Role != RoleCodes.Employee
+            || !EmployeeRules.WorksIn(c.Domain, c.IsHybrid, DomainCodes.Execution)
+            || c.Status != UserStatus.Active);
         return wrong is null
             ? null
-            : RuleDenial.Invalid(ErrorCodes.ValidationFailed, "staffIds", $"{wrong.Name} isn't an active Execution employee, so they can't oversee a site.");
+            : RuleDenial.Invalid(ErrorCodes.ValidationFailed, "staffIds", $"{wrong.Name} isn't an active employee who works in Execution, so they can't oversee a site.");
     }
 
     /// <summary>Only a site's own staff report its labour and write its logs; the manage permission reports any.</summary>

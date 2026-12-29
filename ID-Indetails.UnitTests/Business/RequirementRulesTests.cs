@@ -38,6 +38,10 @@ public class RequirementRulesTests
         {
             RequirementRules.CheckAssignees([1, refused], people, DomainCodes.Design)!.Code.ShouldBe(ErrorCodes.AssigneeNotAllowed);
         }
+
+        // a hybrid is assigned in Execution too
+        RequirementRules.CheckAssignees([1], people, DomainCodes.Execution).ShouldNotBeNull();
+        RequirementRules.CheckAssignees([1], [people[0] with { IsHybrid = true }], DomainCodes.Execution).ShouldBeNull();
     }
 
     [Fact]

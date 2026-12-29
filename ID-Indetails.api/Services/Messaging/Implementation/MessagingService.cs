@@ -1030,7 +1030,7 @@ public sealed class MessagingService(
 
     private static ChatGroupResponse ToGroup(ChatGroup group, int memberCount) => new(group.Id, group.Name, group.PhotoFileId, memberCount);
 
-    private static MessagingRules.Person Rule(ChatPerson p) => new(p.Id, p.Role, p.Domain, p.TeamId, p.Status);
+    private static MessagingRules.Person Rule(ChatPerson p) => new(p.Id, p.Role, p.Domain, p.TeamId, p.Status, p.IsHybrid);
 
     private static MessagingRules.TeamChat Chat(ChatTeam t) => new(t.Id, t.Domain);
 

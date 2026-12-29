@@ -20,6 +20,9 @@ public static class ActivityEventKinds
     public const string EmailChanged = "employee_email_changed";
     public const string RoleChanged = "role_changed";
     public const string EmployeeMoved = "employee_moved";
+
+    /// <summary>A Design employee was made hybrid (they also work in Execution), or no longer is.</summary>
+    public const string EmployeeHybridChanged = "employee_hybrid_changed";
     public const string PayChanged = "pay_changed";
 
     // Teams (subject: the team)

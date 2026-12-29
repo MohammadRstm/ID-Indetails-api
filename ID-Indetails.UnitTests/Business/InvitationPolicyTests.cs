@@ -146,4 +146,13 @@ public class InvitationPolicyTests
 
         InvitationPolicy.Evaluate(inviter, RoleCodes.Employee, null).DomainCode.ShouldBe(Design);
     }
+
+    [Fact]
+    public void Only_someone_who_sees_both_businesses_invites_a_hybrid_and_only_into_design()
+    {
+        InvitationPolicy.CheckHybrid(SuperAdmin, RoleCodes.Employee, Design).ShouldBeNull();
+        InvitationPolicy.CheckHybrid(DesignAdmin, RoleCodes.Employee, Design).ShouldNotBeNull();
+        InvitationPolicy.CheckHybrid(SuperAdmin, RoleCodes.Employee, Execution).ShouldNotBeNull();
+        InvitationPolicy.CheckHybrid(SuperAdmin, RoleCodes.Admin, Design).ShouldNotBeNull();
+    }
 }

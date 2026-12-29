@@ -253,9 +253,10 @@ public sealed class MeetingService(
     private async Task<IReadOnlyList<long>> AttendeesAsync(UserAccess actor, string? domain, IReadOnlyList<long> chosen, CancellationToken cancellationToken)
     {
         var ids = chosen.Distinct().Where(id => id != actor.UserId).ToList();
-        // someone the setter sees, and who belongs where the meeting does (super admins belong everywhere)
+        // someone the setter sees, and who works where the meeting is (super admins belong everywhere)
         var invitable = (await meetings.ActivePeopleAsync(ids, cancellationToken))
-            .Where(p => EmployeeRules.CanSee(actor, p.DomainCode) && (domain is null || p.DomainCode is null || p.DomainCode == domain))
+            .Where(p => EmployeeRules.CanSee(actor, p.DomainCode, p.IsHybrid)
+                && (domain is null || p.DomainCode is null || EmployeeRules.WorksIn(p.DomainCode, p.IsHybrid, domain)))
             .Select(p => p.Id)
             .ToHashSet();
         Throw(MeetingRules.CheckAttendees(ids, invitable));

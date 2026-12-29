@@ -83,6 +83,6 @@ public sealed class SearchService(
                     ClientRules.DisplayName(r.Client.Name, r.Client.Organisation),
                     r.Client.Organisation is null ? r.Client.Label : r.Client.Name))
                 .ToList(),
-            foundPeople.Select(p => new SearchPersonResponse(p.Id, p.Domain, PersonName.Of(p.FirstName, p.LastName, p.Email), p.Position)).ToList());
+            foundPeople.Select(p => new SearchPersonResponse(p.Id, EmployeeRules.SeenIn(actor, p.Domain, p.IsHybrid), PersonName.Of(p.FirstName, p.LastName, p.Email), p.Position)).ToList());
     }
 }

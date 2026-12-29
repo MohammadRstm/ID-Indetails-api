@@ -20,6 +20,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
                 "ck_users_super_admin_has_no_domain",
                 $"(`role_code` IN ('{RoleCodes.SuperAdmin}', '{RoleCodes.Staff}')) = (`domain_code` IS NULL)");
 
+            // A hybrid is a Design employee who also works in Execution.
+            t.HasCheckConstraint(
+                "ck_users_hybrid_is_design_employee",
+                $"`is_hybrid` = 0 OR (`role_code` = '{RoleCodes.Employee}' AND `domain_code` = '{DomainCodes.Design}')");
+
             // Invited users have no password or name until they accept the invitation. Support staff never have a
             // password: they are active with a name only.
             t.HasCheckConstraint(

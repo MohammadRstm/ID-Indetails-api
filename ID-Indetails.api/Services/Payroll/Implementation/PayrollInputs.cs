@@ -23,7 +23,10 @@ public sealed class PayrollInputs(
     ITimeOffRepository timeOff,
     IClock clock) : IPayrollInputs
 {
-    /// <summary>The hours ledger applies to Design employees only: whether it applies to them today.</summary>
+    /// <summary>
+    /// The hours ledger applies to Design employees only: whether it applies to them today. A month's own answer, which
+    /// their history decides, is <see cref="SalaryCalculator.Input.LedgerApplies"/>.
+    /// </summary>
     public static bool LedgerApplies(User person) => person.DomainCode == DomainCodes.Design && person.RoleCode == RoleCodes.Employee;
 
     public Employment EmploymentOf(User person)
@@ -57,10 +60,11 @@ public sealed class PayrollInputs(
         IReadOnlyCollection<long> userIds,
         CancellationToken cancellationToken = default)
     {
-        var changes = (await payroll.RoleChangesAsync(userIds, cancellationToken)).ToLookup(c => c.UserId);
+        var changes = (await payroll.RoleChangesAsync(userIds, cancellationToken))
+            .ToLookup(c => (c.UserId, c.IsMove), c => new RoleHistory.Change(clock.ToCompanyDate(c.OccurredAt), c.From, c.To));
         return (await payroll.RolesAsync(userIds, cancellationToken)).ToDictionary(
             r => r.Key,
-            r => new RoleHistory(r.Value, changes[r.Key].Select(c => new RoleHistory.Change(clock.ToCompanyDate(c.OccurredAt), c.From, c.To)).ToList()));
+            r => new RoleHistory(r.Value.Role, changes[(r.Key, false)].ToList(), r.Value.Domain, changes[(r.Key, true)].ToList()));
     }
 
     public async Task<IReadOnlyList<PersonMonth>> ForAsync(
@@ -104,7 +108,7 @@ public sealed class PayrollInputs(
                 var monthExcuses = excuses[(person.Id, month)].ToList();
                 var monthTimeOff = timeOffs[person.Id].Where(p => p.Takes(month, month.AddMonths(1).AddDays(-1))).ToList();
                 var fixedSalary = roles[person.Id].FixedSalaryMonth(month);
-                var ledgerApplies = person.DomainCode == DomainCodes.Design && !fixedSalary;
+                var ledgerApplies = !fixedSalary;
                 result.Add(new PersonMonth(person, new SalaryCalculator.Input(
                     month,
                     today,
@@ -158,7 +162,7 @@ public sealed class PayrollInputs(
         // a month with no work has nothing to split
         foreach (var input in (await ForAsync(people, months, cancellationToken)).Select(m => m.Input).Where(i => i.Work.Count > 0))
         {
-            // a fixed salary earns no overtime: time logged in a month they were an admin counts as normal hours
+            // a fixed salary earns no overtime: time logged in such a month counts as normal hours
             var work = Overtime.Of(input.Work, input.Calendar).Select(w => input.FixedSalary ? w with { Overtime = 0 } : w).ToList();
             var ledger = input.LedgerApplies ? SalaryCalculator.LedgerOf(input, SalaryCalculator.SoFar(input, work)) : null;
             // past an overtime threshold the premium is paid for the month as a whole, a company cost, not by project

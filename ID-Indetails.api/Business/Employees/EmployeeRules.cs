@@ -16,19 +16,43 @@ namespace ID_Indetails.api.Business.Employees;
 /// <item>Nobody deactivates, re-roles, moves or sets the pay of their own account.</item>
 /// <item>The last active super admin can never be deactivated or given another role, so the
 /// company is never left without one.</item>
+/// <item>A hybrid (a Design employee who also works in Execution) is seen from both businesses, but their account, pay and
+/// hours are managed from Design, their home.</item>
 /// </list>
 /// </summary>
 public static class EmployeeRules
 {
-    public sealed record Target(long Id, string Role, string? Domain, UserStatus Status);
+    public sealed record Target(long Id, string Role, string? Domain, UserStatus Status)
+    {
+        public bool IsHybrid { get; init; }
+    }
 
     public sealed record RoleDecision(string Role, string? Domain);
 
+    /// <summary>Whether someone works in <paramref name="domain"/>: it is their home, or they are hybrid and it is Execution.</summary>
+    public static bool WorksIn(string? homeDomain, bool isHybrid, string domain)
+        => homeDomain == domain || (isHybrid && domain == DomainCodes.Execution);
+
     /// <summary>Whether <paramref name="viewer"/> may see a person whose home domain is <paramref name="targetDomain"/>.</summary>
-    public static bool CanSee(UserAccess viewer, string? targetDomain)
+    /// <param name="isHybrid">
+    /// The person also works in Execution, so Execution sees them too. Left out where their pay, hours or account are
+    /// asked for: those follow their home only.
+    /// </param>
+    public static bool CanSee(UserAccess viewer, string? targetDomain, bool isHybrid = false)
         => targetDomain is null
             ? viewer.SeesEveryBusiness
-            : viewer.CanSee(targetDomain);
+            : viewer.CanSee(targetDomain) || (isHybrid && viewer.CanSee(DomainCodes.Execution));
+
+    /// <summary>The business <paramref name="viewer"/> sees the person in: their home, or Execution for one seen only because they are hybrid.</summary>
+    public static string? SeenIn(UserAccess viewer, string? homeDomain, bool isHybrid)
+        => isHybrid && !viewer.CanSee(homeDomain) ? DomainCodes.Execution : homeDomain;
+
+    /// <summary>A hybrid's account is changed by those who see their home, not by Execution's admins, who only see them.</summary>
+    public static RuleDenial? CheckSeesHome(UserAccess actor, string? homeDomain)
+        => actor.CanSee(homeDomain)
+            ? null
+            : RuleDenial.Forbidden(
+                ErrorCodes.EmployeeChangeNotAllowed, "They also work in Execution, but their account is managed in Design. Ask an admin there.");
 
     /// <summary>A service's staff (the website's, social media's, Lead Search's, Talent's) are admins: it has no employees.</summary>
     public static RuleDenial? CheckRoleFitsDomain(string role, string? domain)
@@ -48,7 +72,7 @@ public static class EmployeeRules
             ? RuleDenial.Forbidden(
                 ErrorCodes.EmployeeChangeNotAllowed,
                 "Changing a super admin's account needs the permission to invite super admins.")
-            : null;
+            : CheckSeesHome(actor, target.Domain);
 
     public static RuleDenial? CheckDeactivate(UserAccess actor, Target target, int activeSuperAdmins)
     {
@@ -156,6 +180,11 @@ public static class EmployeeRules
             return Deny(RuleDenial.Forbidden(ErrorCodes.EmployeeChangeNotAllowed, "You cannot change your own role."));
         }
 
+        if (CheckSeesHome(actor, target.Domain) is { } managedElsewhere)
+        {
+            return Deny(managedElsewhere);
+        }
+
         if (target.Status == UserStatus.Deactivated)
         {
             return Deny(RuleDenial.BusinessRule(ErrorCodes.UserDeactivated, "This account is deactivated; reactivate it first."));
@@ -241,8 +270,6 @@ public static class EmployeeRules
             : null;
     }
 
-    /// <summary>Moving someone to the other business. Only callers who see both businesses can; website staff aren't moved.</summary>
-    /// <summary>A Design employee must belong to a department (a team): their logged hours are counted in it.</summary>
     /// <summary>
     /// Design's employees and admins each belong to a department: an employee's hours are counted in it, and its admins
     /// are told when one of its people is off (see <c>Business/TimeOff</c>).
@@ -256,6 +283,46 @@ public static class EmployeeRules
             ? RuleDenial.Invalid(ErrorCodes.DepartmentRequired, "teamId", "Choose the department they work in.")
             : null;
 
+    /// <summary>
+    /// Making a Design employee hybrid (they also work in Execution), or no longer so. Only callers who see both
+    /// businesses can, and never for themselves.
+    /// </summary>
+    public static RuleDenial? CheckHybrid(UserAccess actor, Target target, bool isHybrid)
+    {
+        if (target.Id == actor.UserId)
+        {
+            return RuleDenial.Forbidden(ErrorCodes.EmployeeChangeNotAllowed, "You cannot change where you work yourself.");
+        }
+
+        if (CheckCanBeHybrid(target.Role, target.Domain) is { } unfit)
+        {
+            return unfit;
+        }
+
+        if (!actor.SeesEveryBusiness)
+        {
+            return RuleDenial.Forbidden(
+                ErrorCodes.EmployeeChangeNotAllowed, "Only someone who works in both businesses can choose who works in both.");
+        }
+
+        if (target.Status == UserStatus.Deactivated)
+        {
+            return RuleDenial.BusinessRule(ErrorCodes.UserDeactivated, "This account is deactivated; reactivate it first.");
+        }
+
+        return target.IsHybrid == isHybrid
+            ? RuleDenial.BusinessRule(
+                ErrorCodes.HybridUnchanged, isHybrid ? "This person already works in both businesses." : "This person works in Design only already.")
+            : null;
+    }
+
+    /// <summary>Only Design's employees are hybrid: their department, schedule, time off and pay are Design's.</summary>
+    public static RuleDenial? CheckCanBeHybrid(string role, string? domain)
+        => role == RoleCodes.Employee && domain == DomainCodes.Design
+            ? null
+            : RuleDenial.BusinessRule(ErrorCodes.HybridNotAllowed, "Only a Design employee can also work in Execution.");
+
+    /// <summary>Moving someone to the other business. Only callers who see both businesses can; website staff aren't moved.</summary>
     public static RuleDenial? CheckMove(UserAccess actor, Target target, string newDomain)
     {
         if (target.Id == actor.UserId)

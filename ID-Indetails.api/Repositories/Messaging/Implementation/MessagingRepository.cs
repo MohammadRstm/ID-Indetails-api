@@ -379,6 +379,7 @@ public sealed class MessagingRepository(IdIndetailsDbContext db) : IMessagingRep
                     u.Email,
                     u.RoleCode,
                     u.DomainCode,
+                    u.IsHybrid,
                     u.TeamId,
                     TeamName = u.Team != null ? u.Team.Name : null,
                     u.Position,
@@ -390,7 +391,7 @@ public sealed class MessagingRepository(IdIndetailsDbContext db) : IMessagingRep
                 .ToListAsync(cancellationToken))
             .Select(u => new ChatPerson(
                 u.Id, PersonName.Of(u.FirstName, u.LastName, u.Email), u.RoleCode, u.DomainCode, u.TeamId, u.TeamName, u.Position, u.Status, u.PhotoFileId,
-                u.CreatedAt, u.LastSeenAt))
+                u.CreatedAt, u.LastSeenAt, u.IsHybrid))
             .OrderBy(p => p.Name)
             .ToList();
 

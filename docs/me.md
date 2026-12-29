@@ -34,7 +34,7 @@ Rules (`Business/Requirements/MyRequirements.cs`):
 
 | Method and path | Needs | Purpose |
 |---|---|---|
-| `GET /api/me/hours?page=1` | `work_entry:view_own` | The caller's hours ledger, month by month, newest first |
+| `GET /api/me/hours?page=1` | `work_entry:view_own` | The caller's hours ledger, month by month, newest first, without the months they were an admin or outside Design |
 
 - The ledger applies to Design employees only. For anyone else (admins included) `applies` is false and there are no months.
 - The months run from this month back to the month the caller joined, 12 a page (`totalMonths` counts them all). Each is built exactly as on the Salaries screen (`HoursLedger`, through `SalaryCalculator.LedgerOf`):

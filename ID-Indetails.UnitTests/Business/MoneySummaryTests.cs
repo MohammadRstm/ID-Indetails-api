@@ -56,6 +56,19 @@ public class MoneySummaryTests
     }
 
     [Fact]
+    public void Expense_coverage_is_the_share_of_the_company_s_expenses_the_profit_pays_for()
+    {
+        PeriodMoney.ExpenseCoverage(30584.30m, 65204.52m).ShouldBe(0.4691m);
+        // more than enough goes past 1
+        PeriodMoney.ExpenseCoverage(3000m, 2000m).ShouldBe(1.5m);
+        // no profit, or a loss, covers nothing: never less than nothing
+        PeriodMoney.ExpenseCoverage(0m, 2000m).ShouldBe(0m);
+        PeriodMoney.ExpenseCoverage(-500m, 2000m).ShouldBe(0m);
+        // no expenses, nothing to cover
+        PeriodMoney.ExpenseCoverage(3000m, 0m).ShouldBeNull();
+    }
+
+    [Fact]
     public void Unconverted_costs_count_in_the_period_of_their_day()
     {
         var unconverted = PeriodMoney.Unconverted(

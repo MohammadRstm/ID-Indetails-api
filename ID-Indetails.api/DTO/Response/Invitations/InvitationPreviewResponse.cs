@@ -9,6 +9,9 @@ public sealed record InvitationPreviewResponse
 
     public string? Domain { get; init; }
 
+    /// <summary>They will also work in Execution.</summary>
+    public required bool IsHybrid { get; init; }
+
     public string? Team { get; init; }
 
     public string? Position { get; init; }

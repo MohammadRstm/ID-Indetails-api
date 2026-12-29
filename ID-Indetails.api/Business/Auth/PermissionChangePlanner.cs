@@ -30,20 +30,25 @@ public static class PermissionChangePlanner
         string? PreviousRole);
 
     /// <param name="grantsByRole">The grants of each role.</param>
+    /// <param name="isHybrid">
+    /// An employee of Design who also works in Execution: their defaults cover both. An admin's never do, so one who
+    /// takes that role is no longer hybrid.
+    /// </param>
     public static Plan Build(
         string roleCode,
         string? userDomain,
         IReadOnlyCollection<EffectivePermissions.Grant> catalog,
         IReadOnlyDictionary<string, IReadOnlyList<EffectivePermissions.Grant>> grantsByRole,
         IEnumerable<EffectivePermissions.Override> currentOverrides,
-        IEnumerable<Change> changes)
+        IEnumerable<Change> changes,
+        bool isHybrid = false)
     {
         if (roleCode is not (RoleCodes.Admin or RoleCodes.Employee))
         {
             throw new InvalidOperationException("Only the permissions of admins and employees can be changed.");
         }
 
-        var defaults = DefaultsOf(roleCode, userDomain, grantsByRole);
+        var defaults = DefaultsOf(roleCode, userDomain, grantsByRole, isHybrid);
         var effective = new HashSet<string>(
             EffectivePermissions.Apply(defaults, currentOverrides, catalog), StringComparer.Ordinal);
         var isAdmin = roleCode == RoleCodes.Admin;
@@ -69,7 +74,7 @@ public static class PermissionChangePlanner
         }
 
         var otherRole = isAdmin ? RoleCodes.Employee : RoleCodes.Admin;
-        if (WithoutOwnWork(effective).SetEquals(WithoutOwnWork(DefaultsOf(otherRole, userDomain, grantsByRole))))
+        if (WithoutOwnWork(effective).SetEquals(WithoutOwnWork(DefaultsOf(otherRole, userDomain, grantsByRole, isHybrid))))
         {
             return new Plan(otherRole, new Dictionary<string, PermissionEffect>(), applied, roleCode);
         }
@@ -94,7 +99,8 @@ public static class PermissionChangePlanner
     private static IReadOnlySet<string> DefaultsOf(
         string roleCode,
         string? userDomain,
-        IReadOnlyDictionary<string, IReadOnlyList<EffectivePermissions.Grant>> grantsByRole)
+        IReadOnlyDictionary<string, IReadOnlyList<EffectivePermissions.Grant>> grantsByRole,
+        bool isHybrid)
         => EffectivePermissions.RoleDefaults(
-            roleCode, userDomain, grantsByRole.TryGetValue(roleCode, out var grants) ? grants : []);
+            roleCode, userDomain, grantsByRole.TryGetValue(roleCode, out var grants) ? grants : [], isHybrid);
 }

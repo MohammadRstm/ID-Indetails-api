@@ -198,6 +198,7 @@ public sealed class CompanyOverviewService(
             salaryCosts.Fixed.Unconverted,
             expenses,
             gross - expenses,
+            PeriodMoney.ExpenseCoverage(gross, expenses),
             domains.Sum(d => d.Invoiced),
             domains.Sum(d => d.Collected),
             domains.Sum(d => d.Outstanding),
@@ -365,7 +366,8 @@ public sealed class CompanyOverviewService(
     /// The salaries no project carries, as Salaries works them out, times the share of the month's calendar days the
     /// period covers (like overhead), converted at the rate on the first of the month:
     /// <list type="bullet">
-    /// <item>fixed salaries: the whole pay of each month someone was paid without logging hours (<see cref="PaidAsFixed"/>);</item>
+    /// <item>fixed salaries: the whole pay of each month paid as a fixed salary (<c>RoleHistory.FixedSalaryMonth</c>): an admin's
+    /// or super admin's, or an employee's outside Design, who logs no hours (Execution's site staff);</item>
     /// <item>paid leave: what a Design salary paid for its paid excused time off (<see cref="SalaryCalculator.PaidLeavePay"/>),
     /// and for the part of its breaks no project carries, on days logged only in part (<see cref="SalaryCalculator.UnsharedBreakPay"/>).
     /// Its logged hours are already project cost;</item>
@@ -391,7 +393,7 @@ public sealed class CompanyOverviewService(
 
             var (key, currency) = (month.Input.Month, pay.Terms.Currency);
             var share = shares.Single(s => s.Month == key).Calendar;
-            if (PaidAsFixed(month))
+            if (month.Input.FixedSalary)
             {
                 costs.Fixed.Add(pay.Total * share, currency, key, rates);
                 continue;
@@ -403,11 +405,4 @@ public sealed class CompanyOverviewService(
 
         return costs;
     }
-
-    /// <summary>
-    /// Whether a month's pay is a fixed salary, a company cost whole: an admin's or super admin's (any month they held
-    /// that role on a day), or an employee's outside Design, who logs no hours (Execution's site staff). A Design
-    /// employee's logged hours are project cost instead.
-    /// </summary>
-    private static bool PaidAsFixed(PersonMonth month) => month.Input.FixedSalary || month.User.DomainCode != DomainCodes.Design;
 }

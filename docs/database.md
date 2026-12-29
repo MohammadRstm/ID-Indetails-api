@@ -14,6 +14,7 @@ The company has two business domains, **Design** and **Execution**. They are div
 
 - Root tables carry a `domain_code`: `users`, `teams`, `clients`, `projects`, `conversations`, `activity_events`, `billing_settings`, `domain_settings`, `invoice_sequences`. Child tables inherit the domain through their parent.
 - Super admins have no domain (`CHECK`: `role_code = 'super_admin'` exactly when `domain_code IS NULL`). They see both domains and the company layer.
+- A hybrid (`users.is_hybrid`) is a Design employee who also works in Execution: their `domain_code` stays `design`.
 - Company overhead, salaries and company settings belong to neither domain.
 - `projects (client_id, domain_code)` references `clients (id, domain_code)`, so a project can never point at the other domain's client.
 
@@ -351,6 +352,10 @@ nine; `project_work_items`, one row per site and type (`starts_on`, `deadline`, 
 said for an item, with their reason. Every foreign key is RESTRICT. It seeds `site_progress:manage` (admins, super admins),
 an Execution permission. No existing row changes: a site keeps its `progress_pct` until its items are set. `Down` drops the
 three tables and the permission. The model now has 165 tables.
+
+The `HybridEmployees` migration (28 Dec 2026) adds `users.is_hybrid` (false for everyone) for Design employees who also
+work in Execution ([employees.md](employees.md#hybrid-employees)), with the check `ck_users_hybrid_is_design_employee`: only
+an employee whose `domain_code` is `design` can be one. `Down` drops both.
 
 The `CpmPermissionTitle` migration (28 Dec 2026) only rewords the title of `boa:manage` in `permissions`: the record is called CPM, not BOA. No table changes.
 

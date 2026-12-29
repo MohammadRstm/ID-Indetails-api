@@ -148,11 +148,11 @@ Client statements, which listed materials supplied and froze their prices, are g
 
 ## Site staff and daily logs
 
-Site staff are Execution employees. They log no hours, so their pay is a fixed salary: a company cost in the company overview, like admins', never a site's ([company.md](company.md)). They record no site expenses by default (`material:create` is no longer an employee default; admins record them, or someone given the permission), and on the sites they oversee they report ground labour and write daily logs.
+Site staff are Execution employees, and hybrid employees put on a site (Design employees who also work in Execution, paid as Design's: [employees.md](employees.md#hybrid-employees)). Execution's own log no hours, so their pay is a fixed salary: a company cost in the company overview, like admins', never a site's ([company.md](company.md)). They record no site expenses by default (`material:create` is no longer an employee default; admins record them, or someone given the permission), and on the sites they oversee they report ground labour and write daily logs.
 
 **Who oversees a site** (`project_staff`):
-- `POST /api/projects` for an Execution site takes optional `staffIds`: each an active Execution employee, each once (`400 staffIds`). A site can be created with none and get its staff when it needs them; until then nobody writes its daily logs. A Design project takes none.
-- `PUT /api/projects/{id}/staff` (`project:edit`) `{ staffIds }` replaces the list (none to 50). Someone taken off keeps their row with `removedAt`, so their past records still say who they were; put back, the same row is used again.
+- `POST /api/projects` for an Execution site takes optional `staffIds`: each an active employee who works in Execution (hybrids included), each once (`400 staffIds`). A site can be created with none and get its staff when it needs them; until then nobody writes its daily logs. A Design project takes none.
+- `PUT /api/projects/{id}/staff` (`project:edit`) `{ staffIds }` replaces the list (none to 50). Someone taken off keeps their row with `removedAt`, so their past records still say who they were; put back, the same row is used again. Someone who stops working in Execution as an employee (a new role, a move to Design, no longer hybrid) comes off every site the same way.
 - The project shows them as `staff` (everyone, in the order they were put on) and as its `team` (the first 5 and the count), Execution only.
 - Sites that existed before got, as their staff, the Execution employees who had recorded their expenses or labour.
 

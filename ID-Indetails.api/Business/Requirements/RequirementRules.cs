@@ -1,4 +1,5 @@
 using ID_Indetails.api.Business.Common;
+using ID_Indetails.api.Business.Employees;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Enums;
 
@@ -7,7 +8,7 @@ namespace ID_Indetails.api.Business.Requirements;
 /// <summary>
 /// <list type="bullet">
 /// <item>Requirements of a completed or archived project can't change until it is reopened.</item>
-/// <item>Assignees are employees (not admins) of the project's domain who are active or invited.
+/// <item>Assignees are employees (not admins) who work in the project's domain and are active or invited.
 /// They don't have to be project members.</item>
 /// <item>A requirement is overdue when it is open and its deadline is before today.</item>
 /// <item>Whoever manages requirements ticks and unticks any of them. Otherwise only an assignee ticks one,
@@ -16,7 +17,7 @@ namespace ID_Indetails.api.Business.Requirements;
 /// </summary>
 public static class RequirementRules
 {
-    public sealed record Person(long Id, string Role, string? Domain, UserStatus Status);
+    public sealed record Person(long Id, string Role, string? Domain, UserStatus Status, bool IsHybrid = false);
 
     public static RuleDenial? CheckEditable(ProjectStatus status)
         => status is ProjectStatus.Completed or ProjectStatus.Archived
@@ -27,7 +28,7 @@ public static class RequirementRules
     public static RuleDenial? CheckAssignees(IReadOnlyCollection<long> requestedIds, IReadOnlyCollection<Person> found, string projectDomain)
     {
         var allowed = found
-            .Where(p => p.Role == RoleCodes.Employee && p.Domain == projectDomain && p.Status != UserStatus.Deactivated)
+            .Where(p => p.Role == RoleCodes.Employee && EmployeeRules.WorksIn(p.Domain, p.IsHybrid, projectDomain) && p.Status != UserStatus.Deactivated)
             .Select(p => p.Id)
             .ToHashSet();
 

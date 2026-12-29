@@ -1,3 +1,4 @@
+using ID_Indetails.api.Business.Employees;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Proton.Tools;
@@ -114,7 +115,8 @@ public sealed class ProtonRecords(
                     return new ProtonRef(ProtonRefType.WebsiteProject, shown.Id, shown.Title, Constants.DomainCodes.Website);
                 case ProtonRefType.Person:
                     var person = await employees.GetAsync(id, cancellationToken);
-                    return new ProtonRef(ProtonRefType.Person, person.Id, $"{person.FirstName} {person.LastName}".Trim(), person.Domain);
+                    return new ProtonRef(ProtonRefType.Person, person.Id, $"{person.FirstName} {person.LastName}".Trim(),
+                        EmployeeRules.SeenIn(context.Access, person.Domain, person.IsHybrid));
                 default:
                     throw new ArgumentOutOfRangeException(nameof(type), type, "Read by its area's reader.");
             }

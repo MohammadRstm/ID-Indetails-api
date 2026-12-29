@@ -4,7 +4,8 @@ using ID_Indetails.api.Models;
 namespace ID_Indetails.api.Repositories.Auth.Abstraction;
 
 /// <param name="DomainCode">Null for super admins.</param>
-public sealed record UserDomain(long Id, string? DomainCode);
+/// <param name="IsHybrid">They also work in Execution.</param>
+public sealed record UserDomain(long Id, string? DomainCode, bool IsHybrid);
 
 public interface IUserRepository
 {
@@ -25,7 +26,7 @@ public interface IUserRepository
 
     Task<bool> EmailExistsAsync(string normalizedEmail, CancellationToken cancellationToken = default);
 
-    /// <summary>Ids of the active people whose home domain is <paramref name="domain"/> (super admins have none).</summary>
+    /// <summary>Ids of the active people who work in <paramref name="domain"/>: Execution's include hybrids (super admins have none).</summary>
     Task<IReadOnlyList<long>> ActiveIdsInDomainAsync(string domain, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<long>> ActiveSuperAdminIdsAsync(CancellationToken cancellationToken = default);
@@ -50,4 +51,4 @@ public interface IUserRepository
 }
 
 public sealed record UserRoleSnapshot(
-    long Id, string RoleCode, string? DomainCode, UserStatus Status, DateTime? SessionsRevokedAt, DateTime? SessionsValidFrom);
+    long Id, string RoleCode, string? DomainCode, bool IsHybrid, UserStatus Status, DateTime? SessionsRevokedAt, DateTime? SessionsValidFrom);

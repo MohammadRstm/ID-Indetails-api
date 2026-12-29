@@ -140,7 +140,7 @@ public class ProtonExecutionActionsTests(ProtonMoneyApiFactory api) : IClassFixt
         var (none, _) = await ProposeAsync(superAdmin, "propose_create_project", new { title = title + " later", client_id = client.Id });
         none.PendingAction!.Preview.Title.ShouldBe("Create an Execution site");
         var (_, wrong) = await ProposeAsync(superAdmin, "propose_create_project", new { title, client_id = client.Id, staff_ids = new[] { designer.User.Id } });
-        wrong["message"]!.GetValue<string>().ShouldContain("isn't an active Execution employee");
+        wrong["message"]!.GetValue<string>().ShouldContain("isn't an active employee who works in Execution");
 
         var (card, _) = await ProposeAsync(superAdmin, "propose_create_project", new { title, client_id = client.Id, staff_ids = new[] { rami.User.Id } });
         card.PendingAction!.Preview.Title.ShouldBe("Create an Execution site");

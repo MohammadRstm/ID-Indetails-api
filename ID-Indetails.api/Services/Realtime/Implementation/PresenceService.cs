@@ -1,4 +1,5 @@
 using ID_Indetails.api.Authorization;
+using ID_Indetails.api.Business.Employees;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Realtime;
 using ID_Indetails.api.Exceptions.Base;
@@ -30,6 +31,6 @@ public sealed class PresenceService(
         }
 
         var people = await users.ActiveDomainsAsync(online, cancellationToken);
-        return new PresenceResponse(people.Where(p => actor.CanSee(p.DomainCode)).Select(p => p.Id).Order().ToList());
+        return new PresenceResponse(people.Where(p => p.DomainCode is null || EmployeeRules.CanSee(actor, p.DomainCode, p.IsHybrid)).Select(p => p.Id).Order().ToList());
     }
 }

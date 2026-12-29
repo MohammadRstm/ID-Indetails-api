@@ -6,7 +6,7 @@ People management covers everyone with an account: super admins, admins and empl
 
 ## Who can see whom
 
-- Callers see people whose home domain is one of their **visible domains** (their own, plus the other once they hold one of its permissions; see [authorization.md](authorization.md)).
+- Callers see people whose home domain is one of their **visible domains** (their own, plus the other once they hold one of its permissions; see [authorization.md](authorization.md)). Callers who see Execution also see the **hybrid** employees ([below](#hybrid-employees)), without their pay or hours, and don't change their account.
 - **Super admins** belong to no domain. They are visible only to callers who see both businesses.
 - **Website staff** belong to the website domain and are admins only ([website.md](website.md#the-website-domain)).
 - Anyone else reads as `404`, for every endpoint below.
@@ -26,6 +26,7 @@ People management covers everyone with an account: super admins, admins and empl
 | `POST /api/employees/{id}/sessions/restore` | `session:manage` | Lets them sign in again; the sessions that were ended stay ended |
 | `PUT /api/employees/{id}/role` | `employee:manage` | Changes the role |
 | `PUT /api/employees/{id}/domain` | `employee:manage` | Moves someone to the other domain |
+| `PUT /api/employees/{id}/hybrid` | `employee:manage` | `{ isHybrid }`: whether a Design employee also works in Execution ([below](#hybrid-employees)) |
 | `GET /api/employees/{id}/pay` | `employee:pay_manage` | Pay history, newest first, superseded entries included (`supersededAt`, `supersededById`) |
 | `POST /api/employees/{id}/pay` | `employee:pay_manage` | A pay change from a day: it replaces every active entry from that day on |
 | `POST /api/employees/{id}/pay/preview` | `employee:pay_manage` | What that same change would do, without making it |
@@ -35,7 +36,7 @@ People management covers everyone with an account: super admins, admins and empl
 | `PUT /api/teams/{id}` | `team:manage` | Renames a team |
 | `DELETE /api/teams/{id}` | `team:manage` | Deletes an empty team |
 
-Every change writes an `activity_events` row (`employee_updated`, `employee_deactivated`, `employee_reactivated`, `employee_email_changed`, `role_changed`, `employee_moved`, `pay_changed`, `team_created`, `team_renamed`, `team_deleted`). Pay events never carry amounts, because the activity feed is readable without financial access.
+Every change writes an `activity_events` row (`employee_updated`, `employee_deactivated`, `employee_reactivated`, `employee_email_changed`, `role_changed`, `employee_moved`, `employee_hybrid_changed`, `pay_changed`, `team_created`, `team_renamed`, `team_deleted`). Pay events never carry amounts, because the activity feed is readable without financial access.
 
 ## The people list
 
@@ -46,7 +47,7 @@ Every change writes an `activity_events` row (`employee_updated`, `employee_deac
 - `search` matches first name, last name, email and position; every word must match. Case is ignored.
 - Deactivated people are left out unless `status=deactivated` is asked for. Invited people are included.
 - Sorted by first name, then last name, then email (invited people without a name last). `pageSize` is at most 100.
-- Returns `{ items, page, pageSize, totalCount }`. Each item has the person's role, domain, team, position, status, `isJoker`, joined date and last seen.
+- Returns `{ items, page, pageSize, totalCount }`. Each item has the person's role, domain, `isHybrid`, team, position, status, `isJoker`, joined date and last seen.
 
 ## Editing people
 
@@ -90,6 +91,7 @@ Employment is kept as dated periods (`employment_periods`): accepting the invita
 
 - Between admin and employee the domain stays. To change domain as well, move them separately.
 - Making someone a super admin removes their domain and team.
+- Someone who oversaw Execution sites, or was hybrid, no longer does: both are for employees.
 - Design's employees and admins each need a department. `teamId` (optional) gives them one of the domain they end up in with the change, replacing their current one: it is needed when the new role needs a department and they have none, or when a super admin joins Design. Without one, the change is refused (`400 department_required` on `teamId`); a department of another domain is refused as for any move.
 - A Design employee who becomes an admin or super admin has their time off ended: pending requests are cancelled, approved time off stops today, and the super admins are told ([time-off.md](time-off.md)).
 - A super admin becoming an admin or employee needs `domainCode` (a domain the caller can see).
@@ -106,7 +108,21 @@ Employment is kept as dated periods (`employment_periods`): accepting the invita
 - The team is replaced (it must belong to the new domain, or be empty).
 - Personal permission changes are cleared, because they were made for the old domain.
 - Super admins have no domain and can't be moved.
+- **Pay follows the month.** The month of the move is a fixed salary whole, and the months before keep the business they were worked in, so a move never changes past pay or project cost. Someone who joins Design is asked for hours from the 1st of the next month ([company.md](company.md)).
+- A site staff member moved to Design comes off their sites; a hybrid moved to Execution is no longer hybrid.
 - A Design employee moved to Execution has their time off ended, as on a role change ([time-off.md](time-off.md)). Moving a Design admin into Design needs a `teamId` like an employee.
+
+## Hybrid employees
+
+A **hybrid** is a Design employee who also works in Execution (`users.is_hybrid`, 28 Dec 2026; the rules are in `EmployeeRules`). Their home stays Design, so their department, schedule, time off, holidays and pay are a Design employee's, and headcounts count them once, there.
+
+- **Only a Design employee** can be one, not an admin (`422 hybrid_not_allowed`; a database check too). `PUT /api/employees/{id}/hybrid` with `{ "isHybrid": true }` makes them one, or an invitation with `isHybrid`. It takes a caller who sees both domains and holds every default of an employee in both, and never one's own account.
+- **What they get:** an employee's default permissions of both domains, and they see both ([authorization.md](authorization.md)). In Execution they are like site staff: they can be put on a site, and there they write daily logs and report labour.
+- **Where Execution finds them:** `?domain=execution` on the people list, a site's staff, requirement assignees, meetings, presence, direct messages and Execution's notifications. Team chats stay by department.
+- **Execution's admins see them but don't manage them.** Their profile comes without `currentPay`; their hours, schedule and salary read as `404`, and changing their account is refused (`403 employee_change_not_allowed`): that is Design's.
+- **Their personal permission changes stay** when it is turned on or off, except those that say what the new defaults already say.
+- **Turning it off**, changing their role (automatically too) or moving them ends it and takes them off every site they oversee. Their past daily logs, labour and records stay.
+- They are told (`hybrid_changed`), and the change is on the activity (`employee_hybrid_changed`).
 
 ## Pay
 

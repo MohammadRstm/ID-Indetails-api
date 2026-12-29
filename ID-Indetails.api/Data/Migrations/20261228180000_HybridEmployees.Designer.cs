@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace ID_Indetails.api.Data.Migrations
 {
     [DbContext(typeof(IdIndetailsDbContext))]
-    [Migration("20261228170000_CpmPermissionTitle")]
-    partial class CpmPermissionTitle
+    [Migration("20261228180000_HybridEmployees")]
+    partial class HybridEmployees
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -4197,7 +4197,7 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             Code = "boa:manage",
-                            Description = "Keep Design projects' CPM (Construction Progress Monitoring): what the client asked for, what was issued, meetings and comments, and download it",
+                            Description = "Keep Design projects' BOA: what the client asked for, what was issued, meetings and comments, and download it",
                             DomainCode = "design"
                         },
                         new
@@ -11528,6 +11528,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("varchar(100)")
                         .HasColumnName("first_name");
 
+                    b.Property<bool>("IsHybrid")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_hybrid");
+
                     b.Property<DateOnly?>("JoinedOn")
                         .HasColumnType("date")
                         .HasColumnName("joined_on");
@@ -11634,6 +11638,8 @@ namespace ID_Indetails.api.Data.Migrations
                     b.ToTable("users", null, t =>
                         {
                             t.HasCheckConstraint("ck_users_active_has_credentials", "`status` <> 'active' OR ((`password_hash` IS NOT NULL OR `role_code` = 'staff') AND `first_name` IS NOT NULL AND `last_name` IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_users_hybrid_is_design_employee", "`is_hybrid` = 0 OR (`role_code` = 'employee' AND `domain_code` = 'design')");
 
                             t.HasCheckConstraint("ck_users_staff_has_no_password", "`role_code` <> 'staff' OR `password_hash` IS NULL");
 

@@ -86,6 +86,9 @@ public static class NotificationKinds
     /// <summary>You were moved to the other domain (subject: you).</summary>
     public const string DomainChanged = "domain_changed";
 
+    /// <summary>You also work in Execution now, or no longer do (subject: you).</summary>
+    public const string HybridChanged = "hybrid_changed";
+
     /// <summary>You were put in another team, or taken out of yours (subject: you).</summary>
     public const string TeamChanged = "team_changed";
 

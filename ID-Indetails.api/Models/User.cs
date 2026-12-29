@@ -27,6 +27,9 @@ public class User
     /// <summary>Home domain. Null only for super admins.</summary>
     public string? DomainCode { get; set; }
 
+    /// <summary>A Design employee who also works on Execution's sites. Their home stays Design: department, schedule, time off and pay.</summary>
+    public bool IsHybrid { get; set; }
+
     public long? TeamId { get; set; }
 
     public string? Position { get; set; }

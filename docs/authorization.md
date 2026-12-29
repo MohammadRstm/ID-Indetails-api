@@ -42,13 +42,13 @@ A permission limited to a domain (for example `material:create` for Execution) i
 `Business/Auth/EffectivePermissions.cs`, in this order:
 
 1. **Super admin:** every permission. Nothing can be added or removed, and personal changes never apply.
-2. **Everyone else:** the role's defaults for their home domain,
+2. **Everyone else:** the role's defaults for their home domain (for a [hybrid employee](employees.md#hybrid-employees), an employee's defaults of Design and Execution),
 3. plus their **grant** overrides, minus their **revoke** overrides (`user_permission_overrides`).
 
 The result is a `UserAccess`: the permissions, whether the user is a joker, and the domains they can see.
 
 - **Joker:** an admin or employee whose permissions differ from their role defaults. Calculated, never stored.
-- **Visible domains:** the user's home domain, plus any other domain as soon as they hold one of its domain-limited permissions (for example a Design admin granted `project:pricing_manage`, or `website:manage`, which opens the website, or `social:view`, which opens social media). `UserAccess.VisibleBusinesses` is the same list without the services (the website and social media). From then on their data is no longer limited to one domain; *what* they can do in it is still decided by the permissions they hold. The other domain's role defaults are **not** switched on; each permission must be granted.
+- **Visible domains:** the user's home domain (and Execution for a hybrid employee), plus any other domain as soon as they hold one of its domain-limited permissions (for example a Design admin granted `project:pricing_manage`, or `website:manage`, which opens the website, or `social:view`, which opens social media). `UserAccess.VisibleBusinesses` is the same list without the services (the website and social media). From then on their data is no longer limited to one domain; *what* they can do in it is still decided by the permissions they hold. The other domain's role defaults are **not** switched on; each permission must be granted.
 - **Deactivated accounts** hold nothing.
 
 ## Changing someone's permissions
@@ -76,7 +76,7 @@ Rules (`Business/Auth/PermissionChangePolicy.cs`):
 - Nobody changes their own permissions (`403 permission_change_not_allowed`).
 - Deactivated accounts can't be changed (`422 user_deactivated`). Invited ones can, so access is ready when they sign up.
 - `permission:manage` is itself grantable, so super admins can **delegate**. A delegate who isn't a super admin may only grant, revoke or reset permissions they hold themselves (`403 permission_change_not_allowed`), so nobody can hand out more than they have.
-- The same holds for the other ways of handing permissions out. Inviting someone needs every default of their role in the domain they join (`403 invitation_not_allowed`), and so does giving someone a new role or moving them to the other domain (`403 permission_change_not_allowed`). Both also drop the person's personal changes; when the new defaults include a permission taken from them by hand, that would give it back, so it also needs `permission:manage`. Super admins hold everything.
+- The same holds for the other ways of handing permissions out. Inviting someone needs every default of their role in the domain they join (`403 invitation_not_allowed`), and so does giving someone a new role, moving them to the other domain or making them hybrid (`403 permission_change_not_allowed`). A new role and a move also drop the person's personal changes; when the new defaults include a permission taken from them by hand, that would give it back, so it also needs `permission:manage`. Super admins hold everything.
 - **One permission of the other domain opens that domain.** Granting a permission limited to the other domain (for example `material:create` to a Design admin) makes its data visible to them, and then every permission they hold that isn't limited to a domain (`project:edit`, `financial:view`, `invoice:void` and so on) applies there too. Grant such permissions only to people trusted with that domain. Making permissions domain-aware is a planned change.
 - A person in a domain the caller can't see reads as `404`.
 - Unknown permission codes answer `400 unknown_permission`.
