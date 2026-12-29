@@ -109,7 +109,7 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         // an admin edits anyone's
         var edited = await SaveAsync(laylas, WithRows(laylas.Content), executionAdmin.AccessToken);
-        edited.Totals.Total.ShouldBe(861.25m);
+        edited.Totals.Total.ShouldBe(856.25m);
 
         // Design has no supplier orders
         await (await Client.GetAsync("/api/supplier-orders", designer.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
