@@ -1,3 +1,4 @@
+using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.Exceptions.Base;
