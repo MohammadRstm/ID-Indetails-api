@@ -31,9 +31,9 @@ public class PushTextTests
         """).RootElement;
 
     [Fact]
-    public void There_are_106_notification_kinds_and_each_has_its_own_text()
+    public void There_are_108_notification_kinds_and_each_has_its_own_text()
     {
-        AllKinds.Count.ShouldBe(106);
+        AllKinds.Count.ShouldBe(108);
         foreach (var kind in AllKinds)
         {
             var text = PushText.ForNotification(kind, "Rana Haddad", "Villa Haddad", Revealing, 2);
@@ -120,6 +120,32 @@ public class PushTextTests
         PushText.ForNotification(NotificationKinds.ProjectFileComment, null, null, null, 1).Body.ShouldBe("Someone commented on a file in a project.");
         PushCategories.Of(NotificationKinds.ProjectFileComment).ShouldBe(NotificationCategory.Messages);
         PushTarget.ForNotification(NotificationKinds.ProjectFileComment, 7, DomainCodes.Design, "item", 12, payload).ShouldBe(PushTarget.Notifications);
+    }
+
+    [Theory]
+    [InlineData("""{"warning":"deadline_near","workType":"Paint","days":5,"progressPct":40}""", "Deadline near", "Paint on Tower B is due in 5 days, at 40%.")]
+    [InlineData("""{"warning":"deadline_near","workType":null,"days":1,"progressPct":40}""", "Deadline near", "Tower B is due tomorrow, at 40%.")]
+    [InlineData("""{"warning":"deadline_near","workType":null,"days":0,"progressPct":40}""", "Deadline near", "Tower B is due today, at 40%.")]
+    [InlineData("""{"warning":"deadline_passed","workType":"Paint","days":1,"progressPct":90}""", "Deadline passed", "Paint on Tower B is 1 day late, at 90%.")]
+    [InlineData("""{"warning":"behind","workType":"Paint","days":9,"progressPct":20,"plannedPct":55}""", "Behind plan", "Paint on Tower B is at 20% and should be at 55%.")]
+    [InlineData("""{"warning":"quiet","workType":"Paint","days":7,"progressPct":20}""", "Nothing logged", "Nothing was logged on Paint on Tower B for 7 days.")]
+    public void A_site_s_warning_says_what_needs_attention(string payload, string title, string body)
+        => PushText.ForNotification(NotificationKinds.SiteProgressWarning, null, "Tower B", JsonDocument.Parse(payload).RootElement, 1)
+            .ShouldBe(new PushMessageText(title, body));
+
+    [Fact]
+    public void A_lowered_percentage_names_the_work_and_opens_the_site()
+    {
+        var payload = JsonDocument.Parse("""{"workType":"Paint","previousPct":60,"progressPct":45,"reason":null}""").RootElement;
+
+        PushText.ForNotification(NotificationKinds.SiteProgressDropped, "Rana", "Tower B", payload, 1)
+            .ShouldBe(new PushMessageText("Progress went down", "Paint on Tower B went from 60% to 45%."));
+        foreach (var kind in new[] { NotificationKinds.SiteProgressWarning, NotificationKinds.SiteProgressDropped })
+        {
+            PushCategories.Of(kind).ShouldBe(NotificationCategory.Sites);
+            PushTarget.ForNotification(kind, 9, DomainCodes.Execution, "project", 9, payload)
+                .ShouldBe(new PushTarget { Type = PushTarget.Project, Id = 9, Domain = DomainCodes.Execution });
+        }
     }
 
     [Fact]

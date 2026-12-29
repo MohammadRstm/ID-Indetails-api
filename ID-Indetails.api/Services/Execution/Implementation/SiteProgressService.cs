@@ -32,6 +32,7 @@ public sealed class SiteProgressService(
     IWorkItemRepository items,
     IWorkTypeRepository workTypes,
     IProjectProgress progress,
+    ISiteProgressAlerts alerts,
     IActivityEventRepository activity,
     IUnitOfWork unitOfWork,
     IClock clock) : ISiteProgressService
@@ -162,6 +163,7 @@ public sealed class SiteProgressService(
             new { name = item.WorkType.Name, progressPct = (int)item.ProgressPct, previousPct = (int)previous, reason }));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await progress.RefreshAsync(site, actor.UserId, cancellationToken);
+        await alerts.LoweredAsync(site, item, previous, reason, actor.UserId, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -217,8 +219,7 @@ public sealed class SiteProgressService(
             live.Select(i =>
             {
                 var said = reports[i.Id].ToList();
-                var first = said.FirstOrDefault(r => r.Kind == WorkItemReportKind.Work || r.ProgressPct > 0);
-                var start = i.StartsOn ?? (first is null ? (DateOnly?)null : clock.ToCompanyDate(first.At));
+                var start = SiteStanding.Of(i, said, clock).Start;
                 return new SiteWorkItemResponse(
                     i.Id,
                     new WorkTypeRefResponse(i.WorkTypeId, i.WorkType.Name, i.WorkType.ArchivedAt is not null),
@@ -231,7 +232,8 @@ public sealed class SiteProgressService(
                     WorkItemRules.StateOf(i.ProgressPct, start, i.Deadline, today),
                     i.Deadline.DayNumber - today.DayNumber,
                     said.LastOrDefault() is { } last ? new WorkItemLastReportResponse(last.At, new PersonRefResponse(last.ById, last.ByName), last.Kind) : null);
-            }).ToList());
+            }).ToList(),
+            SiteStanding.WarningsOf(site, live, reports, clock));
     }
 
     private ActivityEvent Event(Project site, string kind, long actorId, long subjectId, string subjectType, object payload) => new()

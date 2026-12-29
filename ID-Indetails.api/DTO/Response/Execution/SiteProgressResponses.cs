@@ -30,6 +30,15 @@ public sealed record SiteWorkItemResponse(
     int DaysLeft,
     WorkItemLastReportResponse? LastReport);
 
+/// <summary>Something an active site needs attention for, as its lead is told.</summary>
+/// <param name="WorkItemId">The item it is about; null for the site's own deadline, which covers the items due with it.</param>
+/// <param name="Day">The deadline or, for a quiet item, the day it has been quiet since.</param>
+/// <param name="Days">Days left to the deadline (near, behind), since it passed, or since the item went quiet.</param>
+/// <param name="ProgressPct">How far along the item, or the site, is.</param>
+/// <param name="PlannedPct">Where the item should be by today; null while it has no start, and for the site.</param>
+public sealed record SiteWarningResponse(
+    SiteWarningKind Kind, long? WorkItemId, string? WorkType, DateOnly Day, int Days, int ProgressPct, int? PlannedPct);
+
 /// <summary>An Execution site's progress by work type.</summary>
 /// <param name="ProgressPct">The site's progress: its items' by weight, or, while it isn't set up, what it was before.</param>
 /// <param name="IsSetUp">It has work items, which its progress comes from.</param>
@@ -37,6 +46,7 @@ public sealed record SiteWorkItemResponse(
 /// <param name="Deadline">The site's own deadline.</param>
 /// <param name="CanManage">The caller sets the items up and corrects them.</param>
 /// <param name="CanChange">They may do so now: the site is open.</param>
+/// <param name="Warnings">What needs attention now; none unless the site is active.</param>
 public sealed record SiteProgressResponse(
     long ProjectId,
     int ProgressPct,
@@ -47,7 +57,8 @@ public sealed record SiteProgressResponse(
     int? DaysLeft,
     bool CanManage,
     bool CanChange,
-    IReadOnlyList<SiteWorkItemResponse> Items);
+    IReadOnlyList<SiteWorkItemResponse> Items,
+    IReadOnlyList<SiteWarningResponse> Warnings);
 
 /// <summary>A percentage said for an item, oldest first: by whoever leads the site, or with hours (never how many).</summary>
 /// <param name="At">When it counts from: when it was said, or, with hours, when that work ended.</param>

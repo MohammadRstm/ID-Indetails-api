@@ -20,8 +20,8 @@ public interface IWorkItemProgress
     Task LockSitesAsync(IReadOnlyList<long> siteIds, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Puts each item (null ones are Design hours') at the latest percentage said for it, and its site with it. Call once
-    /// the hours are saved, inside their transaction.
+    /// Puts each item (null ones are Design hours') at the latest percentage said for it, and its site with it, and tells
+    /// whoever leads the site when that lowers one. Call once the hours are saved, inside their transaction.
     /// </summary>
     Task RefreshAsync(IEnumerable<long?> itemIds, long actorId, CancellationToken cancellationToken = default);
 }

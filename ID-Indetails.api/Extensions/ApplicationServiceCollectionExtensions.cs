@@ -577,6 +577,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IWorkTypeService, WorkTypeService>();
         services.AddScoped<ISiteProgressService, SiteProgressService>();
         services.AddScoped<IWorkItemProgress, WorkItemProgress>();
+        services.AddScoped<ISiteProgressAlerts, SiteProgressAlerts>();
         // nothing about its requests is logged by the client factory: each carries the key in its Authorization header
         services.AddHttpClient(OpenAiVoiceTranscriber.ClientName, client => client.Timeout = TimeSpan.FromSeconds(60)).RemoveAllLoggers();
         services.AddTransient<IVoiceTranscriber, OpenAiVoiceTranscriber>();

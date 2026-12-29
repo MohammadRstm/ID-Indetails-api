@@ -12,10 +12,17 @@ public interface IWorkItemRepository
     /// <summary>The site's items, with their types, in the types' order. Untracked.</summary>
     Task<IReadOnlyList<ProjectWorkItem>> LiveAsync(long projectId, CancellationToken cancellationToken = default);
 
+    /// <summary>The same of several sites.</summary>
+    Task<IReadOnlyList<ProjectWorkItem>> LiveAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken = default);
+
+    /// <summary>How many of each site's items are past their deadline and not done, by site; one with none isn't there.</summary>
+    Task<IReadOnlyDictionary<long, int>> LateCountsAsync(
+        IReadOnlyCollection<long> projectIds, DateOnly today, CancellationToken cancellationToken = default);
+
     /// <summary>Every item the site has or had, with their types, tracked. Call with the project's row locked.</summary>
     Task<IReadOnlyList<ProjectWorkItem>> AllForUpdateAsync(long projectId, CancellationToken cancellationToken = default);
 
-    /// <summary>The given items, on their sites or taken off, tracked. Call with their projects' rows locked.</summary>
+    /// <summary>The given items, on their sites or taken off, with their types, tracked. Call with their projects' rows locked.</summary>
     Task<IReadOnlyList<ProjectWorkItem>> ForUpdateAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);
 
     /// <summary>What was said of the site's live items, with hours or by whoever leads it, in the order it counts.</summary>

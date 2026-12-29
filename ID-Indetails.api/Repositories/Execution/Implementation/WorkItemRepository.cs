@@ -11,13 +11,24 @@ namespace ID_Indetails.api.Repositories.Execution.Implementation;
 
 public sealed class WorkItemRepository(IdIndetailsDbContext db) : IWorkItemRepository
 {
-    public async Task<IReadOnlyList<ProjectWorkItem>> LiveAsync(long projectId, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<ProjectWorkItem>> LiveAsync(long projectId, CancellationToken cancellationToken = default)
+        => LiveAsync([projectId], cancellationToken);
+
+    public async Task<IReadOnlyList<ProjectWorkItem>> LiveAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken = default)
         => await db.ProjectWorkItems.AsNoTracking()
             .Include(i => i.WorkType)
-            .Where(i => i.ProjectId == projectId && i.RemovedAt == null)
+            .Where(i => projectIds.Contains(i.ProjectId) && i.RemovedAt == null)
             .OrderBy(i => i.WorkType.Position)
             .ThenBy(i => i.Id)
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<long, int>> LateCountsAsync(
+        IReadOnlyCollection<long> projectIds, DateOnly today, CancellationToken cancellationToken = default)
+        => await db.ProjectWorkItems
+            .Where(i => projectIds.Contains(i.ProjectId) && i.RemovedAt == null && i.Deadline < today && i.ProgressPct < 100)
+            .GroupBy(i => i.ProjectId)
+            .Select(g => new { ProjectId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.ProjectId, g => g.Count, cancellationToken);
 
     public async Task<IReadOnlyList<ProjectWorkItem>> AllForUpdateAsync(long projectId, CancellationToken cancellationToken = default)
         => await db.ProjectWorkItems
@@ -27,7 +38,7 @@ public sealed class WorkItemRepository(IdIndetailsDbContext db) : IWorkItemRepos
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<ProjectWorkItem>> ForUpdateAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default)
-        => await db.ProjectWorkItems.Where(i => ids.Contains(i.Id)).OrderBy(i => i.Id).ToListAsync(cancellationToken);
+        => await db.ProjectWorkItems.Include(i => i.WorkType).Where(i => ids.Contains(i.Id)).OrderBy(i => i.Id).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<WorkItemReportRow>> ReportsAsync(long projectId, CancellationToken cancellationToken = default)
         => await ReportsOfAsync(
