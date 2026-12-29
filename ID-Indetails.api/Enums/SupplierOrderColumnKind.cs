@@ -1,6 +1,6 @@
 namespace ID_Indetails.api.Enums;
 
-/// <summary>What a supplier order's column holds. Quantity, unit price and amount are on every order; the rest are free.</summary>
+/// <summary>What a supplier order's column holds. Quantity, unit price, amount and my share are on every order; the rest are free.</summary>
 public enum SupplierOrderColumnKind
 {
     /// <summary>Free words, such as a product code or a description.</summary>
@@ -12,4 +12,6 @@ public enum SupplierOrderColumnKind
     /// <summary>A discount on the row, in percent. Optional, at most one.</summary>
     Discount,
     Amount,
+    /// <summary>The writer's own share of the row's amount, in percent. It never changes the amount or prints.</summary>
+    MyShare,
 }
