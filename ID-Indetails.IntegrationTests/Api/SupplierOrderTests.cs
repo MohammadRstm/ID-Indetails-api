@@ -44,8 +44,6 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
             new SupplierOrderRow { Quantity = 182, UnitPrice = 1.25m, Discount = 10, Cells = new Dictionary<string, string?> { ["code"] = "ONE-508", ["box"] = "0" } },
             new SupplierOrderRow { Amount = 399.5m, Cells = new Dictionary<string, string?> { ["description"] = "  RECESSED TRACK 2MT  ", ["part"] = " " } },
         ],
-        Tax = 10,
-        Discount = 5,
     };
 
     [Fact]
@@ -68,7 +66,7 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
         [
             SupplierOrderColumnKind.Text, SupplierOrderColumnKind.Text, SupplierOrderColumnKind.Number, SupplierOrderColumnKind.Number,
             SupplierOrderColumnKind.Number, SupplierOrderColumnKind.Quantity, SupplierOrderColumnKind.UnitPrice,
-            SupplierOrderColumnKind.Discount, SupplierOrderColumnKind.Amount,
+            SupplierOrderColumnKind.Discount, SupplierOrderColumnKind.Amount, SupplierOrderColumnKind.MyShare,
         ]);
         order.Content.Columns.Single(c => c.Kind == SupplierOrderColumnKind.Quantity).LabelAr.ShouldBe("الكمية");
 
@@ -78,11 +76,10 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
         saved.Totals.ShouldSatisfyAllConditions(
             t => t.Rows.ShouldBe(3),
             t => t.ItemCount.ShouldBe(302m),
-            t => t.Sum.ShouldBe(856.25m),
-            t => t.Total.ShouldBe(861.25m),
+            t => t.Total.ShouldBe(856.25m),
             t => t.OtherCurrency.ShouldBe("LBP"));
-        saved.AmountInWords.English.ShouldBe("Eight hundred sixty-one US dollars and twenty-five cents only");
-        saved.AmountInWords.Arabic.ShouldBe("فقط ثمانمائة وواحد وستون دولار أمريكي وخمسة وعشرون سنت لا غير");
+        saved.AmountInWords.English.ShouldBe("Eight hundred fifty-six US dollars and twenty-five cents only");
+        saved.AmountInWords.Arabic.ShouldBe("فقط ثمانمائة وستة وخمسون دولار أمريكي وخمسة وعشرون سنت لا غير");
 
         // the project's money is untouched: an order is a paper only
         (await _steps.ScalarAsync<int>($"SELECT COUNT(*) FROM activity_events WHERE project_id = {site.Id} AND kind LIKE '%order%'")).ShouldBe(0);
@@ -112,7 +109,7 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         // an admin edits anyone's
         var edited = await SaveAsync(laylas, WithRows(laylas.Content), executionAdmin.AccessToken);
-        edited.Totals.Total.ShouldBe(861.25m);
+        edited.Totals.Total.ShouldBe(856.25m);
 
         // Design has no supplier orders
         await (await Client.GetAsync("/api/supplier-orders", designer.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
@@ -185,18 +182,48 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
                 new("item", SupplierOrderColumnKind.Text, null, "Item", TextDirection.Rtl, 4),
                 new("quantity", SupplierOrderColumnKind.Quantity, "الكمية", "Qty"),
                 new("unit_price", SupplierOrderColumnKind.UnitPrice, null, "Price"),
+                new("my_share", SupplierOrderColumnKind.MyShare, null, "Mine"),
             ],
             Fields = [],
             Rows = [new SupplierOrderRow { Quantity = 2, UnitPrice = 3.5m, Cells = new Dictionary<string, string?> { ["item"] = "براغي" } }],
         };
         var saved = await SaveAsync(order, reshaped, rami.AccessToken);
-        saved.Content.Columns.Select(c => c.Id).ShouldBe(["amount", "item", "quantity", "unit_price"]);
+        saved.Content.Columns.Select(c => c.Id).ShouldBe(["amount", "item", "quantity", "unit_price", "my_share"]);
         saved.Content.Rows.Single().Amount.ShouldBe(7m);
 
         // a value in a column the order doesn't have is refused
         var stray = reshaped with { Rows = [new SupplierOrderRow { Amount = 1, Cells = new Dictionary<string, string?> { ["code"] = "X" } }] };
         await (await Client.PutJsonAsync(url, new { currency = "USD", orderDate = order.OrderDate, content = stray }, rami.AccessToken))
             .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+    }
+
+    [Fact]
+    public async Task The_writers_share_is_worked_out_beside_the_total_and_older_orders_get_its_column()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, rami) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        var order = await CreateAsync(site.Id, rami.AccessToken);
+        order.Totals.MyShare.ShouldBe(0m);
+
+        var byRow = await SaveAsync(order, order.Content with { Rows = [new SupplierOrderRow { Amount = 1000, MyShare = 10 }, new SupplierOrderRow { Amount = 500 }] }, rami.AccessToken);
+        byRow.Totals.MyShare.ShouldBe(100m);
+        byRow.Totals.Total.ShouldBe(1500m);
+
+        var both = await (await Client.PutJsonAsync($"/api/supplier-orders/{order.Id}",
+                new { currency = "USD", orderDate = order.OrderDate, content = byRow.Content with { MyShare = 5 } }, rami.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        both.Errors!["content.myShare"].ShouldContain("Give your share on the rows or on the whole order, not both.");
+
+        var whole = await SaveAsync(byRow, byRow.Content with { MyShare = 5, Rows = [.. byRow.Content.Rows.Select(r => r with { MyShare = null })] }, rami.AccessToken);
+        whole.Totals.MyShare.ShouldBe(75m);
+        whole.Totals.Total.ShouldBe(1500m);
+
+        // as an order was kept before the share existed, with the tax and discount orders had then
+        await _steps.ExecuteAsync($"UPDATE supplier_orders SET content = '{{\"fields\":[],\"columns\":[],\"rows\":[],\"tax\":0,\"discount\":0}}' WHERE id = {order.Id}");
+        var older = await (await Client.GetAsync($"/api/supplier-orders/{order.Id}", rami.AccessToken)).ReadAsync<SupplierOrderResponse>();
+        older.Content.Columns.Single().Kind.ShouldBe(SupplierOrderColumnKind.MyShare);
+        older.Totals.MyShare.ShouldBe(0m);
     }
 
     [Fact]
@@ -286,6 +313,30 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
         pdf.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
         pdf.Content.Headers.ContentDisposition!.FileName!.Trim('"').ShouldBe($"{order.Number.ToLowerInvariant()}.pdf");
         (await pdf.Content.ReadAsByteArrayAsync()).Take(4).ShouldBe("%PDF"u8.ToArray());
+
+        // the writer's own copy is named apart from the client's
+        var own = await Client.GetAsync($"/api/supplier-orders/{order.Id}/pdf?myShare=true", rami.AccessToken);
+        own.Content.Headers.ContentDisposition!.FileName!.Trim('"').ShouldBe($"{order.Number.ToLowerInvariant()}-my-share.pdf");
+    }
+
+    [Fact]
+    public async Task The_preview_shows_what_is_typed_and_saves_nothing()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, rami) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
+        var (_, _, layla) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        var order = await CreateAsync(site.Id, rami.AccessToken);
+        var typed = new { currency = "USD", orderDate = order.OrderDate, content = WithRows(order.Content) };
+
+        var response = await Client.PostJsonAsync($"/api/supplier-orders/{order.Id}/preview", typed, rami.AccessToken);
+        ((int)response.StatusCode).ShouldBe(200, await response.Content.ReadAsStringAsync());
+        (await response.ReadAsync<SupplierOrderPreviewResponse>()).Pages.ShouldHaveSingleItem().Length.ShouldBeGreaterThan(1000);
+
+        var after = await (await Client.GetAsync($"/api/supplier-orders/{order.Id}", rami.AccessToken)).ReadAsync<SupplierOrderResponse>();
+        after.Content.Rows.ShouldBeEmpty();
+        after.UpdatedAt.ShouldBe(order.UpdatedAt);
+        await (await Client.PostJsonAsync($"/api/supplier-orders/{order.Id}/preview", typed, layla.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
     }
 
     [Fact]

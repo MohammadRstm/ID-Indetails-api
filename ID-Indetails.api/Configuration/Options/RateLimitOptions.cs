@@ -22,6 +22,10 @@ public sealed class RateLimitOptions
     [Range(1, 10_000)]
     public int ExportPermitsPerMinute { get; init; } = 10;
 
+    /// <summary>Live previews of a document being typed, per signed-in user per minute.</summary>
+    [Range(1, 10_000)]
+    public int PreviewPermitsPerMinute { get; init; } = 60;
+
     /// <summary>File uploads, per signed-in user per minute.</summary>
     [Range(1, 10_000)]
     public int UploadPermitsPerMinute { get; init; } = 30;
