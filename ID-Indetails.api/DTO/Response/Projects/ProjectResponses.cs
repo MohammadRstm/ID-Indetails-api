@@ -229,6 +229,9 @@ public sealed record ProjectSummaryResponse
 
     public int ProgressPct { get; init; }
 
+    /// <summary>How many of an active Execution site's work types are past their deadline and not done; 0 for any other project.</summary>
+    public int LateWorkTypes { get; init; }
+
     /// <summary>Only for callers with financial:view; left out entirely otherwise.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProjectListMoneyResponse? Money { get; init; }

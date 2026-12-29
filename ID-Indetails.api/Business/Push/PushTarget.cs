@@ -91,6 +91,7 @@ public sealed record PushTarget
 
             NotificationKinds.ProjectCreated or NotificationKinds.ProjectStatusChanged or NotificationKinds.ProjectOwnerSet
                 or NotificationKinds.ProjectNearlyDone or NotificationKinds.ProjectIdle
+                or NotificationKinds.SiteProgressWarning or NotificationKinds.SiteProgressDropped
                 or NotificationKinds.ProjectClosed or NotificationKinds.ProjectCostHigh
                 or NotificationKinds.ChangeBlocked or NotificationKinds.PayChangeHeld or NotificationKinds.ProfitLow or NotificationKinds.ProfitAtZero
                 => ProjectPart(projectId, projectDomain, null),

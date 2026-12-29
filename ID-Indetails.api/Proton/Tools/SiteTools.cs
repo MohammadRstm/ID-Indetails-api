@@ -454,7 +454,8 @@ public sealed record SiteWorkTypeRow(
 
 /// <param name="OverallPct">Worked out from the work types by weight; while the site isn't set up, what it was at before.</param>
 public sealed record SiteProgressRead(
-    ProtonNamed Site, int OverallPct, bool IsSetUp, DateOnly? SiteDeadline, int? DaysLeft, IReadOnlyList<SiteWorkTypeRow> WorkTypes, string Note);
+    ProtonNamed Site, int OverallPct, bool IsSetUp, DateOnly? SiteDeadline, int? DaysLeft, IReadOnlyList<SiteWorkTypeRow> WorkTypes,
+    IReadOnlyList<SiteWarningResponse> NeedsAttention, string Note);
 
 /// <summary>How far an Execution site is, by work type, as GET /api/projects/{id}/work-items returns it.</summary>
 public sealed class GetSiteProgressTool(ISiteProgressService progress, IProjectService projects, IClock clock) : ProtonTool<SiteInput>
@@ -464,7 +465,8 @@ public sealed class GetSiteProgressTool(ISiteProgressService progress, IProjectS
     public override string Description =>
         "How far an Execution site is, by work type (HVAC, paint, ...): each one's percentage against where it should be by " +
         "today, whether it is on track, behind, late or done, its dates and weight, and who last said how far it is. The site's " +
-        "overall percentage comes from these alone.";
+        "overall percentage comes from these alone. needs_attention is what its lead is warned about: a deadline near or passed, a " +
+        "work type behind plan, or one nothing was logged on for a week.";
 
     public override string? OnlyInDomain => DomainCodes.Execution;
 
@@ -480,6 +482,7 @@ public sealed class GetSiteProgressTool(ISiteProgressService progress, IProjectS
             .ToList();
         return new ProtonToolOutput(
             new SiteProgressRead(new ProtonNamed(project.Id, project.Title), site.ProgressPct, site.IsSetUp, site.Deadline, site.DaysLeft, rows,
+                site.Warnings,
                 site.IsSetUp
                     ? "behind means 20 points or more under planned_pct; late means its deadline passed before it was done."
                     : "This site has no work types yet, so its percentage is what it was at before: its owner or an Execution admin sets them up on its Timeline."),

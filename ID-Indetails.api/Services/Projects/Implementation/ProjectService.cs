@@ -98,12 +98,16 @@ public sealed class ProjectService(
         var work = await ListWorkAsync(items.Where(p => actor.SeesHoursOf(p.DomainCode)).Select(p => p.Id).ToList(), cancellationToken);
         var rollup = actor.Has(PermissionCodes.FinancialView) ? await moneyRollups.LoadAsync(items, cancellationToken) : null;
         var teams = await SiteTeamsAsync(items, cancellationToken);
+        var late = await workItems.LateCountsAsync(
+            items.Where(p => p.DomainCode == DomainCodes.Execution && p.Status == ProjectStatus.Active).Select(p => p.Id).ToList(),
+            clock.CompanyToday, cancellationToken);
         return new PagedResponse<ProjectSummaryResponse>(
             items.Select(p => ToSummary(p) with
             {
                 Money = rollup?.ListMoney(p),
                 Work = work.GetValueOrDefault(p.Id),
                 Team = teams.GetValueOrDefault(p.Id),
+                LateWorkTypes = late.GetValueOrDefault(p.Id),
             }).ToList(),
             query.Page,
             query.PageSize,

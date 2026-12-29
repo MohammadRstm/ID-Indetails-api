@@ -21,6 +21,7 @@ using ID_Indetails.api.Repositories.TimeOff.Abstraction;
 using ID_Indetails.api.Repositories.WorkEntries.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
+using ID_Indetails.api.Services.Execution.Abstraction;
 using ID_Indetails.api.Services.Finance.Abstraction;
 using ID_Indetails.api.Services.Meetings.Abstraction;
 using ID_Indetails.api.Services.Notifications.Abstraction;
@@ -57,6 +58,7 @@ namespace ID_Indetails.api.Services.Notifications.Implementation;
 /// <item>Log-your-hours and labour-week reminders, pushes only: see <see cref="IPushReminders"/>.</item>
 /// <item>Time off: see <see cref="ITimeOffSchedule"/>.</item>
 /// <item>Company holidays coming up: see <see cref="IHolidayReminders"/>.</item>
+/// <item>A site's deadlines and progress: see <see cref="ISiteProgressAlerts"/>.</item>
 /// <item>Meeting reminders, every minute: see <see cref="IMeetingReminders"/>.</item>
 /// </list>
 /// </summary>
@@ -81,6 +83,7 @@ public sealed class ScheduledNotifications(
     ITimeOffRepository timeOff,
     ITimeOffSchedule timeOffSchedule,
     IHolidayReminders holidayReminders,
+    ISiteProgressAlerts siteProgress,
     IMeetingReminders meetingReminders,
     IUnitOfWork unitOfWork,
     ILiveUpdates live,
@@ -112,6 +115,7 @@ public sealed class ScheduledNotifications(
             ScheduledCheck.MissedHours => MissedHoursAsync(cancellationToken),
             ScheduledCheck.TimeOff => timeOffSchedule.RunAsync(cancellationToken),
             ScheduledCheck.HolidayReminders => holidayReminders.RunAsync(cancellationToken),
+            ScheduledCheck.SiteProgress => siteProgress.RunAsync(cancellationToken),
             ScheduledCheck.MeetingReminders => meetingReminders.RunAsync(cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(check)),
         });

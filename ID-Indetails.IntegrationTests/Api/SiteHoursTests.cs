@@ -2,6 +2,7 @@ using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Common;
 using ID_Indetails.api.DTO.Response.Execution;
+using ID_Indetails.api.DTO.Response.Notifications;
 using ID_Indetails.api.DTO.Response.Payroll;
 using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.DTO.Response.WorkEntries;
@@ -134,6 +135,37 @@ public class SiteHoursTests(ApiFactory api) : IClassFixture<ApiFactory>
             (WorkItemReportKind.Work, (int?)null, 70), (WorkItemReportKind.Work, 70, 40),
             (WorkItemReportKind.Work, 40, 90), (WorkItemReportKind.Correction, 90, 65),
         ]);
+    }
+
+    [Fact]
+    public async Task A_percentage_that_goes_down_is_told_to_the_site_s_leads_without_anyone_s_hours()
+    {
+        var s = await SetUpAsync();
+        async Task<List<NotificationResponse>> ToldAsync(AuthResponse who)
+            => (await OkAsync<PagedResponse<NotificationResponse>>(Client.GetAsync("/api/notifications?pageSize=100", who.AccessToken)))
+                .Items.Where(n => n.Kind == NotificationKinds.SiteProgressDropped && n.Project!.Id == s.Site.Id).OrderBy(n => n.Id).ToList();
+        static (string?, int, int, string?) Says(NotificationResponse n) => (
+            n.Payload!.Value.GetProperty("workType").GetString(), n.Payload.Value.GetProperty("previousPct").GetInt32(),
+            n.Payload.Value.GetProperty("progressPct").GetInt32(), n.Payload.Value.GetProperty("reason").GetString());
+
+        // up, then down, then up again once the hours that said less are gone
+        await LogAsync(s.Hybrid, s.Site.Id, 5, s.Paint, 40);
+        var lower = await LogAsync(s.Hybrid, s.Site.Id, 3, s.Paint, 30);
+        (await Client.DeleteAsync($"/api/work-entries/{lower.Id}", s.Hybrid.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+        await ShouldStandAsync(s, 40, 0, 20);
+
+        var told = (await ToldAsync(s.Admin)).ShouldHaveSingleItem();
+        told.Actor!.Id.ShouldBe(s.Hybrid.User.Id);
+        Says(told).ShouldBe(("Paint", 40, 30, null));
+        told.Payload!.Value.EnumerateObject().Select(p => p.Name)
+            .ShouldBe(["projectTitle", "workType", "progressPct", "previousPct", "reason"], ignoreOrder: true);
+
+        // a correction says why, and isn't told to whoever made it
+        await OkAsync<SiteProgressResponse>(Client.PostJsonAsync(
+            $"/api/projects/{s.Site.Id}/work-items/{s.Paint}/progress", new { progressPct = 25, reason = "Two rooms redone" }, s.Admin.AccessToken));
+        (await ToldAsync(s.Admin)).Count.ShouldBe(1);
+        (await ToldAsync(s.SuperAdmin)).Select(Says).ShouldBe([("Paint", 40, 30, null), ("Paint", 40, 25, "Two rooms redone")]);
+        (await ToldAsync(s.Hybrid)).ShouldBeEmpty();
     }
 
     [Fact]

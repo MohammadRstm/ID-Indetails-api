@@ -60,6 +60,8 @@ public static class PushCategories
         [NotificationKinds.BoqSubmitted] = NotificationCategory.Sites,
         [NotificationKinds.BoqDraftEdited] = NotificationCategory.Sites,
         [NotificationKinds.LabourWeekSubmitted] = NotificationCategory.Sites,
+        [NotificationKinds.SiteProgressWarning] = NotificationCategory.Sites,
+        [NotificationKinds.SiteProgressDropped] = NotificationCategory.Sites,
         [PushKinds.LabourWeekReminder] = NotificationCategory.Sites,
 
         [NotificationKinds.InvoiceIssued] = NotificationCategory.Money,

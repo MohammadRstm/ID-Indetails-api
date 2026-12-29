@@ -209,7 +209,7 @@ Flooring tile, Ceiling work, Paint, Wood work, Glass and doors, and Furniture.
 
 | Method and path | Needs | Purpose |
 |---|---|---|
-| `GET /api/projects/{id}/work-items` | `project:view` | The site's progress, its deadline, and each item: its type, dates, weight, percentage, where it should be by today (`plannedPct`), its `state`, the days left and who last said how far it is |
+| `GET /api/projects/{id}/work-items` | `project:view` | The site's progress, its deadline, and each item: its type, dates, weight, percentage, where it should be by today (`plannedPct`), its `state`, the days left and who last said how far it is; and the site's `warnings` |
 | `GET /api/projects/{id}/work-items/history` | `project:view` | Every percentage said for its items, oldest first, with who, when and why, and how the whole site moved |
 | `PUT /api/projects/{id}/work-items` | the site's owner, or `site_progress:manage` | `{ siteDeadline, items: [{ workTypeId, startsOn?, deadline, weight?, progressPct? }] }`: every item the site has from now on, with the site's own deadline (its target date) |
 | `POST /api/projects/{id}/work-items/{itemId}/progress` | the same | `{ progressPct, reason }`: corrects how far along one is. It may go down |
@@ -236,6 +236,13 @@ Rules (`Business/Execution/WorkItemRules.cs`):
 - **State:** `done`; `late`, its deadline passed; `behind`, 20 points or more under where it should be by today, working
   evenly from its start to the end of its deadline; `not_started`; otherwise `on_track`. An item with no start yet is
   never behind.
+- **Warnings** (`Business/Execution/SiteWarningRules.cs`), while the site is active and for what isn't done:
+  `deadline_near` (7 days or fewer left) and `deadline_passed`, for the site's own deadline and for each item's (an item
+  due with its site is covered by the site's); `behind`, as the state; and `quiet`, an item under way that nothing was
+  logged on, or said of, for 7 days. `GET …/work-items` returns them (`kind`, `workItemId` and `workType`, null for the
+  site itself, `day`, `days`, `progressPct`, `plannedPct`), and the site's owner and whoever holds `site_progress:manage`
+  are told of each once ([notifications.md](notifications.md#scheduled-notifications)). They are also told each time an
+  item's percentage goes down. The project list gives each active site's `lateWorkTypes`, how many are past their deadline.
 - **Money.** The site's percentage still feeds its projected cost, what is recognised to date and what the reports say
   progress earned ([company.md](company.md#monthly-report)), so setting a site up moves those estimates.
 - Events: `work_items_set` (how many, those added and taken off), `work_item_progress_set` (the type, the percentage
@@ -335,7 +342,7 @@ with Design's settings, because it is one person's day. Site staff log none.
 - **The last thing said wins.** Hours count from when the work ended (or from when they were logged or last changed, for
   work still ahead), a correction from when it was made. The item moves with every log, edit, move, delete, restore,
   refusal and undo, in the same transaction, so taking the last entry away brings back what was said before it. Hours
-  waiting for approval count only once approved. A lower percentage is allowed.
+  waiting for approval count only once approved. A lower percentage is allowed, and the site's leads are told.
 - **Who sees the hours:** `site_hours:view` (Execution admins and super admins by default). `GET /api/projects/{id}/work`
   (who logged how much), its `/people/{userId}` and `GET /api/work-entries?projectId=` answer them; a comment still needs
   `work_entry:comment`, and can't be shared to a department chat. Everyone else sees percentages and who said them.
