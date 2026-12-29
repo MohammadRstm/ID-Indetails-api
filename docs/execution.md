@@ -207,7 +207,7 @@ activity, and it has nothing to do with BOQs. A project can keep any number of t
 | `DELETE /api/supplier-orders/{id}` | as the save | Soft delete (`deleted_at`). `204` |
 | `GET /api/supplier-orders/rate?date=` | as the list | The company's LBP rate in force on a day (today by default): `{ date, lbpPerUsd, effectiveFrom }`, null without one. The editor uses it to show the other currency as an order is typed |
 | `GET /api/supplier-orders/{id}/pdf?myShare=` | as the list | The order as a PDF in Arabic and English, made when asked for and never stored ([documents.md](documents.md)): the client's (`po-2026-001.pdf`), or with `myShare=true` the writer's own copy with their share (`po-2026-001-my-share.pdf`) |
-| `POST /api/supplier-orders/{id}/preview` | as the list | The body of a save: `{ pages }`, the client's PDF of it, each page a PNG picture (base64). Nothing is saved. The editor asks for it as the order is typed (60 a minute per user, `RateLimiting:PreviewPermitsPerMinute`) |
+| `POST /api/supplier-orders/{id}/preview` | as the list | The body of a save: `{ pages }`, the client's PDF of it, each page a WebP picture (base64). Nothing is saved. The editor asks for it as the order is typed (60 a minute per user, `RateLimiting:PreviewPermitsPerMinute`) |
 
 Rules (`Business/Execution/SupplierOrderRules.cs`, the shape in `Validators/Execution/SupplierOrderValidators.cs`):
 

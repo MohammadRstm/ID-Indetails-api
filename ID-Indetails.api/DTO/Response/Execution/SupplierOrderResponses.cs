@@ -57,7 +57,7 @@ public sealed record SupplierOrderResponse(
     string? SupplierName);
 
 /// <summary>The client's PDF of an order as it is being typed.</summary>
-/// <param name="Pages">Each page as a PNG picture.</param>
+/// <param name="Pages">Each page as a WebP picture.</param>
 public sealed record SupplierOrderPreviewResponse(IReadOnlyList<byte[]> Pages);
 
 /// <summary>The company's LBP rate in force on a day, for the editor to show an order's other currency as it is typed.</summary>

@@ -76,6 +76,6 @@ public class SupplierOrderPdfTests
         var head = new Letterhead("ID InDetails", null, null, null);
         var pages = SupplierOrderPdf.Pages(Order([.. Enumerable.Range(1, 80).Select(i => new SupplierOrderRow { Amount = i })]), head, new DateOnly(2026, 12, 29));
         pages.Count.ShouldBeGreaterThan(1);
-        pages.ShouldAllBe(p => p.Take(4).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47 }));
+        pages.ShouldAllBe(p => p.Skip(8).Take(4).SequenceEqual("WEBP"u8.ToArray()));
     }
 }

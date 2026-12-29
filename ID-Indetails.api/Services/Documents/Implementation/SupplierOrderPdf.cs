@@ -40,10 +40,10 @@ public static class SupplierOrderPdf
     public static byte[] Render(SupplierOrderResponse order, Letterhead head, DateOnly printedOn, bool withMyShare = false)
         => Compose(order, head, printedOn, withMyShare).GeneratePdf();
 
-    /// <summary>The client's PDF as pictures, a page each, for showing it while the order is typed.</summary>
+    /// <summary>The client's PDF as pictures, a page each, for showing it while the order is typed. WebP: a quarter of a PNG's size.</summary>
     public static IReadOnlyList<byte[]> Pages(SupplierOrderResponse order, Letterhead head, DateOnly printedOn)
         => Compose(order, head, printedOn, withMyShare: false)
-            .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = 144 }).ToList();
+            .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Webp, RasterDpi = 144 }).ToList();
 
     private static Document Compose(SupplierOrderResponse order, Letterhead head, DateOnly printedOn, bool withMyShare)
         => Document.Create(document => document.Page(page =>
