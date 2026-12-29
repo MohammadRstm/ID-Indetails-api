@@ -13,7 +13,7 @@ public sealed record BoaEntryResponse(
     DateTime? UpdatedAt,
     string? UpdatedBy);
 
-/// <summary>A project's BOA, its rows by day (oldest first), with a count of what they hold.</summary>
+/// <summary>A project's CPM, its rows by day (oldest first), with a count of what they hold.</summary>
 public sealed record BoaResponse(
     IReadOnlyList<BoaEntryResponse> Entries,
     int Receipts,

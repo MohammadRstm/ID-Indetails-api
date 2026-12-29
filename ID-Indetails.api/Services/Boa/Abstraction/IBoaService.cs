@@ -7,7 +7,7 @@ namespace ID_Indetails.api.Services.Boa.Abstraction;
 public sealed record BoaFile(byte[] Content, string FileName, string ContentType);
 
 /// <summary>
-/// A Design project's BOA (<c>boa:manage</c>, checked by the endpoints): rows of what the client asked for, what was
+/// A Design project's CPM (<c>boa:manage</c>, checked by the endpoints): rows of what the client asked for, what was
 /// issued, meetings and comments, by day, downloaded as PDF or Excel. A project the caller can't see reads as 404.
 /// </summary>
 public interface IBoaService

@@ -16,7 +16,7 @@ using ID_Indetails.api.Services.Documents.Abstraction;
 namespace ID_Indetails.api.Services.Boa.Implementation;
 
 /// <summary>
-/// The BOA of Design projects the caller sees. It is the keeper's own record: the rows are only what they type, dated
+/// The CPM of Design projects the caller sees. It is the keeper's own record: the rows are only what they type, dated
 /// as they choose, and saving a row replaces all of it.
 /// </summary>
 public sealed class BoaService(
@@ -28,7 +28,7 @@ public sealed class BoaService(
     IUnitOfWork unitOfWork,
     IClock clock) : IBoaService
 {
-    private const string NotFound = "BOA row not found.";
+    private const string NotFound = "CPM row not found.";
 
     public async Task<BoaResponse> ListAsync(long projectId, CancellationToken cancellationToken = default)
     {
@@ -112,7 +112,7 @@ public sealed class BoaService(
         return new BoaDocument(
             project.Title, code, project.Location, project.Client?.Name,
             query.From ?? entries.FirstOrDefault()?.Date, query.To ?? entries.LastOrDefault()?.Date,
-            today, entries, $"boa-{code}-{today:yyyy-MM-dd}");
+            today, entries, $"cpm-{code}-{today:yyyy-MM-dd}");
     }
 
     private async Task<BoaEntryResponse> DescribeAsync(long projectId, long entryId, CancellationToken cancellationToken)
