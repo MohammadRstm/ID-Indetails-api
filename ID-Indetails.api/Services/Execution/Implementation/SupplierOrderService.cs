@@ -127,11 +127,33 @@ public sealed class SupplierOrderService(
         return new SupplierOrderRateResponse(day, rate?.RatePerUsd, rate?.EffectiveFrom);
     }
 
-    public async Task<PdfFile> PdfAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<PdfFile> PdfAsync(long id, bool withMyShare, CancellationToken cancellationToken = default)
     {
         var order = await GetAsync(id, cancellationToken);
         var head = await documents.LetterheadAsync(cancellationToken);
-        return new PdfFile(SupplierOrderPdf.Render(order, head, clock.CompanyToday), order.Number.ToLowerInvariant() + ".pdf");
+        // named apart, so the copy with the share isn't sent to the client by mistake
+        var name = order.Number.ToLowerInvariant() + (withMyShare ? "-my-share.pdf" : ".pdf");
+        return new PdfFile(SupplierOrderPdf.Render(order, head, clock.CompanyToday, withMyShare), name);
+    }
+
+    public async Task<SupplierOrderPreviewResponse> PreviewAsync(long id, SaveSupplierOrderRequest request, CancellationToken cancellationToken = default)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        var view = await ReachableAsync(actor, id, cancellationToken);
+        // an order of its own, never added to the database
+        var typed = new SupplierOrder
+        {
+            Id = id,
+            Number = view.Order.Number,
+            SupplierName = request.SupplierName?.Trim() ?? string.Empty,
+            Currency = request.Currency,
+            OrderDate = request.OrderDate,
+            Content = JsonSerializer.Serialize(Normalise(request.Content, request.Currency), Json),
+            CreatedById = view.Order.CreatedById,
+        };
+        var order = await DescribeAsync(actor, view with { Order = typed }, cancellationToken);
+        var head = await documents.LetterheadAsync(cancellationToken);
+        return new SupplierOrderPreviewResponse(SupplierOrderPdf.Pages(order, head, clock.CompanyToday));
     }
 
     /// <summary>Numbers and saves a new order; the number is taken under a lock, so it is never handed out twice.</summary>
@@ -197,9 +219,9 @@ public sealed class SupplierOrderService(
         return new SupplierOrderResponse(
             order.Id, order.Number, order.Currency, order.OrderDate, content,
             new SupplierOrderTotalsResponse(
-                totals.Rows, totals.ItemCount, totals.Sum, totals.Tax, totals.Discount, totals.Total,
+                totals.Rows, totals.ItemCount, totals.Total,
                 SupplierOrderRules.OtherCurrency(order.Currency), SupplierOrderRules.Converted(totals.Total, order.Currency, rate?.RatePerUsd),
-                rate?.RatePerUsd, rate?.EffectiveFrom),
+                rate?.RatePerUsd, rate?.EffectiveFrom, totals.MyShare),
             new AmountInWordsResponse(arabic, english),
             ToResponse(view.Project),
             new PersonRefResponse(order.CreatedById, view.CreatedByName),
@@ -211,7 +233,7 @@ public sealed class SupplierOrderService(
 
     /// <summary>
     /// The content as it is kept: text trimmed, empty cells dropped, and each row's amount worked out when its quantity
-    /// and unit price are both given. A total below nothing (a discount larger than the sum and tax) is refused.
+    /// and unit price are both given. A total below nothing is refused.
     /// </summary>
     private static SupplierOrderContent Normalise(SupplierOrderContent content, string currency)
     {
@@ -226,14 +248,13 @@ public sealed class SupplierOrderService(
                     .Where(c => !string.IsNullOrWhiteSpace(c.Value))
                     .ToDictionary(c => c.Key, c => (string?)c.Value!.Trim()),
             }).ToList(),
-            Tax = content.Tax,
-            Discount = content.Discount,
+            MyShare = content.MyShare,
             Note = Trim(content.Note),
         };
         var total = SupplierOrderRules.Compute(normal, currency).Total;
         if (total < 0)
         {
-            throw new RequestValidationException(ErrorCodes.ValidationFailed, "content.discount", "The discount can't be more than the sum and the tax.");
+            throw new RequestValidationException(ErrorCodes.ValidationFailed, "content", "The order's total can't be below zero.");
         }
 
         if (total > SupplierOrderRules.MaxAmount)
@@ -246,7 +267,8 @@ public sealed class SupplierOrderService(
 
     private static decimal TotalOf(SupplierOrderContent content, string currency) => SupplierOrderRules.Compute(content, currency).Total;
 
-    private static SupplierOrderContent Read(string json) => JsonSerializer.Deserialize<SupplierOrderContent>(json, Json) ?? new SupplierOrderContent();
+    private static SupplierOrderContent Read(string json)
+        => SupplierOrderRules.WithMyShare(JsonSerializer.Deserialize<SupplierOrderContent>(json, Json) ?? new SupplierOrderContent());
 
     private static bool ManagesAll(UserAccess actor) => actor.Has(PermissionCodes.SupplierOrderManage);
 

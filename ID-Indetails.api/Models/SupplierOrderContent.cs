@@ -4,7 +4,7 @@ namespace ID_Indetails.api.Models;
 
 /// <summary>
 /// The free part of a supplier order, kept as the JSON of <see cref="SupplierOrder.Content"/>: the header's fields, the
-/// table's columns in order and its rows, and the tax and discount on the whole order.
+/// table's columns in order and its rows, and the writer's share of the whole order.
 /// </summary>
 public sealed record SupplierOrderContent
 {
@@ -14,11 +14,8 @@ public sealed record SupplierOrderContent
 
     public IReadOnlyList<SupplierOrderRow> Rows { get; init; } = [];
 
-    /// <summary>Tax on the whole order, as an amount in the order's currency.</summary>
-    public decimal Tax { get; init; }
-
-    /// <summary>A discount on the whole order, as an amount in the order's currency.</summary>
-    public decimal Discount { get; init; }
+    /// <summary>The writer's share of the whole order, in percent; 0 when the rows carry their own (<see cref="SupplierOrderRow.MyShare"/>).</summary>
+    public decimal MyShare { get; init; }
 
     public string? Note { get; init; }
 }
@@ -43,6 +40,9 @@ public sealed record SupplierOrderRow
 
     /// <summary>In percent, 0 to 100.</summary>
     public decimal? Discount { get; init; }
+
+    /// <summary>The writer's share of the amount, in percent, 0 to 100.</summary>
+    public decimal? MyShare { get; init; }
 
     public decimal? Amount { get; init; }
 
