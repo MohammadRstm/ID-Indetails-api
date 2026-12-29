@@ -21,8 +21,8 @@ A client of a domain the caller can't see reads as `404`. Adding one in such a d
 
 ## The client list and page
 
-- **`filter`:** `active` (with an active or on-hold project), `owing` (still owed on their invoices) or `empty` (no projects).
-- **`sort`:** `name` (A to Z, the default), `projects`, `hours` and `activity` (most recent work first; a client without work counts from when it was added), or by money: `revenue`, `profit`, `margin` (unknown margins last) and `outstanding`, each highest first.
+- **`filter`:** `active` (with an active or on-hold project), `owing` (still owing on a project, invoiced or not) or `empty` (no projects).
+- **`sort`:** `name` (A to Z, the default), `projects`, `hours` and `activity` (most recent work first; a client without work counts from when it was added), or by money: `revenue`, `profit`, `margin` (unknown margins last) and `outstanding` (what they still owe, `billing.owed`), each highest first.
 - **Money:** the money sorts and the `owing` filter need `financial:view` (`403` otherwise). They need every matching client's money, so those clients are loaded, sorted and paged together in one batched load.
 - **`work`** on each row (`work_entry:view_all` only): the minutes logged on the client's projects and when the latest work started.
 - **`work`** on the client page (`work_entry:view_all` only): all-time minutes, entries and contributors, the minutes of the last 12 months ending with this one, and the 8 people who logged the most time for the client. Only Design logs work, so an Execution client's are zero.

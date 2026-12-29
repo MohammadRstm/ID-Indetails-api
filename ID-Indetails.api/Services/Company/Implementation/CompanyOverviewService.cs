@@ -138,6 +138,7 @@ public sealed class CompanyOverviewService(
             // invoices in USD at the rate of their issue day; one with no rate there is listed, not counted as 0
             var issued = rollup.Invoices.Where(i => ids.Contains(i.ProjectId) && i.IsIssued && !i.IsVoided).ToList();
 
+            var billing = rollup.Billing(projects);
             return new DomainOverviewResponse(
                 domain,
                 period.Received,
@@ -154,7 +155,8 @@ public sealed class CompanyOverviewService(
                 PeriodMoney.Round(issued.Where(i => InPeriod(clock.ToCompanyDate(rollup.InvoiceRow(i.Id).IssuedAt!.Value))).Sum(i => i.Total)),
                 // collected: the period's payments net of TVA, as received
                 period.Received,
-                PeriodMoney.Round(rollup.Billing(projects).Outstanding),
+                PeriodMoney.Round(billing.Outstanding),
+                PeriodMoney.Round(billing.Owed),
                 PeriodMoney.Unconverted(projects.SelectMany(p => rollup.Unconverted(p.Id)), start, end)
                     .Select(u => new UnconvertedCostResponse(u.Source, u.Currency, u.Amount))
                     .ToList(),
@@ -202,6 +204,7 @@ public sealed class CompanyOverviewService(
             domains.Sum(d => d.Invoiced),
             domains.Sum(d => d.Collected),
             domains.Sum(d => d.Outstanding),
+            domains.Sum(d => d.Owed),
             domains.Sum(d => d.ProjectsWithActivity),
             domains.Sum(d => d.ClientsServed),
             rollup.UnconvertedInvoices(issuedOnly: true));

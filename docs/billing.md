@@ -153,7 +153,7 @@ Added 24 November 2026: a receipt tells the client that a payment was received, 
 | `onAccount` | Live payments not tied to an invoice |
 | `notYetInvoiced` | Revenue (Execution: the agreed amount) minus invoiced and minus what is held on account, never below zero: what still has to be billed or paid |
 | `leftToInvoice` | Revenue minus invoiced, never below zero: what a new invoice can still be for (the project page only) |
-| `owed` | Revenue minus received, never below zero |
+| `owed` | Revenue with TVA minus everything received, invoiced or not, never below zero. Over several projects it is each one's owed added up, so money paid ahead on one never hides what is owed on another. $0.50 or less counts as paid |
 | `paidAhead` | Received beyond the revenue |
 | `issuedCount`, `paymentCount` | How many issued, live invoices and live payments |
 | `overdue`, `overdueCount` | Left to pay on sent or partly paid invoices past their due date, and how many |

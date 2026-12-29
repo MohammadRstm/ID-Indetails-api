@@ -25,7 +25,7 @@ public sealed class ReadPipelineTool(IPipelineService pipeline) : ProtonTool<Pip
         "or new and qualified by Lead Search, with their deadlines; only for users who can see Lead Search), prices sent to " +
         "clients and not yet agreed (Execution's client BOQs and VOs: what each would add, how long it has waited and " +
         "whether it is worth chasing), open client sites with no price yet, the agreed work not yet invoiced on open " +
-        "projects, and invoices not yet paid (overdue and due soon). Use it for \"what's in the pipeline\", \"what work is " +
+        "projects, invoices not yet paid (overdue and due soon) and all that clients still owe (`owed`, invoiced or not). Use it for \"what's in the pipeline\", \"what work is " +
         "coming\", \"which quotes should we chase\", \"what can we still bill\", \"who owes us\", and before advising on " +
         "where the next money comes from. Never add figures up yourself: the totals are in it.";
 
@@ -48,8 +48,8 @@ public sealed class ReadPipelineTool(IPipelineService pipeline) : ProtonTool<Pip
         return new ProtonToolOutput(
             new Pipeline(p,
                 "In USD, worked out in code: quote them, never your own sums. Quoted `revenue` leaves TVA out and `client_total` is " +
-                "what the client would pay; to bill, outstanding, overdue and due soon include TVA, as clients are billed: say which " +
-                "you mean. A quote is a price sent, not work won: never add it to money expected. Leads carry no money. " +
+                "what the client would pay; to bill, outstanding, owed, overdue and due soon include TVA, as clients are billed: say which " +
+                "you mean. `owed` holds what is left to bill and what is unpaid on invoices: never add those to it. A quote is a price sent, not work won: never add it to money expected. Leads carry no money. " +
                 (p.Leads is null ? "Leads are left out: this user can't see Lead Search; say so if asked. " : "") +
                 "When advising, recommend one next step (the quote to chase, the invoice to follow up, the lead to answer first) " +
                 "and say which figure it rests on."),

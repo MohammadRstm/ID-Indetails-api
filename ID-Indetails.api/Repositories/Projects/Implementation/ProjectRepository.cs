@@ -59,6 +59,11 @@ public sealed class ProjectRepository(IdIndetailsDbContext db) : IProjectReposit
             query = query.Where(p => p.Status != ProjectStatus.Archived);
         }
 
+        if (search.Ids is { } ids)
+        {
+            query = query.Where(p => ids.Contains(p.Id));
+        }
+
         if (search.ClientId is { } clientId)
         {
             query = query.Where(p => p.ClientId == clientId);

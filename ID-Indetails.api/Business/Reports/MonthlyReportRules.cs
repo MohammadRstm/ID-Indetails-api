@@ -24,7 +24,7 @@ public sealed record MonthlyFacts(
     decimal Earned,
     decimal DesignCollected,
     decimal DesignInvoiced,
-    decimal Outstanding,
+    decimal Owed,
     decimal Overdue,
     int OverdueCount,
     int? OldestOverdueDays,
@@ -133,9 +133,9 @@ public static class MonthlyReportRules
             if (f.Overdue > 0)
             {
                 line += $"; {Short(f.Overdue)} is overdue across {f.OverdueCount} invoice{(f.OverdueCount == 1 ? "" : "s")}";
-                if (f.Outstanding > 0)
+                if (f.Owed > 0)
                 {
-                    line += $" ({Pct(f.Overdue / f.Outstanding, 0)} of what clients owe)";
+                    line += $" ({Pct(f.Overdue / f.Owed, 0)} of what clients owe)";
                 }
 
                 if (f.OldestOverdueDays is { } days)

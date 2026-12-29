@@ -60,7 +60,7 @@ public sealed record ListProjectsInput
 /// <param name="UnpricedLabourHours">Hours of people with no pay record, left out of the cost.</param>
 public sealed record ProjectMoneyRow(
     decimal AgreedRevenue, decimal Cost, decimal AgreedProfit, int? AgreedMarginPct, bool MarginKnown, decimal Invoiced, decimal Outstanding,
-    bool HasUnconverted, decimal? UnpricedLabourHours);
+    decimal Received, decimal Owed, bool HasUnconverted, decimal? UnpricedLabourHours);
 
 public sealed record ProjectWorkRow(decimal Hours, decimal HoursLast14Days, int Contributors, DateTime? LastWorkAt);
 
@@ -244,7 +244,7 @@ public sealed class ListProjectsTool(IProjectService projects) : ProtonTool<List
         p.AreaM2,
         p.Work is { } w ? new ProjectWorkRow(ProtonText.Hours(w.TotalMinutes), ProtonText.Hours(w.MinutesLast14Days), w.ContributorCount, w.LastStartedAt) : null,
         p.Money is { } m
-            ? new ProjectMoneyRow(m.Revenue, m.Cost, m.Profit, ProtonAnalysis.Pct(m.Margin), m.MarginKnown, m.Invoiced, m.Outstanding, m.HasUnconverted,
+            ? new ProjectMoneyRow(m.Revenue, m.Cost, m.Profit, ProtonAnalysis.Pct(m.Margin), m.MarginKnown, m.Invoiced, m.Outstanding, m.Received, m.Owed, m.HasUnconverted,
                 m.UnpricedLabourMinutes > 0 ? ProtonText.Hours(m.UnpricedLabourMinutes) : null)
             : null);
 }

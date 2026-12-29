@@ -60,6 +60,15 @@ public class ProjectListTotalsTests(ApiFactory api) : IClassFixture<ApiFactory>
         (prices.Average, prices.Deviation, prices.UsualFrom, prices.UsualTo).ShouldBe((15_000m, 5_000m, 10_000m, 20_000m));
         prices.Projects.Select(p => p.ProjectId).ShouldBe([client.Id, second.Id], ignoreOrder: true);
 
+        // paying one project ahead leaves what is owed on the other as it was
+        (await Client.PostJsonAsync($"/api/projects/{second.Id}/payments", new { amount = 21_000m, currency = "USD", method = "bank" }, admin.AccessToken))
+            .IsSuccessStatusCode.ShouldBeTrue();
+        (await OkAsync<FinanceSummaryResponse>("/api/finance/design/summary?from=2026-01-01", admin.AccessToken)).Billing.Owed.ShouldBe(10_000m);
+        (await OkAsync<PagedResponse<ProjectSummaryResponse>>("/api/projects?domain=design&owing=true", admin.AccessToken))
+            .Items.ShouldHaveSingleItem().Id.ShouldBe(client.Id);
+        (await OkAsync<ProjectListTotalsResponse>("/api/projects/totals?domain=design&owing=true", admin.AccessToken)).Projects.ShouldBe(1);
+        await (await Client.GetAsync("/api/projects?owing=true", designer.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+
         await (await Client.GetAsync("/api/projects/totals", designer.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
 
         // The Financials export has the same projects, then the period's totals.

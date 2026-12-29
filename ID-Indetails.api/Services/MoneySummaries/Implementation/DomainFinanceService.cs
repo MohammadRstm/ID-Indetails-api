@@ -263,12 +263,12 @@ public sealed class DomainFinanceService(
         var byClient = projects
             .Where(p => p.ClientId is not null)
             .GroupBy(p => p.ClientId!.Value)
-            .Select(g => (Client: g.First(), Billing: rollup.Billing(g)))
-            .Where(x => x.Billing.Invoiced > 0 || x.Billing.Drafts > 0)
+            .Select(g => (Client: g.First(), Billing: rollup.Billing(g), Projects: OwedOn(g, rollup)))
+            .Where(x => x.Billing.Invoiced > 0 || x.Billing.Drafts > 0 || x.Projects.Count > 0)
             .Select(x => new ClientBillingResponse(
                 x.Client.ClientId!.Value, ClientName(x.Client)!, x.Billing.Revenue, x.Billing.Invoiced, x.Billing.Received,
-                x.Billing.Outstanding, x.Billing.Overdue))
-            .OrderByDescending(c => c.Outstanding)
+                x.Billing.Outstanding, x.Billing.Overdue, x.Billing.Owed, x.Projects))
+            .OrderByDescending(c => c.Owed)
             .ToList();
 
         var open = rollup.Invoices
@@ -296,6 +296,15 @@ public sealed class DomainFinanceService(
             open,
             rollup.UnconvertedInvoices());
     }
+
+    private static IReadOnlyList<OwedProjectResponse> OwedOn(IEnumerable<Project> projects, MoneyRollup rollup)
+        => projects
+            .Select(p => (Project: p, Billing: rollup.Billing([p])))
+            .Where(x => ProjectBilling.IsOwed(x.Billing.Owed))
+            .OrderByDescending(x => x.Billing.Owed)
+            .Select(x => new OwedProjectResponse(
+                x.Project.Id, x.Project.Title, x.Project.Status, x.Billing.Revenue, x.Billing.Received, x.Billing.Owed, x.Billing.Overdue))
+            .ToList();
 
     public async Task<IReadOnlyList<FinanceClientResponse>> ClientsAsync(string domain, CancellationToken cancellationToken = default)
     {
@@ -398,7 +407,7 @@ public sealed class DomainFinanceService(
                 var summary = rollup.Money(p.Id).Summary;
                 var billing = rollup.Billing([p]);
                 return new MoneyAttention.Project(
-                    p.Id, p.Status, p.BillingType == BillingType.Client, summary.Revenue, summary.Cost, billing.Outstanding, billing.Overdue);
+                    p.Id, p.Status, p.BillingType == BillingType.Client, summary.Revenue, summary.Cost, billing.Owed, billing.Overdue);
             })
             .ToList();
 

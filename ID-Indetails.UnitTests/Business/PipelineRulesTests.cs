@@ -98,7 +98,7 @@ public class PipelineRulesTests
     public void Agreed_work_adds_up_what_is_left_to_bill_and_owed_with_overdue_and_due_soon_from_the_open_invoices()
     {
         var agreed = AgreedOf(
-            [new AgreedProject(1, "Villa", "Rawda", 5_000m, 2_000m, 1_000m), new AgreedProject(2, "Shop", null, 0m, 0m, 0m)],
+            [new AgreedProject(1, "Villa", "Rawda", 5_000m, 2_000m, 1_000m, 7_000m), new AgreedProject(2, "Shop", null, 0m, 0m, 0m, 0m)],
             [
                 new OpenInvoice(Today.AddDays(-10), 1_000m),
                 new OpenInvoice(Today, 400m),
@@ -106,8 +106,9 @@ public class PipelineRulesTests
                 new OpenInvoice(Today.AddDays(31), 700m),
                 new OpenInvoice(null, 300m),
             ],
-            Today, Rules);
+            8_000m, Today, Rules);
 
+        agreed.Owed.ShouldBe(8_000m);
         agreed.OpenProjects.ShouldBe(2);
         agreed.ToBill.ShouldBe(5_000m);
         agreed.Outstanding.ShouldBe(3_000m);

@@ -100,7 +100,7 @@ public static class ProjectReportPdf
                 {
                     facts.Add(new("Invoiced", PdfLayout.Money(money.Billing.Invoiced)));
                     facts.Add(new("Paid", PdfLayout.Money(money.Billing.Received)));
-                    facts.Add(new("Outstanding", PdfLayout.Money(money.Billing.Outstanding)));
+                    facts.Add(new("Still owed", PdfLayout.Money(money.Billing.Owed)));
                 }
             }
 
@@ -108,7 +108,7 @@ public static class ProjectReportPdf
             if (!client)
             {
                 PdfLayout.AddNote(section, "Profitability and collections are two separate measures. Profit is what the work earned; "
-                    + "outstanding is money still to arrive. Neither one moves the other.");
+                    + "what is still owed is money to arrive. Neither one moves the other.");
             }
         }
 
@@ -243,10 +243,10 @@ public static class ProjectReportPdf
             PdfLayout.AddHeading(section, "Billing and collections");
             PdfLayout.AddFactGrid(section,
             [
-                new("Project value", PdfLayout.Money(money.Revenue)),
+                new("To pay, TVA included", PdfLayout.Money(money.RevenueWithTva)),
                 new("Invoiced", PdfLayout.Money(money.Billing.Invoiced)),
                 new("Paid", PdfLayout.Money(money.Billing.Received)),
-                new("Outstanding", PdfLayout.Money(money.Billing.Outstanding)),
+                new("Still owed", PdfLayout.Money(money.Billing.Owed)),
             ]);
             var invoices = report.Invoices.Where(i => i.Status is not (InvoiceStatus.Void or InvoiceStatus.Draft)).ToList();
             if (invoices.Count == 0)
@@ -294,9 +294,9 @@ public static class ProjectReportPdf
                 }
             }
 
-            if (money.Billing.Outstanding > 0)
+            if (ProjectBilling.IsOwed(money.Billing.Owed))
             {
-                PdfLayout.AddNote(section, $"{PdfLayout.Money(money.Billing.Outstanding)} remains outstanding. A completed project can still be owed money.");
+                PdfLayout.AddNote(section, $"{PdfLayout.Money(money.Billing.Owed)} is still owed, invoiced or not. A completed project can still be owed money.");
             }
         }
 

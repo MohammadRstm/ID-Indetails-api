@@ -140,7 +140,7 @@ POST /api/proton/messages
 | `get_money_by_month` | `GET /api/finance/{domain}/monthly` | received, expected revenue, cost by source and `period_cash_profit` month by month (2–36 months); heavy |
 | `get_finance_projects` | `GET /api/finance/{domain}/projects` | ranked by agreed revenue, cost, profit against it, margin or hours (all time); unknown margins rank last both ways |
 | `get_money_attention` | `GET /api/finance/{domain}/attention` | |
-| `get_billing_overview` | `GET /api/finance/{domain}/billing` | heavy. Financials' billing tab, TVA included: the position, aging, invoiced against collected by month, the 15 clients billed most, payments by method and the 25 open invoices due soonest |
+| `get_billing_overview` | `GET /api/finance/{domain}/billing` | heavy. Financials' billing tab, TVA included: the position, aging, invoiced against collected by month, the 15 clients who owe most, payments by method and the 25 open invoices due soonest |
 | `list_expense_categories` | `GET /api/expense-categories` | a business's expense categories in their order, by name and code, for anyone who sees the business; whether each can be removed only for those who may change the list |
 | `get_domain_costs` | `GET /api/finance/{domain}/costs` | Financials' costs tab for a period: cost by source, expenses by category and the 12 biggest expenses; without labour by person (a person's labour cost is their pay) |
 | `list_invoices` / `list_payments` | `GET /api/invoices`, `/api/payments` | by the period issued or received; paid in USD, balance in the invoice's currency; each payment's rate, account label, whether it is initial and why a voided one was voided; up to 100 matching rows as a dataset for `add_up` |
