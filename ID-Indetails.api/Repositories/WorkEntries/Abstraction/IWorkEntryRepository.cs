@@ -30,10 +30,14 @@ public sealed record WorkEntryView(
     string? ProjectCode = null);
 
 /// <summary>
-/// Live entries on Design projects. Times are UTC; <paramref name="From"/> is inclusive and <paramref name="To"/>
+/// Live entries. Times are UTC; <paramref name="From"/> is inclusive and <paramref name="To"/>
 /// exclusive, both on the start time. <paramref name="Text"/> matches the description or project title.
 /// <paramref name="InternalOnly"/> keeps work on projects with no client.
 /// </summary>
+/// <param name="Businesses">
+/// Whose projects' work is read: Design's alone unless given. Whatever counts a person's time gives both, since a hybrid
+/// employee works in both.
+/// </param>
 public sealed record WorkEntrySearch(
     long? UserId = null,
     long? ProjectId = null,
@@ -43,16 +47,17 @@ public sealed record WorkEntrySearch(
     string? Text = null,
     int Page = 1,
     int PageSize = 25,
-    bool InternalOnly = false);
+    bool InternalOnly = false,
+    IReadOnlyList<string>? Businesses = null);
 
-/// <summary>A person's Design work over all time, counted by the database.</summary>
+/// <summary>A person's work over all time, on either business, counted by the database.</summary>
 public sealed record PersonWorkTotal(long UserId, int Minutes, int Entries, DateTime LastStartedAt);
 
 /// <summary>A project's work over all time: how many people logged it, and how many minutes.</summary>
 public sealed record ProjectWorkTotal(int People, int Minutes);
 
 /// <summary>The few fields totals and charts are calculated from.</summary>
-public sealed record WorkRow(long Id, long UserId, long ProjectId, DateTime StartedAt, DateTime EndedAt, int Minutes, DateTime CreatedAt);
+public sealed record WorkRow(long Id, long UserId, long ProjectId, DateTime StartedAt, DateTime EndedAt, int Minutes, DateTime CreatedAt, string ProjectDomain);
 
 public sealed record WorkPerson(long Id, string Name, string Email, string? TeamName, string? DomainCode);
 
@@ -128,8 +133,9 @@ public interface IWorkEntryRepository
     /// <summary>The person's live entries overlapping [from, to). Not tracked.</summary>
     Task<IReadOnlyList<WorkEntryRules.Span>> SpansAsync(long userId, DateTime from, DateTime to, CancellationToken cancellationToken = default);
 
-    /// <summary>The person's Design entries deleted since <paramref name="since"/>, most recently deleted first; refused hours aren't theirs to restore, so not among them. Not tracked.</summary>
-    Task<IReadOnlyList<WorkEntryView>> DeletedViewsAsync(long userId, DateTime since, int count, CancellationToken cancellationToken = default);
+    /// <summary>The person's entries on projects of these businesses deleted since <paramref name="since"/>, most recently deleted first; refused hours aren't theirs to restore, so not among them. Not tracked.</summary>
+    Task<IReadOnlyList<WorkEntryView>> DeletedViewsAsync(
+        long userId, IReadOnlyList<string> businesses, DateTime since, int count, CancellationToken cancellationToken = default);
 
     /// <summary>A live entry. Not tracked.</summary>
     Task<WorkEntryView?> GetViewAsync(long id, CancellationToken cancellationToken = default);
@@ -155,7 +161,7 @@ public interface IWorkEntryRepository
     /// <summary>The minutes of every matching entry, ignoring the search's text and paging, added up by the database.</summary>
     Task<int> MinutesAsync(WorkEntrySearch search, CancellationToken cancellationToken = default);
 
-    /// <summary>Each person's Design work over all time, by user id.</summary>
+    /// <summary>Each person's work over all time, on either business, by user id.</summary>
     Task<IReadOnlyDictionary<long, PersonWorkTotal>> PersonTotalsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>The project's work over all time.</summary>

@@ -78,8 +78,10 @@ public sealed class WorkloadService(
             .Where(u => query.UserId is null || u.Id == query.UserId)
             .ToList();
 
+        // a hybrid is a Design employee, and the sites they logged on count in how spread they are
+        IReadOnlyList<string> worksIn = domain == DomainCodes.Design ? DomainCodes.Businesses : [domain];
         var open = (await projects.MatchingAsync(
-                new ProjectSearch([domain], null, null, null, null, domain, 1, 1, CountTotal: false, ExcludeArchived: true), cancellationToken))
+                new ProjectSearch(worksIn, null, null, null, null, null, 1, 1, CountTotal: false, ExcludeArchived: true), cancellationToken))
             .Where(p => p.Status is ProjectStatus.Active or ProjectStatus.Hold)
             .ToDictionary(p => p.Id);
         var assigned = people.Count == 0
@@ -90,7 +92,7 @@ public sealed class WorkloadService(
             : await MeetingsAsync(people, domain, today, cancellationToken);
 
         var rows = domain == DomainCodes.Design
-            ? await DesignAsync(people, today, aheadTo, open, assigned, thresholds, cancellationToken)
+            ? await DesignAsync(actor, people, today, aheadTo, open, assigned, thresholds, cancellationToken)
             : await SitesAsync(people, aheadTo, open, assigned, thresholds, cancellationToken);
         var ranks = WorkloadRules.RoomRanks(rows.Select(r => (r.User.Id, NameOf(r.User), r.Reading)));
 
@@ -133,6 +135,7 @@ public sealed class WorkloadService(
 
     /// <summary>Design employees: their hours, the open projects they worked on, their requirements and time off.</summary>
     private async Task<IReadOnlyList<Row>> DesignAsync(
+        UserAccess actor,
         IReadOnlyList<User> people,
         DateOnly today,
         DateOnly aheadTo,
@@ -155,7 +158,9 @@ public sealed class WorkloadService(
         // the open projects each person logged on in the last 2 weeks, most minutes first
         var spreadFrom = today.AddDays(-(WorkloadRules.SpreadDays - 1));
         var work = await entries.RowsAsync(
-            new WorkEntrySearch(From: clock.CompanyDayStartUtc(spreadFrom), To: clock.CompanyDayStartUtc(today.AddDays(1))), cancellationToken);
+            new WorkEntrySearch(
+                From: clock.CompanyDayStartUtc(spreadFrom), To: clock.CompanyDayStartUtc(today.AddDays(1)), Businesses: DomainCodes.Businesses),
+            cancellationToken);
         var worked = work
             .Where(w => open.ContainsKey(w.ProjectId))
             .GroupBy(w => w.UserId)
@@ -175,7 +180,7 @@ public sealed class WorkloadService(
             var projectRows = (worked.GetValueOrDefault(person.Id) ?? [])
                 .Select(p => (Project: open[p.ProjectId], p.Minutes))
                 .Select(p => new WorkloadProjectResponse(
-                    p.Project.Id, p.Project.Title, p.Project.Status, p.Project.TargetDate, IsDue(p.Project, aheadTo), p.Minutes))
+                    p.Project.Id, p.Project.Title, p.Project.Status, p.Project.TargetDate, IsDue(p.Project, aheadTo), p.Minutes, p.Project.DomainCode))
                 .ToList();
             var mine = assigned.GetValueOrDefault(person.Id);
             var off = away.GetValueOrDefault(person.Id);
@@ -194,7 +199,8 @@ public sealed class WorkloadService(
                 person,
                 reading,
                 new WorkloadHoursResponse(hours.Logged, hours.Expected, hours.Overtime, reading.Pace),
-                projectRows,
+                // a site counts in the level, but is named only for a caller who sees Execution
+                projectRows.Where(p => actor.CanSee(p.Domain)).ToList(),
                 off));
         }
 
@@ -226,7 +232,7 @@ public sealed class WorkloadService(
                 .ThenBy(p => p.TargetDate)
                 .ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase)
                 .Select(p => new WorkloadProjectResponse(
-                    p.Id, p.Title, p.Status, p.TargetDate, p.Status == ProjectStatus.Active && IsDue(p, aheadTo), null))
+                    p.Id, p.Title, p.Status, p.TargetDate, p.Status == ProjectStatus.Active && IsDue(p, aheadTo), null, p.DomainCode))
                 .ToList();
             var mine = assigned.GetValueOrDefault(person.Id);
             var reading = WorkloadRules.Site(

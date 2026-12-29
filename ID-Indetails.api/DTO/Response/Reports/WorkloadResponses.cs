@@ -14,10 +14,14 @@ public sealed record WorkloadSignResponse(WorkloadSignKind Kind, bool Hard, stri
 /// <param name="Pace">Logged ÷ available, a fraction (0.92 is 92%); null with under 40 hours to log.</param>
 public sealed record WorkloadHoursResponse(int LoggedMinutes, int AvailableMinutes, int OvertimeMinutes, decimal? Pace);
 
-/// <summary>A project someone worked on in the last 2 weeks (Design), or a site they oversee (Execution).</summary>
+/// <summary>
+/// A project someone worked on in the last 2 weeks (Design; a hybrid's sites too when the caller sees Execution), or a site
+/// they oversee (Execution).
+/// </summary>
 /// <param name="Minutes">Their minutes on it in the last 2 weeks; null for a site.</param>
 /// <param name="Due">Its target date is in the next 2 weeks or already past.</param>
-public sealed record WorkloadProjectResponse(long ProjectId, string Title, ProjectStatus Status, DateOnly? TargetDate, bool Due, int? Minutes);
+public sealed record WorkloadProjectResponse(
+    long ProjectId, string Title, ProjectStatus Status, DateOnly? TargetDate, bool Due, int? Minutes, string Domain);
 
 /// <summary>Their open requirements on open projects.</summary>
 /// <param name="DueSoon">Due today or in the 13 days after.</param>

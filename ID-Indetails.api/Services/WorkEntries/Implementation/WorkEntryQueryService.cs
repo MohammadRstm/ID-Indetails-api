@@ -55,20 +55,18 @@ public sealed class WorkEntryQueryService(
         var actor = await permissions.GetAccessAsync(currentUser.Id, cancellationToken);
         return await PageAsync(
             actor,
-            new WorkEntrySearch(actor.UserId, query.ProjectId, null, DayStart(query.From), DayEnd(query.To), query.Search, query.Page, query.PageSize),
+            new WorkEntrySearch(
+                actor.UserId, query.ProjectId, null, DayStart(query.From), DayEnd(query.To), query.Search, query.Page, query.PageSize,
+                Businesses: actor.VisibleBusinesses),
             cancellationToken);
     }
 
     public async Task<IReadOnlyList<WorkEntryResponse>> ListMyDeletedAsync(CancellationToken cancellationToken = default)
     {
         var actor = await permissions.GetAccessAsync(currentUser.Id, cancellationToken);
-        if (!actor.CanSee(DomainCodes.Design))
-        {
-            return [];
-        }
-
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
-        var deleted = await entries.DeletedViewsAsync(actor.UserId, clock.UtcNow - RestorableFor, MaxDeletedListed, cancellationToken);
+        var deleted = await entries.DeletedViewsAsync(
+            actor.UserId, actor.VisibleBusinesses, clock.UtcNow - RestorableFor, MaxDeletedListed, cancellationToken);
         var open = await openMonths.CurrentAsync(cancellationToken);
         return deleted.Select(e => WorkEntryMapper.ToResponse(e, actor.UserId, settings, clock, new Dictionary<long, int>(), open)).ToList();
     }
@@ -85,7 +83,9 @@ public sealed class WorkEntryQueryService(
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
         var day = clock.ToCompanyDate(view.StartedAt);
         var sameDay = await entries.ListAsync(
-            new WorkEntrySearch(view.UserId, view.ProjectId, From: clock.CompanyDayStartUtc(day), To: clock.CompanyDayStartUtc(day.AddDays(1))),
+            new WorkEntrySearch(
+                view.UserId, view.ProjectId, From: clock.CompanyDayStartUtc(day), To: clock.CompanyDayStartUtc(day.AddDays(1)),
+                Businesses: [view.ProjectDomain]),
             cancellationToken);
         var overtimeById = await overtime.OvertimeOfAsync([view, .. sameDay], cancellationToken);
 
@@ -186,7 +186,7 @@ public sealed class WorkEntryQueryService(
 
     private async Task<PagedResponse<WorkEntryResponse>> PageAsync(UserAccess actor, WorkEntrySearch search, CancellationToken cancellationToken)
     {
-        if (!actor.CanSee(DomainCodes.Design))
+        if (!(search.Businesses ?? [DomainCodes.Design]).Any(actor.CanSee))
         {
             return new PagedResponse<WorkEntryResponse>([], search.Page, search.PageSize, 0);
         }

@@ -5,7 +5,10 @@ namespace ID_Indetails.api.DTO.Response.WorkEntries;
 
 public sealed record WeekTotalResponse(DateOnly WeekStart, int Minutes, int Entries);
 
-/// <param name="Tint">The colour of the project with the most time that day, to draw the day in; null on a day without work.</param>
+/// <param name="Tint">
+/// The colour of the project with the most time that day, to draw the day in; null on a day without work on a project the
+/// caller can see.
+/// </param>
 public sealed record DayTotalResponse(DateOnly Day, int Minutes, string? Tint);
 
 /// <param name="OvertimeMinutes">The part of <paramref name="Minutes"/> that is overtime; the rest is normal time.</param>
@@ -18,11 +21,15 @@ public sealed record ProjectTimeResponse(
     int Minutes,
     int OvertimeMinutes,
     int Entries,
-    DateTime LastStartedAt);
+    DateTime LastStartedAt,
+    string Domain);
+
+/// <summary>Time on the projects of a business the caller can't see: one total, no project named.</summary>
+public sealed record OtherBusinessTimeResponse(string Domain, int Minutes, int OvertimeMinutes, int Entries);
 
 /// <summary>
 /// One person's work, as their "My work" page and their profile show it. Days are company-time-zone days;
-/// weeks start on the company's week start.
+/// weeks start on the company's week start. Every total counts their whole time, on Design projects and Execution sites.
 /// </summary>
 /// <param name="Week">Each day of the current week, first day first.</param>
 /// <param name="LastWeekMinutes">The whole of last week.</param>
@@ -35,6 +42,7 @@ public sealed record ProjectTimeResponse(
 /// <param name="Weekly">The last 16 weeks, oldest first.</param>
 /// <param name="Daily">Days with work in the last 365 days, oldest first.</param>
 /// <param name="ByProject">Time per project within the requested range and filters, most first.</param>
+/// <param name="OtherBusinesses">The range's time on a business the caller can't see; empty with a search or a project asked for.</param>
 public sealed record WorkSummaryResponse(
     WorkEntryPersonResponse Person,
     DateOnly Today,
@@ -56,7 +64,8 @@ public sealed record WorkSummaryResponse(
     int LongestStreakLastYear,
     IReadOnlyList<WeekTotalResponse> Weekly,
     IReadOnlyList<DayTotalResponse> Daily,
-    IReadOnlyList<ProjectTimeResponse> ByProject);
+    IReadOnlyList<ProjectTimeResponse> ByProject,
+    IReadOnlyList<OtherBusinessTimeResponse> OtherBusinesses);
 
 /// <param name="ThisMonth">This month so far. Today's overtime makes up hours once today has ended, as the hours balance counts it.</param>
 public sealed record OvertimeBalanceResponse(OvertimeFiguresResponse AllTime, OvertimeFiguresResponse ThisMonth);

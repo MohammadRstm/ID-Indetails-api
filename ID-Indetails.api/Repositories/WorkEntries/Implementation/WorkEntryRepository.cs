@@ -42,10 +42,11 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
             .Select(e => new WorkEntryRules.Span(e.Id, e.StartedAt, e.EndedAt, e.Project.Title))
             .ToListAsync(cancellationToken);
 
-    public Task<IReadOnlyList<WorkEntryView>> DeletedViewsAsync(long userId, DateTime since, int count, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<WorkEntryView>> DeletedViewsAsync(
+        long userId, IReadOnlyList<string> businesses, DateTime since, int count, CancellationToken cancellationToken = default)
         => ViewsAsync(
             db.WorkEntries
-                .Where(e => e.UserId == userId && e.DeletedAt != null && e.DeletedAt >= since && e.Project.DomainCode == DomainCodes.Design
+                .Where(e => e.UserId == userId && e.DeletedAt != null && e.DeletedAt >= since && businesses.Contains(e.Project.DomainCode)
                     && !db.WorkEntryRefusals.Any(r => r.WorkEntryId == e.Id && r.UndoneAt == null))
                 .OrderByDescending(e => e.DeletedAt)
                 .ThenByDescending(e => e.Id)
@@ -84,7 +85,7 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
 
     public async Task<IReadOnlyList<WorkRow>> RowsAsync(WorkEntrySearch search, CancellationToken cancellationToken = default)
         => await Filter(search, withText: false)
-            .Select(e => new WorkRow(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.DurationMinutes, e.CreatedAt))
+            .Select(e => new WorkRow(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.DurationMinutes, e.CreatedAt, e.Project.DomainCode))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<CalendarEntry>> CalendarEntriesAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default)
@@ -108,7 +109,7 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
         => await Filter(search, withText: false).SumAsync(e => (int?)e.DurationMinutes, cancellationToken) ?? 0;
 
     public async Task<IReadOnlyDictionary<long, PersonWorkTotal>> PersonTotalsAsync(CancellationToken cancellationToken = default)
-        => await Filter(new WorkEntrySearch(), withText: false)
+        => await Filter(new WorkEntrySearch(Businesses: DomainCodes.Businesses), withText: false)
             .GroupBy(e => e.UserId)
             .Select(g => new PersonWorkTotal(g.Key, g.Sum(e => e.DurationMinutes), g.Count(), g.Max(e => e.StartedAt)))
             .ToDictionaryAsync(t => t.UserId, cancellationToken);
@@ -231,7 +232,10 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
 
     private IQueryable<WorkEntry> Filter(WorkEntrySearch search, bool withText)
     {
-        var query = db.WorkEntries.AsNoTracking().Where(e => e.DeletedAt == null && e.Project.DomainCode == DomainCodes.Design);
+        var live = db.WorkEntries.AsNoTracking().Where(e => e.DeletedAt == null);
+        var query = search.Businesses is { } businesses
+            ? live.Where(e => businesses.Contains(e.Project.DomainCode))
+            : live.Where(e => e.Project.DomainCode == DomainCodes.Design);
         if (search.UserId is { } userId)
         {
             query = query.Where(e => e.UserId == userId);

@@ -516,17 +516,19 @@ public sealed class ListMyWorkTool(IWorkEntryQueryService workEntries, IClock cl
         await context.ValidateAsync(query, cancellationToken);
         var page = await workEntries.ListMineAsync(query, cancellationToken);
         var rows = page.Items.Select(e => new MyWorkRow(
-            e.Id, new ProtonNamed(e.Project.Id, e.Project.Title), clock.Local(e.StartedAt), clock.Local(e.EndedAt), e.Minutes, e.OvertimeMinutes,
+            e.Id, new ProtonNamed(e.Project.Id, e.Project.Title), e.Project.Domain, clock.Local(e.StartedAt), clock.Local(e.EndedAt), e.Minutes, e.OvertimeMinutes,
             ProtonText.Cut(e.Description, 400), e.CanEdit)).ToList();
         return new ProtonToolOutput(new MyWorkList(range.From, range.To, page.TotalCount, rows),
-            rows.Select(r => new ProtonRef(ProtonRefType.Project, r.Project.Id, r.Project.Name, DomainCodes.Design)).Distinct().ToList(), range);
+            rows.Select(r => new ProtonRef(ProtonRefType.Project, r.Project.Id, r.Project.Name, r.Domain)).Distinct().ToList(), range);
     }
 }
 
 public sealed record NoDeletedWorkInput;
 
 /// <param name="Restorable">The app would still bring it back: inside the edit window, an open month, a project that takes work.</param>
-public sealed record DeletedWorkRow(long Id, ProtonNamed Project, string Started, string Ended, int Minutes, string? Description, bool Restorable);
+/// <param name="Domain">The project's business: a Design project or an Execution site.</param>
+public sealed record DeletedWorkRow(
+    long Id, ProtonNamed Project, string Domain, string Started, string Ended, int Minutes, string? Description, bool Restorable);
 
 /// <summary>
 /// The user's own work entries deleted lately, most recently deleted first, so one can be brought back. The app lists
@@ -547,12 +549,14 @@ public sealed class ListMyDeletedWorkTool(IWorkEntryQueryService workEntries, IC
     protected override async Task<ProtonToolOutput> RunAsync(NoDeletedWorkInput input, ProtonToolContext context, CancellationToken cancellationToken)
     {
         var rows = (await workEntries.ListMyDeletedAsync(cancellationToken)).Select(e => new DeletedWorkRow(
-            e.Id, new ProtonNamed(e.Project.Id, e.Project.Title), clock.Local(e.StartedAt), clock.Local(e.EndedAt), e.Minutes,
+            e.Id, new ProtonNamed(e.Project.Id, e.Project.Title), e.Project.Domain, clock.Local(e.StartedAt), clock.Local(e.EndedAt), e.Minutes,
             ProtonText.Cut(e.Description, 400), e.CanEdit)).ToList();
-        return new ProtonToolOutput(rows, rows.Select(r => new ProtonRef(ProtonRefType.Project, r.Project.Id, r.Project.Name, DomainCodes.Design)).Distinct().ToList());
+        return new ProtonToolOutput(rows, rows.Select(r => new ProtonRef(ProtonRefType.Project, r.Project.Id, r.Project.Name, r.Domain)).Distinct().ToList());
     }
 }
 
-public sealed record MyWorkRow(long Id,ProtonNamed Project, string Started, string Ended, int Minutes, int OvertimeMinutes, string? Description, bool Editable);
+/// <param name="Domain">The project's business: a Design project or an Execution site.</param>
+public sealed record MyWorkRow(
+    long Id, ProtonNamed Project, string Domain, string Started, string Ended, int Minutes, int OvertimeMinutes, string? Description, bool Editable);
 
 public sealed record MyWorkList(DateOnly From, DateOnly To, int Total, IReadOnlyList<MyWorkRow> Entries);

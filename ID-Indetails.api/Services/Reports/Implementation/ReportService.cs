@@ -206,7 +206,10 @@ public sealed class ReportService(
         var previousFirstWeek = WorkStats.WeekStartOf(previousTo, calendar.FirstDayOfWeek).AddDays(-7 * (weeks - 1));
         var since = Min(Min(previousFrom, weekStart), previousFirstWeek);
 
-        var rows = await entries.RowsAsync(new WorkEntrySearch(From: clock.CompanyDayStartUtc(since)), cancellationToken);
+        // the dashboard is about Design's work, but someone who logged only on a site this week has logged
+        var everything = await entries.RowsAsync(
+            new WorkEntrySearch(From: clock.CompanyDayStartUtc(since), Businesses: DomainCodes.Businesses), cancellationToken);
+        var rows = everything.Where(r => r.ProjectDomain == DomainCodes.Design).ToList();
         var worked = rows.Select(r => new WorkStats.Worked(r.Id, r.UserId, r.ProjectId, clock.ToCompanyTime(r.StartedAt), r.Minutes)).ToList();
         var current = worked.Where(w => w.Day >= from && w.Day <= end).ToList();
         var previous = worked.Where(w => w.Day >= previousFrom && w.Day <= previousTo).ToList();
@@ -216,7 +219,10 @@ public sealed class ReportService(
         var projects = await reports.DesignProjectsAsync(cancellationToken);
         var titles = projects.ToDictionary(p => p.Id, p => p.Title);
         var people = (await entries.DesignPeopleAsync(cancellationToken)).Where(p => p.Status == UserStatus.Active).ToList();
-        var logging = thisWeek.Select(w => w.UserId).ToHashSet();
+        var logging = everything
+            .Where(r => clock.ToCompanyDate(r.StartedAt) is var day && day >= weekStart && day <= today)
+            .Select(r => r.UserId)
+            .ToHashSet();
 
         return new OverviewResponse(
             query.Period,
@@ -411,7 +417,8 @@ public sealed class ReportService(
 
     private WorkStats.Worked ToWorked(WorkEntryView e) => new(e.Id, e.UserId, e.ProjectId, clock.ToCompanyTime(e.StartedAt), e.Minutes);
 
-    private static WorkRow ToRow(WorkEntryView e) => new(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.Minutes, e.CreatedAt);
+    private static WorkRow ToRow(WorkEntryView e)
+        => new(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.Minutes, e.CreatedAt, e.ProjectDomain);
 
     private static int SharePct(int minutes, int total) => total > 0 ? (int)Math.Round(minutes * 100m / total, MidpointRounding.AwayFromZero) : 0;
 
