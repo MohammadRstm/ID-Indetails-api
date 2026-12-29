@@ -198,6 +198,7 @@ public sealed class CompanyOverviewService(
             salaryCosts.Fixed.Unconverted,
             expenses,
             gross - expenses,
+            PeriodMoney.ExpenseCoverage(gross, expenses),
             domains.Sum(d => d.Invoiced),
             domains.Sum(d => d.Collected),
             domains.Sum(d => d.Outstanding),

@@ -61,6 +61,8 @@ public sealed record DomainOverviewResponse(
 /// <see cref="FixedSalaries"/> + <see cref="PaidLeave"/> + <see cref="OvertimePremium"/> + <see cref="AdvanceWriteOffs"/> + <see cref="Advertising"/> +
 /// <see cref="AiMedia"/>.</param>
 /// <param name="NetProfit">Both domains' profit less <see cref="Expenses"/>.</param>
+/// <param name="ExpenseCoverage">How much of <see cref="Expenses"/> both domains' profit covers (1 = all of it), 0 without a
+/// profit; null without expenses. Like <see cref="NetProfit"/> it gives the salaries away, so Proton never has it.</param>
 /// <param name="UnconvertedInvoices">Both domains' invoices with no exchange rate on their issue day.</param>
 public sealed record CompanyOverviewResponse(
     DateOnly From,
@@ -88,6 +90,7 @@ public sealed record CompanyOverviewResponse(
     IReadOnlyList<CurrencyTotalResponse> UnconvertedAdminSalaries,
     decimal Expenses,
     decimal NetProfit,
+    decimal? ExpenseCoverage,
     decimal Invoiced,
     decimal Collected,
     decimal Outstanding,

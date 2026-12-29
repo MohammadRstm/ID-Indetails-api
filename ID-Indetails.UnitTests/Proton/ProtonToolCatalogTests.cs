@@ -211,7 +211,7 @@ public class ProtonToolCatalogTests
             "HourlyRate", "OvertimeRate", "LabourCost", "LabourByPerson", "CostPerHour", "AdminSalaries",
             "UnconvertedAdminSalaries", "FixedSalaries", "UnconvertedFixedSalaries", "PaidLeave", "UnconvertedPaidLeave",
             "OvertimePremium", "UnconvertedOvertimePremium",
-            "NetProfit", "CurrentPay", "Pay", "PayHistory", "Salary", "BankAccount",
+            "NetProfit", "ExpenseCoverage", "CurrentPay", "Pay", "PayHistory", "Salary", "BankAccount",
             "BankName", "Iban", "Swift", "PasswordHash", "Token", "ApiKey",
         ];
         // A site crew's daily pay is a site cost, already shown to anyone who sees the project (decision 13).
