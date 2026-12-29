@@ -32,7 +32,7 @@ Every notification goes through one sender (`INotificationSender`), which applie
 
 Reading checks again. A notification sent because of what the reader could see (someone's hours, money, salaries) is only listed, counted and openable while they still hold that permission: `work_logged`, `work_digest` and `hours_missed_list` need `work_entry:view_all`, `hours_short` needs `salary:view`, and the money kinds need `financial:view` (`Business/Notifications/NotificationAccess.cs`). The salary advance kinds sent to those who give advances (`salary_advance_requested`, `salary_advance_withdrawn`, `salary_advance_unsettled`) need `salary_advance:manage`; the three sent to the person (`salary_advance_approved`, `salary_advance_declined`, `salary_advance_recorded`) need nothing. No salary advance notification carries an amount: [company.md](company.md#salary-advances). The time-off kinds sent to the super admins (`time_off_requested`, `time_off_undecided`, `time_off_withdrawn`, `time_off_ended`, `time_off_online`, `time_off_hours`) need `time_off:decide`. No time-off notification carries the reason, and only `time_off_approved` carries whether it is paid ([time-off.md](time-off.md)).
 
-"Holders of a permission" means the active people who hold it and can see the domain, super admins and people granted it from the other domain included. "The domain's people" means the active admins and employees whose home domain it is; super admins are left out of these broadcasts.
+"Holders of a permission" means the active people who hold it and can see the domain, super admins and people granted it from the other domain included. "The domain's people" means the active admins and employees whose home domain it is, and for Execution the hybrid employees too; super admins are left out of these broadcasts.
 
 Some notifications are **rolling digests**: one per person per digest key. Each repeat adds 1 to `count`, takes the newest payload and actor, and shows as new and unread again.
 
@@ -63,6 +63,7 @@ Project news (new projects, status changes, added requirements) follows the doma
 | `invitation_accepted` | Whoever sent the invitation, and holders of `employee:invite` in the new person's domain | the new person | `role`, `domain` |
 | `role_changed` | The person, after a manual change or an automatic one from a permission change | the person | `from`, `to`, `domain`, `automatic` |
 | `domain_changed` | The person moved | the person | `from`, `to` |
+| `hybrid_changed` | A Design employee who now also works in Execution, or no longer does | the person | `isHybrid` |
 | `team_changed` | The person, when an admin changes their team | the person | `teamId` (null when taken out of a team) |
 | `pay_changed` | The person | the person | `effectiveFrom` (never the amount) |
 | `permissions_changed` | The person | the person | `granted`, `revoked`, `reset` (permission codes) |
@@ -185,7 +186,7 @@ A rolling digest (`work_digest`, `requirements_added`) pushes in full at most on
 | `meetings` | `meeting_scheduled`, `meeting_invited`, `meeting_moved`, `meeting_cancelled`, `meeting_soon` |
 | `sites` | `materials_added`, `labour_week_submitted`, `labour_week_reminder`, `boq_submitted`, `boq_draft_edited` |
 | `money` | the `invoice_*` kinds, `payment_recorded`, `pocket_requested`, `pocket_round_off`, `change_blocked`, `pay_change_held`, `profit_low`, `profit_at_zero`, `project_closed`, `project_cost_high`, `client_added`, `pay_changed`, `hours_short`, and the six `salary_advance_*` kinds (`requested`, `withdrawn`, `approved`, `declined`, `recorded`, `unsettled`) |
-| `people` | `invitation_accepted`, `role_changed`, `domain_changed`, `team_changed`, `permissions_changed`, and the fourteen `time_off_*` kinds (`requested`, `withdrawn`, `approved`, `declined`, `rejected`, `changed`, `expired`, `undecided`, `starts`, `back`, `ended`, `online`, `hours`, `hours_decided`), and `talent_applications` |
+| `people` | `invitation_accepted`, `role_changed`, `domain_changed`, `hybrid_changed`, `team_changed`, `permissions_changed`, and the fourteen `time_off_*` kinds (`requested`, `withdrawn`, `approved`, `declined`, `rejected`, `changed`, `expired`, `undecided`, `starts`, `back`, `ended`, `online`, `hours`, `hours_decided`), and `talent_applications` |
 | `messages` | `message` (mentions and direct messages included), the client portal's `portal_client_message`, `portal_client_comment` and `portal_mention`, and `project_file_comment` |
 | `social` | the six `social_post_*` kinds (`submitted`, `approved`, `returned`, `published`, `failed`, `missed`) , `social_connection_problem`, `social_posts_scheduled_by_proton` and `social_plan_done`. The phone app has no `social` channel yet, so these go on the `reminders` channel ([social-media.md](social-media.md#notifications)) |
 

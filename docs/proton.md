@@ -66,14 +66,14 @@ POST /api/proton/messages
       image editor and the video cutter;
     - what takes a password or a sign-in address (typed on its own form, never in a chat), and signing out;
     - pay: someone's pay, a support staff member's salary and salary advances (pay amounts never reach Proton);
-    - what waits for the owner's decision: deleting a project, a Design project's BOA rows, deleting a message and
+    - what waits for the owner's decision: deleting a project, a Design project's CPM rows, deleting a message and
       keeping chat groups, changing anything about a person who applied to a job, approving, scheduling, publishing, returning
       and withdrawing social posts, starting or stopping a Plan with Proton run, the ad spending caps, the Social
       media area's settings, and Lead Search's paid searches and its profile;
     - a few refreshes and checks run from their own page;
   - elsewhere (37): what isn't the signed-in person's to do: signing in (the development sign-in too), someone else's invitation, the client's side of
     the portal, the phone app's own device, a website visitor's message, the development file store;
-  - a read-only POST (4), or Proton's own controls (15).
+  - a read-only POST (6), or Proton's own controls (15).
 
   An action that emails someone outside the company (an invoice, a BOQ, an invitation, a message to the developer) is flagged
   `ExternalSend` and is always strong: Proton calls the service, not the rate-limited endpoint.
@@ -124,7 +124,7 @@ POST /api/proton/messages
 | `get_payment` | `GET /api/payments/{id}` | one payment: amount, currency, the rate it was converted at and its USD value, the day, method, reference and note, the invoice it pays, whether it is a site's initial payment, its account label, and why it was voided |
 | `get_payment_history` | `GET /api/projects/{id}/payment-changes` | every change of a project's agreed payment, newest first (50 at most): the amount before and after, the TVA rate, on sites the supervision rate and permits, why, who and when |
 | `get_blocked_change` | `GET /api/blocked-changes/{id}` | `financial:view`: one change the profit floor refused, by the id on its notification: what it was, the project, who asked and when, where it stands and the project's profit today. A held pay change is refused (pay never reaches Proton). There is no list endpoint, so there is no list tool |
-| `get_project_boa` | `GET /api/projects/{id}/boa` | Design, `boa:manage`: the BOA's counts and its 40 latest days (received, submitted, minutes, client comments, outside scope), long texts cut; read only, the BOA is the CEO's own record typed on its tab |
+| `get_project_boa` | `GET /api/projects/{id}/boa` | Design, `boa:manage`: the CPM's counts and its 40 latest days (received, submitted, minutes, client comments, outside scope), long texts cut; read only, the CPM is the CEO's own record typed on its tab |
 | `list_work_entries` | `GET /api/work-entries` | with descriptions; Design only |
 | `get_time_summary` | `GET /api/reports/work` | by project, person, client; no labour cost per person |
 | `get_work_overview` | `GET /api/reports/overview` | Design dashboard and attention items |
@@ -144,7 +144,7 @@ POST /api/proton/messages
 | `list_expense_categories` | `GET /api/expense-categories` | a business's expense categories in their order, by name and code, for anyone who sees the business; whether each can be removed only for those who may change the list |
 | `get_domain_costs` | `GET /api/finance/{domain}/costs` | Financials' costs tab for a period: cost by source, expenses by category and the 12 biggest expenses; without labour by person (a person's labour cost is their pay) |
 | `list_invoices` / `list_payments` | `GET /api/invoices`, `/api/payments` | by the period issued or received; paid in USD, balance in the invoice's currency; each payment's rate, account label, whether it is initial and why a voided one was voided; up to 100 matching rows as a dataset for `add_up` |
-| `get_company_overview` | `GET /api/company/overview` | received, project cost and `period_cash_profit` (the overview's gross profit), recurring overhead by calendar days and the one-off expenses (`one_off_expenses`, each at its day's rate); advertising (what the company's ads spent) and AI media (`ai_media`, what Higgsfield charged); without the fixed salaries, paid leave, overtime premium, the total of expenses (which holds the salaries) and net profit |
+| `get_company_overview` | `GET /api/company/overview` | received, project cost and `period_cash_profit` (the overview's gross profit), recurring overhead by calendar days and the one-off expenses (`one_off_expenses`, each at its day's rate); advertising (what the company's ads spent) and AI media (`ai_media`, what Higgsfield charged); without the fixed salaries, paid leave, overtime premium, the total of expenses (which holds the salaries), net profit and how much of the expenses the profit covers (`expenseCoverage`: with the profit it gives the total away) |
 | `get_company_by_month` | `GET /api/company/overview/monthly` | heavy. Both domains month by month (2–36 months, or a year): received, project cost by source, overhead, one-off expenses, advertising, AI media (Higgsfield), profit before and after overhead; without the fixed salaries, paid leave, overtime premium, advance write-offs and net profit |
 | `get_company_cash` | `GET /api/company/cash/{year}` | the cash book's year (from 2027): its opening (set with a reason, or last year's closing) and the money put in or taken out by hand; money in and out by month stays in the annual report |
 | `list_overhead` | `GET /api/company/overhead`, `/groups` and `/one-offs` | the company's recurring expenses still running (or every one, `include_ended`), with their category, this month's amount and amount changes, the categories, and a month's one-off expenses (`one_off_month`, this month by default) with a total per currency and whether the user may change each: the ids `propose_overhead` and the `company_expense` form need |
@@ -451,7 +451,7 @@ didn't search the area's records. Since then:
 - **Each window checks its item** as its page does (each area's `IProtonSurfaceRules`): a BOQ to send must be the
   site's, a client one with lines; a draft invoice to edit must be the project's and still a draft; a chat group to
   manage must be one the user manages; a file to rename one they may edit; a department's cost, a contributor's work
-  or a BOA row must be the project's; a post to boost must have gone out on Facebook or Instagram; a picture to make
+  or a CPM row must be the project's; a post to boost must have gone out on Facebook or Instagram; a picture to make
   media from must be ready. `open_surface`'s `item_id` says which id each window takes and which tool gives it.
 - **Who applied** (decided 16 December 2026): Proton finds someone who applied by name, opens their application and
   their CV in its window, and names them, within the Talent area's own access. It never ranks or judges them, moves an
@@ -587,7 +587,7 @@ every page, tab and part has its entry:
 - Tabs: all six of Reports (`money` needs `financial:view`, `entries` `work_entry:view_all`), the social media
   analytics tabs (`paid` behind the ads' own endpoint), the pocket money's transactions, Help on a `topic` (an enum;
   Help's free-text search and its articles stay out, as the contract carries no text and the articles' ids live only in
-  the app), a Design project's BOA tab (`open_record`, the BOA's own GET), and the company overview's meetings tab.
+  the app), a Design project's CPM tab (`open_record`, the CPM's own GET), and the company overview's meetings tab.
 - Settings sections `types` and `media`, each section only for whoever may change something in it (one table,
   `OpenSurfaceTool.SettingsSections`, mirroring the app); outside a business a super admin's section opens in the
   company's Settings for the business named, and their departments are on the company overview's `teams` tab.
@@ -1202,7 +1202,7 @@ sign, and the phone app's page.
 | `propose_update_requirement` | low | `PUT …/requirements/{id}` | text, deadline, assignees; refused if the requirement changed since |
 | `propose_set_requirement_done` | low | `POST …/requirements/{id}/done` (`/undone`) | |
 | `propose_change_project_status` | medium | `POST /api/projects/{id}/hold` (`/resume`) | hold and resume only: completing, archiving and reopening lock or unlock revenue |
-| `propose_project_progress` | low | `PUT /api/projects/{id}/progress` | a percentage the user said, set by hand (requirements then leave it alone), or `automatic` to follow the requirements again; not on a completed or archived project; refused at Confirm if the progress moved since the card |
+| `propose_project_progress` | low | `PUT /api/projects/{id}/progress` | Design only (a site is measured by work type: `propose_site_progress`). A percentage the user said, set by hand (requirements then leave it alone), or `automatic` to follow the requirements again; not on a completed or archived project; refused at Confirm if the progress moved since the card |
 | `propose_update_project` | medium | `PUT /api/projects/{id}` | title, codes (a project code another project of its domain has is refused before the card), description, location, target date, colour (a palette colour by its name, or a hex colour the user gives), owner; refused if the project changed since |
 | `propose_create_project` | medium | `POST /api/projects` | a Design project, client or internal, or an Execution site for an Execution client with its staff if they are known (checked by `SiteTeamRules.CheckStaff`; none is fine, they can come later); no money fields, so no revenue, rates or crew defaults. The card shows the full code it will be saved with: the codes the user gave, or the next code of the quarter and the name's initials |
 | `propose_create_client` | low | `POST /api/clients` | the contacts the user gave; a shared name is a warning on the card, another client's contact is refused; opens the new client |
@@ -1426,9 +1426,9 @@ company is `ExternalSend`: the address is one the user gave in this conversation
 
 | Tool | Family | Stands in for | Notes |
 |---|---|---|---|
-| `propose_employee_access` | Access | `PUT /api/employees/{id}/role`, `/domain`, `DELETE …/photo` | the person's name named on the card; never oneself, never pay. Design employees and admins each need a department: a move into Design asks for one, and a role change that would leave one without it is refused (the app's role change takes a `teamId`; Proton does not, so it points to the person's profile) |
+| `propose_employee_access` | Access | `PUT /api/employees/{id}/role`, `/domain`, `/hybrid`, `DELETE …/photo` | the person's name named on the card; never oneself, never pay. Design employees and admins each need a department: a move into Design asks for one, and a role change that would leave one without it is refused (the app's role change takes a `teamId`; Proton does not, so it points to the person's profile) |
 | `propose_permissions` | Access | `PUT /api/users/{id}/permissions` | grant, revoke or reset up to 20 codes with the user's reason; the name named on the card |
-| `propose_invitation` | Access, ExternalSend | `POST /api/invitations`, `…/{id}/resend` | employees only (an admin's invitation carries a salary); a Design employee with a department; the address named on the card |
+| `propose_invitation` | Access, ExternalSend | `POST /api/invitations`, `…/{id}/resend` | employees only (an admin's invitation carries a salary); a Design employee with a department, hybrid when the user says so; the address named on the card |
 | `propose_portal_invitation`, `propose_portal_end_access` | Access (the invitation is ExternalSend) | the client portal's invitations and access | a client's contact invited, re-sent or taken off |
 | `propose_portal_heroes`, `propose_portal_summary`, `propose_file_for_client` | Access, Core | the portal draft's main pictures, introduction and files for the client | only the draft changes; the client sees it once it is published |
 | `propose_discussion_post`, `propose_discussion_change`, `propose_mark_discussion_read` | Messaging, Core | the discussion with a project's client | in the user's own words; editing or deleting only the user's own |
@@ -1509,7 +1509,11 @@ the user's (`MoneyText.RequireGiven`), and a card made before what it shows chan
 | `propose_pocket_decision` | Money | `POST /api/execution/pocket/requests/{id}/approve`, `…/deny` | one request waiting (its id from `get_pocket_money`). Approve pays the amount the user gave, never the suggestion on its own, at most what the pocket holds; the card shows the pocket and the site's cash profit before and after, and names the amount. Deny pays nothing. A request is decided once, so both cards say it can't be undone |
 | `propose_pocket_request` | Money | `POST /api/execution/pocket/requests` | a site asks with a note and no amount: the endpoint takes none, the app suggests what brings the site back to a 10% margin, and whoever approves chooses. A site already waiting is refused before the card |
 | `propose_supervision_taken` | Money | `POST /api/projects/{id}/supervision-withdrawals`, `DELETE /api/supervision-withdrawals/{id}` | record: the amount the user gave (named on the card), the day (today by default, never a future one), a note; at most what is left of what is due. For those who see the site's money the card shows supervision taken and left and the cash in the account before and after; the profit never moves (it isn't a cost). Remove: one by its id (`get_site_account` now gives each one's `id`), named by its amount; it can't be put back |
-| `propose_site_staff` | Core | `PUT /api/projects/{id}/staff` | people put on and taken off, by name, and the staff before and after; each one left on is an active Execution employee (checked by `SiteTeamRules.CheckStaff` before the card), and a site may be left with none. The endpoint takes the whole list, so a card made before the staff changed is refused |
+| `propose_site_staff` | Core | `PUT /api/projects/{id}/staff` | people put on and taken off, by name, and the staff before and after; each one left on is an active employee who works in Execution (checked by `SiteTeamRules.CheckStaff` before the card), and a site may be left with none. The endpoint takes the whole list, so a card made before the staff changed is refused |
+| `propose_site_progress` | Core | `PUT /api/projects/{id}/work-items`, `POST …/work-items/{itemId}/progress` | correct how far along one of a site's work types is (the percentage and the reason the user gave), or set the site up: its deadline and which work types it has, with their dates and weights. The endpoint takes every item, so a card made before one changed is refused; for the site's owner and the Execution admins, while the site is open |
+| `propose_work_type` | CompanyRules | `POST`, `PUT`, `DELETE /api/work-types…` | Execution's list of work types, by name, like `propose_project_type`; renaming, archiving and deleting are typed with the type's name |
+| `get_site_progress` | read | `GET /api/projects/{id}/work-items` (`project:view`) | each work type's percentage against where it should be by today, its state, dates, weight and who last said it |
+| `list_work_types` | read | `GET /api/work-types` (`project:view`, Execution) | in pick-list order; archived ones for whoever edits the list |
 | `propose_site_log` | Core | `POST /api/projects/{id}/site-logs`, `PUT /api/site-logs/{id}` | the user's own log: written for today on an open site they oversee (`not_on_site_team` otherwise), or corrected by its writer until midnight of its day (`log_id` from `list_my_site_logs`); the text is the user's words, and a corrected log keeps its voice note. Proton can't record a voice note |
 | `propose_expense_category` | Money (`financial:write` is a money permission) | `POST`, `PUT /api/expense-categories/{id}`, `PUT …/order`, `DELETE …/{id}` | a business's (Design's or Execution's) categories, named by name or code: add one, rename one (its expenses keep its code), give a new order of all of them, or remove one nothing uses (its name named on the card; "Other" is only renamed). A card made before the list changed is refused |
 | `propose_boq` (steps `submit`, `withdraw_submission`, `keep`) | Money, like the rest of `propose_boq` | `POST /api/boqs/{id}/submit`, `/withdraw-submission`, `/keep` (`boq:create`) | the user's own internal draft, on an open site: submit it to the site's pricing managers and owner (private, with a line at least), take it back (private again, the lines as they are), or keep what others changed, each change listed on the card. Another person's draft reads as not found, as on the endpoints; a card made before the draft was saved again is refused |

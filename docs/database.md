@@ -14,6 +14,7 @@ The company has two business domains, **Design** and **Execution**. They are div
 
 - Root tables carry a `domain_code`: `users`, `teams`, `clients`, `projects`, `conversations`, `activity_events`, `billing_settings`, `domain_settings`, `invoice_sequences`. Child tables inherit the domain through their parent.
 - Super admins have no domain (`CHECK`: `role_code = 'super_admin'` exactly when `domain_code IS NULL`). They see both domains and the company layer.
+- A hybrid (`users.is_hybrid`) is a Design employee who also works in Execution: their `domain_code` stays `design`.
 - Company overhead, salaries and company settings belong to neither domain.
 - `projects (client_id, domain_code)` references `clients (id, domain_code)`, so a project can never point at the other domain's client.
 
@@ -38,8 +39,8 @@ The database is the second line of defence. The API must still filter every quer
 | Identity and access | `domains`, `roles`, `permissions`, `role_permissions`, `user_permission_overrides`, `users`, `teams`, `employment_periods`, `user_pay_history`, `refresh_tokens`, `user_invitations`, `password_reset_tokens` |
 | Clients | `clients`, `client_contacts` |
 | Projects | `projects`, `project_payment_changes`, `project_requirements`, `requirement_assignees`, `project_meetings` (with general meetings, about no project), `meeting_attendees`, `project_expenses` (Design's), `blocked_changes`, `project_budgets` and `project_budget_lines` (cost budgets, in versions) |
-| Design work | `work_entries`, `work_entry_comments`, `boa_entries` (a Design project's BOA rows for the client) |
-| Execution site costs and pricing | `project_staff`, `site_logs`, `site_log_photos`, `supplier_orders`, `supplier_order_sequences`, `pocket_entries`, `pocket_requests`, `site_expenses`, `supervision_withdrawals`, `labour_weeks`, `labour_week_days`, `project_labour_defaults`, `boqs`, `boq_lines`, `boq_deliveries`, `boq_sequences` |
+| Design work | `work_entries`, `work_entry_comments`, `boa_entries` (a Design project's CPM rows for the client) |
+| Execution site costs and pricing | `project_staff`, `site_logs`, `site_log_photos`, `work_types`, `project_work_items`, `project_work_item_changes`, `supplier_orders`, `supplier_order_sequences`, `pocket_entries`, `pocket_requests`, `site_expenses`, `supervision_withdrawals`, `labour_weeks`, `labour_week_days`, `project_labour_defaults`, `boqs`, `boq_lines`, `boq_deliveries`, `boq_sequences` |
 | Billing (cash ledger) | `invoices`, `invoice_lines`, `invoice_deliveries`, `invoice_sequences`, `payments`, `billing_settings`, `exchange_rates` |
 | Working time, hours ledger and time off | `working_time_policies`, `user_schedules`, `user_schedule_days`, `hour_excuses`, `hour_excuse_days`, `time_off_requests`, `company_holidays`, `company_holiday_days` |
 | Salary advances | `salary_advances`, `salary_advance_repayments` |
@@ -233,7 +234,7 @@ The `ProjectPalette` migration (18 Nov 2026) only moves data: every project gets
 
 The `TimeOffHours` migration (26 Nov 2026) adds `work_entries.time_off_overtime` (tinyint(1), not null, default 0): hours on a day of time off that a super admin approved as overtime, every minute of them overtime ([time-off.md](time-off.md), "Hours and time off"). Every existing entry is 0. It also adds `work_entry_time_off` to `ck_blocked_changes_kind`, for hours waiting for that approval. `Down` deletes those blocked changes, restores the check and drops the column.
 
-The `Boa` migration (30 Nov 2026) adds `boa_entries`: a Design project's BOA, one row per day (`date`, `receipts`, `submissions`, `minutes`, `client_comments`, each up to 4000 characters, and `outside_scope`), with who added and last changed it ([design.md](design.md#boa)). It inserts the `boa:manage` permission (Design) and grants it to super admins. `Down` removes people's grants and revokes of it, drops the table and deletes the permission.
+The `Boa` migration (30 Nov 2026) adds `boa_entries`: a Design project's CPM, one row per day (`date`, `receipts`, `submissions`, `minutes`, `client_comments`, each up to 4000 characters, and `outside_scope`), with who added and last changed it ([design.md](design.md#cpm-construction-progress-monitoring)). It inserts the `boa:manage` permission (Design) and grants it to super admins. `Down` removes people's grants and revokes of it, drops the table and deletes the permission.
 
 The `BreakStaysInDecember` migration (1 Dec 2026) deletes the company week with no break from 1 December 2026 that `OvertimeThreshold` put in, a decision the owner took back on 19 November: the paid break stays 60 minutes. Production had the row deleted then, so it changes nothing there; development and new databases lose it. Only the seeded row (no `created_by_id`) goes. `Down` does nothing.
 
@@ -348,6 +349,20 @@ again and when (`relog_opened_by_id`, `relog_opened_at`) and who undid it and wh
 foreign keys to `work_entries` and `users` are RESTRICT and indexed. It seeds `work_entry:refuse` (Design, super admins).
 No existing row changes; `Down` drops the table, leaving refused hours deleted, and deletes people's grants of the
 permission before it. The model now has 162 tables.
+
+The `SiteWorkTypes` migration (28 Dec 2026) adds Execution's progress by work type
+([execution.md](execution.md#progress-by-work-type)): `work_types` (`name`, unique; `position`, `archived_at`), seeded with
+nine; `project_work_items`, one row per site and type (`starts_on`, `deadline`, `weight` decimal(5,4), `progress_pct`,
+`removed_at`), with checks on the dates, the weight and the percentage; and `project_work_item_changes`, the percentages
+said for an item, with their reason. Every foreign key is RESTRICT. It seeds `site_progress:manage` (admins, super admins),
+an Execution permission. No existing row changes: a site keeps its `progress_pct` until its items are set. `Down` drops the
+three tables and the permission. The model now has 165 tables.
+
+The `HybridEmployees` migration (28 Dec 2026) adds `users.is_hybrid` (false for everyone) for Design employees who also
+work in Execution ([employees.md](employees.md#hybrid-employees)), with the check `ck_users_hybrid_is_design_employee`: only
+an employee whose `domain_code` is `design` can be one. `Down` drops both.
+
+The `CpmPermissionTitle` migration (28 Dec 2026) only rewords the title of `boa:manage` in `permissions`: the record is called CPM, not BOA. No table changes.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

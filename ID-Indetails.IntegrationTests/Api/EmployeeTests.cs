@@ -336,4 +336,108 @@ public class EmployeeTests(ApiFactory api) : IClassFixture<ApiFactory>
         await (await Client.PutJsonAsync("/api/me/profile", new { firstName = "", lastName = "Nassar" }, employee.AccessToken))
             .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
     }
+
+    [Fact]
+    public async Task A_design_employee_made_hybrid_works_in_execution_too_until_it_is_undone()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, siteAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Execution);
+        var (_, _, designAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Design);
+        var (email, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var site = await new ProjectTestSteps(_steps).CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        var id = employee.User.Id;
+        var url = $"/api/employees/{id}/hybrid";
+
+        // someone of one business can't choose, and Execution doesn't see them yet
+        await (await Client.PutJsonAsync(url, new { isHybrid = true }, designAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.EmployeeChangeNotAllowed);
+        await (await Client.PutJsonAsync(url, new { isHybrid = true }, siteAdmin.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+        await (await Client.GetAsync($"/api/projects/{site.Id}", employee.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+
+        var hybrid = await OkAsync<EmployeeResponse>(Client.PutJsonAsync(url, new { isHybrid = true }, superAdmin.AccessToken));
+        (hybrid.IsHybrid, hybrid.Domain, hybrid.IsJoker).ShouldBe((true, DomainCodes.Design, false));
+        await (await Client.PutJsonAsync(url, new { isHybrid = true }, superAdmin.AccessToken)).ShouldFailWithAsync(422, ErrorCodes.HybridUnchanged);
+
+        // both sides open to them on their next request, with the same token
+        var me = await OkAsync<CurrentUserResponse>(Client.GetAsync("/api/auth/me", employee.AccessToken));
+        me.IsHybrid.ShouldBeTrue();
+        me.VisibleDomains.Order().ShouldBe([DomainCodes.Design, DomainCodes.Execution]);
+        me.Permissions.ShouldContain(PermissionCodes.WorkEntryCreate);
+        me.Permissions.ShouldContain(PermissionCodes.SiteLogCreate);
+        (await Client.GetAsync($"/api/projects/{site.Id}", employee.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+
+        // Execution finds them and puts them on a site, and Design keeps them
+        (await SearchAsync(siteAdmin, $"domain=execution&search={email}")).Items.ShouldHaveSingleItem().IsHybrid.ShouldBeTrue();
+        (await SearchAsync(designAdmin, $"domain=design&search={email}")).TotalCount.ShouldBe(1);
+        (await Client.PutJsonAsync($"/api/projects/{site.Id}/staff", new { staffIds = new[] { id } }, siteAdmin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+        Task<long> OnSitesAsync() => _steps.ScalarAsync<long>("SELECT COUNT(*) FROM project_staff WHERE user_id = @u AND removed_at IS NULL", ("@u", id));
+        (await OnSitesAsync()).ShouldBe(1);
+
+        var alone = await OkAsync<EmployeeResponse>(Client.PutJsonAsync(url, new { isHybrid = false }, superAdmin.AccessToken));
+        (alone.IsHybrid, alone.IsJoker).ShouldBe((false, false));
+        (await OnSitesAsync()).ShouldBe(0);
+        await (await Client.GetAsync($"/api/projects/{site.Id}", employee.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+        await (await Client.GetAsync($"/api/employees/{id}", siteAdmin.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+
+        // both changes are on the activity, and they were told of each
+        (await _steps.ScalarAsync<long>("SELECT COUNT(*) FROM activity_events WHERE kind = @k AND subject_id = @u",
+            ("@k", ActivityEventKinds.EmployeeHybridChanged), ("@u", id))).ShouldBe(2);
+        (await _steps.ScalarAsync<long>("SELECT COUNT(*) FROM notifications WHERE kind = @k AND recipient_id = @u",
+            ("@k", NotificationKinds.HybridChanged), ("@u", id))).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Execution_sees_a_hybrid_without_their_pay_or_hours_and_does_not_change_their_account()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, siteMoney) = await _steps.MoneyAdminAsync(superAdmin, DomainCodes.Execution);
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var id = employee.User.Id;
+        await OkAsync<PayResponse>(Client.PostJsonAsync($"/api/employees/{id}/pay", new { amount = 1840 }, superAdmin.AccessToken));
+        await OkAsync<EmployeeResponse>(Client.PutJsonAsync($"/api/employees/{id}/hybrid", new { isHybrid = true }, superAdmin.AccessToken));
+
+        var seen = await OkAsync<EmployeeResponse>(Client.GetAsync($"/api/employees/{id}", siteMoney.AccessToken));
+        seen.IsHybrid.ShouldBeTrue();
+        seen.CurrentPay.ShouldBeNull();
+        (await OkAsync<EmployeeResponse>(Client.GetAsync($"/api/employees/{id}", superAdmin.AccessToken))).CurrentPay.ShouldNotBeNull();
+
+        (await Client.GetAsync($"/api/employees/{id}/pay", siteMoney.AccessToken)).IsSuccessStatusCode.ShouldBeFalse();
+        await (await Client.PutJsonAsync($"/api/employees/{id}/role", new { role = RoleCodes.Admin }, siteMoney.AccessToken))
+            .ShouldFailWithAsync(403, ErrorCodes.EmployeeChangeNotAllowed);
+        await (await Client.PostEmptyAsync($"/api/employees/{id}/deactivate", siteMoney.AccessToken))
+            .ShouldFailWithAsync(403, ErrorCodes.EmployeeChangeNotAllowed);
+    }
+
+    [Fact]
+    public async Task Personal_changes_stay_when_someone_becomes_hybrid_and_a_new_role_or_a_move_ends_it()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, employee) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var id = employee.User.Id;
+        await OkAsync<UserPermissionsResponse>(Client.PutJsonAsync($"/api/users/{id}/permissions", new
+        {
+            changes = new object[]
+            {
+                new { code = PermissionCodes.SalaryView, action = "grant" },
+                new { code = PermissionCodes.SiteLogCreate, action = "grant" },
+            },
+        }, superAdmin.AccessToken));
+
+        // the site log is among an Execution employee's defaults, so only the other one is still a personal change
+        await OkAsync<EmployeeResponse>(Client.PutJsonAsync($"/api/employees/{id}/hybrid", new { isHybrid = true }, superAdmin.AccessToken));
+        var held = await OkAsync<UserPermissionsResponse>(Client.GetAsync($"/api/users/{id}/permissions", superAdmin.AccessToken));
+        held.IsHybrid.ShouldBeTrue();
+        held.Overrides.ShouldHaveSingleItem().Code.ShouldBe(PermissionCodes.SalaryView);
+        held.RoleDefaults.ShouldContain(PermissionCodes.SiteLogCreate);
+
+        (await OkAsync<EmployeeResponse>(Client.PutJsonAsync($"/api/employees/{id}/role", new { role = RoleCodes.Admin }, superAdmin.AccessToken)))
+            .IsHybrid.ShouldBeFalse();
+        await (await Client.PutJsonAsync($"/api/employees/{id}/hybrid", new { isHybrid = true }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(422, ErrorCodes.HybridNotAllowed);
+
+        var (_, _, other) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        await OkAsync<EmployeeResponse>(Client.PutJsonAsync($"/api/employees/{other.User.Id}/hybrid", new { isHybrid = true }, superAdmin.AccessToken));
+        var moved = await OkAsync<EmployeeResponse>(Client.PutJsonAsync($"/api/employees/{other.User.Id}/domain",
+            new { domainCode = DomainCodes.Execution }, superAdmin.AccessToken));
+        (moved.Domain, moved.IsHybrid).ShouldBe((DomainCodes.Execution, false));
+    }
 }

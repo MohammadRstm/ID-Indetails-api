@@ -218,6 +218,9 @@ public static class PushText
             NotificationKinds.DomainChanged => new("You moved", Domain(Text(payload, "to")) is { } domain
                 ? $"You're now in {domain}."
                 : "You moved to the other domain."),
+            NotificationKinds.HybridChanged => new("Where you work changed", Bool(payload, "isHybrid") is true
+                ? "You also work in Execution now."
+                : "You work in Design only now."),
             NotificationKinds.TeamChanged => new("Your department changed", HasValue(payload, "teamId")
                 ? "You were moved to another department."
                 : "You were taken out of your department."),

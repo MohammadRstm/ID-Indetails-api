@@ -116,12 +116,12 @@ public sealed class MyTimeService(
         var me = await MeAsync(cancellationToken);
         var month = SelfService.MonthOf(query.Month, clock.CompanyToday, inputs.EmploymentOf(me).JoinedOn);
         var inProgress = clock.CompanyToday < month.AddMonths(1);
-        if (!PayrollInputs.LedgerApplies(me))
+        var input = (await inputs.ForAsync([me], [month], cancellationToken))[0].Input;
+        if (!input.LedgerApplies)
         {
             return new MyShortDaysResponse(month, inProgress, false, 0, 0, 0, []);
         }
 
-        var input = (await inputs.ForAsync([me], [month], cancellationToken))[0].Input;
         var work = SalaryCalculator.SoFar(input, Overtime.Of(input.Work, input.Calendar));
         var days = MadeUpDays.Of(SalaryCalculator.ShortDaysOf(input, work), SalaryCalculator.LedgerOf(input, work), work);
 
@@ -178,7 +178,10 @@ public sealed class MyTimeService(
         }
 
         var employment = inputs.EmploymentOf(person);
-        var (months, total) = MyTime.MonthsPage(employment.JoinedOn, clock.CompanyToday, query.Page, employment.LeftOn);
+        // the months they were an admin or outside Design asked no hours of them
+        var roles = (await inputs.RoleHistoriesAsync([person.Id], cancellationToken))[person.Id];
+        var (months, total) = MyTime.MonthsPage(
+            employment.JoinedOn, clock.CompanyToday, query.Page, employment.LeftOn, keptHours: month => !roles.FixedSalaryMonth(month));
         var ledgers = (await inputs.ForAsync([person], months, cancellationToken))
             .Select(m => SelfService.LedgerMonth(m, SalaryCalculator.LedgerOf(m.Input, SalaryCalculator.SoFar(m.Input, Overtime.Of(m.Input.Work, m.Input.Calendar)))))
             .ToList();

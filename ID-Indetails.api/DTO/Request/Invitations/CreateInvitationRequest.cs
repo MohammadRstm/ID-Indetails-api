@@ -11,6 +11,9 @@ public sealed record CreateInvitationRequest
     /// <summary>design or execution. Must be empty for super admins; admins may omit it (their own domain).</summary>
     public string? DomainCode { get; init; }
 
+    /// <summary>A Design employee who also works in Execution. Only for employees of Design.</summary>
+    public bool IsHybrid { get; init; }
+
     public long? TeamId { get; init; }
 
     public string? Position { get; init; }

@@ -14,8 +14,9 @@ public sealed class EmployeeRepository(IdIndetailsDbContext db) : IEmployeeRepos
         CancellationToken cancellationToken = default)
     {
         var domains = search.Domains.ToList();
+        var seesExecution = domains.Contains(DomainCodes.Execution);
         var query = db.Users.AsNoTracking().Where(u =>
-            u.DomainCode != null ? domains.Contains(u.DomainCode) : search.IncludeSuperAdmins);
+            u.DomainCode != null ? domains.Contains(u.DomainCode) || (u.IsHybrid && seesExecution) : search.IncludeSuperAdmins);
 
         query = search.Status is { } status
             ? query.Where(u => u.Status == status)
@@ -38,7 +39,7 @@ public sealed class EmployeeRepository(IdIndetailsDbContext db) : IEmployeeRepos
 
         if (search.Domain is { } domain)
         {
-            query = query.Where(u => u.DomainCode == domain);
+            query = query.Where(u => u.DomainCode == domain || (u.IsHybrid && domain == DomainCodes.Execution));
         }
 
         // Every word must appear in the name, email or position (the collation ignores case).
@@ -116,6 +117,7 @@ public sealed class EmployeeRepository(IdIndetailsDbContext db) : IEmployeeRepos
             u.Phone,
             u.RoleCode,
             u.DomainCode,
+            u.IsHybrid,
             u.TeamId,
             u.Team != null ? u.Team.Name : null,
             u.Position,

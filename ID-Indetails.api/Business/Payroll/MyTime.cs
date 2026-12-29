@@ -79,18 +79,26 @@ public static class MyTime
         return working.Count > 0 ? (decimal)working.Count(d => d < today) / working.Count : 1m;
     }
 
-    /// <summary>One page of months, newest first, from this month (or the month they left) back to the month they joined.</summary>
-    public static (IReadOnlyList<DateOnly> Months, int TotalMonths) MonthsPage(DateOnly joinedOn, DateOnly today, int page, DateOnly? leftOn = null)
+    /// <summary>
+    /// One page of months, newest first, from this month (or the month they left) back to the month they joined, leaving
+    /// out those <paramref name="keptHours"/> says they kept no hours in.
+    /// </summary>
+    public static (IReadOnlyList<DateOnly> Months, int TotalMonths) MonthsPage(
+        DateOnly joinedOn,
+        DateOnly today,
+        int page,
+        DateOnly? leftOn = null,
+        Func<DateOnly, bool>? keptHours = null)
     {
         var last = leftOn is { } left && left < today ? left : today;
         var current = new DateOnly(last.Year, last.Month, 1);
-        var total = Math.Max(0, (current.Year * 12 + current.Month) - (joinedOn.Year * 12 + joinedOn.Month) + 1);
-        var months = Enumerable.Range((page - 1) * MonthsPerPage, MonthsPerPage)
-            .Where(i => i < total)
+        var employed = Math.Max(0, (current.Year * 12 + current.Month) - (joinedOn.Year * 12 + joinedOn.Month) + 1);
+        var months = Enumerable.Range(0, employed)
             .Select(i => current.AddMonths(-i))
+            .Where(m => keptHours is null || keptHours(m))
             .ToList();
 
-        return (months, total);
+        return (months.Skip((page - 1) * MonthsPerPage).Take(MonthsPerPage).ToList(), months.Count);
     }
 
     private static decimal Round(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);

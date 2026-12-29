@@ -22,16 +22,57 @@ public class SupplierOrderRulesTests
     }
 
     [Fact]
-    public void The_totals_add_the_quantities_and_amounts_then_the_tax_less_the_discount()
+    public void The_totals_add_the_quantities_and_the_amounts()
     {
         var content = new SupplierOrderContent
         {
             Rows = [new SupplierOrderRow { Quantity = 120, UnitPrice = 2.1m }, new SupplierOrderRow { Quantity = 182, UnitPrice = 1.25m }, new SupplierOrderRow { Quantity = 47, Amount = 399.5m }],
-            Tax = 12,
-            Discount = 2,
         };
 
-        SupplierOrderRules.Compute(content, "USD").ShouldBe(new SupplierOrderRules.Totals(3, 349m, 879m, 12m, 2m, 889m));
+        SupplierOrderRules.Compute(content, "USD").ShouldBe(new SupplierOrderRules.Totals(3, 349m, 879m, 0m));
+    }
+
+    [Fact]
+    public void The_writers_share_is_each_rows_or_the_whole_orders_and_never_changes_the_total()
+    {
+        var rows = new SupplierOrderContent
+        {
+            Rows = [new SupplierOrderRow { Amount = 1000, MyShare = 10 }, new SupplierOrderRow { Quantity = 3, UnitPrice = 11.11m, MyShare = 5 }, new SupplierOrderRow { Amount = 200 }],
+        };
+        var byRow = SupplierOrderRules.Compute(rows, "USD");
+        byRow.MyShare.ShouldBe(101.67m);
+        byRow.Total.ShouldBe(1233.33m);
+
+        var whole = new SupplierOrderContent { Rows = [new SupplierOrderRow { Amount = 1000 }, new SupplierOrderRow { Amount = 200, MyShare = 0 }], MyShare = 10 };
+        SupplierOrderRules.Compute(whole, "USD").ShouldSatisfyAllConditions(t => t.MyShare.ShouldBe(120m), t => t.Total.ShouldBe(1200m));
+
+        // pounds are whole
+        SupplierOrderRules.Compute(new SupplierOrderContent { Rows = [new SupplierOrderRow { Amount = 1005, MyShare = 10 }] }, "LBP").MyShare.ShouldBe(101m);
+    }
+
+    [Fact]
+    public void The_share_is_a_percentage_given_on_the_rows_or_on_the_whole_order_not_both()
+    {
+        var order = SupplierOrderRules.DefaultContent();
+        List<(string, string)> Failures(SupplierOrderContent content) => SupplierOrderContentCheck.Failures(content).Select(f => (f.PropertyName, f.ErrorMessage)).ToList();
+
+        Failures(order with { MyShare = 10, Rows = [new SupplierOrderRow { Amount = 1, MyShare = 0 }] }).ShouldBeEmpty();
+        Failures(order with { MyShare = 10, Rows = [new SupplierOrderRow { Amount = 1, MyShare = 5 }] })
+            .ShouldBe([("content.myShare", "Give your share on the rows or on the whole order, not both.")]);
+        Failures(order with { MyShare = 101, Rows = [new SupplierOrderRow { Amount = 1, MyShare = -1 }] })
+            .ShouldBe([("content.rows[0].myShare", "Your share is 0 to 100%."), ("content.myShare", "Your share is 0 to 100%.")]);
+    }
+
+    [Fact]
+    public void An_order_saved_before_the_share_existed_gets_its_column_once()
+    {
+        var before = SupplierOrderRules.DefaultContent();
+        before = before with { Columns = before.Columns.Where(c => c.Kind != SupplierOrderColumnKind.MyShare).ToList() };
+        SupplierOrderContentCheck.Failures(before).Select(f => f.ErrorMessage).ShouldBe(["An order has one my share column."]);
+
+        var read = SupplierOrderRules.WithMyShare(before);
+        read.Columns[^1].Kind.ShouldBe(SupplierOrderColumnKind.MyShare);
+        SupplierOrderRules.WithMyShare(read).Columns.Count.ShouldBe(before.Columns.Count + 1);
     }
 
     [Fact]
@@ -58,7 +99,7 @@ public class SupplierOrderRulesTests
     public void A_new_order_starts_with_the_papers_columns_and_passes_the_checks()
     {
         var content = SupplierOrderRules.DefaultContent();
-        content.Columns.Select(c => c.LabelEn).ShouldBe(["Product Code", "Description", "Filling", "Box", "Part", "Quantity", "Unit Price", "Discount %", "Amount"]);
+        content.Columns.Select(c => c.LabelEn).ShouldBe(["Product Code", "Description", "Filling", "Box", "Part", "Quantity", "Unit Price", "Discount %", "Amount", "My share %"]);
         content.Columns.ShouldAllBe(c => !string.IsNullOrWhiteSpace(c.LabelAr));
         SupplierOrderContentCheck.Failures(content).ShouldBeEmpty();
     }
@@ -76,18 +117,16 @@ public class SupplierOrderRulesTests
                 new SupplierOrderRow { Discount = 120, Amount = 1, Cells = new Dictionary<string, string?> { ["filling"] = "two" } },
                 new SupplierOrderRow { Quantity = 2 },
             ],
-            Tax = -3,
         };
 
         var failures = SupplierOrderContentCheck.Failures(content).Select(f => (f.PropertyName, f.ErrorMessage)).ToList();
         failures.ShouldContain(("content.columns", "An order has one unit price column."));
-        failures.ShouldContain(("content.columns[8].id", "Each column needs its own key."));
-        failures.ShouldContain(("content.columns[8].labelEn", "Name the column in Arabic or English."));
+        failures.ShouldContain(("content.columns[9].id", "Each column needs its own key."));
+        failures.ShouldContain(("content.columns[9].labelEn", "Name the column in Arabic or English."));
         failures.ShouldContain(("content.rows[0].quantity", "The quantity can't be negative."));
         failures.ShouldContain(("content.rows[1].discount", "The discount is 0 to 100%."));
         failures.ShouldContain(("content.rows[1].cells.filling", "Enter a number."));
         failures.ShouldContain(("content.rows[2].amount", "Enter the amount, or the quantity and the unit price."));
-        failures.ShouldContain(("content.tax", "The tax can't be negative."));
     }
 }
 

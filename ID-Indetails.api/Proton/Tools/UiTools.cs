@@ -71,6 +71,7 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
 
     private static readonly ProtonEndpoint Requirements = ProtonEndpoint.Of<RequirementsController>(nameof(RequirementsController.List));
     private static readonly ProtonEndpoint Timeline = ProtonEndpoint.Of<WorkInsightsController>(nameof(WorkInsightsController.Timeline));
+    private static readonly ProtonEndpoint SiteProgress = ProtonEndpoint.Of<SiteProgressController>(nameof(SiteProgressController.Get));
     private static readonly ProtonEndpoint ProjectWork = ProtonEndpoint.Of<WorkInsightsController>(nameof(WorkInsightsController.ProjectWork));
     private static readonly ProtonEndpoint Meetings = ProtonEndpoint.Of<MeetingsController>(nameof(MeetingsController.List));
     private static readonly ProtonEndpoint Insights = ProtonEndpoint.Of<FinanceInsightsController>(nameof(FinanceInsightsController.Project));
@@ -86,7 +87,7 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
         "where its profit comes from and what-if simulations) on a Design client project or a site for those who see its money, and " +
         "on Design projects analytics (charts of its work), contributors (who worked on it and how much), timeline (its history as " +
         "a calendar), files (the project's files, optionally one section), portal (what its client sees in the client portal, who " +
-        "of them has access, and the discussion with them) or boa (a Design project's dated record for the client of requests, " +
+        "of them has access, and the discussion with them) or boa (the CPM tab, Construction Progress Monitoring: a Design project's dated record for the client of requests, " +
         "submissions, meetings and comments). Opening needs no other lookup; only read data too if the user also asked a question " +
         "about it. A project's tab or a record's page can open on one part of it (spot), as show_spot lists them. A list of " +
         "them is open_page; a form to make a new one is open_surface. The kinds, by area:" +
@@ -196,11 +197,12 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
                 || (!access.Has(PermissionCodes.FinancialView) && !access.Has(PermissionCodes.WorkEntryViewAll))),
             ProtonProjectSection.Analytics or ProtonProjectSection.Contributors => design && await context.CanCallAsync(ProjectWork),
             ProtonProjectSection.Requirements => await context.CanCallAsync(Requirements),
-            ProtonProjectSection.Timeline => design && await context.CanCallAsync(Timeline),
+            // a site's timeline is its work types, for everyone who sees it
+            ProtonProjectSection.Timeline => await context.CanCallAsync(design ? Timeline : SiteProgress),
             ProtonProjectSection.Meetings => await context.CanCallAsync(Meetings),
             ProtonProjectSection.Files => await portal.CanOpenFilesAsync(project, part, context),
             ProtonProjectSection.Portal => await portal.CanOpenPortalAsync(project, part, context, cancellationToken),
-            // a Design project's BOA, for those who keep it
+            // a Design project's CPM, for those who keep it
             ProtonProjectSection.Boa => design && await context.CanCallAsync(Boa),
             _ => false,
         };
@@ -864,7 +866,7 @@ public sealed class OpenSurfaceTool(
         [ProtonSettingsSection.General] = [],
         [ProtonSettingsSection.Time] = [PermissionCodes.DomainSettingsManage, PermissionCodes.WorkingTimeManage],
         [ProtonSettingsSection.Finance] = [PermissionCodes.BillingSettingsManage, PermissionCodes.ExchangeRateManage, PermissionCodes.CompanySettingsManage, PermissionCodes.WorkingTimeManage],
-        [ProtonSettingsSection.Projects] = [PermissionCodes.DomainSettingsManage],
+        [ProtonSettingsSection.Projects] = [PermissionCodes.DomainSettingsManage, PermissionCodes.SiteProgressManage],
         [ProtonSettingsSection.Notifications] = [PermissionCodes.DomainSettingsManage],
         [ProtonSettingsSection.Teams] = [PermissionCodes.TeamManage],
         [ProtonSettingsSection.Admins] = [PermissionCodes.EmployeeInvite, PermissionCodes.EmployeeInviteSuperAdmin, PermissionCodes.PermissionManage],
@@ -1084,6 +1086,11 @@ public sealed class OpenSurfaceTool(
         {
             case ProtonSurface.ProjectProgress:
                 var open = await projects.GetAsync(project!.Id, cancellationToken);
+                if (open.Domain == DomainCodes.Execution)
+                {
+                    throw new ProtonToolInputException("A site's progress comes from its work types: open its timeline tab instead.");
+                }
+
                 return open.Status is ProjectStatus.Completed or ProjectStatus.Archived
                     ? throw new ProtonToolInputException("The project is completed or archived: its progress no longer changes.")
                     : null;

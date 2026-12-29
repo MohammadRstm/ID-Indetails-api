@@ -24,6 +24,9 @@ public static class RateLimitPolicies
     /// <summary>Heavy exports (CSV): per signed-in user.</summary>
     public const string Export = "export";
 
+    /// <summary>A document drawn again as it is typed: per signed-in user, with more room than an export.</summary>
+    public const string Preview = "preview";
+
     /// <summary>File uploads: per signed-in user.</summary>
     public const string Upload = "upload";
 

@@ -26,17 +26,16 @@ public sealed record SupplierOrderSummaryResponse(
 
 /// <param name="ItemCount">The quantities added up.</param>
 /// <param name="OtherTotal">The total in <paramref name="OtherCurrency"/> at <paramref name="LbpPerUsd"/>; null without a rate on the order's date.</param>
+/// <param name="MyShare">What the writer gets, beside the total and never part of it.</param>
 public sealed record SupplierOrderTotalsResponse(
     int Rows,
     decimal ItemCount,
-    decimal Sum,
-    decimal Tax,
-    decimal Discount,
     decimal Total,
     string OtherCurrency,
     decimal? OtherTotal,
     decimal? LbpPerUsd,
-    DateOnly? RateFrom);
+    DateOnly? RateFrom,
+    decimal MyShare);
 
 public sealed record AmountInWordsResponse(string Arabic, string English);
 
@@ -56,6 +55,10 @@ public sealed record SupplierOrderResponse(
     DateTime UpdatedAt,
     bool CanEdit,
     string? SupplierName);
+
+/// <summary>The client's PDF of an order as it is being typed.</summary>
+/// <param name="Pages">Each page as a WebP picture.</param>
+public sealed record SupplierOrderPreviewResponse(IReadOnlyList<byte[]> Pages);
 
 /// <summary>The company's LBP rate in force on a day, for the editor to show an order's other currency as it is typed.</summary>
 public sealed record SupplierOrderRateResponse(DateOnly Date, decimal? LbpPerUsd, DateOnly? EffectiveFrom);

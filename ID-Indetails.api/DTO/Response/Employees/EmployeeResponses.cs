@@ -17,8 +17,11 @@ public record EmployeeSummaryResponse
 
     public required string Role { get; init; }
 
-    /// <summary>Null for super admins.</summary>
+    /// <summary>Their home; null for super admins.</summary>
     public string? Domain { get; init; }
+
+    /// <summary>A Design employee who also works in Execution.</summary>
+    public bool IsHybrid { get; init; }
 
     public TeamSummaryResponse? Team { get; init; }
 

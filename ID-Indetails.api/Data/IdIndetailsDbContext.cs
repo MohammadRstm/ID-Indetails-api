@@ -168,6 +168,11 @@ public class IdIndetailsDbContext(DbContextOptions<IdIndetailsDbContext> options
     public DbSet<AccountLabel> AccountLabels => Set<AccountLabel>();
     public DbSet<ProjectType> ProjectTypes => Set<ProjectType>();
 
+    // Execution sites' progress by work type
+    public DbSet<WorkType> WorkTypes => Set<WorkType>();
+    public DbSet<ProjectWorkItem> ProjectWorkItems => Set<ProjectWorkItem>();
+    public DbSet<ProjectWorkItemChange> ProjectWorkItemChanges => Set<ProjectWorkItemChange>();
+
     public DbSet<OverheadItem> OverheadItems => Set<OverheadItem>();
     public DbSet<OverheadAmount> OverheadAmounts => Set<OverheadAmount>();
     public DbSet<OneOffExpense> OneOffExpenses => Set<OneOffExpense>();

@@ -20,6 +20,9 @@ public static class ActivityEventKinds
     public const string EmailChanged = "employee_email_changed";
     public const string RoleChanged = "role_changed";
     public const string EmployeeMoved = "employee_moved";
+
+    /// <summary>A Design employee was made hybrid (they also work in Execution), or no longer is.</summary>
+    public const string EmployeeHybridChanged = "employee_hybrid_changed";
     public const string PayChanged = "pay_changed";
 
     // Teams (subject: the team)
@@ -216,6 +219,11 @@ public static class ActivityEventKinds
 
     // Project types (company level, subject: the type; the change and its name in the payload)
     public const string ProjectTypeChanged = "project_type_changed";
+
+    // Execution sites' progress by work type: the list, a site's items, and a correction of one
+    public const string WorkTypeChanged = "work_type_changed";
+    public const string WorkItemsSet = "work_items_set";
+    public const string WorkItemProgressSet = "work_item_progress_set";
 
     // Company holidays (company level, subject: the holiday; the change, its name and days in the payload)
     public const string HolidayChanged = "holiday_changed";

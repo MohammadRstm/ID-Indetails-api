@@ -17,7 +17,7 @@ Invoices, payment receipts, client BOQs and variation orders, project reports, a
 | `GET /api/projects/{id}/report?kind=&from=&to=&sections=` | `financial:view` and `work_entry:view_all` | A Design project's report (below) |
 | `GET /api/company/salaries/pdf?month=&domain=&role=&search=` | `salary:view` | A month of salaries as a landscape PDF (`salaries-2026-11.pdf`, `salaries-2026-11-design.pdf` with a business): the same filters and people as the CSV export (10 a minute per user) |
 | `GET /api/company/schedules/pdf?domain=&search=` | `schedule:manage` | Everyone's week as a landscape PDF (`schedules-2026-11-11.pdf`, dated today in company time) (10 a minute per user) |
-| `GET /api/supplier-orders/{id}/pdf` | `supplier_order:create` (own) or `supplier_order:manage` | A supplier order in Arabic and English (`po-2026-001.pdf`). See below |
+| `GET /api/supplier-orders/{id}/pdf?myShare=` | `supplier_order:create` (own) or `supplier_order:manage` | A supplier order in Arabic and English (`po-2026-001.pdf`), or the writer's own copy with their share (`po-2026-001-my-share.pdf`). See below |
 | `GET /api/company/schedules/export?domain=&search=` | `schedule:manage` | The same people as CSV, a row each (`schedules-2026-11-11.csv`) (10 a minute per user) |
 
 - **Downloading a PDF records nothing.** To mark an invoice or BOQ as sent by hand, record a `download` or `whatsapp` delivery (`POST …/deliveries`), as before.
@@ -71,8 +71,12 @@ Every document opens with the company's letterhead (name, website and address fr
     fields that are filled in, each value under its Arabic and English names. With neither, that box isn't drawn.
   - The table: each column's Arabic name over its English one, then the rows. Numbers are centred; text follows its
     column's direction. The header row repeats on every page.
-  - The totals (item count, sum, tax, discount, total, and the other currency at the company's rate when there is one),
-    the amount in Arabic and English words, and the note.
+  - The totals (item count, total, and the other currency at the company's rate when there is one), the amount in Arabic
+    and English words, and the note.
+  - The writer's share (My share) is only on their own copy: a column with each row's amount and percentage when it is
+    given on the rows, a line in the totals, and "My copy, with my share" in the footer.
+  - The editor shows the client's PDF under the order as it is typed, as pictures of its pages
+    (`POST /api/supplier-orders/{id}/preview`), so it needs no PDF viewer and works on a phone.
   - The footer: the number, the day it was printed and "Page X of Y".
   - It is the only document made with QuestPDF (below), because it mixes Arabic and English.
 

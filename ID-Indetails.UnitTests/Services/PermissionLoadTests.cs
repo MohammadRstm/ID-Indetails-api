@@ -32,7 +32,7 @@ public class PermissionLoadTests
     // each request has its own service, as each has its own scope
     private PermissionService Service() => new(_permissions.Object, _users.Object, _cache, _loads);
 
-    private static UserRoleSnapshot Admin => new(UserId, "admin", "design", UserStatus.Active, null, null);
+    private static UserRoleSnapshot Admin => new(UserId, "admin", "design", IsHybrid: false, UserStatus.Active, null, null);
 
     [Fact]
     public async Task Requests_arriving_together_share_one_load()

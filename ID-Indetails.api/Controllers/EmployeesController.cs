@@ -105,6 +105,12 @@ public sealed class EmployeesController(IEmployeeService employeeService, ISignI
     public Task<EmployeeResponse> Move(long userId, MoveEmployeeRequest request, CancellationToken cancellationToken)
         => employeeService.MoveAsync(userId, request, cancellationToken);
 
+    /// <summary>Whether a Design employee also works in Execution. Only for callers who see both businesses.</summary>
+    [HttpPut("{userId:long}/hybrid")]
+    [HasPermission(PermissionCodes.EmployeeManage)]
+    public Task<EmployeeResponse> SetHybrid(long userId, SetHybridRequest request, CancellationToken cancellationToken)
+        => employeeService.SetHybridAsync(userId, request, cancellationToken);
+
     /// <summary>Pay history, newest first.</summary>
     [HttpGet("{userId:long}/pay")]
     [HasPermission(PermissionCodes.EmployeePayManage)]

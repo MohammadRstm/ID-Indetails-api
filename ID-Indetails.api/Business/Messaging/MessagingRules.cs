@@ -1,4 +1,5 @@
 using ID_Indetails.api.Business.Common;
+using ID_Indetails.api.Business.Employees;
 using ID_Indetails.api.Business.Files;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Enums;
@@ -12,7 +13,8 @@ namespace ID_Indetails.api.Business.Messaging;
 /// of the team's domain, and the super admins. Moving someone changes the chats they see, history included.</item>
 /// <item>So employees see their own team's chat, admins every team chat of their domain, super admins all of them.</item>
 /// <item>Super admins message anyone directly; everyone else messages their own domain and the super admins, never the
-/// other domain. Nobody messages themselves, and only active people receive messages.</item>
+/// other domain. A hybrid (a Design employee who also works in Execution) and Execution's people message each other too;
+/// their team chat stays their department's. Nobody messages themselves, and only active people receive messages.</item>
 /// <item>Mentions exist only in group chats, and only of the chat's members.</item>
 /// <item>A message carries at most one voice note (an audio file) among its attachments.</item>
 /// <item>Whoever sent a message can delete it, whatever it carries. A shared work-entry comment stays: it belongs to the comment. So does a custom group's grey line, the record of what changed.</item>
@@ -48,7 +50,7 @@ public static class MessagingRules
             ? null
             : RuleDenial.Invalid(ErrorCodes.ValidationFailed, "memberIds", $"A group has at most {MaxGroupMembers} people.");
 
-    public sealed record Person(long Id, string Role, string? Domain, long? TeamId, UserStatus Status);
+    public sealed record Person(long Id, string Role, string? Domain, long? TeamId, UserStatus Status, bool IsHybrid = false);
 
     public sealed record TeamChat(long TeamId, string Domain);
 
@@ -60,7 +62,9 @@ public static class MessagingRules
     };
 
     public static bool CanReach(Person from, Person to)
-        => from.Id != to.Id && (from.Role == RoleCodes.SuperAdmin || to.Role == RoleCodes.SuperAdmin || from.Domain == to.Domain);
+        => from.Id != to.Id && (from.Role == RoleCodes.SuperAdmin || to.Role == RoleCodes.SuperAdmin || from.Domain == to.Domain
+            || (to.Domain is not null && EmployeeRules.WorksIn(from.Domain, from.IsHybrid, to.Domain))
+            || (from.Domain is not null && EmployeeRules.WorksIn(to.Domain, to.IsHybrid, from.Domain)));
 
     public static RuleDenial? CheckRecipient(Person to)
         => to.Status == UserStatus.Active

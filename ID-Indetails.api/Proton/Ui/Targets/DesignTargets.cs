@@ -105,17 +105,15 @@ public static class DesignTargets
                 ProtonEndpoint.OfWrite<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.SetShares)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.DepartmentsHistory] = new("the departments' history", "a Design project's departments and shares over time; not budget_history",
                 ProtonEndpoint.Of<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.History)), ProtonRefType.Project, DomainCodes.Design),
-            [ProtonSurface.PlanHours] = new("the planned hours", "planned hours for each of a Design project's departments, not logged hours",
-                ProtonEndpoint.OfWrite<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.Set)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.DepartmentCost] = new("the department's cost", "who logged one department's hours on a project and their cost (item_id: the team)",
                 ProtonEndpoint.Of<ProjectDepartmentsController>(nameof(ProjectDepartmentsController.Get)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.ProjectContributor] = new("their work on the project", "one person's work on a Design project, entry by entry (item_id: the person)",
                 ProtonEndpoint.Of<WorkInsightsController>(nameof(WorkInsightsController.Contributor)), ProtonRefType.Project, DomainCodes.Design),
-            [ProtonSurface.BoaEntry] = new("the BOA row", "add a row to a Design project's BOA, or change one (item_id)",
+            [ProtonSurface.BoaEntry] = new("the CPM row", "add a row to a Design project's CPM (Construction Progress Monitoring), or change one (item_id)",
                 ProtonEndpoint.OfWrite<BoaController>(nameof(BoaController.Add)), ProtonRefType.Project, DomainCodes.Design),
             // a project's own windows, each on its page
-            [ProtonSurface.ProjectProgress] = new("the project's progress", "set a project's progress by hand",
-                ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.SetProgress)), ProtonRefType.Project),
+            [ProtonSurface.ProjectProgress] = new("the project's progress", "set a Design project's progress by hand",
+                ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.SetProgress)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.ProjectClient] = new("the project's client and type", "a Design project's client, and whether it is internal",
                 ProtonEndpoint.OfWrite<ProjectsController>(nameof(ProjectsController.UpdateBilling)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.ProjectAbout] = new("the project's details", "a project's details and photo, read-only; not the project page (open_record) and not edit_project", ProtonRecords.ProjectGet, ProtonRefType.Project),
@@ -238,7 +236,7 @@ public sealed class DesignRecordReader(
 
 /// <summary>
 /// The item the Design business's windows open on, checked as their pages check it: a department's, a contributor's
-/// or a BOA row of this project, and the windows only a Design client project with departments has. Reads go through
+/// or a CPM row of this project, and the windows only a Design client project with departments has. Reads go through
 /// the services the windows' own pages read.
 /// </summary>
 public sealed class DesignSurfaceRules(
@@ -249,7 +247,7 @@ public sealed class DesignSurfaceRules(
 {
     private static readonly IReadOnlySet<ProtonSurface> Windows = new HashSet<ProtonSurface>
     {
-        ProtonSurface.DepartmentShares, ProtonSurface.DepartmentsHistory, ProtonSurface.PlanHours,
+        ProtonSurface.DepartmentShares, ProtonSurface.DepartmentsHistory,
         ProtonSurface.DepartmentCost, ProtonSurface.ProjectContributor, ProtonSurface.BoaEntry,
     };
 
@@ -271,10 +269,6 @@ public sealed class DesignSurfaceRules(
                 return (await departments.GetAsync(project.Id, cancellationToken)).Departments.Count > 0
                     ? null
                     : throw new ProtonToolInputException("The project has no departments, so no history.");
-            case ProtonSurface.PlanHours:
-                return (await departments.GetAsync(project.Id, cancellationToken)).Departments.Count > 0
-                    ? null
-                    : throw new ProtonToolInputException("The project has no departments to plan hours for.");
             case ProtonSurface.DepartmentCost:
                 // the window shows what each hour cost: only for those who see the money
                 if (!context.Access.Has(PermissionCodes.FinancialView))

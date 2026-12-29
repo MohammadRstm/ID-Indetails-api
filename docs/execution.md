@@ -148,11 +148,11 @@ Client statements, which listed materials supplied and froze their prices, are g
 
 ## Site staff and daily logs
 
-Site staff are Execution employees. They log no hours, so their pay is a fixed salary: a company cost in the company overview, like admins', never a site's ([company.md](company.md)). They record no site expenses by default (`material:create` is no longer an employee default; admins record them, or someone given the permission), and on the sites they oversee they report ground labour and write daily logs.
+Site staff are Execution employees, and hybrid employees put on a site (Design employees who also work in Execution, paid as Design's: [employees.md](employees.md#hybrid-employees)). Execution's own log no hours, so their pay is a fixed salary: a company cost in the company overview, like admins', never a site's ([company.md](company.md)). They record no site expenses by default (`material:create` is no longer an employee default; admins record them, or someone given the permission), and on the sites they oversee they report ground labour and write daily logs.
 
 **Who oversees a site** (`project_staff`):
-- `POST /api/projects` for an Execution site takes optional `staffIds`: each an active Execution employee, each once (`400 staffIds`). A site can be created with none and get its staff when it needs them; until then nobody writes its daily logs. A Design project takes none.
-- `PUT /api/projects/{id}/staff` (`project:edit`) `{ staffIds }` replaces the list (none to 50). Someone taken off keeps their row with `removedAt`, so their past records still say who they were; put back, the same row is used again.
+- `POST /api/projects` for an Execution site takes optional `staffIds`: each an active employee who works in Execution (hybrids included), each once (`400 staffIds`). A site can be created with none and get its staff when it needs them; until then nobody writes its daily logs. A Design project takes none.
+- `PUT /api/projects/{id}/staff` (`project:edit`) `{ staffIds }` replaces the list (none to 50). Someone taken off keeps their row with `removedAt`, so their past records still say who they were; put back, the same row is used again. Someone who stops working in Execution as an employee (a new role, a move to Design, no longer hybrid) comes off every site the same way.
 - The project shows them as `staff` (everyone, in the order they were put on) and as its `team` (the first 5 and the count), Execution only.
 - Sites that existed before got, as their staff, the Execution employees who had recorded their expenses or labour.
 
@@ -189,6 +189,60 @@ Each log is `{ id, project: { id, title }, person: { id, name }, body, voiceNote
 - Proton's `list_site_logs` and `list_my_site_logs` show each log's voice note transcript (`voice_transcript`, which may mishear: it says so) and how many photos it has; without a transcript Proton can't listen to the voice note. `look_at_site_photos` lets it look at up to six photos ([proton.md](proton.md#knowing-the-work-15-december-2026)).
 - Proton writes the user's own log for today and corrects it on its day (`propose_site_log`, the same rules), and changes a site's staff (`propose_site_staff`), each on a card.
 
+## Progress by work type
+
+How far a site is, measured by the kinds of work it has (HVAC, paint, ...), each with its own deadline inside the site's
+(decided 28 December 2026). It replaces requirements and the percentage set by hand as what moves a site's progress;
+Design projects are unchanged ([projects.md](projects.md#progress)). It also replaces the idea of measuring a site by its
+BOQ lines, which was never merged.
+
+**The list** (`work_types`) is Execution's, edited in its Settings. It started with HVAC, Sanitary, Electrical work,
+Flooring tile, Ceiling work, Paint, Wood work, Glass and doors, and Furniture.
+
+| Method and path | Needs | Purpose |
+|---|---|---|
+| `GET /api/work-types?includeArchived=` | `project:view`, Execution visible (`404` otherwise); `site_progress:manage` for the archived ones | The types, first to last: `[{ id, name, position, archived, inUse }]` |
+| `POST /api/work-types`, `PUT /api/work-types/{id}` | `site_progress:manage` | `{ name }`: a new type, last in the list, or a new name, which every site shows |
+| `POST /api/work-types/{id}/archive`, `/restore`, `DELETE /api/work-types/{id}`, `PUT /api/work-types/order` | `site_progress:manage` | As the project types ([company.md](company.md#project-types)): an archived type can't be newly picked (`422 work_type_archived`) but sites that have it keep it; only one no site ever had can be deleted (`422 work_type_in_use`) |
+
+**A site's items** (`project_work_items`):
+
+| Method and path | Needs | Purpose |
+|---|---|---|
+| `GET /api/projects/{id}/work-items` | `project:view` | The site's progress, its deadline, and each item: its type, dates, weight, percentage, where it should be by today (`plannedPct`), its `state`, the days left and who last said how far it is |
+| `GET /api/projects/{id}/work-items/history` | `project:view` | Every percentage said for its items, oldest first, with who, when and why, and how the whole site moved |
+| `PUT /api/projects/{id}/work-items` | the site's owner, or `site_progress:manage` | `{ siteDeadline, items: [{ workTypeId, startsOn?, deadline, weight?, progressPct? }] }`: every item the site has from now on, with the site's own deadline (its target date) |
+| `POST /api/projects/{id}/work-items/{itemId}/progress` | the same | `{ progressPct, reason }`: corrects how far along one is. It may go down |
+
+Rules (`Business/Execution/WorkItemRules.cs`):
+
+- **Who.** `site_progress:manage` is an Execution admin's and a super admin's by default. A site's owner does the same on
+  their own site without it. Everyone who sees the site reads its progress: percentages, dates and who said them, never
+  anyone's hours. The site must be open (`422 project_locked`).
+- **Dates.** The site and every item have a deadline, and an item's falls on or before the site's. A start is optional;
+  without one, an item counts from the first progress on it. Neither is before the site's start date.
+- **Changing the site's deadline** in its details (`PUT /api/projects/{id}`) to a day before some of its items' is `422
+  work_items_past_deadline`, naming them, unless `moveWorkItems` is true: they then end with the site. A site with items
+  can't lose its deadline.
+- **Weights** are fractions to four places that add up to exactly 1, given for every item or for none. With none, the
+  items share the site equally.
+- **Progress** is the items' percentages by weight, rounded down; it is 100% only when every item is. A completed or
+  archived site reads 100%, and reopening it brings back what its items say.
+- **A site not set up yet** keeps the percentage it had. An item put on a site may start at a percentage
+  (`progressPct`, 0 when left out), so a site under way doesn't fall to 0%; one already on it is corrected instead, with a
+  reason.
+- **Taking an item off** keeps what was said of it, and putting it back picks up there.
+- **State:** `done`; `late`, its deadline passed; `behind`, 20 points or more under where it should be by today, working
+  evenly from its start to the end of its deadline; `not_started`; otherwise `on_track`. An item with no start yet is
+  never behind.
+- **Money.** The site's percentage still feeds its projected cost, what is recognised to date and what the reports say
+  progress earned ([company.md](company.md#monthly-report)), so setting a site up moves those estimates.
+- Events: `work_items_set` (how many, those added and taken off), `work_item_progress_set` (the type, the percentage
+  before and after, and the reason, in the payload) and `work_type_changed`, all in the Projects group, beside the site's
+  own `progress_set`.
+- Proton reads them (`get_site_progress`, `list_work_types`) and changes them on a card (`propose_site_progress`,
+  `propose_work_type`).
+
 ## Supplier orders
 
 Orders the company sends to suppliers (طلبية), drafted by Execution employees and kept under an Execution project
@@ -206,7 +260,8 @@ activity, and it has nothing to do with BOQs. A project can keep any number of t
 | `POST /api/supplier-orders/{id}/duplicate` | `supplier_order:create` | A new order of the caller's with the same supplier, currency, fields, columns and rows, dated today, with a new number. `201` |
 | `DELETE /api/supplier-orders/{id}` | as the save | Soft delete (`deleted_at`). `204` |
 | `GET /api/supplier-orders/rate?date=` | as the list | The company's LBP rate in force on a day (today by default): `{ date, lbpPerUsd, effectiveFrom }`, null without one. The editor uses it to show the other currency as an order is typed |
-| `GET /api/supplier-orders/{id}/pdf` | as the list | The order as a PDF in Arabic and English (`po-2026-001.pdf`), made when asked for and never stored ([documents.md](documents.md)) |
+| `GET /api/supplier-orders/{id}/pdf?myShare=` | as the list | The order as a PDF in Arabic and English, made when asked for and never stored ([documents.md](documents.md)): the client's (`po-2026-001.pdf`), or with `myShare=true` the writer's own copy with their share (`po-2026-001-my-share.pdf`) |
+| `POST /api/supplier-orders/{id}/preview` | as the list | The body of a save: `{ pages }`, the client's PDF of it, each page a WebP picture (base64). Nothing is saved. The editor asks for it as the order is typed (60 a minute per user, `RateLimiting:PreviewPermitsPerMinute`) |
 
 Rules (`Business/Execution/SupplierOrderRules.cs`, the shape in `Validators/Execution/SupplierOrderValidators.cs`):
 
@@ -226,20 +281,26 @@ Rules (`Business/Execution/SupplierOrderRules.cs`, the shape in `Validators/Exec
   total, who made it, when) as columns, and the rest as one JSON document, `content`:
   - `fields`: the header's labelled values (`{ labelAr, labelEn, value, direction }`), up to 20. New orders start with
     Address, Phone, Reference and Account No.; any can be renamed, changed or taken out.
-  - `columns`: the table's columns in order (`{ id, kind, labelAr, labelEn, direction, width }`), 1 to 20. A column is
+  - `columns`: the table's columns in order (`{ id, kind, labelAr, labelEn, direction, width }`), 1 to 21. A column is
     named in Arabic, English or both; `direction` is `rtl`, `ltr` or `auto`; `width` (0.5–12, to two
-    decimals, so a column dragged wider moves smoothly) is its share of the table's width. `kind` is `text` or `number` (free columns), or `quantity`, `unit_price`, `discount` or `amount`. Every order has
-    exactly one quantity, unit price and amount column: they can be renamed and moved, never removed. The discount
+    decimals, so a column dragged wider moves smoothly) is its share of the table's width. `kind` is `text` or `number` (free columns), or `quantity`, `unit_price`, `discount`, `amount` or `my_share`. Every order has
+    exactly one quantity, unit price, amount and my share column: they can be renamed and moved, never removed. The discount
     column is optional. New orders start with the paper's columns: Product Code, Description, Filling, Box, Part,
-    Quantity, Unit Price, Discount % and Amount.
-  - `rows` (up to 500): `{ quantity, unitPrice, discount, amount, cells }`, where `cells` holds the free columns' values
+    Quantity, Unit Price, Discount %, Amount and My share %.
+  - `rows` (up to 500): `{ quantity, unitPrice, discount, amount, myShare, cells }`, where `cells` holds the free columns' values
     by column id (a number column's must be a number). Empty cells are dropped.
-  - `tax` and `discount` on the whole order, as amounts, and an optional `note`.
+  - `myShare`, the writer's share of the whole order (below), and an optional `note`.
 - **The amounts.** A row's amount is quantity × unit price × (1 − discount %) when its quantity and unit price are both
   given, rounded to cents (whole pounds in LBP), and saved so; otherwise the amount typed in, which is then required
   (`400` on `content.rows[i].amount`). The totals: the **item count** is the quantities added up (the paper's
-  "عدد الأصناف"), the **sum** the rows' amounts, and the **total** the sum plus tax less the discount (never below
-  nothing, `400` on `content.discount`).
+  "عدد الأصناف") and the **total** the rows' amounts (never below nothing, `400` on `content`). Orders had a tax and a
+  discount on the whole order until 29 December 2026, when the owner took them out; ones kept in an older order's
+  `content` are not read.
+- **My share** (owner, 29 December 2026): what the order's writer gets of it, as a percentage (0 to 100, 0 by default). It
+  is given on the rows (`rows[i].myShare`, of the row's amount) or on the whole order (`content.myShare`, of the
+  total), never on both (`400` on `content.myShare`). The API works it out beside the totals
+  (`totals.myShare`, rounded like the amounts): the amounts and the total don't change, and the
+  client's PDF leaves out the column and the figure; only the writer's own copy has them. An order saved before it existed gets the column when it is read.
 - **Currencies.** An order is in `USD` or `LBP`, never both. Its total is also shown in the other currency at the
   company's LBP rate in force on its date (`totals.otherTotal`, with `lbpPerUsd` and `rateFrom`), or not at all without
   a rate: the order still saves. Nothing is stored in the other currency.

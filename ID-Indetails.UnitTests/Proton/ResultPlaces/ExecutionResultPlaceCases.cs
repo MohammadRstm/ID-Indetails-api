@@ -61,6 +61,13 @@ public sealed class ExecutionResultPlaceCases : IResultPlaceCases
             NoRefs("labour_defaults"), OnSite(ProtonProjectPart.Labour)),
 
         new("propose_site_staff", new SiteStaffArgs(7, "Tower B", new UpdateProjectStaffRequest(), []), SiteDone, OnSite(ProtonProjectPart.Staff)),
+        new("propose_site_progress", new SiteProgressArgs(7, "Tower B", ProtonSiteProgressStep.Correct, "", 3, new CorrectWorkItemRequest(), null),
+            SiteDone, ProtonResultPlace.Of(ProtonRefType.Project, 7, ProtonProjectSection.Timeline)),
+        new("propose_work_type", new WorkTypeArgs(ProtonLabelStep.Create, null, "", new WorkTypeRequest(), null), NoRefs("work_type"),
+            new ProtonResultPlace.Surface(new OpenSurfaceInput
+            {
+                Surface = ProtonSurface.SettingsSection, Section = ProtonSettingsSection.Projects, Domain = ProtonDomain.Execution,
+            })),
 
         new("propose_pocket_contribution", new PocketContributionArgs(new PocketContributionRequest(), "Tower B", 0), SiteDone,
             ProtonResultPlace.OnPage(ProtonPage.Pocket, Execution, ProtonPageTab.Transactions)),

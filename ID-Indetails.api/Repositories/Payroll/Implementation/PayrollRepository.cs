@@ -51,31 +51,31 @@ public sealed class PayrollRepository(IdIndetailsDbContext db) : IPayrollReposit
             .Where(p => db.WorkEntries.Any(e => e.ProjectId == p.Id && e.UserId == userId && e.DeletedAt == null && e.StartedAt >= fromUtc))
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyDictionary<long, string>> RolesAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyDictionary<long, RoleRow>> RolesAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default)
         => await db.Users
             .AsNoTracking()
             .Where(u => userIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.RoleCode, cancellationToken);
+            .ToDictionaryAsync(u => u.Id, u => new RoleRow(u.RoleCode, u.DomainCode), cancellationToken);
 
     public async Task<IReadOnlyList<RoleChangeRow>> RoleChangesAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default)
     {
-        string[] kinds = [ActivityEventKinds.RoleChanged, ActivityEventKinds.RoleAutoPromoted, ActivityEventKinds.RoleAutoDemoted];
+        string[] kinds = [ActivityEventKinds.RoleChanged, ActivityEventKinds.RoleAutoPromoted, ActivityEventKinds.RoleAutoDemoted, ActivityEventKinds.EmployeeMoved];
         var events = await db.ActivityEvents
             .AsNoTracking()
             .Where(e => kinds.Contains(e.Kind) && e.SubjectType == "user" && e.SubjectId != null && userIds.Contains(e.SubjectId.Value) && e.Payload != null)
             .OrderBy(e => e.OccurredAt)
             .ThenBy(e => e.Id)
-            .Select(e => new { UserId = e.SubjectId!.Value, e.OccurredAt, e.Payload })
+            .Select(e => new { UserId = e.SubjectId!.Value, e.OccurredAt, e.Payload, IsMove = e.Kind == ActivityEventKinds.EmployeeMoved })
             .ToListAsync(cancellationToken);
 
         return events
-            .Select(e => (e.UserId, e.OccurredAt, Roles: JsonSerializer.Deserialize<RolePayload>(e.Payload!, JsonSerializerOptions.Web)))
-            .Where(e => e.Roles is { From: not null, To: not null })
-            .Select(e => new RoleChangeRow(e.UserId, e.OccurredAt, e.Roles!.From!, e.Roles.To!))
+            .Select(e => (e.UserId, e.OccurredAt, e.IsMove, Change: JsonSerializer.Deserialize<ChangePayload>(e.Payload!, JsonSerializerOptions.Web)))
+            .Where(e => e.Change is { From: not null, To: not null })
+            .Select(e => new RoleChangeRow(e.UserId, e.OccurredAt, e.Change!.From!, e.Change.To!, e.IsMove))
             .ToList();
     }
 
-    private sealed record RolePayload(string? From, string? To);
+    private sealed record ChangePayload(string? From, string? To);
 
     public async Task<IReadOnlyList<WorkEntryTime>> WorkAsync(
         IReadOnlyCollection<long> userIds,

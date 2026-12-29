@@ -72,6 +72,8 @@ public static class ErrorCodes
     public const string PayGapNotAsked = "pay_gap_not_asked";
     public const string RoleUnchanged = "role_unchanged";
     public const string DomainUnchanged = "domain_unchanged";
+    public const string HybridNotAllowed = "hybrid_not_allowed";
+    public const string HybridUnchanged = "hybrid_unchanged";
     public const string EmailUnchanged = "email_unchanged";
     public const string SuperAdminHasNoDomain = "super_admin_has_no_domain";
     public const string PayDateInFuture = "pay_date_in_future";
@@ -307,6 +309,21 @@ public static class ErrorCodes
 
     /// <summary>422. Projects carry this type, so it can only be archived.</summary>
     public const string ProjectTypeInUse = "project_type_in_use";
+
+    /// <summary>409. Another work type already has this name, whatever its case.</summary>
+    public const string WorkTypeTaken = "work_type_taken";
+
+    /// <summary>422. The work types changed since the new order was made.</summary>
+    public const string WorkTypeOrderStale = "work_type_order_stale";
+
+    /// <summary>422. An archived work type can't be newly picked.</summary>
+    public const string WorkTypeArchived = "work_type_archived";
+
+    /// <summary>422. Sites have this work type, so it can only be archived.</summary>
+    public const string WorkTypeInUse = "work_type_in_use";
+
+    /// <summary>422. Some of the site's work items end after its new deadline: they move with it only when asked for.</summary>
+    public const string WorkItemsPastDeadline = "work_items_past_deadline";
 
     /// <summary>400. Supervision can't be recorded as taken on a day that hasn't come.</summary>
     public const string TakenDateInFuture = "taken_date_in_future";

@@ -91,6 +91,7 @@ public static class PushCategories
         [NotificationKinds.InvitationAccepted] = NotificationCategory.People,
         [NotificationKinds.RoleChanged] = NotificationCategory.People,
         [NotificationKinds.DomainChanged] = NotificationCategory.People,
+        [NotificationKinds.HybridChanged] = NotificationCategory.People,
         [NotificationKinds.TeamChanged] = NotificationCategory.People,
         [NotificationKinds.PermissionsChanged] = NotificationCategory.People,
         [NotificationKinds.TimeOffRequested] = NotificationCategory.People,

@@ -28,6 +28,10 @@ public sealed class CreateInvitationRequestValidator : AbstractValidator<CreateI
             .Null().When(x => x.Role == RoleCodes.SuperAdmin)
             .WithMessage("Super admins do not belong to a domain.");
 
+        RuleFor(x => x.IsHybrid)
+            .Equal(false).When(x => x.Role != RoleCodes.Employee || x.DomainCode is not (null or DomainCodes.Design))
+            .WithMessage("Only a Design employee can also work in Execution.");
+
         RuleFor(x => x.TeamId)
             .GreaterThan(0).When(x => x.TeamId is not null)
             .WithMessage("Department is invalid.");

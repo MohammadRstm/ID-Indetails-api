@@ -68,6 +68,7 @@ public sealed class SessionService(
             LastName = user.LastName ?? string.Empty,
             Role = user.RoleCode,
             Domain = user.DomainCode,
+            IsHybrid = user.IsHybrid,
             Team = user.Team is null ? null : new TeamSummaryResponse(user.Team.Id, user.Team.Name),
             Position = user.Position,
             Phone = user.Phone,

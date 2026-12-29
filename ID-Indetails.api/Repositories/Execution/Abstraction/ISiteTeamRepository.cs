@@ -50,6 +50,12 @@ public interface ISiteTeamRepository
 
     void AddStaff(ProjectStaff staff);
 
+    /// <summary>
+    /// Takes the person off every site they oversee, straight in the database: they no longer work in Execution as an
+    /// employee. The rows stay, so their past records still say who they were. Call inside a transaction.
+    /// </summary>
+    Task TakeOffSitesAsync(long userId, DateTime at, CancellationToken cancellationToken = default);
+
     Task<(IReadOnlyList<SiteLogRow> Items, int TotalCount)> SearchLogsAsync(SiteLogSearch search, CancellationToken cancellationToken = default);
 
     Task<SiteLogRow?> GetLogAsync(long id, CancellationToken cancellationToken = default);

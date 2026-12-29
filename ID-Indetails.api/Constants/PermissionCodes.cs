@@ -39,6 +39,7 @@ public static class PermissionCodes
     // Orders sent to suppliers, kept under an Execution project
     public const string SupplierOrderCreate = "supplier_order:create";
     public const string SupplierOrderManage = "supplier_order:manage";
+    public const string SiteProgressManage = "site_progress:manage";
 
     // Clients
     public const string ClientView = "client:view";

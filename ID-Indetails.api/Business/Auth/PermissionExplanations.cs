@@ -44,6 +44,7 @@ public static class PermissionExplanations
         [PermissionCodes.SiteLogViewAll] = "Read every site's daily logs, by person, site and day.",
         [PermissionCodes.SupplierOrderCreate] = "Write orders to suppliers under Execution projects, print them and download them as PDFs. You see only your own.",
         [PermissionCodes.SupplierOrderManage] = "See, edit and delete everyone's supplier orders.",
+        [PermissionCodes.SiteProgressManage] = "Lead the progress of every site: pick its work types, give each its dates and weight, correct how far along it is, and edit the list of work types in Settings. A site's owner does this on their own site without it.",
         [PermissionCodes.BoqCreate] = "Write your own internal draft BOQs for Execution's active client sites, from either business, on the BOQs page. A draft is yours alone until you submit it; then the site's pricing managers and owner see and edit it, and you're told when they change it. It is never sent to the client.",
 
         // Clients
@@ -52,7 +53,7 @@ public static class PermissionExplanations
         [PermissionCodes.ClientManage] = "Edit clients' details and contacts, archive or restore them, and delete clients with no projects.",
         [PermissionCodes.ProjectFilesManage] = "On Design projects: rename, move, replace, delete and reorder anyone's project files, start the comments on a file and mark comments fixed. Without it, people add files and change only their own.",
         [PermissionCodes.ClientAccessManage] = "On Design projects: invite the client's contacts to the client portal by email, resend or cancel invitations, and end a client's access to the project. It also shows the client portal and its preview.",
-        [PermissionCodes.BoaManage] = "On Design projects: keep the BOA tab, the dated record for the client of what they asked for, what the studio issued, meetings and their comments, marking what goes beyond the agreed scope, and download it as Excel or PDF.",
+        [PermissionCodes.BoaManage] = "On Design projects: keep the CPM (Construction Progress Monitoring) tab, the dated record for the client of what they asked for, what the studio issued, meetings and their comments, marking what goes beyond the agreed scope, and download it as Excel or PDF.",
         [PermissionCodes.ClientPortalManage] = "On Design client projects: choose which project files the client sees, set the hero image and introduction, and publish the client portal or go back to what the client sees.",
 
         // Money

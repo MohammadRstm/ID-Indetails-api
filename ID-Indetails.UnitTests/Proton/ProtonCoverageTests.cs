@@ -56,12 +56,12 @@ public class ProtonCoverageTests
     {
         int Count(ProtonCoverageKind kind) => ProtonCoverage.Entries.Count(e => e.Kind == kind);
 
-        Count(ProtonCoverageKind.Action).ShouldBe(259);
+        Count(ProtonCoverageKind.Action).ShouldBe(268);
         Count(ProtonCoverageKind.Planned).ShouldBe(0);
         ProtonCoverage.Entries.Count(e => e is { Kind: ProtonCoverageKind.Planned, Tier: ProtonTier.Standard }).ShouldBe(0);
         Count(ProtonCoverageKind.Prefill).ShouldBe(0);
         Count(ProtonCoverageKind.Open).ShouldBe(95);
-        Count(ProtonCoverageKind.ReadOnly).ShouldBe(5);
+        Count(ProtonCoverageKind.ReadOnly).ShouldBe(6);
         // the demo server's access, forgot and reset are three of them
         Count(ProtonCoverageKind.Elsewhere).ShouldBe(37);
         // deleting a note from one's memory file, or all of them, are two of them; asking for Proton's offer and answering it are two more

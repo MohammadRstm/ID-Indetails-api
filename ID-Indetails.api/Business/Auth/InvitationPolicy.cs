@@ -68,6 +68,14 @@ public static class InvitationPolicy
     }
 
     /// <summary>
+    /// Inviting a hybrid (a Design employee who also works in Execution) takes someone who sees both businesses, as making
+    /// one does. Null when they may.
+    /// </summary>
+    public static string? CheckHybrid(UserAccess inviter, string role, string? domain)
+        => EmployeeRules.CheckCanBeHybrid(role, domain)?.Message
+            ?? (inviter.SeesEveryBusiness ? null : "Only someone who works in both businesses can invite someone to work in both.");
+
+    /// <summary>
     /// Nobody hands out more than they hold: the role's default permissions in the domain the person joins must all be
     /// the inviter's own (super admins hold everything). Null when they are.
     /// </summary>

@@ -16,7 +16,8 @@ public sealed record ChatPerson(
     UserStatus Status,
     long? PhotoFileId,
     DateTime CreatedAt = default,
-    DateTime? LastSeenAt = null);
+    DateTime? LastSeenAt = null,
+    bool IsHybrid = false);
 
 public sealed record ChatTeam(long Id, string Name, string Domain);
 

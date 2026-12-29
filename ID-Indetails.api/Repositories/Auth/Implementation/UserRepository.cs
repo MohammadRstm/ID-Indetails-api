@@ -22,7 +22,7 @@ public sealed class UserRepository(IdIndetailsDbContext db) : IUserRepository
         => db.Users
             .AsNoTracking()
             .Where(u => u.Id == id)
-            .Select(u => new UserRoleSnapshot(u.Id, u.RoleCode, u.DomainCode, u.Status, u.SessionsRevokedAt, u.SessionsValidFrom))
+            .Select(u => new UserRoleSnapshot(u.Id, u.RoleCode, u.DomainCode, u.IsHybrid, u.Status, u.SessionsRevokedAt, u.SessionsValidFrom))
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default)
@@ -33,7 +33,7 @@ public sealed class UserRepository(IdIndetailsDbContext db) : IUserRepository
 
     public async Task<IReadOnlyList<long>> ActiveIdsInDomainAsync(string domain, CancellationToken cancellationToken = default)
         => await db.Users
-            .Where(u => u.DomainCode == domain && u.Status == UserStatus.Active)
+            .Where(u => (u.DomainCode == domain || (u.IsHybrid && domain == DomainCodes.Execution)) && u.Status == UserStatus.Active)
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
 
@@ -48,7 +48,7 @@ public sealed class UserRepository(IdIndetailsDbContext db) : IUserRepository
         var list = ids.ToList();
         return await db.Users.AsNoTracking()
             .Where(u => list.Contains(u.Id) && u.Status == UserStatus.Active)
-            .Select(u => new UserDomain(u.Id, u.DomainCode))
+            .Select(u => new UserDomain(u.Id, u.DomainCode, u.IsHybrid))
             .ToListAsync(cancellationToken);
     }
 

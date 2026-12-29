@@ -116,8 +116,9 @@ public sealed class ProposeProjectProgressTool(IProjectService projects, IProjec
     public override string Name => "propose_project_progress";
 
     public override string Description =>
-        "Propose setting a project's progress by hand to the percentage the user said (requirements then leave it alone), or " +
-        "putting it back to following the project's requirements (automatic). Not on a completed or archived project. " +
+        "Propose setting a Design project's progress by hand to the percentage the user said (requirements then leave it alone), or " +
+        "putting it back to following the project's requirements (automatic). Not on a completed or archived project, nor on an " +
+        "Execution site, which is measured by work type (propose_site_progress). " +
         "Nothing changes until the user confirms the card.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Low;
@@ -138,7 +139,7 @@ public sealed class ProposeProjectProgressTool(IProjectService projects, IProjec
         }
 
         var project = await projects.GetAsync(input.ProjectId, cancellationToken);
-        ProjectProgressRules.CheckSettable(project.Status).ThrowIfDenied();
+        ProjectProgressRules.CheckSettable(project.Domain, project.Status).ThrowIfDenied();
         var byHand = project.ProgressSetAt is not null;
         if (input.Automatic && !byHand)
         {
@@ -326,7 +327,7 @@ public sealed record CreateProjectInput : ProtonActionInput
     [Description("The owner (an admin of the project's business or a super admin). Leave out to make the user the owner.")]
     public long? OwnerId { get; init; }
 
-    [Description("An Execution site only, optional: the employees who oversee it and write its daily logs (ids from find), active Execution employees. They can be added later.")]
+    [Description("An Execution site only, optional: the employees who oversee it and write its daily logs (ids from find), active employees who work in Execution. They can be added later.")]
     public IReadOnlyList<long>? StaffIds { get; init; }
 
     [Description("A Design client project only, required: the departments working on it (ids from list_teams), in equal shares to start.")]
@@ -398,7 +399,7 @@ public sealed class ProposeCreateProjectTool(
             domain = client.Domain;
         }
 
-        // a site's staff, if any are named yet, are each an active Execution employee; a Design project has none
+        // a site's staff, if any are named yet, are each an active employee who works in Execution; a Design project has none
         var staffNames = new List<string>();
         if (domain == DomainCodes.Execution)
         {
@@ -408,7 +409,7 @@ public sealed class ProposeCreateProjectTool(
             {
                 var person = await employees.GetAsync(id, cancellationToken);
                 var name = $"{person.FirstName} {person.LastName}".Trim();
-                candidates.Add(new SiteTeamRules.Candidate(person.Id, name, person.Role, person.Domain, person.Status));
+                candidates.Add(new SiteTeamRules.Candidate(person.Id, name, person.Role, person.Domain, person.Status, person.IsHybrid));
                 staffNames.Add(name);
             }
 

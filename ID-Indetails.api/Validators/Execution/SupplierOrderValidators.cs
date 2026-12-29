@@ -133,14 +133,13 @@ public static class SupplierOrderContentCheck
             }
         }
 
-        foreach (var failure in Money("content.tax", content.Tax, "The tax"))
+        if (content.MyShare is < 0 or > 100)
         {
-            yield return failure;
+            yield return new("content.myShare", "Your share is 0 to 100%.");
         }
-
-        foreach (var failure in Money("content.discount", content.Discount, "The discount"))
+        else if (content.MyShare > 0 && SupplierOrderRules.HasRowShares(rows))
         {
-            yield return failure;
+            yield return new("content.myShare", "Give your share on the rows or on the whole order, not both.");
         }
 
         if (content.Note?.Trim().Length > SupplierOrderRules.MaxNoteLength)
@@ -160,6 +159,11 @@ public static class SupplierOrderContentCheck
         if (row.Discount is < 0 or > 100)
         {
             yield return new($"{at}.discount", "The discount is 0 to 100%.");
+        }
+
+        if (row.MyShare is < 0 or > 100)
+        {
+            yield return new($"{at}.myShare", "Your share is 0 to 100%.");
         }
 
         if (row.Quantity is null || row.UnitPrice is null)
@@ -220,6 +224,7 @@ public static class SupplierOrderContentCheck
     private static string Words(SupplierOrderColumnKind kind) => kind switch
     {
         SupplierOrderColumnKind.UnitPrice => "unit price",
+        SupplierOrderColumnKind.MyShare => "my share",
         _ => kind.ToString().ToLowerInvariant(),
     };
 }

@@ -23,9 +23,10 @@ public interface IPayrollRepository
     /// <summary>The projects someone logged live work on from <paramref name="fromUtc"/>, not tracked: what a change of their pay re-prices.</summary>
     Task<IReadOnlyList<Project>> ProjectsWorkedOnAsync(long userId, DateTime fromUtc, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyDictionary<long, string>> RolesAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default);
+    /// <summary>Each person's role and business today.</summary>
+    Task<IReadOnlyDictionary<long, RoleRow>> RolesAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default);
 
-    /// <summary>Every recorded role change of the people, manual or automatic, oldest first.</summary>
+    /// <summary>Every recorded role change of the people, manual or automatic, and every move to the other business, oldest first.</summary>
     Task<IReadOnlyList<RoleChangeRow>> RoleChangesAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<WorkEntryTime>> WorkAsync(
@@ -60,7 +61,10 @@ public interface IPayrollRepository
 /// <param name="TimeOffOvertime">Hours on a day of time off approved as overtime: all of them are overtime.</param>
 public sealed record WorkEntryTime(long Id, long UserId, long ProjectId, DateTime StartedAt, int Minutes, bool TimeOffOvertime = false);
 
-public sealed record RoleChangeRow(long UserId, DateTime OccurredAt, string From, string To);
+public sealed record RoleRow(string Role, string? Domain);
+
+/// <param name="IsMove">A move from one business to the other rather than a role change: <paramref name="From"/> and <paramref name="To"/> are businesses.</param>
+public sealed record RoleChangeRow(long UserId, DateTime OccurredAt, string From, string To, bool IsMove);
 
 public sealed record ProjectLabel(long Id, string Title, string? ClientName, string? ClientOrganisation, string Code);
 

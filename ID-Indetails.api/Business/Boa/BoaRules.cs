@@ -3,7 +3,7 @@ using ID_Indetails.api.Constants;
 
 namespace ID_Indetails.api.Business.Boa;
 
-/// <summary>What a BOA may hold. The BOA is Design's: the record of a design project's exchanges with its client.</summary>
+/// <summary>What a CPM (Construction Progress Monitoring, first named BOA, as the code, <c>boa:manage</c> and the paths still are) may hold. It is Design's: the record of a design project's exchanges with its client.</summary>
 public static class BoaRules
 {
     public const int MaxText = 4000;
@@ -11,7 +11,7 @@ public static class BoaRules
     public static RuleDenial? CheckDesign(string domain)
         => domain == DomainCodes.Design
             ? null
-            : RuleDenial.BusinessRule(ErrorCodes.NotForThisDomain, "The BOA is kept on Design projects.");
+            : RuleDenial.BusinessRule(ErrorCodes.NotForThisDomain, "The CPM is kept on Design projects.");
 
     /// <summary>A row says something: at least one of its texts.</summary>
     public static bool HasContent(string? receipts, string? submissions, string? minutes, string? clientComments)
