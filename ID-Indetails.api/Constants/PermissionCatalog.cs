@@ -56,7 +56,7 @@ public static class PermissionCatalog
         new(P.ProjectFilesManage, "Manage anyone's project files and start comments on them", DomainCodes.Design),
         new(P.ClientAccessManage, "Invite clients to a project's client portal and end their access", DomainCodes.Design, Sensitivity: Access),
         new(P.ClientPortalManage, "Choose which project files a client sees, and publish the client portal", DomainCodes.Design),
-        new(P.BoaManage, "Keep Design projects' BOA: what the client asked for, what was issued, meetings and comments, and download it", DomainCodes.Design),
+        new(P.BoaManage, "Keep Design projects' CPM (Construction Progress Monitoring): what the client asked for, what was issued, meetings and comments, and download it", DomainCodes.Design),
 
         new(P.FinancialView, "See revenue, cost, profit, margin and rates", Sensitivity: Money),
         new(P.FinancialWrite, "Set a Design project's price, its departments' shares and its variation orders", DomainCodes.Design, Sensitivity: Money),
@@ -147,7 +147,7 @@ public static class PermissionCatalog
         P.EmployeeInvite, P.EmployeePayManage, P.MessageAnnounce, P.MessageManageGroups, P.ProjectDelete,
         // refused hours lower someone's pay (24 Dec 2026)
         P.WorkEntryRefuse,
-        // the BOA is the CEO's own record for the client (1 Dec 2026)
+        // the CPM is the CEO's own record for the client (1 Dec 2026)
         P.BoaManage,
         // ads spend the company's money, and leads are people's details (8 Dec 2026)
         P.SocialAdsManage, P.SocialLeadsView,

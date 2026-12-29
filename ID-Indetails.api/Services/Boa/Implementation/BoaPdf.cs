@@ -4,7 +4,7 @@ using ID_Indetails.api.Services.Documents.Implementation;
 namespace ID_Indetails.api.Services.Boa.Implementation;
 
 /// <summary>
-/// The BOA as the client receives it: the letterhead, the project and the days covered, a line of counts, then the rows
+/// The CPM as the client receives it: the letterhead, the project and the days covered, a line of counts, then the rows
 /// month by month (date, receipts, submissions, minutes of meetings, client comments), those outside the agreed scope
 /// marked. A4 on its side, so the four texts sit side by side.
 /// </summary>
@@ -14,9 +14,9 @@ internal static class BoaPdf
 
     public static byte[] Render(BoaDocument d, Letterhead head)
     {
-        var (document, section) = PdfLayout.NewDocument($"BOA · {d.ProjectTitle}", $"{head.CompanyName} · BOA · {d.ProjectCode}", forClient: true, landscape: true);
-        PdfLayout.AddLetterhead(section, head, "BOA", d.ProjectCode, widthCm: PdfLayout.LandscapeContentWidthCm);
-        PdfLayout.AddTitle(section, d.ProjectTitle, $"BOA · {Period(d)}");
+        var (document, section) = PdfLayout.NewDocument($"Construction Progress Monitoring · {d.ProjectTitle}", $"{head.CompanyName} · CPM · {d.ProjectCode}", forClient: true, landscape: true);
+        PdfLayout.AddLetterhead(section, head, "CPM", d.ProjectCode, widthCm: PdfLayout.LandscapeContentWidthCm);
+        PdfLayout.AddTitle(section, d.ProjectTitle, $"Construction Progress Monitoring · {Period(d)}");
 
         var entries = d.Entries;
         PdfLayout.AddFactGrid(section,

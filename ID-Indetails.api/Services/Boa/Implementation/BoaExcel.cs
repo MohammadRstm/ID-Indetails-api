@@ -3,7 +3,7 @@ using ClosedXML.Excel;
 namespace ID_Indetails.api.Services.Boa.Implementation;
 
 /// <summary>
-/// The BOA as an Excel workbook, laid out like the sheet it replaces: a title block (company, project, client, days),
+/// The CPM as an Excel workbook, laid out like the sheet it replaces: a title block (company, project, client, days),
 /// then one row per entry under a frozen, filterable header: Date, Receipts, Submissions, Minutes of meetings, Client
 /// comments, Outside scope. Texts are written as text, never as formulas.
 /// </summary>
@@ -17,9 +17,9 @@ internal static class BoaExcel
     public static byte[] Render(BoaDocument d, string company)
     {
         using var workbook = new XLWorkbook();
-        var sheet = workbook.Worksheets.Add("BOA");
+        var sheet = workbook.Worksheets.Add("CPM");
 
-        sheet.Cell(1, 1).Value = "BOA";
+        sheet.Cell(1, 1).Value = "Construction Progress Monitoring";
         sheet.Cell(1, 1).Style.Font.Bold = true;
         sheet.Cell(1, 1).Style.Font.FontSize = 16;
         sheet.Cell(2, 1).Value = $"{d.ProjectTitle} · {d.ProjectCode}";

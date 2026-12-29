@@ -42,7 +42,7 @@ public sealed class ProjectDeletionRepository(IdIndetailsDbContext db) : IProjec
         await Add(db.SupplierOrders.Where(o => o.ProjectId == projectId && o.DeletedAt == null), "supplier order");
         await Add(db.WorkEntryRefusals.Where(r => r.WorkEntry.ProjectId == projectId && r.UndoneAt == null), "refused stretch of hours", "refused stretches of hours");
         await Add(db.ProjectMeetings.Where(m => m.ProjectId == projectId && m.DeletedAt == null), "meeting");
-        await Add(db.BoaEntries.Where(b => b.ProjectId == projectId), "BOA row");
+        await Add(db.BoaEntries.Where(b => b.ProjectId == projectId), "CPM row");
         await Add(db.Invoices.Where(i => i.ProjectId == projectId && i.IssuedAt == null), "draft invoice");
         await Add(db.Payments.Where(p => p.ProjectId == projectId && p.VoidedAt != null), "voided payment");
         await Add(db.ProjectStaff.Where(s => s.ProjectId == projectId), "person on its site staff", "people on its site staff");

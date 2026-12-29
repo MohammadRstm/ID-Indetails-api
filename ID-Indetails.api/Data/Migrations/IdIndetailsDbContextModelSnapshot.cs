@@ -4194,7 +4194,7 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             Code = "boa:manage",
-                            Description = "Keep Design projects' BOA: what the client asked for, what was issued, meetings and comments, and download it",
+                            Description = "Keep Design projects' CPM (Construction Progress Monitoring): what the client asked for, what was issued, meetings and comments, and download it",
                             DomainCode = "design"
                         },
                         new
