@@ -45,10 +45,20 @@ public class ProjectListTotalsTests(ApiFactory api) : IClassFixture<ApiFactory>
         totals.Profit.ShouldBe(rows.Single(r => r.Id == client.Id).Money!.Profit);
         totals.InternalCost.ShouldBe(200m);
         totals.HasUnconverted.ShouldBeFalse();
+        // one price so far: an average, nothing to deviate from it
+        (totals.Prices.Average, totals.Prices.Deviation).ShouldBe((10_000m, null));
 
         var inHouse = await OkAsync<ProjectListTotalsResponse>("/api/projects/totals?billingType=internal", admin.AccessToken);
         inHouse.Projects.ShouldBe(1);
         inHouse.Revenue.ShouldBe(0m);
+        (inHouse.Prices.Average, inHouse.Prices.Projects.Count).ShouldBe((null, 0));
+
+        // a project without a price is left out, not counted as 0
+        var second = await new ProjectTestSteps(_steps).CreateProjectAsync(admin.AccessToken, DomainCodes.Design, revenue: 20_000m);
+        await new ProjectTestSteps(_steps).CreateProjectAsync(admin.AccessToken, DomainCodes.Design, revenue: 0m);
+        var prices = (await OkAsync<ProjectListTotalsResponse>("/api/projects/totals?domain=design", admin.AccessToken)).Prices;
+        (prices.Average, prices.Deviation, prices.UsualFrom, prices.UsualTo).ShouldBe((15_000m, 5_000m, 10_000m, 20_000m));
+        prices.Projects.Select(p => p.ProjectId).ShouldBe([client.Id, second.Id], ignoreOrder: true);
 
         await (await Client.GetAsync("/api/projects/totals", designer.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
 

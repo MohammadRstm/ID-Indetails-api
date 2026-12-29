@@ -127,6 +127,12 @@ public sealed class ProjectService(
         var inHouse = matching.Where(p => p.BillingType != BillingType.Client).ToList();
         decimal Sum(IEnumerable<Project> list, Func<ProjectFinance.Summary, decimal> of)
             => PeriodMoney.Round(list.Sum(p => of(rollup.Money(p.Id).Summary)));
+        var priced = client
+            .Select(p => new ProjectPriceResponse(p.Id, p.Title, p.StartDate, rollup.Money(p.Id).Summary.Revenue))
+            .Where(p => p.Price > 0)
+            .OrderBy(p => p.StartDate).ThenBy(p => p.ProjectId)
+            .ToList();
+        var prices = ProjectPrices.Of(priced.Select(p => p.Price).ToList());
 
         return new ProjectListTotalsResponse(
             matching.Count,
@@ -137,6 +143,7 @@ public sealed class ProjectService(
             Sum(client, s => s.Profit),
             Sum(inHouse, s => s.Cost),
             rollup.HasUnconverted(matching),
+            new ProjectPricesResponse(prices.Average, prices.Deviation, prices.UsualFrom, prices.UsualTo, priced),
             PaymentRules.BaseCurrency);
     }
 
