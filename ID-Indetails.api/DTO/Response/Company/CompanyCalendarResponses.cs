@@ -1,6 +1,6 @@
 namespace ID_Indetails.api.DTO.Response.Company;
 
-/// <summary>A year of Design work across the company: the minutes logged each day, for the company calendar's shading.</summary>
+/// <summary>A year of work across the company, on projects and on sites: the minutes logged each day, for the company calendar's shading.</summary>
 public sealed record CompanyCalendarYearResponse(int Year, IReadOnlyList<CompanyCalendarDayTotalResponse> Days);
 
 /// <summary>
@@ -9,7 +9,7 @@ public sealed record CompanyCalendarYearResponse(int Year, IReadOnlyList<Company
 /// </summary>
 public sealed record CompanyCalendarDayTotalResponse(DateOnly Day, int Minutes, int People, int Off);
 
-/// <summary>One day of Design work across the company: the projects worked on, by whom, in which department and when.</summary>
+/// <summary>One day of work across the company: the projects and sites worked on, by whom, in which department and when.</summary>
 public sealed record CompanyCalendarDayResponse(
     DateOnly Day,
     string? Holiday,
@@ -21,11 +21,13 @@ public sealed record CompanyCalendarDayResponse(
 /// <summary>Someone on time off that day, in their department now, with whether the time off is paid.</summary>
 public sealed record CompanyCalendarTimeOffResponse(long Id, string Name, string? Department, bool Paid);
 
-/// <summary>A project's work that day, most minutes first, with the people who logged it.</summary>
+/// <summary>A project's or site's work that day, most minutes first, with the people who logged it.</summary>
+/// <param name="Domain">The business it is in: design, or execution for a site.</param>
 public sealed record CompanyCalendarProjectResponse(
     long Id,
     string Title,
     string Code,
+    string Domain,
     string? Tint,
     int Minutes,
     IReadOnlyList<CompanyCalendarPersonResponse> People);

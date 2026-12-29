@@ -350,6 +350,9 @@ with Design's settings, because it is one person's day. Site staff log none.
   how long.
 - **Money.** They are a cost of the site (`staffUsd`, priced with paid breaks as on Design). They lower its profit, not the
   cash in its account: salaries aren't paid from it. Hours that would take a site's profit below zero wait, as on Design.
+- **In the reports** (`site_hours:view` on top of each one's own permission): the company calendar, Project pay and the
+  timesheet export, with the work type and percentage. The monthly and annual reports list the people whose hours cost most
+  over projects and sites together. Without the permission a site is left out and never named.
 - `work_logged` goes to people who see everyone's work in both businesses (super admins); an Execution admin gets none.
 - The phone app logs on Design projects only.
 

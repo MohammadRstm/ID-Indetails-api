@@ -189,14 +189,9 @@ public sealed class SalaryService(
 
         var ids = priced.Select(p => p.ProjectId).Distinct().ToList();
         // a hybrid's month has sites too
-        var labels = new Dictionary<long, (ProjectLabel Project, string Business)>();
-        foreach (var business in DomainCodes.Businesses.Where(actor.NamesWorkOn))
-        {
-            foreach (var project in (await payroll.ProjectsAsync(business, cancellationToken)).Where(p => ids.Contains(p.Id)))
-            {
-                labels[project.Id] = (project, business);
-            }
-        }
+        var labels = (await payroll.ProjectsAsync(DomainCodes.Businesses.Where(actor.NamesWorkOn).ToList(), cancellationToken))
+            .Where(p => ids.Contains(p.Id))
+            .ToDictionary(p => p.Id);
 
         var looks = await payroll.ProjectLooksAsync(ids, cancellationToken);
 
@@ -204,8 +199,8 @@ public sealed class SalaryService(
             .GroupBy(p => (p.ProjectId, p.Pay.Currency))
             .Select(g => new SalaryProjectResponse(
                 g.Key.ProjectId,
-                labels.GetValueOrDefault(g.Key.ProjectId).Project?.Title ?? "Project",
-                labels.GetValueOrDefault(g.Key.ProjectId).Project?.Code ?? string.Empty,
+                labels.GetValueOrDefault(g.Key.ProjectId)?.Title ?? "Project",
+                labels.GetValueOrDefault(g.Key.ProjectId)?.Code ?? string.Empty,
                 looks.GetValueOrDefault(g.Key.ProjectId)?.Icon,
                 looks.GetValueOrDefault(g.Key.ProjectId)?.Tint,
                 g.Count(),
@@ -214,7 +209,7 @@ public sealed class SalaryService(
                 g.Sum(p => p.Work.Overtime - p.MadeUp),
                 Math.Round(g.Sum(p => p.Pay.Pay), 2, MidpointRounding.AwayFromZero),
                 g.Key.Currency,
-                labels.GetValueOrDefault(g.Key.ProjectId).Business))
+                labels.GetValueOrDefault(g.Key.ProjectId)?.Domain))
             .OrderByDescending(p => p.NormalMinutes + p.MadeUpMinutes + p.OvertimeMinutes)
             .ThenBy(p => p.Title)
             .ToList();

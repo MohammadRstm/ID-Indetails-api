@@ -113,7 +113,7 @@ public static class MonthlyReportPdf
 
         Line(table, "Total revenue", r.Now.Revenue, r.Before.Revenue, Average(r, m => m.Revenue), strong: true);
         PdfLayout.AddGroupRow(table, "Direct costs");
-        Line(table, "    Design labour", Cost(now, m => m.Labour), Cost(before, m => m.Labour), Average(r, m => m.Labour), cost: true);
+        Line(table, "    Labour", Cost(now, m => m.Labour), Cost(before, m => m.Labour), Average(r, m => m.Labour), cost: true);
         Line(table, "    Project expenses", Cost(now, m => m.Expenses), Cost(before, m => m.Expenses), Average(r, m => m.Expenses), cost: true);
         Line(table, "    Site materials", Cost(now, m => m.Materials), Cost(before, m => m.Materials), Average(r, m => m.Materials), cost: true);
         Line(table, "    Ground labour", Cost(now, m => m.GroundLabour), Cost(before, m => m.GroundLabour), Average(r, m => m.GroundLabour), cost: true);
@@ -207,7 +207,7 @@ public static class MonthlyReportPdf
 
         if (r.TopLabour.Count > 0)
         {
-            PdfLayout.AddHeading(section, "Highest Design labour cost");
+            PdfLayout.AddHeading(section, "Highest labour cost");
             var people = PdfLayout.AddTable(section, new TableColumn("Person", 9.4), new TableColumn("Hours", 4.0, true), new TableColumn("Cost", 4.0, true));
             foreach (var p in r.TopLabour)
             {
@@ -275,7 +275,7 @@ public static class MonthlyReportPdf
 
         PdfLayout.AddNote(section,
             "How these figures are counted: revenue is cash received in the month, net of TVA, converted to US dollars at each day's rate. " +
-            "Costs are those dated in the month; salaries of admins and site staff are company costs, while Design hours are costed to their projects. " +
+            "Costs are those dated in the month; salaries of admins and site staff are company costs, while hours logged are costed to their projects and sites. " +
             "Amounts with no exchange rate for their day are left out of the totals.", 14);
     }
 

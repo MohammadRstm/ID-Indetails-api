@@ -24,14 +24,14 @@ public sealed record CalendarEntryRow(string Start, string End, int Minutes, str
 
 public sealed record CalendarWorkerRow(long Id, string Name, string? Department, int Minutes, IReadOnlyList<CalendarEntryRow> Entries);
 
-public sealed record CalendarProjectRow(long Id, string Title, string Code, int Minutes, IReadOnlyList<CalendarWorkerRow> People);
+public sealed record CalendarProjectRow(long Id, string Title, string Code, string Business, int Minutes, IReadOnlyList<CalendarWorkerRow> People);
 
 /// <param name="Paid">Whether their time off that day is paid.</param>
 public sealed record CalendarOffRow(long Id, string Name, string? Department, bool Paid);
 
 /// <summary>
-/// The company calendar, as GET /api/company/calendar and /days/{day} return it (company:view): Design work across every
-/// project a year at a time, or one day in full with the holiday and who was off. Minutes only, never what they cost.
+/// The company calendar, as GET /api/company/calendar and /days/{day} return it (company:view): work across every
+/// project and site a year at a time, or one day in full with the holiday and who was off. Minutes only, never what they cost.
 /// </summary>
 public sealed class GetCompanyCalendarTool(ICompanyCalendarService calendar, IClock clock) : ProtonTool<CompanyCalendarInput>
 {
@@ -40,8 +40,8 @@ public sealed class GetCompanyCalendarTool(ICompanyCalendarService calendar, ICl
     public override string Name => "get_company_calendar";
 
     public override string Description =>
-        "The company calendar of Design work: for a year (or one month of it), each day's minutes logged, by how many " +
-        "people, and how many were off; or one day in full, with each project's people, their department and their " +
+        "The company calendar of work on Design projects and Execution sites: for a year (or one month of it), each day's minutes logged, by how many " +
+        "people, and how many were off; or one day in full, with each project's or site's business and people, their department and their " +
         "entries' times and descriptions, the departments' minutes, who was off (paid or not) and the holiday on it.";
 
     // the year and the day share their policy
@@ -52,7 +52,7 @@ public sealed class GetCompanyCalendarTool(ICompanyCalendarService calendar, ICl
         if (input.Day is { } day)
         {
             var d = await calendar.DayAsync(day, cancellationToken);
-            var projects = d.Projects.Select(p => new CalendarProjectRow(p.Id, p.Title, p.Code, p.Minutes,
+            var projects = d.Projects.Select(p => new CalendarProjectRow(p.Id, p.Title, p.Code, p.Domain, p.Minutes,
                 p.People.Select(w => new CalendarWorkerRow(w.Id, w.Name, w.Department, w.Minutes,
                     w.Entries.Take(MaxEntriesPerPerson)
                         .Select(e => new CalendarEntryRow(clock.Local(e.StartedAt), clock.Local(e.EndedAt), e.Minutes, ProtonText.Cut(e.Description, 150)))
@@ -67,7 +67,7 @@ public sealed class GetCompanyCalendarTool(ICompanyCalendarService calendar, ICl
                     departments = d.Departments,
                     off = d.TimeOff.Select(t => new CalendarOffRow(t.Id, t.Name, t.Department, t.Paid)).ToList(),
                 },
-                d.Projects.Select(p => new ProtonRef(ProtonRefType.Project, p.Id, p.Title, DomainCodes.Design))
+                d.Projects.Select(p => new ProtonRef(ProtonRefType.Project, p.Id, p.Title, p.Domain))
                     .Concat(d.TimeOff.Select(t => new ProtonRef(ProtonRefType.Person, t.Id, t.Name, DomainCodes.Design)))
                     .ToList());
         }

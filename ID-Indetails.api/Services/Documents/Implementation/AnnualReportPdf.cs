@@ -137,7 +137,7 @@ public static class AnnualReportPdf
             }
 
             QuarterLine("Revenue", m => m.Revenue, strong: true);
-            QuarterLine("    Design labour", m => m.Labour, cost: true);
+            QuarterLine("    Labour", m => m.Labour, cost: true);
             QuarterLine("    Project expenses", m => m.Expenses, cost: true);
             QuarterLine("    Site materials", m => m.Materials, cost: true);
             QuarterLine("    Ground labour", m => m.GroundLabour, cost: true);
@@ -243,7 +243,7 @@ public static class AnnualReportPdf
 
         if (r.TopLabour.Count > 0)
         {
-            PdfLayout.AddHeading(section, "Highest Design labour cost over the year");
+            PdfLayout.AddHeading(section, "Highest labour cost over the year");
             var people = PdfLayout.AddTable(section, new TableColumn("Person", 9.4), new TableColumn("Hours", 4.0, true), new TableColumn("Cost", 4.0, true));
             foreach (var p in r.TopLabour)
             {
@@ -312,7 +312,7 @@ public static class AnnualReportPdf
 
         PdfLayout.AddNote(section,
             "How these figures are counted: revenue is cash received, net of TVA, converted to US dollars at each day's rate. Costs are those dated in the year; " +
-            "salaries of admins and site staff are company costs, while Design hours are costed to their projects. Amounts with no exchange rate for their day " +
+            "salaries of admins and site staff are company costs, while hours logged are costed to their projects and sites. Amounts with no exchange rate for their day " +
             "are left out of the totals. Nothing is stored: a report made again later may differ.", 14);
     }
 

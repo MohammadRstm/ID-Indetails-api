@@ -28,7 +28,8 @@ public sealed class WorkEntriesController(
         => workEntryQueryService.ListAsync(query, cancellationToken);
 
     /// <summary>
-    /// Everyone's matching Design entries as a CSV timesheet, oldest first. The hourly rate, currency and labour cost
+    /// Everyone's matching entries as a CSV timesheet, oldest first: Design's, and the sites' with their work type and
+    /// percentage for callers with site_hours:view. The hourly rate, currency and labour cost
     /// columns are only included for callers with financial:view.
     /// </summary>
     [HttpGet("export")]

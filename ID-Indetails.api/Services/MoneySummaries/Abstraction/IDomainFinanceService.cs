@@ -24,6 +24,12 @@ public interface IDomainFinanceService
 
     Task<FinanceCostsResponse> CostsAsync(string domain, FinancePeriodQuery query, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The people whose hours cost most over both businesses together: someone who works in both is one row, with all
+    /// their hours. Needs both businesses visible.
+    /// </summary>
+    Task<IReadOnlyList<PersonCostResponse>> CompanyLabourAsync(FinancePeriodQuery query, int count, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<MoneyAttentionResponse>> AttentionAsync(string domain, CancellationToken cancellationToken = default);
 
     /// <summary>

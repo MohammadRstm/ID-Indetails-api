@@ -107,11 +107,13 @@ public sealed class WorkEntryQueryService(
     public async Task<WorkEntryExport> ExportAsync(WorkEntryListQuery query, CancellationToken cancellationToken = default)
     {
         var actor = (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).Require(PermissionCodes.WorkEntryViewAll);
-        var rows = actor.CanSee(DomainCodes.Design)
-            ? await entries.ListAsync(
-                new WorkEntrySearch(query.UserId, query.ProjectId, query.ClientId, DayStart(query.From), DayEnd(query.To), query.Search),
-                cancellationToken)
-            : [];
+        // a site's hours only for a caller who may see them, as in the list
+        var rows = await entries.ListAsync(
+            new WorkEntrySearch(
+                query.UserId, query.ProjectId, query.ClientId, DayStart(query.From), DayEnd(query.To), query.Search,
+                Businesses: DomainCodes.Businesses.Where(actor.SeesHoursOf).ToList()),
+            cancellationToken);
+        var withSites = actor.SeesHoursOf(DomainCodes.Execution);
 
         var userIds = rows.Select(e => e.UserId).Distinct().ToList();
         var people = (await entries.PeopleAsync(userIds, cancellationToken)).ToDictionary(p => p.Id);
@@ -128,6 +130,11 @@ public sealed class WorkEntryQueryService(
             : new Dictionary<long, PaidOvertime>();
 
         var header = new List<string> { "Date", "Weekday", "Start", "End", "Hours", "Overtime hours", "Employee", "Email", "Department", "Project", "Code", "Client", "Task", "Outside scope" };
+        if (withSites)
+        {
+            header.AddRange(["Work type", "Percentage"]);
+        }
+
         if (withMoney)
         {
             header.AddRange(["Hourly rate", "Overtime paid hours", "Overtime rate", "Currency", "Labour cost"]);
@@ -156,6 +163,11 @@ public sealed class WorkEntryQueryService(
                 e.Description,
                 e.OutsideScope ? "Yes" : "No",
             };
+
+            if (withSites)
+            {
+                line.AddRange([e.WorkType ?? string.Empty, e.ProgressPct?.ToString(CultureInfo.InvariantCulture) ?? string.Empty]);
+            }
 
             if (withMoney)
             {

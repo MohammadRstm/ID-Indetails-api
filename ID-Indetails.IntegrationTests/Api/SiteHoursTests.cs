@@ -253,6 +253,9 @@ public class SiteHoursTests(ApiFactory api) : IClassFixture<ApiFactory>
             .ShouldFailWithAsync(403, ErrorCodes.Forbidden);
         await OkAsync<WorkEntryCommentResponse>(
             Client.PostJsonAsync($"/api/work-entries/{entry.Id}/comments", new { body = "Good" }, s.SuperAdmin.AccessToken));
+        // the timesheet says the work type and the percentage
+        (await (await Client.GetAsync($"/api/work-entries/export?projectId={siteId}", s.SuperAdmin.AccessToken)).Content.ReadAsStringAsync())
+            .ShouldContain(",Second coat,No,Paint,40,");
 
         // a colleague who works in both, the site's staff and a Design admin: no one's hours
         var colleague = await HybridAsync(s.SuperAdmin);

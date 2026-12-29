@@ -52,7 +52,7 @@ public interface IPayrollRepository
     Task<IReadOnlyList<User>> UsersAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default);
 
     /// <summary>A domain's projects, newest first, with their client's name.</summary>
-    Task<IReadOnlyList<ProjectLabel>> ProjectsAsync(string domain, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ProjectLabel>> ProjectsAsync(IReadOnlyList<string> businesses, CancellationToken cancellationToken = default);
 
     /// <summary>The icon and tint of these projects, by id.</summary>
     Task<IReadOnlyDictionary<long, ProjectLook>> ProjectLooksAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken = default);
@@ -66,6 +66,6 @@ public sealed record RoleRow(string Role, string? Domain);
 /// <param name="IsMove">A move from one business to the other rather than a role change: <paramref name="From"/> and <paramref name="To"/> are businesses.</param>
 public sealed record RoleChangeRow(long UserId, DateTime OccurredAt, string From, string To, bool IsMove);
 
-public sealed record ProjectLabel(long Id, string Title, string? ClientName, string? ClientOrganisation, string Code);
+public sealed record ProjectLabel(long Id, string Title, string? ClientName, string? ClientOrganisation, string Code, string Domain);
 
 public sealed record ProjectLook(string? Icon, string? Tint);

@@ -49,8 +49,8 @@ Settings, working time, personal schedules and company overhead. These belong to
 | `GET /api/company/overview/monthly?months=13` or `?year=2026` | `company:view` | Revenue, costs, overhead, one-off expenses (`oneOffExpenses`), fixed salaries (`fixedSalaries`), paid leave (`paidLeave`), the overtime premium (`overtimePremium`), salary advances written off (`advanceWriteOffs`), advertising (`advertising`) and AI media (`aiMedia`) per month: the profit before company expenses, after overhead and one-offs, and the net profit after all of them, as the overview's (whole months; the last 1–36 months, or a year's months from January, up to this month in the current year; a future year, or one before 2000, is `400`) |
 | `GET /api/company/reports/monthly?month=2026-11-01` | `company:view` and `financial:view` | The monthly company report as a PDF to print or keep ([below](#monthly-report)); this month's runs to today, a later month or a day other than the 1st is `400` |
 | `GET /api/company/reports/annual?year=2026` | `company:view` and `financial:view` | The annual report of a calendar year as a PDF ([below](#annual-report)); this year's runs to today ("2026 to date"), a later year is `400` |
-| `GET /api/company/calendar?year=2026` | `company:view` | The company calendar's year: each day with Design work or time off, `{ day, minutes, people, off }` (by the day each entry starts; `off` counts the people on granted time off that day, never on a holiday; a year before 2000 or after next year is `400`) ([below](#company-calendar)) |
-| `GET /api/company/calendar/days/{day}` | `company:view` | One day's Design work: its holiday if any, the projects worked on with each person, the department the hours were logged in and every entry's times, the minutes per department, and who was on time off (`timeOff: [{ id, name, department, paid }]`) |
+| `GET /api/company/calendar?year=2026` | `company:view` | The company calendar's year: each day with work or time off, `{ day, minutes, people, off }` (by the day each entry starts; `off` counts the people on granted time off that day, never on a holiday; a year before 2000 or after next year is `400`) ([below](#company-calendar)) |
+| `GET /api/company/calendar/days/{day}` | `company:view` | One day's work: its holiday if any, the projects and sites worked on (`domain` says which) with each person, the department the hours were logged in and every entry's times, the minutes per department, and who was on time off (`timeOff: [{ id, name, department, paid }]`) |
 | `GET /api/company/salaries?month=YYYY-MM&domain=&role=&search=&page=&pageSize=` | `salary:view` | Everyone's pay for a month, totals per currency and a summary; `role` (super_admin, admin, employee) narrows it to one role |
 | `GET /api/company/salaries/{userId}?month=YYYY-MM` | `salary:view` | How one person's pay adds up, and where their hours went (`projects`) |
 | `GET /api/company/salaries/export?month=YYYY-MM&domain=&role=&search=` | `salary:view` | The filtered list as CSV, with a total per currency (10 a minute per user) |
@@ -63,7 +63,7 @@ Settings, working time, personal schedules and company overhead. These belong to
 | `PUT /api/company/salary-advances/{id}/months` | `salary_advance:manage` | `{ months }`: changes the months still open (this one on) |
 | `POST /api/company/salary-advances/{id}/cancel` | `salary_advance:manage` | `{ note? }`: cancels an advance given by mistake, in the month it was given |
 | `POST /api/company/salary-advances/{id}/settle` | `salary_advance:manage` | `{ kind: "cash" \| "written_off", note? }`: closes what is left |
-| `GET /api/company/project-pay?unit=week\|month\|quarter&date=&projectId=` | `salary:view` | What each Design project paid its people in a period |
+| `GET /api/company/project-pay?unit=week\|month\|quarter&date=&projectId=` | `salary:view` | What each Design project and site paid its people in a period |
 | `GET /api/company/project-pay/export?…` | `salary:view` | The same as CSV, each project with its full code (10 a minute per user) |
 | `POST /api/employees/{id}/hour-excuses` | `hours:excuse` | Excuses minutes, days or the whole month, paid or unpaid |
 | `DELETE /api/hour-excuses/{id}` | `hours:excuse` | Removes an excuse (kept in history) |
@@ -346,7 +346,7 @@ Always calculated, from the shared finance calculator (`Business/Finance/`), in 
 
 ## Company calendar
 
-A page of the company area (`company:view`, decided 3 December 2026): a year of Design work across every project (hours on sites aren't in it yet), each day shaded green by the hours logged on it, the company holidays in red, and the days someone was on time off in yellow (half green, half yellow when hours were logged too). Execution logs no hours, so it has none here. Opening a month shows it alone, with **Add holiday** for super admins (`working_time:manage`); opening a day shows it as the project Timeline's day does, across every project: a lane per department, each entry a card at its real time in its project's colour, with who was on time off (`CompanyCalendarService`). Time off counts on each day a granted request took (`TimeOffRules.Period.LastTaken`), weekends included; a holiday wins over it. An entry counts on the company day it starts, as in Log work, and its department is the one it was logged in (`work_entries.team_id`).
+A page of the company area (`company:view`, decided 3 December 2026): a year of work across every project and site, each day shaded green by the hours logged on it, the company holidays in red, and the days someone was on time off in yellow (half green, half yellow when hours were logged too). Sites' hours (hybrid employees' work, since 29 December 2026) are in it for a caller with `site_hours:view`; for anyone else the year and its days hold Design's alone. Opening a month shows it alone, with **Add holiday** for super admins (`working_time:manage`); opening a day shows it as the project Timeline's day does, across every project: a lane per department, each entry a card at its real time in its project's colour, with who was on time off (`CompanyCalendarService`). Time off counts on each day a granted request took (`TimeOffRules.Period.LastTaken`), weekends included; a holiday wins over it. An entry counts on the company day it starts, as in Log work, and its department is the one it was logged in (`work_entries.team_id`).
 
 ## Monthly report
 
@@ -359,8 +359,8 @@ watermark. `MonthlyReportService` gathers it from what the app already counts, a
 2. **Profit and loss:** the company overview's lines for the month, the month before, the change and the average month
    of the trend; collected beside earned by progress over six months; and the year to date.
 3. **The two businesses:** each one's revenue, cost, profit and margin; every project's money in the month
-   (`ProjectPeriodsAsync`: received, cost, profit), the best and any at a loss; Design's hours by department and its
-   highest labour costs.
+   (`ProjectPeriodsAsync`: received, cost, profit), the best and any at a loss; Design's hours by department and
+   the people whose hours cost most, over projects and sites together (`CompanyLabourAsync`).
 4. **Cash and what clients owe:** Design's invoiced and collected over six months, what clients owe by how late it is
    (as of the day the report is made), the overdue invoices, and what to watch next month (`MonthlyReportRules.Watch`).
 
@@ -389,7 +389,7 @@ gathers it and `AnnualReportPdf` lays it out (the chart and number formats are s
    monthly estimate over each quarter).
 4. **Projects and clients of the year:** the projects that left the most and any at a loss (`ProjectPeriodsAsync`
    over the year), and the clients by what they paid in the year.
-5. **People:** Design's hours by month and the highest labour costs of the year.
+5. **People:** Design's hours by month, and the people whose hours cost most over the year, on projects and sites together.
 6. **Cash:** Design's invoiced and collected by month, what clients owe by age (as of the day it is made), overdue
    invoices and what to follow up (`AnnualReportRules.FollowUps`).
 
@@ -422,7 +422,7 @@ balance, checks, where the money went, findings). Settings › Finance edits it.
 
 ## Project pay
 
-What each Design project paid its people in a week, month or quarter (`Business/Payroll/ProjectPay.cs`).
+What each Design project and each site paid its people in a week, month or quarter (`Business/Payroll/ProjectPay.cs`). Each says its business (`domain`), and `designProjects` and `sites` count them all, with or without work. Sites need `site_hours:view` too; without it they are left out, and asking for one is `404`.
 
 - **Period:** the week (following the company's week start), month or quarter containing `date` (today by default). Never a future period (`400 project_pay_period_in_future`).
 - **Each work entry** is paid as Salaries pays it: its hours within schedule, plus any overtime that made up a shortfall in the month, at the person's hourly rate that day (their salary's rate of that month), and the rest of its overtime at the overtime rate × the multiplier. A salary paid past an overtime threshold that month has no premium on projects: all its hours are at the hourly rate (the threshold, above). Project cost prices labour the same way ([projects.md](projects.md)), so the two agree on every entry; Project pay leaves out the paid break.

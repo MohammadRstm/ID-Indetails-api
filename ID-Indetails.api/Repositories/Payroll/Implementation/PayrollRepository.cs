@@ -106,13 +106,13 @@ public sealed class PayrollRepository(IdIndetailsDbContext db) : IPayrollReposit
             .Where(u => userIds.Contains(u.Id))
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<ProjectLabel>> ProjectsAsync(string domain, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ProjectLabel>> ProjectsAsync(IReadOnlyList<string> businesses, CancellationToken cancellationToken = default)
         => await db.Projects
             .AsNoTracking()
-            .Where(p => p.DomainCode == domain)
+            .Where(p => businesses.Contains(p.DomainCode))
             .OrderByDescending(p => p.CreatedAt)
             .Select(p => new ProjectLabel(
-                p.Id, p.Title, p.Client != null ? p.Client.Name : null, p.Client != null ? p.Client.Organisation : null, p.ProjectCode + "-" + p.BuildingCode))
+                p.Id, p.Title, p.Client != null ? p.Client.Name : null, p.Client != null ? p.Client.Organisation : null, p.ProjectCode + "-" + p.BuildingCode, p.DomainCode))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyDictionary<long, ProjectLook>> ProjectLooksAsync(

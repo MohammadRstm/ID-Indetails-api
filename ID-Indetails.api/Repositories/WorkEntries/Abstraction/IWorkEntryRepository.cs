@@ -95,6 +95,7 @@ public sealed record CalendarEntry(
     string ProjectTitle,
     string ProjectCode,
     string? ProjectTint,
+    string ProjectDomain,
     string? Department,
     DateTime StartedAt,
     DateTime EndedAt,
@@ -163,7 +164,7 @@ public interface IWorkEntryRepository
     Task<IReadOnlyList<WorkRow>> RowsAsync(WorkEntrySearch search, CancellationToken cancellationToken = default);
 
     /// <summary>Every live Design entry starting in [from, to), oldest first, with its project and department. Not tracked.</summary>
-    Task<IReadOnlyList<CalendarEntry>> CalendarEntriesAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CalendarEntry>> CalendarEntriesAsync(DateTime from, DateTime to, IReadOnlyList<string> businesses, CancellationToken cancellationToken = default);
 
     /// <summary>The minutes of every matching entry, ignoring the search's text and paging, added up by the database.</summary>
     Task<int> MinutesAsync(WorkEntrySearch search, CancellationToken cancellationToken = default);
