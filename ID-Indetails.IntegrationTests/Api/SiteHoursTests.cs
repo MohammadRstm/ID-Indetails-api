@@ -2,6 +2,7 @@ using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Auth;
 using ID_Indetails.api.DTO.Response.Common;
 using ID_Indetails.api.DTO.Response.Execution;
+using ID_Indetails.api.DTO.Response.Payroll;
 using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.DTO.Response.WorkEntries;
 using ID_Indetails.api.Enums;
@@ -213,6 +214,9 @@ public class SiteHoursTests(ApiFactory api) : IClassFixture<ApiFactory>
         (await OkAsync<PagedResponse<WorkEntryResponse>>(Client.GetAsync($"/api/work-entries?projectId={siteId}", s.Admin.AccessToken)))
             .Items.ShouldHaveSingleItem().WorkType.ShouldBe("Paint");
         (await OkAsync<WorkEntryDetailResponse>(Client.GetAsync($"/api/work-entries/{entry.Id}", s.Admin.AccessToken))).Entry.Minutes.ShouldBe(45);
+        var listed = (await OkAsync<PagedResponse<ProjectSummaryResponse>>(
+            Client.GetAsync("/api/projects?domain=execution&sort=hours&pageSize=100", s.Admin.AccessToken))).Items.Single(p => p.Id == siteId);
+        listed.Work!.TotalMinutes.ShouldBe(45);
         await (await Client.PostJsonAsync($"/api/work-entries/{entry.Id}/comments", new { body = "Good" }, s.Admin.AccessToken))
             .ShouldFailWithAsync(403, ErrorCodes.Forbidden);
         await OkAsync<WorkEntryCommentResponse>(
@@ -229,6 +233,9 @@ public class SiteHoursTests(ApiFactory api) : IClassFixture<ApiFactory>
         await (await Client.GetAsync($"/api/work-entries/{entry.Id}", designAdmin.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
         // the one page that would add a site's hours up isn't given for a site
         await (await Client.GetAsync($"/api/me/projects/{siteId}/work", colleague.AccessToken)).ShouldFailWithAsync(422, ErrorCodes.NotForThisDomain);
+        await (await Client.GetAsync("/api/projects?domain=execution&sort=hours", colleague.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        (await OkAsync<PagedResponse<ProjectSummaryResponse>>(Client.GetAsync("/api/projects?domain=execution&pageSize=100", colleague.AccessToken)))
+            .Items.Single(p => p.Id == siteId).Work.ShouldBeNull();
 
         // who reported and how far along: to both, with nothing said of how long it took
         foreach (var person in new[] { colleague, staff })
@@ -316,6 +323,12 @@ public class SiteHoursTests(ApiFactory api) : IClassFixture<ApiFactory>
         (figures.Costs.StaffUsd, figures.Costs.TotalUsd, figures.ProfitUsd).ShouldBe((88.33m, 88.33m, 911.67m));
         figures.CashInAccountUsd.ShouldBe(0m);
         figures.ByLabel.Sum(r => r.RestUsd).ShouldBe(0m);
+
+        // the month's salary names both, each in its own business
+        await _steps.SetJoinedOnAsync(s.Hybrid.User.Id, "2026-01-01");
+        var salary = await OkAsync<SalaryDetailResponse>(Client.GetAsync($"/api/company/salaries/{s.Hybrid.User.Id}?month=2026-02", s.SuperAdmin.AccessToken));
+        salary.Projects.Select(p => (p.ProjectId, p.Domain, p.Title)).ShouldBe(
+            [(project.Id, DomainCodes.Design, project.Title), (s.Site.Id, DomainCodes.Execution, s.Site.Title)], ignoreOrder: true);
     }
 
     [Fact]

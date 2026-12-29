@@ -78,9 +78,11 @@ public sealed class ProjectService(
     public async Task<PagedResponse<ProjectSummaryResponse>> ListAsync(ProjectListQuery query, CancellationToken cancellationToken = default)
     {
         var actor = await ActorAsync(cancellationToken);
-        if (query.Sort == ProjectSort.Hours && !actor.Has(PermissionCodes.WorkEntryViewAll))
+        // whoever sorts by hours may see them on every project the list can hold
+        IReadOnlyList<string> businesses = query.Domain is { } asked ? [asked] : actor.VisibleBusinesses;
+        if (query.Sort == ProjectSort.Hours && !businesses.All(actor.SeesHoursOf))
         {
-            throw new ForbiddenException(ErrorCodes.Forbidden, "Sorting projects by hours needs work_entry:view_all.");
+            throw new ForbiddenException(ErrorCodes.Forbidden, "Sorting projects by hours needs work_entry:view_all, or site_hours:view for sites.");
         }
 
         var period = OpenPeriodOf(query.Year, query.Quarter);
@@ -93,14 +95,14 @@ public sealed class ProjectService(
         var (items, total) = await projects.SearchAsync(SearchOf(actor, query, period, query.Page, query.PageSize), cancellationToken);
 
         // One batched load of each kind for the whole page, never a query per project.
-        var work = actor.Has(PermissionCodes.WorkEntryViewAll) ? await ListWorkAsync(items, cancellationToken) : null;
+        var work = await ListWorkAsync(items.Where(p => actor.SeesHoursOf(p.DomainCode)).Select(p => p.Id).ToList(), cancellationToken);
         var rollup = actor.Has(PermissionCodes.FinancialView) ? await moneyRollups.LoadAsync(items, cancellationToken) : null;
         var teams = await SiteTeamsAsync(items, cancellationToken);
         return new PagedResponse<ProjectSummaryResponse>(
             items.Select(p => ToSummary(p) with
             {
                 Money = rollup?.ListMoney(p),
-                Work = work?.GetValueOrDefault(p.Id),
+                Work = work.GetValueOrDefault(p.Id),
                 Team = teams.GetValueOrDefault(p.Id),
             }).ToList(),
             query.Page,
@@ -965,12 +967,11 @@ public sealed class ProjectService(
         return (from, from.AddMonths(quarter is null ? 12 : 3).AddDays(-1));
     }
 
-    /// <summary>The page's Design projects' work: one query for totals and contributors, one for the last 8 weeks.</summary>
+    /// <summary>The work on the page's projects: one query for totals and contributors, one for the last 8 weeks.</summary>
     private async Task<IReadOnlyDictionary<long, ProjectListWorkResponse>> ListWorkAsync(
-        IReadOnlyList<Project> items,
+        IReadOnlyList<long> ids,
         CancellationToken cancellationToken)
     {
-        var ids = items.Where(p => p.DomainCode == DomainCodes.Design).Select(p => p.Id).ToList();
         if (ids.Count == 0)
         {
             return new Dictionary<long, ProjectListWorkResponse>();

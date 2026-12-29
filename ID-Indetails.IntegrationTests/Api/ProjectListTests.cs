@@ -26,7 +26,7 @@ public class ProjectListTests(ApiFactory api) : IClassFixture<ApiFactory>
         => _steps.ScalarAsync<int>(sql + "; SELECT 1", parameters);
 
     [Fact]
-    public async Task Design_rows_carry_their_work_for_whoever_sees_everyones_work()
+    public async Task Rows_carry_their_work_for_whoever_sees_everyones_work()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
         await Work.SetDesignSettingsAsync(superAdmin.AccessToken);
@@ -58,7 +58,7 @@ public class ProjectListTests(ApiFactory api) : IClassFixture<ApiFactory>
         quietWork.ActivityLevel.ShouldBe(ActivityLevel.None);
         quietWork.Weekly.Sum().ShouldBe(0);
 
-        (await ListAsync("domain=execution", superAdmin.AccessToken)).Single(r => r.Id == site.Id).Work.ShouldBeNull();
+        (await ListAsync("domain=execution", superAdmin.AccessToken)).Single(r => r.Id == site.Id).Work!.TotalMinutes.ShouldBe(0);
 
         // Employees list the projects but can't see everyone's work: the field is left out, not zeroed.
         var json = await (await Client.GetAsync("/api/projects", anna.AccessToken)).Content.ReadAsStringAsync();
