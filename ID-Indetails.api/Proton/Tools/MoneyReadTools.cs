@@ -130,7 +130,7 @@ public sealed record BillingOverviewInput
 
 public sealed record BillingMonthRow(DateOnly Month, decimal Invoiced, decimal Collected);
 
-public sealed record ClientBillingRow(long ClientId, string Client, decimal AgreedWithTva, decimal Invoiced, decimal Received, decimal Outstanding, decimal Overdue);
+public sealed record ClientBillingRow(long ClientId, string Client, decimal AgreedWithTva, decimal Invoiced, decimal Received, decimal Outstanding, decimal Overdue, decimal Owed);
 
 public sealed record OpenInvoiceRow(long InvoiceId, string? Number, long ProjectId, string Project, string Client, DateOnly? DueOn, decimal Balance, int DaysOverdue);
 
@@ -156,8 +156,8 @@ public sealed class GetBillingOverviewTool(IDomainFinanceService finance) : Prot
 
     public override string Description =>
         "A domain's billing and collections today, in USD, TVA included as the client is billed: the billing position, " +
-        "what clients owe by age past the due date, invoiced against collected by month, each client's billing (most " +
-        "billed first), payments by method, and the open invoices soonest due first.";
+        "what clients owe by age past the due date, invoiced against collected by month, what each client owes (most " +
+        "owed first), payments by method, and the open invoices soonest due first.";
 
     // every invoice and payment of the business: one of the few larger reads a question may make
     public override bool Heavy => true;
@@ -170,7 +170,7 @@ public sealed class GetBillingOverviewTool(IDomainFinanceService finance) : Prot
         await context.ValidateAsync(query, cancellationToken);
         var b = await finance.BillingAsync(input.Domain.Code(), query, cancellationToken);
         var clients = b.ByClient.Take(MaxClients)
-            .Select(c => new ClientBillingRow(c.ClientId, c.Name, c.Value, c.Invoiced, c.Received, c.Outstanding, c.Overdue)).ToList();
+            .Select(c => new ClientBillingRow(c.ClientId, c.Name, c.Value, c.Invoiced, c.Received, c.Outstanding, c.Overdue, c.Owed)).ToList();
         var open = b.OpenInvoices.Take(MaxOpenInvoices)
             .Select(i => new OpenInvoiceRow(i.Id, i.Number, i.ProjectId, i.ProjectTitle, i.ClientName, i.DueOn, i.Balance, i.DaysOverdue)).ToList();
         var notes = new List<string>
@@ -179,7 +179,7 @@ public sealed class GetBillingOverviewTool(IDomainFinanceService finance) : Prot
         };
         if (b.ByClient.Count > MaxClients)
         {
-            notes.Add($"The {MaxClients} clients billed most of {b.ByClient.Count}.");
+            notes.Add($"The {MaxClients} clients who owe most of {b.ByClient.Count}.");
         }
 
         if (b.OpenInvoices.Count > MaxOpenInvoices)

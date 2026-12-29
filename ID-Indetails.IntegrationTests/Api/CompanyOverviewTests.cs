@@ -180,6 +180,7 @@ public class CompanyOverviewTests(ApiFactory api) : IClassFixture<ApiFactory>
             figures.Profit.ShouldBe(summary.Profit);
             figures.Margin.ShouldBe(summary.Margin);
             figures.Outstanding.ShouldBe(summary.Billing.Outstanding);
+            figures.Owed.ShouldBe(summary.Billing.Owed);
             profits += summary.Profit;
         }
 

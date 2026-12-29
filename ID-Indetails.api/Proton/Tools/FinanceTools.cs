@@ -32,6 +32,7 @@ public sealed record DomainFinanceInput
 
 /// <summary>The billing position as of today, in USD, TVA included, as the client is billed.</summary>
 /// <param name="AgreedWithTva">What the client projects it covers are agreed to pay, TVA included.</param>
+/// <param name="Owed">What clients still owe: the agreed price with TVA less everything received, invoiced or not.</param>
 public sealed record BillingPosition(
     decimal AgreedWithTva,
     decimal Invoiced,
@@ -44,11 +45,12 @@ public sealed record BillingPosition(
     int? OldestOverdueDays,
     decimal NotYetInvoiced,
     decimal Drafts,
-    int PaymentCount)
+    int PaymentCount,
+    decimal Owed)
 {
     public static BillingPosition Of(BillingPositionResponse b) => new(
         b.Value, b.Invoiced, b.IssuedCount, b.Received, b.OnAccount, b.Outstanding, b.Overdue, b.OverdueCount, b.OldestOverdueDays,
-        b.NotYetInvoiced, b.Drafts, b.PaymentCount);
+        b.NotYetInvoiced, b.Drafts, b.PaymentCount, b.Owed);
 }
 
 /// <summary>The period's money, cash basis.</summary>

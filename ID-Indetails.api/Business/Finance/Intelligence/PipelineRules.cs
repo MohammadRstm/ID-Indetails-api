@@ -33,13 +33,15 @@ public static class PipelineRules
     /// <summary>An open client project's billing, TVA included, as the client is billed.</summary>
     /// <param name="ToBill">Agreed and not yet invoiced, less what was paid on account.</param>
     /// <param name="Outstanding">Invoiced and not yet paid.</param>
-    public sealed record AgreedProject(long ProjectId, string Title, string? ClientName, decimal ToBill, decimal Outstanding, decimal Overdue);
+    /// <param name="Owed">Still to be paid, invoiced or not.</param>
+    public sealed record AgreedProject(long ProjectId, string Title, string? ClientName, decimal ToBill, decimal Outstanding, decimal Overdue, decimal Owed);
 
     /// <param name="DueOn">Null when the invoice has no due day.</param>
     public sealed record OpenInvoice(DateOnly? DueOn, decimal Balance);
 
+    /// <param name="Owed">What the business's clients still owe on every project, completed ones included, invoiced or not.</param>
     /// <param name="DueSoon">Open invoices not overdue that fall due within the due-soon days.</param>
-    public sealed record Agreed(int OpenProjects, decimal ToBill, decimal Outstanding, decimal Overdue, int OverdueCount, decimal DueSoon,
+    public sealed record Agreed(int OpenProjects, decimal ToBill, decimal Outstanding, decimal Owed, decimal Overdue, int OverdueCount, decimal DueSoon,
         IReadOnlyList<AgreedProject> TopToBill);
 
     public sealed record Lead(long Id, string? Organisation, string? Market, LeadStage Stage, LeadLabel Label, LeadStatus Status, DateOnly? Deadline,
@@ -90,7 +92,7 @@ public static class PipelineRules
     /// projects that have most left to invoice. Invoices due soon are counted over every open invoice of the business,
     /// since a completed project can still be owed.
     /// </summary>
-    public static Agreed AgreedOf(IReadOnlyCollection<AgreedProject> projects, IEnumerable<OpenInvoice> openInvoices, DateOnly today, Settings settings)
+    public static Agreed AgreedOf(IReadOnlyCollection<AgreedProject> projects, IEnumerable<OpenInvoice> openInvoices, decimal owed, DateOnly today, Settings settings)
     {
         var open = openInvoices.ToList();
         var overdue = open.Where(i => i.DueOn is { } due && due < today).ToList();
@@ -100,6 +102,7 @@ public static class PipelineRules
             projects.Count,
             projects.Sum(p => p.ToBill),
             open.Sum(i => i.Balance),
+            owed,
             overdue.Sum(i => i.Balance),
             overdue.Count,
             dueSoon,

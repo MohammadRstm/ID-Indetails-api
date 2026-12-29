@@ -98,7 +98,7 @@ public class ClientMoneyListTests(ApiFactory api) : IClassFixture<ApiFactory>
         var small = await Projects.CreateProjectAsync(admin.AccessToken, DomainCodes.Design, revenue: 2_000m);
         var none = (await Projects.CreateClientAsync(admin.AccessToken, DomainCodes.Design)).Id;
 
-        // The small client is invoiced 500 and owes it.
+        // The small client is invoiced 500; what each owes is the whole price, invoiced or not.
         var draft = await (await Client.PostJsonAsync($"/api/projects/{small.Id}/invoices",
             new { lines = new[] { new { description = "Stage 1", amount = 500m } } }, admin.AccessToken)).ReadAsync<InvoiceResponse>();
         (await Client.PostJsonAsync($"/api/invoices/{draft.Id}/issue", new { }, admin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
@@ -108,10 +108,10 @@ public class ClientMoneyListTests(ApiFactory api) : IClassFixture<ApiFactory>
         (await ListAsync("sort=revenue&reverse=true", admin.AccessToken)).Select(x => x.Id).ShouldBe([none, small.Client!.Id, big.Client!.Id]);
         (await ListAsync("sort=projects&reverse=true", admin.AccessToken)).Select(x => x.Id).First().ShouldBe(none);
         (await ListAsync("sort=projects", admin.AccessToken)).Select(x => x.Id).Last().ShouldBe(none);
-        (await ListAsync("sort=outstanding", admin.AccessToken)).Select(x => x.Id).First().ShouldBe(small.Client!.Id);
-        var owing = await ListAsync("filter=owing", admin.AccessToken);
-        owing.ShouldHaveSingleItem().Id.ShouldBe(small.Client!.Id);
-        owing[0].Money!.Billing.Outstanding.ShouldBe(500m);
+        (await ListAsync("sort=outstanding", admin.AccessToken)).Select(x => x.Id).ShouldBe([big.Client!.Id, small.Client!.Id, none]);
+        var owing = await ListAsync("filter=owing&sort=outstanding", admin.AccessToken);
+        owing.Select(x => x.Id).ShouldBe([big.Client!.Id, small.Client!.Id]);
+        (owing[1].Money!.Billing.Outstanding, owing[1].Money!.Billing.Owed).ShouldBe((500m, 2_000m));
         // Margins aren't known yet (nothing done, under 5% along, no hours), so they all tie and fall back to the name.
         (await ListAsync("sort=margin&pageSize=2&page=2", admin.AccessToken)).Count.ShouldBe(1);
 

@@ -114,7 +114,7 @@ public sealed class MonthlyReportService(
             lead?.Name, lead is null || now.Revenue == 0 ? 0 : lead.Now.Revenue / now.Revenue, lead?.Now.Margin, lead?.Before?.Margin,
             earnedNow?.Earned ?? 0,
             businesses.FirstOrDefault(b => b.Name == "Design")?.Now.Revenue ?? 0, invoicedThisMonth,
-            billing.Position.Outstanding, billing.Position.Overdue, billing.Position.OverdueCount, billing.Position.OldestOverdueDays,
+            billing.Position.Owed, billing.Position.Overdue, billing.Position.OverdueCount, billing.Position.OldestOverdueDays,
             mostOverdue.Select(a => a.ProjectTitle).Distinct().ToList(), billing.Position.NotYetInvoiced,
             hours?.Total.LoggedMinutes ?? 0, hours?.Total.ExpectedMinutes ?? 0, hours?.Total.OvertimeMinutes ?? 0,
             year.Revenue, year.NetProfit,

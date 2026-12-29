@@ -22,7 +22,7 @@ public sealed record ReportEarned(DateOnly Month, decimal Collected, decimal Ear
 /// the businesses' money: nothing is counted here.
 /// </summary>
 /// <param name="Trend">Up to 13 whole months ending with this one, oldest first.</param>
-/// <param name="Billing">Design's billing: what clients owe stands as of the day the report is made.</param>
+/// <param name="Billing">Design's billing, as of the day the report is made.</param>
 public sealed record MonthlyReport(
     DateOnly Month,
     bool InProgress,
@@ -75,7 +75,7 @@ public static class MonthlyReportPdf
             new("Revenue", Whole(now.Revenue), ChangeNote(now.Revenue, r.Before.Revenue)),
             new("Gross profit", Whole(now.GrossProfit), Margin(now.GrossProfit, now.Revenue)),
             new("Net profit", Whole(now.NetProfit), $"{Margin(now.NetProfit, now.Revenue)} · {ChangeNote(now.NetProfit, r.Before.NetProfit)}"),
-            new("Clients owe", Whole(r.Billing.Position.Outstanding), $"{Whole(r.Billing.Position.Overdue)} overdue"),
+            new("Clients owe", Whole(r.Now.Owed), $"{Whole(r.Billing.Position.Overdue)} overdue on Design's invoices"),
         ]);
 
         PdfLayout.AddHeading(section, "What stood out");
@@ -221,11 +221,11 @@ public static class MonthlyReportPdf
     private static void Cash(Section section, MonthlyReport r)
     {
         var position = r.Billing.Position;
-        PdfLayout.AddHeading(section, $"Cash and what clients owe (Design's invoices, as of {PdfLayout.Date(r.Today)})");
+        PdfLayout.AddHeading(section, $"Cash and what clients owe (as of {PdfLayout.Date(r.Today)})");
         var months = r.Billing.Monthly.Where(m => m.Month <= r.Month).TakeLast(6).ToList();
         if (months.Count > 0)
         {
-            PdfLayout.AddHeading(section, "Invoiced and collected");
+            PdfLayout.AddHeading(section, "Invoiced and collected in Design");
             var table = PdfLayout.AddTable(section, new TableColumn("Month", 5.4), new TableColumn("Invoiced", 4.0, true), new TableColumn("Collected", 4.0, true),
                 new TableColumn("Difference", 4.0, true));
             foreach (var m in months)
@@ -234,19 +234,21 @@ public static class MonthlyReportPdf
             }
         }
 
-        PdfLayout.AddHeading(section, "What clients owe, by how late it is");
+        ReportParts.WhatClientsOwe(section, r.Now);
+
+        PdfLayout.AddHeading(section, "Design's unpaid invoices, by how late they are");
         var aging = PdfLayout.AddTable(section, new TableColumn("Age", 5.4), new TableColumn("Invoices", 3.0, true), new TableColumn("Amount", 4.5, true),
             new TableColumn("Share", 4.5, true));
-        var owed = r.Billing.Aging.Sum(a => a.Amount);
+        var unpaid = r.Billing.Aging.Sum(a => a.Amount);
         foreach (var a in r.Billing.Aging)
         {
-            PdfLayout.AddRow(aging, false, AgeLabel(a), a.Count.ToString(Invariant), Whole(a.Amount), owed == 0 ? "-" : MonthlyReportRules.Pct(a.Amount / owed, 0));
+            PdfLayout.AddRow(aging, false, AgeLabel(a), a.Count.ToString(Invariant), Whole(a.Amount), unpaid == 0 ? "-" : MonthlyReportRules.Pct(a.Amount / unpaid, 0));
         }
 
         KeepTogether(aging);
 
         PdfLayout.AddTotals(section,
-            new TotalRow("Owed in all", Whole(position.Outstanding)),
+            new TotalRow("Unpaid on invoices", Whole(position.Outstanding)),
             new TotalRow("Overdue", Whole(position.Overdue)),
             new TotalRow("Agreed, not invoiced yet", Whole(position.NotYetInvoiced), true));
 

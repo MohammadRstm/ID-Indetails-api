@@ -361,7 +361,8 @@ watermark. `MonthlyReportService` gathers it from what the app already counts, a
 3. **The two businesses:** each one's revenue, cost, profit and margin; every project's money in the month
    (`ProjectPeriodsAsync`: received, cost, profit), the best and any at a loss; Design's hours by department and
    the people whose hours cost most, over projects and sites together (`CompanyLabourAsync`).
-4. **Cash and what clients owe:** Design's invoiced and collected over six months, what clients owe by how late it is
+4. **Cash and what clients owe:** Design's invoiced and collected over six months, what clients still owe each
+   business (agreed prices with TVA less what was received, invoiced or not), Design's unpaid invoices by how late they are
    (as of the day the report is made), the overdue invoices, and what to watch next month (`MonthlyReportRules.Watch`).
 
 **Earned by progress** is the one new figure, an estimate: each client project's agreed value as it stands now, times
@@ -390,7 +391,8 @@ gathers it and `AnnualReportPdf` lays it out (the chart and number formats are s
 4. **Projects and clients of the year:** the projects that left the most and any at a loss (`ProjectPeriodsAsync`
    over the year), and the clients by what they paid in the year.
 5. **People:** Design's hours by month, and the people whose hours cost most over the year, on projects and sites together.
-6. **Cash:** Design's invoiced and collected by month, what clients owe by age (as of the day it is made), overdue
+6. **Cash:** Design's invoiced and collected by month, what clients still owe each business, invoiced or not, Design's
+   unpaid invoices by age (as of the day it is made), overdue
    invoices and what to follow up (`AnnualReportRules.FollowUps`).
 
 7. **Company cash** (from 2027, see [Cash book](#cash-book)): the opening, money in and out and the balance, a chart

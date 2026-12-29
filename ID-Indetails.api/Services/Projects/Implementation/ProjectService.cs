@@ -39,6 +39,7 @@ using ID_Indetails.api.Services.Portal.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Files.Abstraction;
 using ID_Indetails.api.Services.MoneySummaries.Abstraction;
+using ID_Indetails.api.Services.MoneySummaries.Implementation;
 using ID_Indetails.api.Services.Projects.Abstraction;
 using ID_Indetails.api.Services.WorkEntries.Implementation;
 
@@ -92,7 +93,16 @@ public sealed class ProjectService(
             return new PagedResponse<ProjectSummaryResponse>([], query.Page, query.PageSize, 0);
         }
 
-        var (items, total) = await projects.SearchAsync(SearchOf(actor, query, period, query.Page, query.PageSize), cancellationToken);
+        var search = SearchOf(actor, query, period, query.Page, query.PageSize);
+        if (query.Owing)
+        {
+            // what is owed is worked out, not stored: find the projects first, then page and sort them as usual
+            actor.Require(PermissionCodes.FinancialView);
+            var matching = await projects.MatchingAsync(search, cancellationToken);
+            search = search with { Ids = StillOwed(matching, await moneyRollups.LoadAsync(matching, cancellationToken)).Select(p => p.Id).ToList() };
+        }
+
+        var (items, total) = await projects.SearchAsync(search, cancellationToken);
 
         // One batched load of each kind for the whole page, never a query per project.
         var work = await ListWorkAsync(items.Where(p => actor.SeesHoursOf(p.DomainCode)).Select(p => p.Id).ToList(), cancellationToken);
@@ -123,6 +133,11 @@ public sealed class ProjectService(
             : await projects.MatchingAsync(SearchOf(actor, query, period, 1, int.MaxValue), cancellationToken);
 
         var rollup = await moneyRollups.LoadAsync(matching, cancellationToken);
+        if (query.Owing)
+        {
+            matching = StillOwed(matching, rollup);
+        }
+
         var client = matching.Where(p => p.BillingType == BillingType.Client).ToList();
         var inHouse = matching.Where(p => p.BillingType != BillingType.Client).ToList();
         decimal Sum(IEnumerable<Project> list, Func<ProjectFinance.Summary, decimal> of)
@@ -146,6 +161,9 @@ public sealed class ProjectService(
             new ProjectPricesResponse(prices.Average, prices.Deviation, prices.UsualFrom, prices.UsualTo, priced),
             PaymentRules.BaseCurrency);
     }
+
+    private static List<Project> StillOwed(IEnumerable<Project> list, MoneyRollup rollup)
+        => list.Where(p => ProjectBilling.IsOwed(rollup.Billing([p]).Owed)).ToList();
 
     /// <summary>Each Execution site's team (Design projects have none), in one load for the whole page.</summary>
     private async Task<IReadOnlyDictionary<long, SiteTeamResponse>> SiteTeamsAsync(IReadOnlyCollection<Project> items, CancellationToken cancellationToken)

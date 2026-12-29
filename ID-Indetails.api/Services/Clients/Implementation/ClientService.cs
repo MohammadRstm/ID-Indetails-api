@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Business.Auth;
+using ID_Indetails.api.Business.Billing;
 using ID_Indetails.api.Business.Clients;
 using ID_Indetails.api.Business.Common;
 using ID_Indetails.api.Business.WorkEntries;
@@ -128,7 +129,7 @@ public sealed class ClientService(
             // The money of every matching client is needed to filter and sort, so they are paged here.
             var (all, _) = await clients.SearchAsync(search with { Page = 1, PageSize = int.MaxValue }, cancellationToken);
             var allMoney = await MoneyOfAsync(all, cancellationToken);
-            var matching = all.Where(r => query.Filter != ClientFilter.Owing || allMoney[r.Client.Id].Billing.Outstanding > 0).ToList();
+            var matching = all.Where(r => query.Filter != ClientFilter.Owing || ProjectBilling.IsOwed(allMoney[r.Client.Id].Billing.Owed)).ToList();
             rows = SortedByMoney(matching, allMoney, query.Sort, query.Reverse).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToList();
             total = matching.Count;
             money = allMoney;
@@ -435,7 +436,7 @@ public sealed class ClientService(
             ClientSort.Revenue => By(r => money[r.Client.Id].Revenue),
             ClientSort.Profit => By(r => money[r.Client.Id].Profit),
             ClientSort.Margin => By(r => money[r.Client.Id].Margin ?? decimal.MinValue),
-            ClientSort.Outstanding => By(r => money[r.Client.Id].Billing.Outstanding),
+            ClientSort.Outstanding => By(r => money[r.Client.Id].Billing.Owed),
             // Filtered by money but sorted by something else: the repository's order stands.
             _ => null,
         };

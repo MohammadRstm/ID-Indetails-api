@@ -20,7 +20,8 @@ public sealed record ProjectSearch(
     OpenPeriod? OpenDuring = null,
     ProjectSort Sort = ProjectSort.Start,
     bool CountTotal = true,
-    bool ExcludeArchived = false);
+    bool ExcludeArchived = false,
+    IReadOnlyCollection<long>? Ids = null);
 
 public sealed record SiteRecorder(long ProjectId, long UserId, string Name, DateTime LastAt);
 
