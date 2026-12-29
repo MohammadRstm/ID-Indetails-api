@@ -1,7 +1,7 @@
 namespace ID_Indetails.api.Models;
 
 /// <summary>
-/// One row of a Design project's BOA, the running record the CEO keeps for the client: on a day, what the client asked
+/// One row of a Design project's CPM, the running record the CEO keeps for the client: on a day, what the client asked
 /// for or sent (receipts), what the studio issued (submissions), what a meeting decided, and the client's comments.
 /// Every field but the day is optional; the day can be changed. Rows marked outside the agreed scope back variation
 /// orders.

@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace ID_Indetails.api.Controllers;
 
 /// <summary>
-/// A Design project's BOA, kept by holders of <c>boa:manage</c> (super admins by default): its rows, and its download as
+/// A Design project's CPM, kept by holders of <c>boa:manage</c> (super admins by default): its rows, and its download as
 /// PDF or Excel. A project of a business the caller can't see reads as 404; an Execution site is refused.
 /// </summary>
 [ApiController]
@@ -38,7 +38,7 @@ public sealed class BoaController(IBoaService boa) : ControllerBase
         return NoContent();
     }
 
-    /// <summary>The BOA for the client, as a PDF; <c>from</c> and <c>to</c> narrow the days.</summary>
+    /// <summary>The CPM for the client, as a PDF; <c>from</c> and <c>to</c> narrow the days.</summary>
     [HttpGet("pdf")]
     [EnableRateLimiting(RateLimitPolicies.Export)]
     public async Task<IActionResult> Pdf(long projectId, [FromQuery] BoaExportQuery query, CancellationToken cancellationToken)
