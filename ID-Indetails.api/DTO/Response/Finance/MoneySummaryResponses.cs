@@ -252,7 +252,23 @@ public sealed record ProjectListTotalsResponse(
     decimal Profit,
     decimal InternalCost,
     bool HasUnconverted,
+    ProjectPricesResponse Prices,
     string Currency);
+
+/// <summary>What the client projects are priced at, before TVA; a project without a price is left out.</summary>
+/// <param name="Average">Null without a price.</param>
+/// <param name="Deviation">The standard deviation; null with fewer than two prices, like the usual range.</param>
+/// <param name="UsualFrom">The average less the deviation, never below zero.</param>
+/// <param name="UsualTo">The average plus the deviation.</param>
+/// <param name="Projects">The priced projects, oldest first.</param>
+public sealed record ProjectPricesResponse(
+    decimal? Average,
+    decimal? Deviation,
+    decimal? UsualFrom,
+    decimal? UsualTo,
+    IReadOnlyList<ProjectPriceResponse> Projects);
+
+public sealed record ProjectPriceResponse(long ProjectId, string Title, DateOnly StartDate, decimal Price);
 
 /// <summary>A domain's money over one period, as <see cref="FinanceSummaryResponse"/> counts it.</summary>
 /// <param name="Received">Payments received in the period, each on the day it arrived.</param>
