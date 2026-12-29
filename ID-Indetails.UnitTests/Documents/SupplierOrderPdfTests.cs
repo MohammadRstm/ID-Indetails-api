@@ -15,7 +15,7 @@ public class SupplierOrderPdfTests
     private static SupplierOrderResponse Order(IReadOnlyList<SupplierOrderRow> rows, IReadOnlyList<SupplierOrderColumn>? columns = null) => new(
         1, "PO-2026-001", "LBP", new DateOnly(2026, 12, 11),
         SupplierOrderRules.DefaultContent() with { Rows = rows, Columns = columns ?? SupplierOrderRules.DefaultContent().Columns },
-        new SupplierOrderTotalsResponse(0, 0, 0, 0, 0, 0, "USD", null, null, null),
+        new SupplierOrderTotalsResponse(0, 0, 0, 0, 0, 0, "USD", null, null, null, 0),
         new AmountInWordsResponse("", ""),
         new SupplierOrderProjectResponse(1, "Site", "ID26Q1001-S", null, ProjectStatus.Active, true, null, null, null),
         new PersonRefResponse(1, "Someone"), DateTime.UtcNow, DateTime.UtcNow, true, null);
@@ -57,5 +57,13 @@ public class SupplierOrderPdfTests
         };
 
         SupplierOrderPdf.ColumnWidths(Order([], columns), Table).ShouldBe([2f, 2f, 2f, 2f]);
+    }
+
+    [Fact]
+    public void The_writers_share_is_not_printed()
+    {
+        var order = Order([new SupplierOrderRow { Amount = 1000, MyShare = 10 }]);
+        order.Content.Columns.ShouldContain(c => c.Kind == SupplierOrderColumnKind.MyShare);
+        SupplierOrderPdf.ColumnWidths(order, Table).Count.ShouldBe(order.Content.Columns.Count - 1);
     }
 }

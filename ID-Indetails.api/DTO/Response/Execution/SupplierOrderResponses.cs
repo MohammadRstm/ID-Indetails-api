@@ -26,6 +26,7 @@ public sealed record SupplierOrderSummaryResponse(
 
 /// <param name="ItemCount">The quantities added up.</param>
 /// <param name="OtherTotal">The total in <paramref name="OtherCurrency"/> at <paramref name="LbpPerUsd"/>; null without a rate on the order's date.</param>
+/// <param name="MyShare">What the writer gets, beside the total and never part of it.</param>
 public sealed record SupplierOrderTotalsResponse(
     int Rows,
     decimal ItemCount,
@@ -36,7 +37,8 @@ public sealed record SupplierOrderTotalsResponse(
     string OtherCurrency,
     decimal? OtherTotal,
     decimal? LbpPerUsd,
-    DateOnly? RateFrom);
+    DateOnly? RateFrom,
+    decimal MyShare);
 
 public sealed record AmountInWordsResponse(string Arabic, string English);
 

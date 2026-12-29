@@ -20,6 +20,9 @@ public sealed record SupplierOrderContent
     /// <summary>A discount on the whole order, as an amount in the order's currency.</summary>
     public decimal Discount { get; init; }
 
+    /// <summary>The writer's share of the whole order, in percent; 0 when the rows carry their own (<see cref="SupplierOrderRow.MyShare"/>).</summary>
+    public decimal MyShare { get; init; }
+
     public string? Note { get; init; }
 }
 
@@ -43,6 +46,9 @@ public sealed record SupplierOrderRow
 
     /// <summary>In percent, 0 to 100.</summary>
     public decimal? Discount { get; init; }
+
+    /// <summary>The writer's share of the amount, in percent, 0 to 100.</summary>
+    public decimal? MyShare { get; init; }
 
     public decimal? Amount { get; init; }
 

@@ -16,7 +16,7 @@ public static class SupplierOrderRules
 
     public const string Series = "PO";
     public const int MaxSupplierNameLength = 200;
-    public const int MaxColumns = 20;
+    public const int MaxColumns = 21;
     public const int MaxFields = 20;
     public const int MaxRows = 500;
     public const int MaxLabelLength = 80;
@@ -32,7 +32,10 @@ public static class SupplierOrderRules
 
     /// <summary>The columns every order has: they can be renamed and moved, never removed.</summary>
     public static readonly IReadOnlyList<SupplierOrderColumnKind> RequiredKinds =
-        [SupplierOrderColumnKind.Quantity, SupplierOrderColumnKind.UnitPrice, SupplierOrderColumnKind.Amount];
+        [SupplierOrderColumnKind.Quantity, SupplierOrderColumnKind.UnitPrice, SupplierOrderColumnKind.Amount, SupplierOrderColumnKind.MyShare];
+
+    private static readonly SupplierOrderColumn MyShareColumn =
+        new("my_share", SupplierOrderColumnKind.MyShare, "% حصتي", "My share %", TextDirection.Ltr, 1.5m);
 
     /// <summary>The kinds of which an order has at most one column.</summary>
     public static bool IsSingle(SupplierOrderColumnKind kind) => kind is not (SupplierOrderColumnKind.Text or SupplierOrderColumnKind.Number);
@@ -55,17 +58,33 @@ public static class SupplierOrderRules
             ? Math.Round(quantity * price * (1 - (row.Discount ?? 0) / 100m), Decimals(currency), MidpointRounding.AwayFromZero)
             : row.Amount;
 
-    public sealed record Totals(int Rows, decimal ItemCount, decimal Sum, decimal Tax, decimal Discount, decimal Total);
+    /// <summary>Whether the rows carry the writer's share. The whole order's is then not used, so nothing counts twice.</summary>
+    public static bool HasRowShares(IEnumerable<SupplierOrderRow> rows) => rows.Any(r => r.MyShare > 0);
+
+    private static decimal Share(decimal amount, decimal? percent, string currency)
+        => Math.Round(amount * (percent ?? 0) / 100m, Decimals(currency), MidpointRounding.AwayFromZero);
+
+    /// <summary>Orders saved before 29 Dec 2026 have no my share column: they get it when they are read.</summary>
+    public static SupplierOrderContent WithMyShare(SupplierOrderContent content)
+        => content.Columns.Any(c => c.Kind == SupplierOrderColumnKind.MyShare)
+            ? content
+            : content with { Columns = [.. content.Columns, MyShareColumn] };
+
+    public sealed record Totals(int Rows, decimal ItemCount, decimal Sum, decimal Tax, decimal Discount, decimal Total, decimal MyShare);
 
     /// <summary>
     /// The item count is the quantities added up (the paper's "عدد الأصناف"), the sum is the rows' amounts, and the
-    /// total is the sum plus tax less the discount.
+    /// total is the sum plus tax less the discount. The writer's share is worked out beside them, of the rows' amounts:
+    /// each row's own percentage, or the whole order's of their sum. It is never part of the total.
     /// </summary>
     public static Totals Compute(SupplierOrderContent content, string currency)
     {
         var sum = content.Rows.Sum(r => RowAmount(r, currency) ?? 0);
         var count = content.Rows.Sum(r => r.Quantity ?? 0);
-        return new Totals(content.Rows.Count, count, sum, content.Tax, content.Discount, sum + content.Tax - content.Discount);
+        var myShare = HasRowShares(content.Rows)
+            ? content.Rows.Sum(r => Share(RowAmount(r, currency) ?? 0, r.MyShare, currency))
+            : Share(sum, content.MyShare, currency);
+        return new Totals(content.Rows.Count, count, sum, content.Tax, content.Discount, sum + content.Tax - content.Discount, myShare);
     }
 
     /// <summary>
@@ -83,7 +102,7 @@ public static class SupplierOrderRules
 
     /// <summary>
     /// What a new order starts with: the fields and columns of the paper the company sends today. Any of them can be
-    /// changed or taken out, except the quantity, unit price and amount columns.
+    /// changed or taken out, except the columns of <see cref="RequiredKinds"/>.
     /// </summary>
     public static SupplierOrderContent DefaultContent() => new()
     {
@@ -105,6 +124,7 @@ public static class SupplierOrderRules
             new("unit_price", SupplierOrderColumnKind.UnitPrice, "السعر الإفرادي", "Unit Price", TextDirection.Ltr, 2),
             new("discount", SupplierOrderColumnKind.Discount, "% حسم", "Discount %", TextDirection.Ltr),
             new("amount", SupplierOrderColumnKind.Amount, "المبلغ الإجمالي", "Amount", TextDirection.Ltr, 2),
+            MyShareColumn,
         ],
         Rows = [],
     };

@@ -134,9 +134,13 @@ public static class SupplierOrderPdf
             });
         });
 
+    /// <summary>The order's columns without the writer's share, which is not the supplier's to see.</summary>
+    private static List<SupplierOrderColumn> PrintedColumns(SupplierOrderResponse order)
+        => order.Content.Columns.Where(c => c.Kind != SupplierOrderColumnKind.MyShare).ToList();
+
     private static void Table(IContainer container, SupplierOrderResponse order)
     {
-        var columns = order.Content.Columns;
+        var columns = PrintedColumns(order);
         var widths = ColumnWidths(order, TableWidthPt);
         container.Table(table =>
         {
@@ -305,13 +309,13 @@ public static class SupplierOrderPdf
         => word.Sum(ch => ch is >= '\u0600' and <= '\u06FF' ? 0.85f : 0.6f) * size;
 
     /// <summary>
-    /// Each column's share of the table: its own width, widened where its longest word (in its names or its values)
+    /// Each printed column's share of the table: its own width, widened where its longest word (in its names or its values)
     /// would not fit, so no word is broken in two. The others give up the room in proportion. Words are measured with
     /// <see cref="WordWidth"/>.
     /// </summary>
     public static IReadOnlyList<float> ColumnWidths(SupplierOrderResponse order, float tableWidthPt)
     {
-        var columns = order.Content.Columns;
+        var columns = PrintedColumns(order);
         var shares = columns.Select(c => (float)Math.Max(c.Width, 0.1m)).ToArray();
         var needed = columns.Select(c =>
         {

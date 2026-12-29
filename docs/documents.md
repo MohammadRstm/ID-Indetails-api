@@ -70,7 +70,7 @@ Every document opens with the company's letterhead (name, website and address fr
   - The order number, date, currency and project, and beside them the supplier (when the order names one) and the header
     fields that are filled in, each value under its Arabic and English names. With neither, that box isn't drawn.
   - The table: each column's Arabic name over its English one, then the rows. Numbers are centred; text follows its
-    column's direction. The header row repeats on every page.
+    column's direction. The header row repeats on every page. The writer's share (My share) is left out.
   - The totals (item count, sum, tax, discount, total, and the other currency at the company's rate when there is one),
     the amount in Arabic and English words, and the note.
   - The footer: the number, the day it was printed and "Page X of Y".

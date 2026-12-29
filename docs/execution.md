@@ -226,13 +226,13 @@ Rules (`Business/Execution/SupplierOrderRules.cs`, the shape in `Validators/Exec
   total, who made it, when) as columns, and the rest as one JSON document, `content`:
   - `fields`: the header's labelled values (`{ labelAr, labelEn, value, direction }`), up to 20. New orders start with
     Address, Phone, Reference and Account No.; any can be renamed, changed or taken out.
-  - `columns`: the table's columns in order (`{ id, kind, labelAr, labelEn, direction, width }`), 1 to 20. A column is
+  - `columns`: the table's columns in order (`{ id, kind, labelAr, labelEn, direction, width }`), 1 to 21. A column is
     named in Arabic, English or both; `direction` is `rtl`, `ltr` or `auto`; `width` (0.5–12, to two
-    decimals, so a column dragged wider moves smoothly) is its share of the table's width. `kind` is `text` or `number` (free columns), or `quantity`, `unit_price`, `discount` or `amount`. Every order has
-    exactly one quantity, unit price and amount column: they can be renamed and moved, never removed. The discount
+    decimals, so a column dragged wider moves smoothly) is its share of the table's width. `kind` is `text` or `number` (free columns), or `quantity`, `unit_price`, `discount`, `amount` or `my_share`. Every order has
+    exactly one quantity, unit price, amount and my share column: they can be renamed and moved, never removed. The discount
     column is optional. New orders start with the paper's columns: Product Code, Description, Filling, Box, Part,
-    Quantity, Unit Price, Discount % and Amount.
-  - `rows` (up to 500): `{ quantity, unitPrice, discount, amount, cells }`, where `cells` holds the free columns' values
+    Quantity, Unit Price, Discount %, Amount and My share %.
+  - `rows` (up to 500): `{ quantity, unitPrice, discount, amount, myShare, cells }`, where `cells` holds the free columns' values
     by column id (a number column's must be a number). Empty cells are dropped.
   - `tax` and `discount` on the whole order, as amounts, and an optional `note`.
 - **The amounts.** A row's amount is quantity × unit price × (1 − discount %) when its quantity and unit price are both
@@ -240,6 +240,11 @@ Rules (`Business/Execution/SupplierOrderRules.cs`, the shape in `Validators/Exec
   (`400` on `content.rows[i].amount`). The totals: the **item count** is the quantities added up (the paper's
   "عدد الأصناف"), the **sum** the rows' amounts, and the **total** the sum plus tax less the discount (never below
   nothing, `400` on `content.discount`).
+- **My share** (owner, 29 December 2026): what the order's writer gets of it, as a percentage (0 to 100, 0 by default). It
+  is given on the rows (`rows[i].myShare`, of the row's amount) or on the whole order (`content.myShare`, of the sum,
+  before tax and discount), never on both (`400` on `content.myShare`). The API works it out beside the totals
+  (`totals.myShare`, rounded like the amounts): the amounts and the total don't change, and the PDF, which goes to the
+  supplier, leaves out the column and the figure. An order saved before it existed gets the column when it is read.
 - **Currencies.** An order is in `USD` or `LBP`, never both. Its total is also shown in the other currency at the
   company's LBP rate in force on its date (`totals.otherTotal`, with `lbpPerUsd` and `rateFrom`), or not at all without
   a rate: the order still saves. Nothing is stored in the other currency.

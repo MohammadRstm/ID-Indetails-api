@@ -68,7 +68,7 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
         [
             SupplierOrderColumnKind.Text, SupplierOrderColumnKind.Text, SupplierOrderColumnKind.Number, SupplierOrderColumnKind.Number,
             SupplierOrderColumnKind.Number, SupplierOrderColumnKind.Quantity, SupplierOrderColumnKind.UnitPrice,
-            SupplierOrderColumnKind.Discount, SupplierOrderColumnKind.Amount,
+            SupplierOrderColumnKind.Discount, SupplierOrderColumnKind.Amount, SupplierOrderColumnKind.MyShare,
         ]);
         order.Content.Columns.Single(c => c.Kind == SupplierOrderColumnKind.Quantity).LabelAr.ShouldBe("الكمية");
 
@@ -185,18 +185,48 @@ public class SupplierOrderTests(ApiFactory api) : IClassFixture<ApiFactory>
                 new("item", SupplierOrderColumnKind.Text, null, "Item", TextDirection.Rtl, 4),
                 new("quantity", SupplierOrderColumnKind.Quantity, "الكمية", "Qty"),
                 new("unit_price", SupplierOrderColumnKind.UnitPrice, null, "Price"),
+                new("my_share", SupplierOrderColumnKind.MyShare, null, "Mine"),
             ],
             Fields = [],
             Rows = [new SupplierOrderRow { Quantity = 2, UnitPrice = 3.5m, Cells = new Dictionary<string, string?> { ["item"] = "براغي" } }],
         };
         var saved = await SaveAsync(order, reshaped, rami.AccessToken);
-        saved.Content.Columns.Select(c => c.Id).ShouldBe(["amount", "item", "quantity", "unit_price"]);
+        saved.Content.Columns.Select(c => c.Id).ShouldBe(["amount", "item", "quantity", "unit_price", "my_share"]);
         saved.Content.Rows.Single().Amount.ShouldBe(7m);
 
         // a value in a column the order doesn't have is refused
         var stray = reshaped with { Rows = [new SupplierOrderRow { Amount = 1, Cells = new Dictionary<string, string?> { ["code"] = "X" } }] };
         await (await Client.PutJsonAsync(url, new { currency = "USD", orderDate = order.OrderDate, content = stray }, rami.AccessToken))
             .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+    }
+
+    [Fact]
+    public async Task The_writers_share_is_worked_out_beside_the_total_and_older_orders_get_its_column()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, rami) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        var order = await CreateAsync(site.Id, rami.AccessToken);
+        order.Totals.MyShare.ShouldBe(0m);
+
+        var byRow = await SaveAsync(order, order.Content with { Rows = [new SupplierOrderRow { Amount = 1000, MyShare = 10 }, new SupplierOrderRow { Amount = 500 }] }, rami.AccessToken);
+        byRow.Totals.MyShare.ShouldBe(100m);
+        byRow.Totals.Total.ShouldBe(1500m);
+
+        var both = await (await Client.PutJsonAsync($"/api/supplier-orders/{order.Id}",
+                new { currency = "USD", orderDate = order.OrderDate, content = byRow.Content with { MyShare = 5 } }, rami.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+        both.Errors!["content.myShare"].ShouldContain("Give your share on the rows or on the whole order, not both.");
+
+        var whole = await SaveAsync(byRow, byRow.Content with { MyShare = 5, Rows = [.. byRow.Content.Rows.Select(r => r with { MyShare = null })] }, rami.AccessToken);
+        whole.Totals.MyShare.ShouldBe(75m);
+        whole.Totals.Total.ShouldBe(1500m);
+
+        // as an order was kept before the share existed
+        await _steps.ExecuteAsync($"UPDATE supplier_orders SET content = '{{\"fields\":[],\"columns\":[],\"rows\":[],\"tax\":0,\"discount\":0}}' WHERE id = {order.Id}");
+        var older = await (await Client.GetAsync($"/api/supplier-orders/{order.Id}", rami.AccessToken)).ReadAsync<SupplierOrderResponse>();
+        older.Content.Columns.Single().Kind.ShouldBe(SupplierOrderColumnKind.MyShare);
+        older.Totals.MyShare.ShouldBe(0m);
     }
 
     [Fact]

@@ -199,7 +199,7 @@ public sealed class SupplierOrderService(
             new SupplierOrderTotalsResponse(
                 totals.Rows, totals.ItemCount, totals.Sum, totals.Tax, totals.Discount, totals.Total,
                 SupplierOrderRules.OtherCurrency(order.Currency), SupplierOrderRules.Converted(totals.Total, order.Currency, rate?.RatePerUsd),
-                rate?.RatePerUsd, rate?.EffectiveFrom),
+                rate?.RatePerUsd, rate?.EffectiveFrom, totals.MyShare),
             new AmountInWordsResponse(arabic, english),
             ToResponse(view.Project),
             new PersonRefResponse(order.CreatedById, view.CreatedByName),
@@ -228,6 +228,7 @@ public sealed class SupplierOrderService(
             }).ToList(),
             Tax = content.Tax,
             Discount = content.Discount,
+            MyShare = content.MyShare,
             Note = Trim(content.Note),
         };
         var total = SupplierOrderRules.Compute(normal, currency).Total;
@@ -246,7 +247,8 @@ public sealed class SupplierOrderService(
 
     private static decimal TotalOf(SupplierOrderContent content, string currency) => SupplierOrderRules.Compute(content, currency).Total;
 
-    private static SupplierOrderContent Read(string json) => JsonSerializer.Deserialize<SupplierOrderContent>(json, Json) ?? new SupplierOrderContent();
+    private static SupplierOrderContent Read(string json)
+        => SupplierOrderRules.WithMyShare(JsonSerializer.Deserialize<SupplierOrderContent>(json, Json) ?? new SupplierOrderContent());
 
     private static bool ManagesAll(UserAccess actor) => actor.Has(PermissionCodes.SupplierOrderManage);
 
