@@ -240,4 +240,39 @@ public class EffectivePermissionsTests
         access.VisibleDomains.ShouldBe([DomainCodes.Design, DomainCodes.Social]);
         access.VisibleBusinesses.ShouldBe([DomainCodes.Design]);
     }
+
+    [Fact]
+    public void A_hybrid_starts_from_an_employees_defaults_of_both_businesses_and_sees_both()
+    {
+        var access = EffectivePermissions.Resolve(1, RoleCodes.Employee, DomainCodes.Design, Catalog, EmployeeGrants, [], isHybrid: true);
+
+        access.Permissions.ShouldBe(["material:create", "project:view", "work_entry:create"]);
+        access.IsJoker.ShouldBeFalse();
+        access.IsHybrid.ShouldBeTrue();
+        access.Domain.ShouldBe(DomainCodes.Design);
+        access.VisibleDomains.Order().ShouldBe([DomainCodes.Design, DomainCodes.Execution]);
+    }
+
+    [Fact]
+    public void A_hybrid_still_sees_execution_when_its_permissions_were_taken_away()
+        => EffectivePermissions.Resolve(
+                1, RoleCodes.Employee, DomainCodes.Design, Catalog, EmployeeGrants,
+                [new Override("material:create", PermissionEffect.Revoke)], isHybrid: true)
+            .VisibleDomains.ShouldContain(DomainCodes.Execution);
+
+    [Fact]
+    public void Only_an_employees_defaults_cover_both_businesses()
+        => EffectivePermissions.RoleDefaults(RoleCodes.Admin, DomainCodes.Design, EmployeeGrants, isHybrid: true)
+            .ShouldNotContain("material:create");
+
+    [Fact]
+    public void An_override_that_says_what_the_defaults_say_changes_nothing()
+    {
+        var defaults = EffectivePermissions.RoleDefaults(RoleCodes.Employee, DomainCodes.Design, EmployeeGrants, isHybrid: true);
+
+        EffectivePermissions.Differs(new Override("material:create", PermissionEffect.Grant), defaults).ShouldBeFalse();
+        EffectivePermissions.Differs(new Override("invoice:void", PermissionEffect.Revoke), defaults).ShouldBeFalse();
+        EffectivePermissions.Differs(new Override("material:create", PermissionEffect.Revoke), defaults).ShouldBeTrue();
+        EffectivePermissions.Differs(new Override("invoice:void", PermissionEffect.Grant), defaults).ShouldBeTrue();
+    }
 }

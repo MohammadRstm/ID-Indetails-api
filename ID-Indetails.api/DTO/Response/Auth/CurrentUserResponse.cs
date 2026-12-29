@@ -16,6 +16,9 @@ public sealed record CurrentUserResponse
     /// <summary>design, execution or website; null for super admins.</summary>
     public string? Domain { get; init; }
 
+    /// <summary>A Design employee who also works in Execution: they see both, and Design stays their home.</summary>
+    public required bool IsHybrid { get; init; }
+
     public TeamSummaryResponse? Team { get; init; }
 
     public string? Position { get; init; }

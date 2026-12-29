@@ -18,10 +18,10 @@ Clients of Design projects sign in to the client portal with separate accounts, 
 | `POST /api/auth/change-email` | `employee:change_email` | `{ email, currentPassword }`. Their own new sign-in address; signs out every other session ([employees.md](employees.md#changing-a-sign-in-address)) |
 | `POST /api/auth/forgot-password` | Anyone | `{ email }`. Emails a reset link to an active account with that email. Always `204` |
 | `POST /api/auth/reset-password` | Anyone with a link | `{ token, password }`. Sets the new password and signs out everywhere. `204` |
-| `GET /api/auth/me` | Signed in (allowed while a temporary password is pending) | Current user, effective permissions, `isJoker` and `visibleDomains` |
+| `GET /api/auth/me` | Signed in (allowed while a temporary password is pending) | Current user, effective permissions, `isJoker`, `isHybrid` and `visibleDomains` |
 | `POST /api/invitations` | `employee:invite` or `employee:invite_super_admin` | Invites someone by email |
 | `POST /api/invitations/{userId}/resend` | `employee:invite` or `employee:invite_super_admin` | Emails a fresh link; the previous one stops working |
-| `POST /api/invitations/validate` | Anyone with a link | What the signup page shows (email, role, domain, team, position) |
+| `POST /api/invitations/validate` | Anyone with a link | What the signup page shows (email, role, domain, whether they are hybrid, team, position) |
 | `POST /api/invitations/accept` | Anyone with a link | Sets name, phone and password, activates the account, signs in |
 | `POST /api/mobile/auth/login` | Anyone | The phone app's sign-in: `{ email, password }`. Returns both tokens in the body (see [Mobile sessions](#mobile-sessions)) |
 | `POST /api/mobile/auth/refresh` | The refresh token | `{ refreshToken }`. Rotates it and returns new tokens |
@@ -57,7 +57,7 @@ At first sign-in the account has `mustChangePassword: true`. Every endpoint exce
 
 ## Invitations
 
-1. **Invite.** Someone allowed to invite calls `POST /api/invitations` with `email`, `role`, `domainCode`, and optionally `teamId`, `position` and `pay`. `pay` is required for an admin or super admin, as a monthly salary: they are paid a fixed salary and log no hours (see [employees.md](employees.md#pay)). The person's `users` row is created with `status = invited` and no password.
+1. **Invite.** Someone allowed to invite calls `POST /api/invitations` with `email`, `role`, `domainCode`, and optionally `isHybrid` (a Design employee who will also work in Execution, [employees.md](employees.md#hybrid-employees)), `teamId`, `position` and `pay`. `pay` is required for an admin or super admin, as a monthly salary: they are paid a fixed salary and log no hours (see [employees.md](employees.md#pay)). The person's `users` row is created with `status = invited` and no password.
 2. **Email.** They receive a link to `{Frontend:BaseUrl}{Frontend:AcceptInvitationPath}?token=…`. It is valid for 7 days (`Invitations:ExpirationDays`) and works once. If the email can't be sent, nothing is saved.
 3. **Signup page.** The client reads `token` from the URL, shows the details from `POST /api/invitations/validate`, and submits `POST /api/invitations/accept` with the token, first name, last name, optional phone and a password. The account becomes active and the person is signed in.
 

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using ID_Indetails.api.Business.Auth;
+using ID_Indetails.api.Business.Employees;
 using ID_Indetails.api.Business.Meetings;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
@@ -408,7 +409,7 @@ public sealed class ProposeCreateGeneralMeetingTool(IEmployeeService employees, 
                 throw new ProtonToolInputException($"{name} isn't active, so can't be invited.");
             }
 
-            if (person.Domain is not null && meetingDomain is not null && person.Domain != meetingDomain)
+            if (person.Domain is not null && meetingDomain is not null && !EmployeeRules.WorksIn(person.Domain, person.IsHybrid, meetingDomain))
             {
                 throw new ProtonToolInputException($"{name} isn't in {meetingDomain}: choose people of the meeting's business.");
             }

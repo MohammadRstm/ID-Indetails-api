@@ -101,6 +101,7 @@ public static class ActivityGroups
         [ActivityEventKinds.EmployeeReactivated] = ActivityGroup.People,
         [ActivityEventKinds.RoleChanged] = ActivityGroup.People,
         [ActivityEventKinds.EmployeeMoved] = ActivityGroup.People,
+        [ActivityEventKinds.EmployeeHybridChanged] = ActivityGroup.People,
         [ActivityEventKinds.PayChanged] = ActivityGroup.People,
         [ActivityEventKinds.PermissionGranted] = ActivityGroup.People,
         [ActivityEventKinds.PermissionRevoked] = ActivityGroup.People,

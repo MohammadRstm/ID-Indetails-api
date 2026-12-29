@@ -74,6 +74,24 @@ public class ProtonPeopleActionsTests(ProtonAllActionsApiFactory api) : IClassFi
     }
 
     [Fact]
+    public async Task A_design_employee_is_made_hybrid_with_their_name_typed_and_only_once()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, designer) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var ask = new { step = "set_hybrid", user_id = designer.User.Id, also_execution = true };
+
+        var (card, _) = await ProposeAsync(superAdmin, "propose_employee_access", ask);
+        card.PendingAction!.Preview.Confirm.ShouldBe(ProtonConfirm.Typed);
+        card.PendingAction.Preview.Changes.ShouldHaveSingleItem().After.ShouldBe("Design and Execution");
+        await ConfirmTypedAsync(superAdmin, card);
+        (await OkAsync<EmployeeResponse>(Client.GetAsync($"/api/employees/{designer.User.Id}", superAdmin.AccessToken))).IsHybrid.ShouldBeTrue();
+
+        var (again, refused) = await ProposeAsync(superAdmin, "propose_employee_access", ask);
+        again.PendingAction.ShouldBeNull();
+        refused["message"]!.GetValue<string>().ShouldContain("already works in both");
+    }
+
+    [Fact]
     public async Task A_permission_is_granted_with_the_persons_name_typed_and_a_super_admins_cannot_be_changed()
     {
         var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();

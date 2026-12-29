@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ID_Indetails.api.Business.Employees;
 using ID_Indetails.api.Business.Proton;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
@@ -22,6 +23,7 @@ public sealed record PersonIdInput
     public required long UserId { get; init; }
 }
 
+/// <param name="AlsoInExecution">A Design employee who also works in Execution (a hybrid).</param>
 public sealed record PersonCard(
     long Id,
     string Name,
@@ -29,6 +31,7 @@ public sealed record PersonCard(
     string? Phone,
     string Role,
     string? Domain,
+    bool AlsoInExecution,
     string? Team,
     string? Position,
     UserStatus Status,
@@ -42,7 +45,7 @@ public sealed class GetPersonTool(IEmployeeService employees) : ProtonTool<Perso
 {
     public override string Name => "get_person";
 
-    public override string Description => "A person's profile: role, domain, department, position, status, contact details, when they joined.";
+    public override string Description => "A person's profile: role, domain, whether they also work in Execution, department, position, status, contact details, when they joined.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<EmployeesController>(nameof(EmployeesController.Get));
 
@@ -51,9 +54,9 @@ public sealed class GetPersonTool(IEmployeeService employees) : ProtonTool<Perso
         var e = await employees.GetAsync(input.UserId, cancellationToken);
         var name = $"{e.FirstName} {e.LastName}".Trim();
         return ProtonToolOutput.Of(
-            new PersonCard(e.Id, name, e.Email, e.Phone, e.Role, e.Domain, e.Team?.Name, e.Position, e.Status,
+            new PersonCard(e.Id, name, e.Email, e.Phone, e.Role, e.Domain, e.IsHybrid, e.Team?.Name, e.Position, e.Status,
                 e.JoinedOn, e.LeftOn, e.LastSeenAt, e.Online),
-            new ProtonRef(ProtonRefType.Person, e.Id, name, e.Domain));
+            new ProtonRef(ProtonRefType.Person, e.Id, name, EmployeeRules.SeenIn(context.Access, e.Domain, e.IsHybrid)));
     }
 }
 
@@ -271,7 +274,7 @@ public sealed record ListPeopleInput
     [Description("super_admin, admin, employee or staff (support staff, who have no account).")]
     public string? Role { get; init; }
 
-    [Description("Their home business: design, execution, website, social, talent or lead_search.")]
+    [Description("The business they work in: design, execution (Design employees who also work there included), website, social, talent or lead_search.")]
     public string? Domain { get; init; }
 
     [Description("A department's id, from list_teams.")]
@@ -281,12 +284,14 @@ public sealed record ListPeopleInput
     public int? Page { get; init; }
 }
 
+/// <param name="AlsoInExecution">A Design employee who also works in Execution (a hybrid).</param>
 /// <param name="SignInEnded">A super admin ended their sessions; they can't sign in until it is restored.</param>
 public sealed record PersonListRow(
     long Id,
     string Name,
     string Role,
     string? Domain,
+    bool AlsoInExecution,
     string? Team,
     string? Position,
     UserStatus Status,
@@ -329,12 +334,12 @@ public sealed class ListPeopleTool(IEmployeeService employees) : ProtonTool<List
         await context.ValidateAsync(query, cancellationToken);
         var page = await employees.ListAsync(query, cancellationToken);
         var rows = page.Items.Select(p => new PersonListRow(
-                p.Id, $"{p.FirstName} {p.LastName}".Trim() is { Length: > 0 } name ? name : p.Email, p.Role, p.Domain, p.Team?.Name, p.Position, p.Status, p.JoinedOn, p.LeftOn, p.Online, p.LastSeenAt,
+                p.Id, $"{p.FirstName} {p.LastName}".Trim() is { Length: > 0 } name ? name : p.Email, p.Role, p.Domain, p.IsHybrid, p.Team?.Name, p.Position, p.Status, p.JoinedOn, p.LeftOn, p.Online, p.LastSeenAt,
                 p.SessionsRevokedAt is not null))
             .ToList();
         return new ProtonToolOutput(
             new { page = query.Page, total = page.TotalCount, more = query.Page * PageSize < page.TotalCount, people = rows },
-            rows.Select(r => new ProtonRef(ProtonRefType.Person, r.Id, r.Name, r.Domain)).ToList());
+            rows.Select(r => new ProtonRef(ProtonRefType.Person, r.Id, r.Name, EmployeeRules.SeenIn(context.Access, r.Domain, r.AlsoInExecution))).ToList());
     }
 }
 

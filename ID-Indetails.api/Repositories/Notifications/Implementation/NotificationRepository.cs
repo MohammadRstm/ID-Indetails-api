@@ -41,6 +41,7 @@ public sealed class NotificationRepository(IdIndetailsDbContext db) : INotificat
             .AsNoTracking()
             .Where(u => u.Status == UserStatus.Active
                 && (u.DomainCode == domainCode
+                    || (u.IsHybrid && domainCode == DomainCodes.Execution)
                     || u.RoleCode == RoleCodes.SuperAdmin
                     || db.UserPermissionOverrides.Any(o => o.UserId == u.Id && o.PermissionCode == permissionCode && o.Effect == PermissionEffect.Grant)))
             .Select(u => u.Id)

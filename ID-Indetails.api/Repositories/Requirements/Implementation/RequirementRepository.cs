@@ -76,7 +76,7 @@ public sealed class RequirementRepository(IdIndetailsDbContext db) : IRequiremen
         return await db.Users
             .AsNoTracking()
             .Where(u => ids.Contains(u.Id))
-            .Select(u => new RequirementRules.Person(u.Id, u.RoleCode, u.DomainCode, u.Status))
+            .Select(u => new RequirementRules.Person(u.Id, u.RoleCode, u.DomainCode, u.Status, u.IsHybrid))
             .ToListAsync(cancellationToken);
     }
 

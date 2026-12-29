@@ -54,7 +54,7 @@ public sealed class PermissionService(
                 ? UserAccess.None(userId, string.Empty, null)
                 : user.Status == UserStatus.Deactivated
                     ? UserAccess.None(userId, user.RoleCode, user.DomainCode)
-                    : await ResolveAsync(user.Id, user.RoleCode, user.DomainCode, CancellationToken.None);
+                    : await ResolveAsync(user.Id, user.RoleCode, user.DomainCode, user.IsHybrid, CancellationToken.None);
             access = access with { SessionsRevokedAt = user?.SessionsRevokedAt, SessionsValidFrom = user?.SessionsValidFrom };
 
             // a change meanwhile (Forget) took this load off the list: what it read may be out of date, so it isn't kept
@@ -75,7 +75,7 @@ public sealed class PermissionService(
     public Task<UserAccess> ResolveAsync(User user, CancellationToken cancellationToken = default)
         => user.Status == UserStatus.Deactivated
             ? Task.FromResult(UserAccess.None(user.Id, user.RoleCode, user.DomainCode))
-            : ResolveAsync(user.Id, user.RoleCode, user.DomainCode, cancellationToken);
+            : ResolveAsync(user.Id, user.RoleCode, user.DomainCode, user.IsHybrid, cancellationToken);
 
     public async Task<IReadOnlyList<EffectivePermissions.Grant>> GetCatalogAsync(CancellationToken cancellationToken = default)
     {
@@ -116,6 +116,7 @@ public sealed class PermissionService(
         long userId,
         string roleCode,
         string? domainCode,
+        bool isHybrid,
         CancellationToken cancellationToken)
     {
         var catalog = await GetCatalogAsync(cancellationToken);
@@ -128,7 +129,8 @@ public sealed class PermissionService(
             domainCode,
             catalog,
             grants.TryGetValue(roleCode, out var roleGrants) ? roleGrants : [],
-            overrides.Select(o => new EffectivePermissions.Override(o.PermissionCode, o.Effect)));
+            overrides.Select(o => new EffectivePermissions.Override(o.PermissionCode, o.Effect)),
+            isHybrid);
     }
 
     private static string AccessKey(long userId) => $"permissions:user:{userId}";

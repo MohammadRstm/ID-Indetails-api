@@ -288,9 +288,9 @@ public class ProtonExecutionReachTests(ProtonAllActionsApiFactory api) : IClassF
         await ConfirmAsync(superAdmin, card);
         (await StaffOfAsync(superAdmin, site.Id)).ShouldBe([other]);
 
-        // only an active Execution employee oversees a site
+        // only an active employee who works in Execution oversees a site
         var (_, wrong) = await ProposeAsync(superAdmin, "propose_site_staff", new { project_id = site.Id, add = new[] { designer.User.Id } });
-        wrong["message"]!.GetValue<string>().ShouldContain("isn't an active Execution employee");
+        wrong["message"]!.GetValue<string>().ShouldContain("isn't an active employee who works in Execution");
         var (_, already) = await ProposeAsync(superAdmin, "propose_site_staff", new { project_id = site.Id, add = new[] { other } });
         already["message"]!.GetValue<string>().ShouldContain("already oversees");
         // a site employee doesn't edit projects; Design's admin doesn't see the site

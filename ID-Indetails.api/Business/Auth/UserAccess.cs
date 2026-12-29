@@ -20,6 +20,9 @@ public sealed record UserAccess(
     bool IsJoker,
     IReadOnlyList<string> VisibleDomains)
 {
+    /// <summary>A Design employee who also works in Execution: <see cref="Domain"/> stays Design.</summary>
+    public bool IsHybrid { get; init; }
+
     /// <summary>Set while a super admin has ended their sessions: no token of theirs is accepted.</summary>
     public DateTime? SessionsRevokedAt { get; init; }
 

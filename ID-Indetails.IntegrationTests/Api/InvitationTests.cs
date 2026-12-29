@@ -196,4 +196,35 @@ public class InvitationTests(ApiFactory api) : IClassFixture<ApiFactory>
             token = "no-such-token", firstName = "A", lastName = "B", password = "long-enough-password",
         })).ShouldFailWithAsync(404, ErrorCodes.InvitationInvalid);
     }
+
+    [Fact]
+    public async Task A_hybrid_is_invited_into_design_by_someone_who_sees_both_businesses()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var (_, _, designAdmin) = await _steps.MoneyAdminAsync(superAdmin, DomainCodes.Design);
+        var teamId = await _steps.DesignDepartmentAsync();
+        var email = AuthTestSteps.NewEmail("hybrid");
+
+        await (await Client.PostJsonAsync("/api/invitations",
+                new { email, role = "employee", domainCode = "design", teamId, isHybrid = true }, designAdmin.AccessToken))
+            .ShouldFailWithAsync(403, ErrorCodes.InvitationNotAllowed);
+        await (await Client.PostJsonAsync("/api/invitations",
+                new { email, role = "employee", domainCode = "execution", isHybrid = true }, superAdmin.AccessToken))
+            .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
+
+        var created = await Client.PostJsonAsync("/api/invitations",
+            new { email, role = "employee", domainCode = "design", teamId, isHybrid = true }, superAdmin.AccessToken);
+        ((int)created.StatusCode).ShouldBe(201, await created.Content.ReadAsStringAsync());
+        api.Emails.LastTo(email).TextBody.ShouldContain("Design and Execution");
+
+        var token = api.Emails.InvitationTokenFor(email);
+        (await (await Client.PostJsonAsync("/api/invitations/validate", new { token })).ReadAsync<InvitationPreviewResponse>()).IsHybrid.ShouldBeTrue();
+        var auth = await (await Client.PostJsonAsync("/api/invitations/accept", new
+        {
+            token, firstName = "Test", lastName = "Hybrid", password = "a-hybrids-own-passphrase",
+        })).ShouldSignInAsync();
+        auth.User.IsHybrid.ShouldBeTrue();
+        auth.User.Domain.ShouldBe("design");
+        auth.User.VisibleDomains.ShouldContain("execution");
+    }
 }

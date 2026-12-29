@@ -40,8 +40,9 @@ public interface IEmployeeRepository
     void AddPeriod(EmploymentPeriod period);
 }
 
-/// <param name="Domains">Home domains the caller can see.</param>
+/// <param name="Domains">The domains the caller can see: people whose home is one of them, and hybrids when Execution is.</param>
 /// <param name="IncludeSuperAdmins">Super admins have no domain; listed only for callers who see both domains.</param>
+/// <param name="Domain">Only the people who work in it: Execution's include hybrids.</param>
 public sealed record EmployeeSearch(
     IReadOnlyList<string> Domains,
     bool IncludeSuperAdmins,
@@ -63,6 +64,7 @@ public sealed record EmployeeRow(
     string? Phone,
     string Role,
     string? Domain,
+    bool IsHybrid,
     long? TeamId,
     string? TeamName,
     string? Position,

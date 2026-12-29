@@ -54,7 +54,12 @@ public sealed class InvitationService(
             throw new ForbiddenException(ErrorCodes.InvitationNotAllowed, decision.DenialReason!);
         }
 
-        if (await DefaultsNotHeldAsync(inviter, request.Role, decision.DomainCode, cancellationToken) is { } notHeld)
+        if (request.IsHybrid && InvitationPolicy.CheckHybrid(inviter, request.Role, decision.DomainCode) is { } notBoth)
+        {
+            throw new ForbiddenException(ErrorCodes.InvitationNotAllowed, notBoth);
+        }
+
+        if (await DefaultsNotHeldAsync(inviter, request.Role, decision.DomainCode, request.IsHybrid, cancellationToken) is { } notHeld)
         {
             throw new ForbiddenException(ErrorCodes.InvitationNotAllowed, notHeld);
         }
@@ -93,6 +98,7 @@ public sealed class InvitationService(
             Email = email,
             RoleCode = request.Role,
             DomainCode = decision.DomainCode,
+            IsHybrid = request.IsHybrid,
             TeamId = request.TeamId,
             Position = string.IsNullOrWhiteSpace(request.Position) ? null : request.Position.Trim(),
             Status = UserStatus.Invited,
@@ -137,12 +143,13 @@ public sealed class InvitationService(
         var user = await users.GetByIdAsync(userId, cancellationToken);
         var inviter = await permissions.GetAccessAsync(currentUser.Id, cancellationToken);
 
-        // Someone the caller could not have invited reads as not found (no cross-domain peeking).
+        // Someone the caller could not have invited reads as not found (no cross-domain peeking). A hybrid's Execution side
+        // was handed out by whoever invited them, so Design's admins send the link again.
         var decision = user is null
             ? null
             : InvitationPolicy.Evaluate(inviter, user.RoleCode, user.DomainCode);
         if (user is null || decision is not { Allowed: true }
-            || await DefaultsNotHeldAsync(inviter, user.RoleCode, user.DomainCode, cancellationToken) is not null)
+            || await DefaultsNotHeldAsync(inviter, user.RoleCode, user.DomainCode, isHybrid: false, cancellationToken) is not null)
         {
             throw new NotFoundException("User not found.");
         }
@@ -174,6 +181,7 @@ public sealed class InvitationService(
             Email = invitation.User.Email,
             Role = invitation.User.RoleCode,
             Domain = invitation.User.DomainCode,
+            IsHybrid = invitation.User.IsHybrid,
             Team = invitation.User.Team?.Name,
             Position = invitation.User.Position,
             ExpiresAt = invitation.ExpiresAt,
@@ -214,13 +222,14 @@ public sealed class InvitationService(
         return session;
     }
 
-    /// <summary>Tells whoever sent the invitation, and whoever invites people into that domain.</summary>
-    private async Task<string?> DefaultsNotHeldAsync(UserAccess inviter, string role, string? domain, CancellationToken cancellationToken)
+    private async Task<string?> DefaultsNotHeldAsync(
+        UserAccess inviter, string role, string? domain, bool isHybrid, CancellationToken cancellationToken)
     {
         var grants = await permissions.GetGrantsByRoleAsync(cancellationToken);
-        return InvitationPolicy.CheckDefaultsHeld(inviter, EffectivePermissions.RoleDefaults(role, domain, grants[role]));
+        return InvitationPolicy.CheckDefaultsHeld(inviter, EffectivePermissions.RoleDefaults(role, domain, grants[role], isHybrid));
     }
 
+    /// <summary>Tells whoever sent the invitation, and whoever invites people into that domain.</summary>
     private async Task NotifyAcceptedAsync(UserInvitation invitation, CancellationToken cancellationToken)
     {
         var user = invitation.User;
@@ -270,7 +279,7 @@ public sealed class InvitationService(
             emailOptions.Value.ProductName,
             user.Email,
             string.IsNullOrWhiteSpace(currentUser.FullName) ? "An administrator" : currentUser.FullName,
-            RoleLabel(user.RoleCode, user.DomainCode),
+            RoleLabel(user),
             frontendOptions.Value.AcceptInvitationUrl(token),
             expiresAt);
 
@@ -288,11 +297,12 @@ public sealed class InvitationService(
         }
     }
 
-    private static string RoleLabel(string role, string? domain) => role switch
+    private static string RoleLabel(User user) => user.RoleCode switch
     {
         RoleCodes.SuperAdmin => "a super admin",
-        RoleCodes.Admin => $"an admin of {DomainLabel(domain)}",
-        _ => $"a member of {DomainLabel(domain)}",
+        RoleCodes.Admin => $"an admin of {DomainLabel(user.DomainCode)}",
+        _ when user.IsHybrid => "a member of Design and Execution",
+        _ => $"a member of {DomainLabel(user.DomainCode)}",
     };
 
     private static string DomainLabel(string? domain) => domain switch

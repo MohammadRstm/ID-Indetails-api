@@ -174,4 +174,14 @@ public class PermissionChangePlannerTests
     [Fact]
     public void Super_admins_are_never_planned_for()
         => Should.Throw<InvalidOperationException>(() => Plan(RoleCodes.SuperAdmin, [], Revoke(PermissionCodes.ProjectView)));
+
+    [Fact]
+    public void A_hybrids_defaults_of_execution_are_not_personal_changes()
+    {
+        var plan = PermissionChangePlanner.Build(
+            RoleCodes.Employee, Design, Catalog, GrantsByRole, [], [Grant(PermissionCodes.SiteLogCreate), Grant(PermissionCodes.ClientView)], isHybrid: true);
+
+        plan.Role.ShouldBe(RoleCodes.Employee);
+        plan.Overrides.Keys.ShouldBe([PermissionCodes.ClientView]);
+    }
 }

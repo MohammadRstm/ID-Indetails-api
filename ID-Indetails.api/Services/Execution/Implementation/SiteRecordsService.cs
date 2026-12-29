@@ -73,7 +73,7 @@ public sealed class SiteRecordsService(
     private async Task<SiteRecordsResponse> DescribeAsync(UserAccess actor, long userId, SiteRecordsQuery query, CancellationToken cancellationToken)
     {
         var person = await employees.GetAsync(userId, cancellationToken);
-        if (person is null || (userId != actor.UserId && !EmployeeRules.CanSee(actor, person.Domain)))
+        if (person is null || (userId != actor.UserId && !EmployeeRules.CanSee(actor, person.Domain, person.IsHybrid)))
         {
             throw new NotFoundException("Employee not found.");
         }
