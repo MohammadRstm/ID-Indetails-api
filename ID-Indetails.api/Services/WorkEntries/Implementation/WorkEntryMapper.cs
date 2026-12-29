@@ -34,7 +34,7 @@ internal static class WorkEntryMapper
         OpenMonths open) => new(
         e.Id,
         new WorkEntryPersonResponse(e.UserId, e.UserName),
-        new WorkEntryProjectResponse(e.ProjectId, e.ProjectTitle, e.ProjectIcon, e.ProjectTint),
+        new WorkEntryProjectResponse(e.ProjectId, e.ProjectTitle, e.ProjectIcon, e.ProjectTint, e.ProjectDomain),
         e.Description,
         e.StartedAt,
         e.EndedAt,

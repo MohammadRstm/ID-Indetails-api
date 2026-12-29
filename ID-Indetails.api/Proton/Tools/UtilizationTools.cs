@@ -29,14 +29,24 @@ public sealed record UtilizationHours(
 }
 
 /// <param name="SharePct">Its part of the person's logged hours, a whole percentage.</param>
-public sealed record UtilizationProjectShare(long ProjectId, string Title, decimal Hours, int SharePct);
+/// <param name="Domain">Its business: a Design project or an Execution site.</param>
+public sealed record UtilizationProjectShare(long ProjectId, string Title, string Domain, decimal Hours, int SharePct);
+
+/// <summary>Hours on a business the user can't see: one total, no project named.</summary>
+public sealed record UtilizationOtherShare(string Domain, decimal Hours, int SharePct);
 
 /// <summary>One Design employee's hours in the month and where they went. Hours only, never money.</summary>
 /// <param name="Department">Their department today.</param>
 /// <param name="Projects">The projects they logged the most on, at most 5.</param>
-/// <param name="MoreProjects">How many more projects they logged on.</param>
+/// <param name="MoreProjects">How many more projects they logged on, of those the user can see.</param>
 public sealed record UtilizationPersonRow(
-    long UserId, string Name, string? Department, UtilizationHours Hours, IReadOnlyList<UtilizationProjectShare> Projects, int MoreProjects);
+    long UserId,
+    string Name,
+    string? Department,
+    UtilizationHours Hours,
+    IReadOnlyList<UtilizationProjectShare> Projects,
+    int MoreProjects,
+    IReadOnlyList<UtilizationOtherShare> OtherBusinesses);
 
 /// <param name="Id">Null for people in no department.</param>
 /// <param name="People">How many of its people are counted.</param>
@@ -90,17 +100,20 @@ public sealed class AnalyzeEmployeeUtilizationTool(IUtilizationService utilizati
             u.People.Select(p => new UtilizationPersonRow(
                 p.UserId, p.Name, p.Department, UtilizationHours.Of(p.Hours),
                 p.Projects.Take(MaxProjectsPerPerson).Select(x => new UtilizationProjectShare(
-                    x.ProjectId, x.Title, ProtonText.Hours(x.Minutes), ProtonAnalysis.Pct(x.Share) ?? 0)).ToList(),
-                Math.Max(0, p.Projects.Count - MaxProjectsPerPerson))).ToList(),
+                    x.ProjectId, x.Title, x.Domain, ProtonText.Hours(x.Minutes), ProtonAnalysis.Pct(x.Share) ?? 0)).ToList(),
+                Math.Max(0, p.Projects.Count - MaxProjectsPerPerson),
+                p.OtherBusinesses.Select(o => new UtilizationOtherShare(o.Domain, ProtonText.Hours(o.Minutes), ProtonAnalysis.Pct(o.Share) ?? 0)).ToList())).ToList(),
             "Hours only. Utilization is logged ÷ (expected − excused): what someone logged of the hours there were to log; past " +
             "100% with overtime. It is recorded time, not a measure of anyone's work or worth: never call someone lazy, " +
             "unproductive or the like from it, never rank people as better or worse, and never link it to pay. This month " +
-            "runs to today, and so do its expected hours. Admins, super admins and site staff log no hours and aren't listed.");
+            "runs to today, and so do its expected hours. Admins, super admins and site staff log no hours and aren't listed. " +
+            "Someone who also works in Execution has their hours on sites counted in; other_businesses holds those on a business " +
+            "the user can't see, with no project named.");
 
         var period = new DayRange(u.Month, u.InProgress ? context.Today : u.Month.AddMonths(1).AddDays(-1));
         var refs = u.People.Select(p => new ProtonRef(ProtonRefType.Person, p.UserId, p.Name, DomainCodes.Design))
             .Concat(u.People.SelectMany(p => p.Projects.Take(MaxProjectsPerPerson))
-                .Select(x => new ProtonRef(ProtonRefType.Project, x.ProjectId, x.Title, DomainCodes.Design)))
+                .Select(x => new ProtonRef(ProtonRefType.Project, x.ProjectId, x.Title, x.Domain)))
             .Distinct()
             .ToList();
         var month = u.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);

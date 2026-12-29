@@ -131,7 +131,8 @@ public sealed class ScheduledNotifications(
         var weekStart = WorkStats.WeekStartOf(today, calendar.FirstDayOfWeek);
         var lastWeek = weekStart.AddDays(-7);
         var worked = (await entries.RowsAsync(
-                new WorkEntrySearch(From: clock.CompanyDayStartUtc(lastWeek), To: clock.CompanyDayStartUtc(weekStart)),
+                new WorkEntrySearch(
+                    From: clock.CompanyDayStartUtc(lastWeek), To: clock.CompanyDayStartUtc(weekStart), Businesses: DomainCodes.Businesses),
                 cancellationToken))
             .ToLookup(r => r.UserId);
         var loggers = (await sender.HoldersAsync(DomainCodes.Design, PermissionCodes.WorkEntryCreate, cancellationToken)).ToHashSet();
@@ -304,7 +305,8 @@ public sealed class ScheduledNotifications(
         var excuses = (await payroll.ExcusesAsync(people, [WorkStats.MonthStartOf(day)], cancellationToken)).ToLookup(x => x.UserId);
         var off = (await timeOff.GrantedAsync(people, day, day, cancellationToken)).ToLookup(x => x.UserId, x => x.Period);
         var logged = (await entries.RowsAsync(
-                new WorkEntrySearch(From: clock.CompanyDayStartUtc(day), To: clock.CompanyDayStartUtc(day.AddDays(1))),
+                new WorkEntrySearch(
+                    From: clock.CompanyDayStartUtc(day), To: clock.CompanyDayStartUtc(day.AddDays(1)), Businesses: DomainCodes.Businesses),
                 cancellationToken))
             .GroupBy(r => r.UserId)
             .ToDictionary(g => g.Key, g => g.Sum(r => r.Minutes));

@@ -66,11 +66,11 @@ public sealed record ProjectContributorDetailResponse(
     IReadOnlyList<WeekTotalResponse> Weekly,
     IReadOnlyList<WorkEntryResponse> RecentEntries);
 
-public sealed record FocusProjectResponse(long ProjectId, string Title);
+public sealed record FocusProjectResponse(long ProjectId, string Title, string Domain);
 
-/// <param name="Focus">The project with the most time in the last 14 days.</param>
+/// <param name="Focus">The project with the most time in the last 14 days, among those of the businesses the caller sees.</param>
 /// <param name="Weekly">The last 8 weeks, oldest first.</param>
-/// <param name="LabourCost">All time; only for callers with financial:view.</param>
+/// <param name="LabourCost">All time, on the businesses the caller sees; only for callers with financial:view.</param>
 /// <param name="MinutesLast30Days">Logged over the last 30 days, today included: the page adds them up per team.</param>
 /// <param name="OvertimeMinutesThisMonth">This month's overtime, from each whole day (see IOvertimeService).</param>
 /// <param name="HourlyRate">Their hourly cost today, only for callers with financial:view.</param>
@@ -124,9 +124,9 @@ public sealed record ProjectTimelineResponse(
     IReadOnlyList<TimelineEventResponse> Events,
     IReadOnlyList<TimelineGapResponse> Gaps);
 
-public sealed record ProjectLabourCostResponse(long ProjectId, string Title, string? Icon, string? Tint, LabourCostResponse Cost);
+public sealed record ProjectLabourCostResponse(long ProjectId, string Title, string? Icon, string? Tint, LabourCostResponse Cost, string Domain);
 
-/// <summary>What someone's logged work cost the company (their profile's "cost to the company").</summary>
+/// <summary>What someone's logged work cost the company (their profile's "cost to the company"), on the businesses the caller sees.</summary>
 /// <param name="ThisQuarter">From the first of this quarter to today.</param>
 /// <param name="ByProject">All time: the 8 projects their work cost most on, in USD, most first.</param>
 /// <param name="HourlyRate">What an hour of their time costs this month; null without pay.</param>

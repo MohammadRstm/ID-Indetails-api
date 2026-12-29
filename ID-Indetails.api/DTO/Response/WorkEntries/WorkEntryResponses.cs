@@ -1,7 +1,8 @@
 using ID_Indetails.api.DTO.Response.Files;
 namespace ID_Indetails.api.DTO.Response.WorkEntries;
 
-public sealed record WorkEntryProjectResponse(long Id, string Title, string? Icon, string? Tint);
+/// <param name="Domain">Its business: a Design project or an Execution site.</param>
+public sealed record WorkEntryProjectResponse(long Id, string Title, string? Icon, string? Tint, string Domain);
 
 public sealed record WorkEntryPersonResponse(long Id, string Name);
 

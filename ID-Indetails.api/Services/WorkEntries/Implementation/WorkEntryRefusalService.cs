@@ -279,7 +279,7 @@ public sealed class WorkEntryRefusalService(
         r.Id,
         clock.ToCompanyDate(r.Entry.StartedAt),
         new WorkEntryPersonResponse(r.Entry.UserId, r.Entry.UserName),
-        new WorkEntryProjectResponse(r.Entry.ProjectId, r.Entry.ProjectTitle, r.Entry.ProjectIcon, r.Entry.ProjectTint),
+        new WorkEntryProjectResponse(r.Entry.ProjectId, r.Entry.ProjectTitle, r.Entry.ProjectIcon, r.Entry.ProjectTint, r.Entry.ProjectDomain),
         r.Entry.Description,
         r.Entry.StartedAt,
         r.Entry.EndedAt,

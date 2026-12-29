@@ -108,7 +108,7 @@ public class UtilizationTests(ApiFactory api) : IClassFixture<ApiFactory>
         var mine = json.RootElement.GetProperty("people").EnumerateArray().Single(p => p.GetProperty("userId").GetInt64() == designer.User.Id);
         PropertyNames(mine).ShouldNotContain(n => money.IsMatch(n));
         PropertyNames(json.RootElement).ShouldNotContain(n => money.IsMatch(n));
-        mine.EnumerateObject().Select(p => p.Name).ShouldBe(["userId", "name", "department", "hours", "projects"], ignoreOrder: true);
+        mine.EnumerateObject().Select(p => p.Name).ShouldBe(["userId", "name", "department", "hours", "projects", "otherBusinesses"], ignoreOrder: true);
         mine.GetProperty("hours").EnumerateObject().Select(p => p.Name).ShouldBe(
             ["loggedMinutes", "expectedMinutes", "excusedMinutes", "availableMinutes", "overtimeMinutes", "utilization"], ignoreOrder: true);
     }
