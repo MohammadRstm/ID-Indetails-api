@@ -13,10 +13,10 @@ using ID_Indetails.api.Services.WorkEntries.Abstraction;
 namespace ID_Indetails.api.Services.WorkEntries.Implementation;
 
 /// <summary>
-/// Recipients are the active people who see everyone's work in the domain (<c>work_entry:view_all</c>),
-/// never the author. <c>all</c> sends one notification per entry, <c>long</c> only for entries of 3 hours
-/// or more, <c>digest</c> keeps one notification per recipient per day that sums the day's work, and
-/// <c>off</c> sends nothing.
+/// Recipients are the active people who see everyone's work there (<c>work_entry:view_all</c>), never the author; work
+/// on an Execution site goes only to those of them who also see sites' hours (<c>site_hours:view</c>). <c>all</c> sends
+/// one notification per entry, <c>long</c> only for entries of 3 hours or more, <c>digest</c> keeps one notification per
+/// recipient per day that sums the day's work, and <c>off</c> sends nothing.
 /// </summary>
 public sealed class WorkLogNotifier(
     INotificationSender sender,
@@ -32,7 +32,7 @@ public sealed class WorkLogNotifier(
 
     public async Task NotifyAsync(
         WorkEntry entry,
-        string projectTitle,
+        Project project,
         string authorName,
         EntryNotificationMode mode,
         CancellationToken cancellationToken = default)
@@ -43,7 +43,8 @@ public sealed class WorkLogNotifier(
             return;
         }
 
-        var recipients = await RecipientsAsync(entry.UserId, cancellationToken);
+        var projectTitle = project.Title;
+        var recipients = await RecipientsAsync(entry.UserId, project.DomainCode, cancellationToken);
         if (recipients.Count == 0)
         {
             return;
@@ -55,7 +56,7 @@ public sealed class WorkLogNotifier(
                 new NotificationDraft(
                     NotificationKinds.WorkLogged,
                     entry.UserId,
-                    DomainCodes.Design,
+                    project.DomainCode,
                     entry.ProjectId,
                     "work_entry",
                     entry.Id,
@@ -103,8 +104,13 @@ public sealed class WorkLogNotifier(
         pushes.Notifications(changed, digest: true);
     }
 
-    private async Task<IReadOnlyList<long>> RecipientsAsync(long authorId, CancellationToken cancellationToken)
-        => (await sender.HoldersAsync(DomainCodes.Design, PermissionCodes.WorkEntryViewAll, cancellationToken))
+    private async Task<IReadOnlyList<long>> RecipientsAsync(long authorId, string business, CancellationToken cancellationToken)
+    {
+        var reviewers = (await sender.HoldersAsync(DomainCodes.Design, PermissionCodes.WorkEntryViewAll, cancellationToken))
             .Where(id => id != authorId)
             .ToList();
+        return business == DomainCodes.Execution
+            ? reviewers.Intersect(await sender.HoldersAsync(DomainCodes.Execution, PermissionCodes.SiteHoursView, cancellationToken)).ToList()
+            : reviewers;
+    }
 }

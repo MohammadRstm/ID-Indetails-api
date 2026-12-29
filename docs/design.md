@@ -1,6 +1,6 @@
 # Design work
 
-Features of the Design domain: domain settings, work entries, comments, meetings, and the work views and reports built on them. Most of these endpoints need a Design-only permission (such as `work_entry:view_all`), so a caller without it, for example an Execution admin, gets `403` before any record is looked up. A caller who holds the permission but asks for a record of a domain they can't see gets `404`.
+Features of the Design domain: domain settings, work entries, comments, meetings, and the work views and reports built on them. Work entries are also logged on Execution sites, by people who work in both businesses ([execution.md](execution.md#hours-on-a-site)). Most of these endpoints need a Design-only permission (such as `work_entry:view_all`), so a caller without it, for example an Execution admin, gets `403` before any record is looked up. A caller who holds the permission but asks for a record of a domain they can't see gets `404`.
 
 ## Domain settings
 
@@ -31,15 +31,15 @@ Features of the Design domain: domain settings, work entries, comments, meetings
 
 | Method and path | Needs | Purpose |
 |---|---|---|
-| `POST /api/work-entries` | `work_entry:create` | Logs the caller's work: `{ projectId, description, startedAt, endedAt, attachmentFileId, moves }`. Returns `201` |
+| `POST /api/work-entries` | `work_entry:create` | Logs the caller's work: `{ projectId, description, startedAt, endedAt, attachmentFileId, moves }`, and on a site `workItemId` and `progressPct`. Returns `201` |
 | `PUT /api/work-entries/{id}` | `work_entry:create` | Replaces project, description, times and attachment of one of the caller's entries |
 | `DELETE /api/work-entries/{id}` | `work_entry:create` | Soft delete (`deleted_at`). Returns `204` |
 | `POST /api/work-entries/{id}/restore` | `work_entry:create` | Undoes a delete |
-| `GET /api/work-entries?from=&to=&projectId=&userId=&clientId=&search=&page=1&pageSize=25` | `work_entry:view_all` | Everyone's Design entries, newest first |
+| `GET /api/work-entries?from=&to=&projectId=&userId=&clientId=&bothBusinesses=&search=&page=1&pageSize=25` | `work_entry:view_all`, or `site_hours:view` for sites | Everyone's entries, newest first: Design's, a site's with its `projectId`, or with `bothBusinesses=true` every one of a business whose hours the caller sees |
 | `GET /api/me/work-entries?from=&to=&projectId=&search=&page=1&pageSize=25` | `work_entry:view_own` | The caller's entries, newest first, on every business they see. Each entry's `project` has its `domain` |
-| `GET /api/work-entries/export?from=&to=&projectId=&userId=&clientId=&search=` | `work_entry:view_all` | The matching entries as a CSV timesheet (below) |
+| `GET /api/work-entries/export?from=&to=&projectId=&userId=&clientId=&search=` | `work_entry:view_all` | The matching Design entries as a CSV timesheet (below) |
 | `PUT /api/work-entries/{id}/scope` | `work_entry:view_all` | `{ outsideScope }`: an admin's correction of whether anyone's entry is outside the project's original scope (see "Outside the original scope") |
-| `GET /api/work-entries/{id}` | `work_entry:view_all`, or `work_entry:view_own` for your own | The entry, its comments, and the same person's other entries on the project that day |
+| `GET /api/work-entries/{id}` | `work_entry:view_all` (`site_hours:view` on a site), or `work_entry:view_own` for your own | The entry, its comments, and the same person's other entries on the project that day |
 
 | `GET /api/work-entries/refusals?userId=&from=&to=` | `work_entry:view_all`, or `work_entry:view_own` for your own | Refused hours that stand (see "Refused hours") |
 | `POST /api/work-entries/refusals/preview` | `work_entry:refuse` | What refusing hours would do to the person's day, month and pay. Changes nothing |
@@ -49,7 +49,7 @@ Features of the Design domain: domain settings, work entries, comments, meetings
 
 People log, edit, delete and restore only their **own** entries; anyone else's reads as `404`, whatever the caller may view. The rules are in `Business/WorkEntries/WorkEntryRules.cs`:
 
-- **Projects:** Design only (`422 not_for_this_domain`). A project accepts work while it is active, or on hold when `holdLogging` is on (`422 project_not_accepting_work`). Completed and archived projects never do.
+- **Projects:** Design projects, and Execution sites for people who work in both businesses (`422 not_for_this_domain` for anyone else), with the work type and how far along it is ([execution.md](execution.md#hours-on-a-site)). A project accepts work while it is active, or on hold when `holdLogging` is on (`422 project_not_accepting_work`). Completed and archived projects never do.
 - **Times** are UTC instants in whole minutes; a time without an offset is read as UTC. An entry is 5 minutes to 16 hours long (`400`). It belongs to the company-time-zone day it starts on, and may run past midnight.
 - **Future:** an entry may not end after now unless `allowFutureEntries` is on (`422 entry_in_future`).
 - **Description:** required while `requireDescription` is on (`400 description_required`). At most 2000 characters.
@@ -103,15 +103,15 @@ People log, edit, delete and restore only their **own** entries; anyone else's r
 | `GET /api/employees/{userId}/work-summary?from=&to=&projectId=&search=` | `work_entry:view_all` | The same for someone else (their profile). A person of a domain the caller can't see reads as `404` |
 | `GET /api/employees/{userId}/overtime?month=YYYY-MM` | `work_entry:view_all` | Their overtime in a month (this month by default), day by day: the profile's overtime panel (below) |
 | `GET /api/employees/{userId}/hours?page=1` | `salary:view` | Their hours ledger, 12 months a page: the profile's hours balance (below) |
-| `GET /api/employees/{userId}/labour-cost` | `financial:view` | Their profile's "cost to the company": the labour cost of their work this quarter so far and all time, and the 8 projects it cost most on (all time, those with only unconverted cost included), priced like project cost (paid breaks included). Only work on the businesses the caller sees: a Design admin gets no cost of a hybrid's sites, and an Execution admin none of the Design work of someone moved to Execution. Each project has its `domain` |
-| `GET /api/me/projects` | `work_entry:view_own` | Every active and on-hold Design project, with the caller's own time on it |
+| `GET /api/employees/{userId}/labour-cost` | `financial:view` | Their profile's "cost to the company": the labour cost of their work this quarter so far and all time, and the 8 projects it cost most on (all time, those with only unconverted cost included), priced like project cost (paid breaks included). Only work on the businesses the caller sees, and on sites only for those who also see their hours: a Design admin gets no cost of a hybrid's sites, and an Execution admin none of the Design work of someone moved to Execution. Each project has its `domain` |
+| `GET /api/me/projects?domain=` | `work_entry:view_own` | Every active and on-hold project of a business, with the caller's own time on it: Design's, or with `domain=execution` the sites. A site's `acceptsWork` is true once its work types are set, for people who work in both businesses |
 | `GET /api/me/projects/{id}/work` | `work_entry:view_own` | The caller's work on one project and the team's latest entries there |
 | `GET /api/me/day?date=` | `work_entry:view_own` | One day (today by default): all the caller's entries and the domain's meetings, earliest first, for the day timeline |
 
 Everything is calculated from the entries on each request (`Business/WorkEntries/WorkStats.cs`); nothing is stored. An entry counts on the company-time-zone day it starts on, and weeks start on the company's week start (`company_settings.week_start`, Monday until the company settings exist).
 
 - **Both businesses count** (29 December 2026). A [hybrid](employees.md#hybrid-employees) works on Design projects and Execution sites in the same day, so whatever counts a *person's* time counts both (`WorkEntrySearch.Businesses`): the summary, their day, the Employees page, utilization, workload, Not logging, the missed-hours reminder and the weekly summary, as pay does. What is about *projects* (the work list and its export, the work report, the dashboard's figures) stays Design's.
-- **A site is named only to those who see Execution.** For anyone else its time is still in the totals, and `otherBusinesses` in the summary and in utilization says how much of it there is: `domain`, minutes and entries (or `share`), with no project. The colour of a day, a person's `focus` and the workload's project list come from the projects the caller can see.
+- **A site is named only to those who see sites' hours** (`site_hours:view`), and to the person themself. For anyone else its time is still in the totals, and `otherBusinesses` in the summary and in utilization says how much of it there is: `domain`, minutes and entries (or `share`), with no project. The colour of a day, a person's `focus` and the workload's project list come from the projects named to the caller. In a person's overtime, an entry on a site that can't be named keeps its times, but its `projectId` is null, its title "Execution site" and its description empty.
 - **Summary:** today, each day of this week, this week, the whole of last week, this month, this quarter, and last quarter up to the same number of days (for a fair comparison); all-time minutes (with `totalOvertimeMinutes`), entries, first day and projects; active days and the longest run of consecutive active days in the last 365 days; the last 16 weeks; every active day of the last 365 days (for the heat map); and time per project (with each project's `overtimeMinutes`). Each day of this week and each active day carries `tint`, the colour of the project with the most of the person's time that day (a tie goes to the lower project id; null on a day without work), so the day is drawn in it ([projects.md](projects.md#colours)). `from`, `to`, `projectId` and `search` narrow only the time per project (`byProject`, each with its `domain`); `otherBusinesses` follows the dates, and is empty with a `projectId` or a `search`.
 - **Made-up and real overtime** (`overtime` in the summary, decided 23 December 2026): all time and this month, `loggedMinutes` (everything outside the schedule), `madeUpMinutes` (the part that made up missing hours, each month as its hours ledger has it) and `realMinutes` (the rest; not what is paid, which also depends on the monthly threshold). It is null for whoever keeps no hours balance, and on someone else's summary for a caller without `salary:view`, who gets `totalOvertimeMinutes` alone.
 - **My projects:** every open project, as the prototype shows them to employees (not only those they are members of): whether it accepts work, the caller's minutes and latest start, the people who logged on it (most time first, names only), and the latest activity. Other people's hours stay private. Projects the caller worked on come first, most recent first, then the newest.
@@ -124,9 +124,9 @@ Everything is calculated from the entries on each request (`Business/WorkEntries
 
 | Method and path | Needs | Purpose |
 |---|---|---|
-| `GET /api/projects/{id}/work?from=&to=&search=` | `work_entry:view_all` | A Design project's work (the admin project page) |
-| `GET /api/projects/{id}/work/people/{userId}?from=&to=&search=` | `work_entry:view_all` | One person's work on the project (the contributor drawer). `404` if they have none |
-| `GET /api/projects/{id}/timeline` | `work_entry:view_all` | The project's history day by day (the admin Timeline tab) |
+| `GET /api/projects/{id}/work?from=&to=&search=` | `work_entry:view_all`, or `site_hours:view` for a site | A project's work (the admin project page, and a site's hours) |
+| `GET /api/projects/{id}/work/people/{userId}?from=&to=&search=` | the same | One person's work on the project (the contributor drawer). `404` if they have none |
+| `GET /api/projects/{id}/timeline` | `work_entry:view_all` | A Design project's history day by day (the admin Timeline tab) |
 | `GET /api/projects/{id}/timeline/entries?from=&to=` | `work_entry:view_all` | The entries that start in a range of company days (both included, at most 366), in time order, each with the person and their team: the Timeline tab's lanes, its "who was working" snapshot and its one-day view grouped by team |
 | `GET /api/work/people?search=&teamId=` | `work_entry:view_all` | Everyone of the Design domain who isn't deactivated, with their hours (the Employees page), most this week first. Each row has `online` and `lastSeenAt` ([messaging.md](messaging.md#online-and-last-seen)), `minutesLast30Days` (the page adds them up per team), `overtimeMinutesThisMonth`, and, with `financial:view`, today's `hourlyRate` and all-time `labourCost`. `focus` has its `domain`, and `labourCost` covers the businesses the caller sees. The all-time minutes, entries and latest start are counted by the database; the entries themselves are read back only as far as the row's windows go, or over all time for `financial:view` (the cost is priced entry by entry) |
 

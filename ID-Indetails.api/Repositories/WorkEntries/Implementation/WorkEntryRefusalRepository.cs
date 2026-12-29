@@ -11,16 +11,17 @@ public sealed class WorkEntryRefusalRepository(IdIndetailsDbContext db, IWorkEnt
 {
     public void Add(WorkEntryRefusal refusal) => db.WorkEntryRefusals.Add(refusal);
 
-    public Task<long?> PersonOfAsync(long id, CancellationToken cancellationToken = default)
-        => db.WorkEntryRefusals.Where(r => r.Id == id).Select(r => (long?)r.WorkEntry.UserId).SingleOrDefaultAsync(cancellationToken);
+    public Task<WorkEntry?> EntryOfAsync(long id, CancellationToken cancellationToken = default)
+        => db.WorkEntries.AsNoTracking()
+            .SingleOrDefaultAsync(e => db.WorkEntryRefusals.Any(r => r.Id == id && r.WorkEntryId == e.Id), cancellationToken);
 
     public Task<WorkEntryRefusal?> GetForUpdateAsync(long id, CancellationToken cancellationToken = default)
-        => db.WorkEntryRefusals.Include(r => r.WorkEntry).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+        => db.WorkEntryRefusals.Include(r => r.WorkEntry.Project).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<WorkEntryRefusal>> BlockedForUpdateAsync(
         long userId, DateTime from, DateTime to, CancellationToken cancellationToken = default)
         => await Standing()
-            .Include(r => r.WorkEntry)
+            .Include(r => r.WorkEntry.Project)
             .Where(r => r.WorkEntry.UserId == userId && r.RelogOpenedAt == null && r.WorkEntry.StartedAt >= from && r.WorkEntry.StartedAt < to)
             .ToListAsync(cancellationToken);
 

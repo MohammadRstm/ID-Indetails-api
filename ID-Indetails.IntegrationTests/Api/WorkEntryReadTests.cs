@@ -93,8 +93,14 @@ public class WorkEntryReadTests(ApiFactory api) : IClassFixture<ApiFactory>
         await (await Client.PostJsonAsync($"/api/work-entries/{entry.Id}/comments", new { body = " " }, admin.AccessToken))
             .ShouldFailWithAsync(400, ErrorCodes.ValidationFailed);
 
-        await (await Client.GetAsync($"/api/work-entries/{entry.Id}", executionAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
-        await (await Client.GetAsync("/api/work-entries", executionAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
+        // an Execution admin sees sites' hours, and none of Design's
+        await (await Client.GetAsync($"/api/work-entries/{entry.Id}", executionAdmin.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+        foreach (var list in new[] { "/api/work-entries", "/api/work-entries?bothBusinesses=true", $"/api/work-entries?projectId={project.Id}" })
+        {
+            (await (await Client.GetAsync(list, executionAdmin.AccessToken)).ReadAsync<PagedResponse<WorkEntryResponse>>())
+                .Items.ShouldNotContain(e => e.Project.Domain == DomainCodes.Design, list);
+        }
+
         await (await Client.PostJsonAsync($"/api/work-entries/{entry.Id}/comments", new { body = "Hi" }, executionAdmin.AccessToken))
             .ShouldFailWithAsync(403, ErrorCodes.Forbidden);
     }

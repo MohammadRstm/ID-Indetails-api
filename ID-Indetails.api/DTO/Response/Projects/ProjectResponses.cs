@@ -233,7 +233,7 @@ public sealed record ProjectSummaryResponse
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProjectListMoneyResponse? Money { get; init; }
 
-    /// <summary>Design projects only, for callers with work_entry:view_all; left out entirely otherwise.</summary>
+    /// <summary>For callers who may see the project's hours (work_entry:view_all, or site_hours:view on a site); left out entirely otherwise.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProjectListWorkResponse? Work { get; init; }
 

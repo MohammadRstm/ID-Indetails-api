@@ -221,6 +221,7 @@ public sealed record SalaryDayResponse(DateOnly Date, int RequiredMinutes);
 /// <param name="OvertimeMinutes">The rest of the overtime, paid at the overtime rate.</param>
 /// <param name="Pay">In <paramref name="Currency"/>; a person paid in two currencies that month has a row for each.</param>
 /// <param name="Code">The project's full code, ID26Q4001-VK.</param>
+/// <param name="Domain">design or execution; null for a project the caller can't see, which has no name here either.</param>
 public sealed record SalaryProjectResponse(
     long ProjectId,
     string Title,
@@ -232,7 +233,8 @@ public sealed record SalaryProjectResponse(
     int MadeUpMinutes,
     int OvertimeMinutes,
     decimal Pay,
-    string Currency);
+    string Currency,
+    string? Domain);
 
 /// <param name="MissedDays">Working days with no work within hours and no excuse.</param>
 /// <param name="DeductionMinutes">Shortfall (with the paid break of each missed day) and unpaid excuses.</param>

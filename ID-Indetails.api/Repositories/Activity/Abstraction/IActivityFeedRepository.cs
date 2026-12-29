@@ -4,6 +4,7 @@ namespace ID_Indetails.api.Repositories.Activity.Abstraction;
 /// Events of <paramref name="Domains"/>, plus company-level events (no domain) when <paramref name="WithCompany"/>.
 /// <paramref name="Kinds"/> keeps only those kinds; <paramref name="ExcludedKinds"/> leaves those out.
 /// <paramref name="ClientId"/> matches the event's client or its project's client.
+/// <paramref name="HoursHiddenOf"/> are the businesses whose logged work is left out.
 /// <paramref name="FromUtc"/> and <paramref name="ToUtc"/> bound when it happened, the end excluded.
 /// </summary>
 public sealed record ActivityFeedSearch(
@@ -19,7 +20,8 @@ public sealed record ActivityFeedSearch(
     int PageSize,
     bool InternalOnly = false,
     DateTime? FromUtc = null,
-    DateTime? ToUtc = null);
+    DateTime? ToUtc = null,
+    IReadOnlyList<string>? HoursHiddenOf = null);
 
 public sealed record FeedEvent(
     long Id,

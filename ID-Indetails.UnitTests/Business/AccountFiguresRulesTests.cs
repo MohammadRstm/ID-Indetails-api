@@ -35,7 +35,7 @@ public class AccountFiguresRulesTests
             labels ?? [Concrete, Finishing, Permits], payments ?? [], expenses ?? []);
 
     [Fact]
-    public void Cash_in_account_is_received_less_cost_supervision_taken_and_the_pocket_moves()
+    public void Cash_in_account_is_received_less_what_was_paid_out_supervision_taken_and_the_pocket_moves()
     {
         var figures = Build(Account(
             costs: Costs(siteExpenses: 120_000, ground: 30_000, staff: 5_000, other: 1_000),
@@ -45,8 +45,8 @@ public class AccountFiguresRulesTests
             fromPocket: 4_000));
 
         figures.Received.ShouldBe(300_000);
-        // 300,000 − 156,000 − 20,000 − 10,000 + 4,000
-        figures.CashInAccount.ShouldBe(118_000);
+        // 300,000 − 151,000 − 20,000 − 10,000 + 4,000: the staff's 5,000 of hours cost the site, but salaries aren't paid from it
+        figures.CashInAccount.ShouldBe(123_000);
     }
 
     [Fact]
@@ -73,10 +73,10 @@ public class AccountFiguresRulesTests
 
         figures.ByLabel.Sum(r => r.Rest).ShouldBe(figures.CashInAccount);
         figures.ByLabel.Sum(r => r.Received).ShouldBe(figures.Received);
-        // every cost of the project is in exactly one row
-        figures.ByLabel.Sum(r => r.Spent).ShouldBe(83_400.49m);
+        // every cost paid from the account is in exactly one row
+        figures.ByLabel.Sum(r => r.Spent).ShouldBe(82_600.49m);
         figures.ByLabel.Sum(r => r.Other).ShouldBe(15_000 + 6_000 - 1_500);
-        figures.ByLabel.Select(r => r.Spent).ShouldBe([35_000.40m, 12_000m, 8_000m, 28_400.09m]);
+        figures.ByLabel.Select(r => r.Spent).ShouldBe([35_000.40m, 12_000m, 8_000m, 27_600.09m]);
     }
 
     [Fact]
@@ -94,11 +94,11 @@ public class AccountFiguresRulesTests
         [
             new LabelRow(Concrete, 125_000, 30_000, 0),
             new LabelRow(Finishing, 40_000, 12_000, 0),
-            // received with no label; the 8,000 unlabelled expense, ground labour, staff and other are the rest of the 62,500 cost
-            new LabelRow(null, 60_000, 20_500, 24_000),
+            // received with no label; the 8,000 unlabelled expense, ground labour and other are the rest of the 60,500 paid out
+            new LabelRow(null, 60_000, 18_500, 24_000),
         ]);
-        figures.ByLabel.Select(r => r.Rest).ShouldBe([95_000, 28_000, 15_500]);
-        figures.CashInAccount.ShouldBe(138_500);
+        figures.ByLabel.Select(r => r.Rest).ShouldBe([95_000, 28_000, 17_500]);
+        figures.CashInAccount.ShouldBe(140_500);
     }
 
     [Fact]
@@ -115,9 +115,9 @@ public class AccountFiguresRulesTests
         var only = figures.ByLabel.ShouldHaveSingleItem();
         only.LabelId.ShouldBeNull();
         only.Received.ShouldBe(10_000);
-        only.Spent.ShouldBe(5_300);
+        only.Spent.ShouldBe(5_000);
         only.Other.ShouldBe(2_500);
-        only.Rest.ShouldBe(2_200);
+        only.Rest.ShouldBe(2_500);
         only.Rest.ShouldBe(figures.CashInAccount);
     }
 

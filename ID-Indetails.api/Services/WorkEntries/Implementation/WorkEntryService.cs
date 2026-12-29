@@ -3,6 +3,7 @@ using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Business.Auth;
 using ID_Indetails.api.Business.Common;
 using ID_Indetails.api.Business.Company;
+using ID_Indetails.api.Business.Execution;
 using ID_Indetails.api.Business.Projects;
 using ID_Indetails.api.Business.TimeOff;
 using ID_Indetails.api.Business.WorkEntries;
@@ -15,11 +16,13 @@ using ID_Indetails.api.Models;
 using ID_Indetails.api.Repositories.Activity.Abstraction;
 using ID_Indetails.api.Repositories.Auth.Abstraction;
 using ID_Indetails.api.Repositories.Common.Abstraction;
+using ID_Indetails.api.Repositories.Execution.Abstraction;
 using ID_Indetails.api.Repositories.Projects.Abstraction;
 using ID_Indetails.api.Repositories.WorkEntries.Abstraction;
 using ID_Indetails.api.Services.Auth.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
+using ID_Indetails.api.Services.Execution.Abstraction;
 using ID_Indetails.api.Services.Files.Abstraction;
 using ID_Indetails.api.Services.Payroll.Abstraction;
 using ID_Indetails.api.Services.Projects.Abstraction;
@@ -31,7 +34,8 @@ using ID_Indetails.api.Services.WorkEntries.Abstraction;
 namespace ID_Indetails.api.Services.WorkEntries.Implementation;
 
 /// <summary>
-/// People log only their own work, and only on Design projects (see <see cref="WorkEntryRules"/>).
+/// People log only their own work: on Design projects and, those who work in both businesses, on Execution sites, where
+/// it also says how far along the work item is now (see <see cref="WorkEntryRules"/> and <see cref="IWorkItemProgress"/>).
 /// Someone else's entry reads as not found. Each change locks the person's user row, so overlap
 /// checks of two simultaneous changes run one after the other. Work in a closed month never changes unless a super admin
 /// reopened it for logging (<see cref="IOpenMonths"/>). Hours put on a day of the person's own time off, or on a company
@@ -61,6 +65,8 @@ public sealed class WorkEntryService(
     IRefusedTime refusedTime,
     IHolidayCalendar holidays,
     IPayrollInputs payrollInputs,
+    IWorkItemRepository workItems,
+    IWorkItemProgress workItemProgress,
     IClock clock) : IWorkEntryService
 {
     public bool LetOutsideDepartment { get; set; }
@@ -71,10 +77,13 @@ public sealed class WorkEntryService(
     {
         var actor = await ActorAsync(cancellationToken);
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
+        var sites = await SitesOfAsync(request, null, cancellationToken);
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await entries.LockPersonAsync(actor.UserId, cancellationToken);
+        await workItemProgress.LockSitesAsync(sites, cancellationToken);
 
         var project = await LoggableProjectAsync(actor, request.ProjectId, settings, cancellationToken);
+        await CheckReportAsync(project, request, null, cancellationToken);
         var before = await floor.BeforeAsync(project, cancellationToken);
         var entry = new WorkEntry
         {
@@ -86,11 +95,13 @@ public sealed class WorkEntryService(
             CreatedAt = clock.UtcNow,
             AttachmentFileId = request.AttachmentFileId is { } fileId ? (await fileClaims.ClaimAsync(fileId, null, cancellationToken)).Id : null,
             OutsideScope = request.OutsideScope ?? false,
+            WorkItemId = request.WorkItemId,
+            ProgressPct = (byte?)request.ProgressPct,
         };
         Throw(WorkEntryRules.CheckEntry(entry.Description, entry.EndedAt, clock.UtcNow, settings.RequireDescription, settings.AllowFutureEntries));
         Throw(WorkEntryRules.CheckOpenMonth(await openMonths.CurrentAsync(cancellationToken), entry.StartedAt));
 
-        await DeleteOthersAsync(actor, request.Deletes, settings, cancellationToken);
+        var deleted = await DeleteOthersAsync(actor, request.Deletes, settings, cancellationToken);
         var moves = await ApplyMovesAsync(actor, request.Moves, settings, cancellationToken);
         var moved = moves.Select(m => m.Entry).ToList();
         List<WorkEntryRules.Span> changed = [new WorkEntryRules.Span(0, entry.StartedAt, entry.EndedAt, project.Title), .. moved.Select(SpanOf)];
@@ -108,11 +119,12 @@ public sealed class WorkEntryService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await excuseTrim.TrimAsync(entry.UserId, entry.StartedAt, entry.EndedAt, actor.UserId, cancellationToken);
 
-        activity.Add(EntryEvent(entry, ActivityEventKinds.WorkEntryLogged, actor.UserId));
+        activity.Add(EntryEvent(entry, project.DomainCode, ActivityEventKinds.WorkEntryLogged, actor.UserId));
         AddMoveEvents(moved, actor.UserId);
-        await notifier.NotifyAsync(entry, project.Title, currentUser.FullName, settings.NotifyEntry, cancellationToken);
+        await notifier.NotifyAsync(entry, project, currentUser.FullName, settings.NotifyEntry, cancellationToken);
         await refusedTime.TellLoggedAgainAsync(actor.UserId, currentUser.FullName, changed, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await workItemProgress.RefreshAsync(ItemsOf([entry, .. moved, .. deleted]), actor.UserId, cancellationToken);
         await floor.CheckAsync(before, BlockedChangeKind.WorkEntryCreate,
             new BlockedRequest<SaveWorkEntryRequest>(project.Id, request, DayOffOvertime: DayOffApproval), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -124,8 +136,10 @@ public sealed class WorkEntryService(
     {
         var actor = await ActorAsync(cancellationToken);
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
+        var sites = await SitesOfAsync(request, id, cancellationToken);
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await entries.LockPersonAsync(actor.UserId, cancellationToken);
+        await workItemProgress.LockSitesAsync(sites, cancellationToken);
 
         var entry = Own(actor, await entries.GetForUpdateAsync(id, cancellationToken));
         if (request.Deletes.Contains(entry.Id))
@@ -142,6 +156,15 @@ public sealed class WorkEntryService(
         {
             // moved to another project, the hours count in the department the logger is in now
             entry.TeamId = await DepartmentOnAsync(actor, project, null, holding: false, cancellationToken);
+        }
+
+        var itemBefore = entry.WorkItemId;
+        // an edit on the same project that says neither leaves both as they were
+        if (project.Id != entry.ProjectId || request.WorkItemId is not null || request.ProgressPct is not null)
+        {
+            await CheckReportAsync(project, request, project.Id == entry.ProjectId ? itemBefore : null, cancellationToken);
+            entry.WorkItemId = request.WorkItemId;
+            entry.ProgressPct = (byte?)request.ProgressPct;
         }
 
         var before = await floor.BeforeAsync(project, cancellationToken);
@@ -161,7 +184,7 @@ public sealed class WorkEntryService(
         }
         Throw(WorkEntryRules.CheckEntry(entry.Description, entry.EndedAt, clock.UtcNow, settings.RequireDescription, settings.AllowFutureEntries));
 
-        await DeleteOthersAsync(actor, request.Deletes, settings, cancellationToken);
+        var deleted = await DeleteOthersAsync(actor, request.Deletes, settings, cancellationToken);
         var moves = await ApplyMovesAsync(actor, request.Moves.Where(m => m.Id != entry.Id).ToList(), settings, cancellationToken);
         var moved = moves.Select(m => m.Entry).ToList();
         List<WorkEntryRules.Span> changed = [new WorkEntryRules.Span(entry.Id, entry.StartedAt, entry.EndedAt, project.Title), .. moved.Select(SpanOf)];
@@ -174,10 +197,11 @@ public sealed class WorkEntryService(
             throw Held(project, new BlockedRequest<SaveWorkEntryRequest>(project.Id, request, ItemId: entry.Id), day);
         }
 
-        activity.Add(EntryEvent(entry, ActivityEventKinds.WorkEntryUpdated, actor.UserId));
+        activity.Add(EntryEvent(entry, project.DomainCode, ActivityEventKinds.WorkEntryUpdated, actor.UserId));
         AddMoveEvents(moved, actor.UserId);
         await refusedTime.TellLoggedAgainAsync(actor.UserId, currentUser.FullName, retimed, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await workItemProgress.RefreshAsync([itemBefore, .. ItemsOf([entry, .. moved, .. deleted])], actor.UserId, cancellationToken);
         await floor.CheckAsync(before, BlockedChangeKind.WorkEntryUpdate,
             new BlockedRequest<SaveWorkEntryRequest>(project.Id, request, ItemId: entry.Id, DayOffOvertime: DayOffApproval), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -193,7 +217,7 @@ public sealed class WorkEntryService(
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
 
         var entry = await entries.GetForUpdateAsync(id, cancellationToken);
-        if (entry is null || !actor.CanSee(entry.Project.DomainCode))
+        if (entry is null || !actor.SeesHoursOf(entry.Project.DomainCode))
         {
             throw new NotFoundException("Work entry not found.");
         }
@@ -203,7 +227,7 @@ public sealed class WorkEntryService(
         {
             entry.OutsideScope = request.OutsideScope;
             entry.UpdatedAt = clock.UtcNow;
-            activity.Add(EntryEvent(entry, ActivityEventKinds.WorkEntryUpdated, actor.UserId));
+            activity.Add(EntryEvent(entry, entry.Project.DomainCode, ActivityEventKinds.WorkEntryUpdated, actor.UserId));
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
@@ -215,16 +239,19 @@ public sealed class WorkEntryService(
     {
         var actor = await ActorAsync(cancellationToken);
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
+        var sites = await workItemProgress.SitesOfAsync([], [id], cancellationToken);
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await entries.LockPersonAsync(actor.UserId, cancellationToken);
+        await workItemProgress.LockSitesAsync(sites, cancellationToken);
 
         var entry = Own(actor, await entries.GetForUpdateAsync(id, cancellationToken));
         Throw(WorkEntryRules.CheckOpenMonth(await openMonths.CurrentAsync(cancellationToken), entry.StartedAt));
         Throw(WorkEntryRules.CheckChangeable(entry.CreatedAt, clock.UtcNow, settings.EditWindow, entry.Project.Status, settings.HoldLogging));
 
         entry.DeletedAt = clock.UtcNow;
-        activity.Add(EntryEvent(entry, ActivityEventKinds.WorkEntryDeleted, actor.UserId));
+        activity.Add(EntryEvent(entry, entry.Project.DomainCode, ActivityEventKinds.WorkEntryDeleted, actor.UserId));
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await workItemProgress.RefreshAsync(ItemsOf([entry]), actor.UserId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -232,8 +259,10 @@ public sealed class WorkEntryService(
     {
         var actor = await ActorAsync(cancellationToken);
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
+        var sites = await workItemProgress.SitesOfAsync([], [id], cancellationToken);
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await entries.LockPersonAsync(actor.UserId, cancellationToken);
+        await workItemProgress.LockSitesAsync(sites, cancellationToken);
 
         var entry = Own(actor, await entries.GetDeletedForUpdateAsync(id, cancellationToken));
         Throw(WorkEntryRules.CheckOpenMonth(await openMonths.CurrentAsync(cancellationToken), entry.StartedAt));
@@ -243,9 +272,10 @@ public sealed class WorkEntryService(
         await CheckOverlapAsync(actor.UserId, [SpanOf(entry)], settings, cancellationToken);
 
         entry.DeletedAt = null;
-        activity.Add(EntryEvent(entry, ActivityEventKinds.WorkEntryRestored, actor.UserId));
+        activity.Add(EntryEvent(entry, entry.Project.DomainCode, ActivityEventKinds.WorkEntryRestored, actor.UserId));
         await refusedTime.TellLoggedAgainAsync(actor.UserId, currentUser.FullName, [SpanOf(entry)], cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await workItemProgress.RefreshAsync(ItemsOf([entry]), actor.UserId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return await DescribeAsync(entry.Id, actor, settings, cancellationToken);
@@ -254,7 +284,38 @@ public sealed class WorkEntryService(
     private Task<UserAccess> ActorAsync(CancellationToken cancellationToken)
         => permissions.GetAccessAsync(currentUser.Id, cancellationToken);
 
-    /// <summary>A project the caller can see, of the Design domain, that accepts work right now.</summary>
+    /// <summary>The sites the save may touch: the project it is on, the edited entry's and those of the entries moved or deleted with it.</summary>
+    private Task<IReadOnlyList<long>> SitesOfAsync(SaveWorkEntryRequest request, long? entryId, CancellationToken cancellationToken)
+        => workItemProgress.SitesOfAsync(
+            [request.ProjectId],
+            [entryId ?? 0, .. request.Moves.Select(m => m.Id), .. request.Deletes],
+            cancellationToken);
+
+    private static IEnumerable<long?> ItemsOf(IEnumerable<WorkEntry> work) => work.Select(e => e.WorkItemId);
+
+    /// <summary>Checks what the work says of its site: the work item, and how far along that is now.</summary>
+    /// <param name="current">The item an edited entry is on, which it may stay on after the item was taken off the site.</param>
+    private async Task CheckReportAsync(Project project, SaveWorkEntryRequest request, long? current, CancellationToken cancellationToken)
+    {
+        var items = new List<long>();
+        if (project.DomainCode == DomainCodes.Execution)
+        {
+            // hours let through after a wait keep their item too, even one taken off the site meanwhile
+            var onSite = currentUser.IsActing
+                ? await workItems.AllForUpdateAsync(project.Id, cancellationToken)
+                : await workItems.LiveAsync(project.Id, cancellationToken);
+            items.AddRange(onSite.Select(i => i.Id));
+        }
+
+        if (current is { } item)
+        {
+            items.Add(item);
+        }
+
+        Throw(WorkItemRules.CheckReport(project.DomainCode, items, request.WorkItemId, request.ProgressPct));
+    }
+
+    /// <summary>A project the caller can see and may log work on, that accepts work right now.</summary>
     private async Task<Project> LoggableProjectAsync(UserAccess actor, long projectId, DomainSettings settings, CancellationToken cancellationToken)
     {
         var project = await projects.GetAsync(projectId, cancellationToken);
@@ -263,7 +324,7 @@ public sealed class WorkEntryService(
             throw new NotFoundException("Project not found.");
         }
 
-        Throw(WorkEntryRules.CheckProject(project.DomainCode, project.Status, settings.HoldLogging));
+        Throw(WorkEntryRules.CheckProject(project.DomainCode, project.Status, settings.HoldLogging, actor.IsHybrid));
         return project;
     }
 
@@ -395,13 +456,14 @@ public sealed class WorkEntryService(
 
     /// <summary>
     /// Deletes the caller's other entries the timeline deleted, with the same checks as deleting one on its own.
-    /// Saved at once, within the transaction, so the overlap check no longer sees them.
+    /// Saved at once, within the transaction, so the overlap check no longer sees them. Returns them.
     /// </summary>
-    private async Task DeleteOthersAsync(UserAccess actor, IReadOnlyList<long> ids, DomainSettings settings, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<WorkEntry>> DeleteOthersAsync(
+        UserAccess actor, IReadOnlyList<long> ids, DomainSettings settings, CancellationToken cancellationToken)
     {
         if (ids.Count == 0)
         {
-            return;
+            return [];
         }
 
         var tracked = await entries.ListOwnForUpdateAsync(actor.UserId, ids, cancellationToken);
@@ -412,10 +474,11 @@ public sealed class WorkEntryService(
             Throw(WorkEntryRules.CheckChangeable(entry.CreatedAt, clock.UtcNow, settings.EditWindow, entry.Project.Status, settings.HoldLogging));
 
             entry.DeletedAt = clock.UtcNow;
-            activity.Add(EntryEvent(entry, ActivityEventKinds.WorkEntryDeleted, actor.UserId));
+            activity.Add(EntryEvent(entry, entry.Project.DomainCode, ActivityEventKinds.WorkEntryDeleted, actor.UserId));
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        return tracked;
     }
 
     /// <summary>Moves the caller's other entries to their new times; each with the days it was on before.</summary>
@@ -471,7 +534,7 @@ public sealed class WorkEntryService(
     {
         foreach (var entry in moved)
         {
-            activity.Add(EntryEvent(entry, ActivityEventKinds.WorkEntryUpdated, actorId));
+            activity.Add(EntryEvent(entry, entry.Project.DomainCode, ActivityEventKinds.WorkEntryUpdated, actorId));
         }
     }
 
@@ -484,9 +547,10 @@ public sealed class WorkEntryService(
             view, actor.UserId, settings, clock, await overtime.OvertimeOfAsync([view], cancellationToken), await openMonths.CurrentAsync(cancellationToken));
     }
 
-    private ActivityEvent EntryEvent(WorkEntry entry, string kind, long actorId) => new()
+    /// <param name="business">The business of the project the work is on now.</param>
+    private ActivityEvent EntryEvent(WorkEntry entry, string business, string kind, long actorId) => new()
     {
-        DomainCode = DomainCodes.Design,
+        DomainCode = business,
         Kind = kind,
         OccurredAt = clock.UtcNow,
         ActorId = actorId,

@@ -43,7 +43,7 @@ Project news (new projects, status changes, added requirements) follows the doma
 | Kind | Sent to | Subject | Payload |
 |---|---|---|---|
 | `requirement_assigned` | People newly assigned a requirement | the requirement | `text`, `deadline`, `projectTitle` |
-| `work_logged` | Holders of `work_entry:view_all` in Design, per `notifyEntry` (see [design.md](design.md)) | the work entry | `authorName`, `projectTitle`, `minutes`, `description` |
+| `work_logged` | Holders of `work_entry:view_all` in Design (for a site, those who also see sites' hours), per `notifyEntry` (see [design.md](design.md)) | the work entry | `authorName`, `projectTitle`, `minutes`, `description` |
 | `work_digest` | The same, when `notifyEntry` is `digest`: one per person per day | — | `minutes`, `latestName`, `projectTitle` |
 | `entry_comment` | The work entry's author | the work entry | `authorName`, `text`, `entryDescription` |
 | `log_department_blocked` | The project's owner and every super admin, when someone logs hours on a project their department isn't on (see [projects.md](projects.md#departments)). Rolling per project and department (`log-department-{projectId}-{teamId}`) | the blocked change | `projectTitle`, `personName`, `departmentName`, `teamId` |

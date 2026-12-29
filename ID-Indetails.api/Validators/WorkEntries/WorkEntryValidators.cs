@@ -1,5 +1,6 @@
 using FluentValidation;
 using ID_Indetails.api.Business.WorkEntries;
+using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Request.WorkEntries;
 using ID_Indetails.api.Validators.Common;
 using ID_Indetails.api.Validators.Employees;
@@ -17,6 +18,9 @@ public sealed class SaveWorkEntryRequestValidator : AbstractValidator<SaveWorkEn
         RuleFor(x => x.Description).MaximumLength(WorkEntryRules.MaxDescriptionLength)
             .WithMessage($"Description must be at most {WorkEntryRules.MaxDescriptionLength} characters.");
         RuleFor(x => x).EntryTimes(x => x.StartedAt, x => x.EndedAt).OverridePropertyName("endedAt");
+        RuleFor(x => x.WorkItemId).GreaterThan(0).When(x => x.WorkItemId is not null).WithMessage("Pick a work type.");
+        RuleFor(x => x.ProgressPct).InclusiveBetween(0, 100).When(x => x.ProgressPct is not null)
+            .WithMessage("Progress is a whole percentage from 0 to 100.");
         RuleFor(x => x.Moves).Must(m => m.Count <= MaxMoves).WithMessage($"At most {MaxMoves} entries can be moved at once.");
         RuleFor(x => x.Moves).Must(m => m.Select(x => x.Id).Distinct().Count() == m.Count).WithMessage("An entry can only be moved once.");
         RuleFor(x => x.Deletes)
@@ -72,6 +76,14 @@ public sealed class MyWorkEntryListQueryValidator : AbstractValidator<MyWorkEntr
         RuleFor(x => x.Page).ValidPage();
         RuleFor(x => x.PageSize).InclusiveBetween(1, EmployeeListQueryValidator.MaxPageSize)
             .WithMessage($"Page size must be between 1 and {EmployeeListQueryValidator.MaxPageSize}.");
+    }
+}
+
+public sealed class MyProjectsQueryValidator : AbstractValidator<MyProjectsQuery>
+{
+    public MyProjectsQueryValidator()
+    {
+        RuleFor(x => x.Domain).Must(d => d is null || DomainCodes.Businesses.Contains(d)).WithMessage("Domain is design or execution.");
     }
 }
 

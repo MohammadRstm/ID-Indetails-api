@@ -45,6 +45,20 @@ public sealed record UserAccess(
     /// <summary>They see both businesses (super admins always do).</summary>
     public bool SeesEveryBusiness => DomainCodes.Businesses.All(VisibleDomains.Contains);
 
+    /// <summary>
+    /// Whether they may see the hours other people logged on projects of <paramref name="business"/>: a site's need a
+    /// permission of their own, so whoever sees everyone's Design hours doesn't see a site's with them.
+    /// </summary>
+    public bool SeesHoursOf(string business)
+        => CanSee(business) && Has(business == DomainCodes.Execution ? PermissionCodes.SiteHoursView : PermissionCodes.WorkEntryViewAll);
+
+    /// <summary>
+    /// Whether a report they may open can name projects of <paramref name="business"/> beside someone's hours or their
+    /// cost. The report's own permission covers Design's; a site's need the one for sites' hours.
+    /// </summary>
+    public bool NamesWorkOn(string business)
+        => CanSee(business) && (business != DomainCodes.Execution || Has(PermissionCodes.SiteHoursView));
+
     /// <summary>A deactivated or missing account: nothing at all.</summary>
     public static UserAccess None(long userId, string role, string? domain) => new(userId, role, domain, [], false, []);
 }

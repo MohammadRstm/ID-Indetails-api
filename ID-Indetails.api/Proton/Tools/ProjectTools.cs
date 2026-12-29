@@ -398,8 +398,8 @@ public sealed record ProjectTeam(
     string Note);
 
 /// <summary>
-/// Who works on a project: on Design projects the people who logged hours (GET /api/projects/{id}/work), which have no
-/// member list; on Execution sites their staff.
+/// Who works on a project: the people who logged hours on it (GET /api/projects/{id}/work), as a Design project has no
+/// member list; on Execution sites their staff, with who logged hours for those who may see it.
 /// </summary>
 public sealed class GetProjectTeamTool(IProjectService projects, IWorkInsightsService insights) : ProtonTool<ProjectTeamInput>
 {
@@ -409,8 +409,8 @@ public sealed class GetProjectTeamTool(IProjectService projects, IWorkInsightsSe
 
     public override string Description =>
         "Who worked on a project and their hours (overtime, outside the original scope, the break their days gave it), optionally " +
-        "within a period, and how busy it has been the last 14 days. Design projects only track hours; " +
-        "for Execution sites it lists the site's staff, who oversee it.";
+        "within a period, and how busy it has been the last 14 days. For Execution sites it lists the site's staff, who " +
+        "oversee it, and, when the user may see sites' hours, the people who logged hours there.";
 
     public override ProtonEndpoint Endpoint { get; } = ProtonEndpoint.Of<ProjectsController>(nameof(ProjectsController.Get));
 
@@ -418,12 +418,13 @@ public sealed class GetProjectTeamTool(IProjectService projects, IWorkInsightsSe
     {
         var project = await projects.GetAsync(input.ProjectId, cancellationToken);
         var projectRef = new ProtonRef(ProtonRefType.Project, project.Id, project.Title, project.Domain);
-        if (project.Domain != DomainCodes.Design)
+        const string StaffNote = "Site staff are the employees who oversee the site and write its daily logs, in the order they were put on it; they log no hours.";
+        var staff = project.Domain == DomainCodes.Design ? null : project.Staff?.Select(p => new ProtonNamed(p.Id, p.Name)).ToList() ?? [];
+        if (staff is not null && !context.Access.SeesHoursOf(project.Domain))
         {
-            var staff = project.Staff?.Select(p => new ProtonNamed(p.Id, p.Name)).ToList() ?? [];
             return ProtonToolOutput.Of(
                 new ProjectTeam(project.Id, project.Title, project.Domain, null, null, null, null, null, null, staff.Count, null, staff,
-                    "Execution sites don't track hours. These are the site's staff: the employees who oversee it and write its daily logs, in the order they were put on it."),
+                    StaffNote + " Hours logged on sites are only for those who may see them, and this user can't."),
                 [projectRef, .. staff.Select(s => new ProtonRef(ProtonRefType.Person, s.Id, s.Name))]);
         }
 
@@ -441,12 +442,15 @@ public sealed class GetProjectTeamTool(IProjectService projects, IWorkInsightsSe
         var team = new ProjectTeam(
             project.Id, project.Title, project.Domain, range?.From, range?.To,
             range is null ? null : ProtonText.Hours(work.Contributors.Sum(c => c.Minutes)),
-            ProtonText.Hours(work.TotalMinutes), ProtonText.Hours(work.OutsideScopeMinutes), work.ActivityLevel, work.ContributorCount, people, null,
-            "People who logged hours on the project; projects have no separate member list. Break hours are the paid break their days " +
-            "gave the project, not hours they logged.");
+            ProtonText.Hours(work.TotalMinutes), ProtonText.Hours(work.OutsideScopeMinutes), work.ActivityLevel, work.ContributorCount, people, staff,
+            (staff is null
+                ? "People who logged hours on the project; projects have no separate member list."
+                : "People are those who logged hours on the site: employees who work in both businesses. " + StaffNote) +
+            " Break hours are the paid break their days gave the project, not hours they logged.");
         return new ProtonToolOutput(
             team,
-            [projectRef, .. people.Select(p => new ProtonRef(ProtonRefType.Person, p.Id, p.Name))],
+            [projectRef, .. people.Select(p => new ProtonRef(ProtonRefType.Person, p.Id, p.Name))
+                .Concat((staff ?? []).Select(s => new ProtonRef(ProtonRefType.Person, s.Id, s.Name))).Distinct()],
             range)
         {
             Datasets = TeamDatasets(project.Title, work, people, range, context.Today),

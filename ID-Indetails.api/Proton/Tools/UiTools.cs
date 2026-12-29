@@ -72,7 +72,6 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
     private static readonly ProtonEndpoint Requirements = ProtonEndpoint.Of<RequirementsController>(nameof(RequirementsController.List));
     private static readonly ProtonEndpoint Timeline = ProtonEndpoint.Of<WorkInsightsController>(nameof(WorkInsightsController.Timeline));
     private static readonly ProtonEndpoint SiteProgress = ProtonEndpoint.Of<SiteProgressController>(nameof(SiteProgressController.Get));
-    private static readonly ProtonEndpoint ProjectWork = ProtonEndpoint.Of<WorkInsightsController>(nameof(WorkInsightsController.ProjectWork));
     private static readonly ProtonEndpoint Meetings = ProtonEndpoint.Of<MeetingsController>(nameof(MeetingsController.List));
     private static readonly ProtonEndpoint Insights = ProtonEndpoint.Of<FinanceInsightsController>(nameof(FinanceInsightsController.Project));
     private static readonly ProtonEndpoint Boa = ProtonEndpoint.Of<BoaController>(nameof(BoaController.List));
@@ -195,7 +194,7 @@ public sealed class OpenRecordTool(ProtonRecords records, ProtonPortalTab portal
             // a Design project's overview is the person's own work: those who see money or everyone's work have their own tabs
             ProtonProjectSection.Overview => design && (access.Has(PermissionCodes.WorkEntryViewOwn)
                 || (!access.Has(PermissionCodes.FinancialView) && !access.Has(PermissionCodes.WorkEntryViewAll))),
-            ProtonProjectSection.Analytics or ProtonProjectSection.Contributors => design && await context.CanCallAsync(ProjectWork),
+            ProtonProjectSection.Analytics or ProtonProjectSection.Contributors => design && access.SeesHoursOf(DomainCodes.Design),
             ProtonProjectSection.Requirements => await context.CanCallAsync(Requirements),
             // a site's timeline is its work types, for everyone who sees it
             ProtonProjectSection.Timeline => await context.CanCallAsync(design ? Timeline : SiteProgress),

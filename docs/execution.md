@@ -148,7 +148,7 @@ Client statements, which listed materials supplied and froze their prices, are g
 
 ## Site staff and daily logs
 
-Site staff are Execution employees, and hybrid employees put on a site (Design employees who also work in Execution, paid as Design's: [employees.md](employees.md#hybrid-employees)). Execution's own log no hours, so their pay is a fixed salary: a company cost in the company overview, like admins', never a site's ([company.md](company.md)). They record no site expenses by default (`material:create` is no longer an employee default; admins record them, or someone given the permission), and on the sites they oversee they report ground labour and write daily logs.
+Site staff are Execution employees, and hybrid employees put on a site (Design employees who also work in Execution, paid as Design's: [employees.md](employees.md#hybrid-employees)). Execution's own log no hours (hybrids do, [below](#hours-on-a-site)), so their pay is a fixed salary: a company cost in the company overview, like admins', never a site's ([company.md](company.md)). They record no site expenses by default (`material:create` is no longer an employee default; admins record them, or someone given the permission), and on the sites they oversee they report ground labour and write daily logs.
 
 **Who oversees a site** (`project_staff`):
 - `POST /api/projects` for an Execution site takes optional `staffIds`: each an active employee who works in Execution (hybrids included), each once (`400 staffIds`). A site can be created with none and get its staff when it needs them; until then nobody writes its daily logs. A Design project takes none.
@@ -220,7 +220,7 @@ Rules (`Business/Execution/WorkItemRules.cs`):
   their own site without it. Everyone who sees the site reads its progress: percentages, dates and who said them, never
   anyone's hours. The site must be open (`422 project_locked`).
 - **Dates.** The site and every item have a deadline, and an item's falls on or before the site's. A start is optional;
-  without one, an item counts from the first progress on it. Neither is before the site's start date.
+  without one, an item counts from the first progress or hours on it. Neither is before the site's start date.
 - **Changing the site's deadline** in its details (`PUT /api/projects/{id}`) to a day before some of its items' is `422
   work_items_past_deadline`, naming them, unless `moveWorkItems` is true: they then end with the site. A site with items
   can't lose its deadline.
@@ -229,9 +229,10 @@ Rules (`Business/Execution/WorkItemRules.cs`):
 - **Progress** is the items' percentages by weight, rounded down; it is 100% only when every item is. A completed or
   archived site reads 100%, and reopening it brings back what its items say.
 - **A site not set up yet** keeps the percentage it had. An item put on a site may start at a percentage
-  (`progressPct`, 0 when left out), so a site under way doesn't fall to 0%; one already on it is corrected instead, with a
-  reason.
+  (`progressPct`), so a site under way doesn't fall to 0%; one already on it is corrected instead, with a reason. Left
+  out, nothing is said of the item yet: it is at 0% until something is.
 - **Taking an item off** keeps what was said of it, and putting it back picks up there.
+- **Where an item is** is the last thing said of it: by a correction, or with hours logged on it ([below](#hours-on-a-site)).
 - **State:** `done`; `late`, its deadline passed; `behind`, 20 points or more under where it should be by today, working
   evenly from its start to the end of its deadline; `not_started`; otherwise `on_track`. An item with no start yet is
   never behind.
@@ -319,6 +320,31 @@ Rules (`Business/Execution/SupplierOrderRules.cs`, the shape in `Validators/Exec
 - **Cards:** site expense cost and ground labour come from the shared finance calculator (in USD).
 - **Records** (`Business/Execution/SiteRecords.cs`): the site expenses a person added (kept as `materials` in the JSON, dated by when they were added, not by the day spent) and the labour weeks they submitted (dated by when they were submitted, valued at the week's total), on sites the caller can see. The response has the totals, this calendar quarter's value, the days with anything recorded, the last 16 weeks (oldest first, ending with the current one), a row per site (most recently recorded first) and the 20 latest records.
 - **Proton** reads them as counts (`get_site_records`, `get_my_site_records`): what was recorded, where and when, without the amounts, since a row about one person never carries money; it reads a site's money week by week with `get_site_money_timeline`.
+
+## Hours on a site
+
+Employees who work in both businesses ([hybrids](employees.md#hybrid-employees)) log hours on sites as they do on Design
+projects (29 December 2026): the same entries (`work_entries`), endpoints and rules ([design.md](design.md#work-entries)),
+with Design's settings, because it is one person's day. Site staff log none.
+
+- **Two more fields, both required:** `workItemId`, one of the site's work items, and `progressPct`, how far along it is
+  after this work: all of it, 0 to 100, not what was added (`400` when missing, or on a Design project). Left out of an
+  edit on the same site, both stay as they were.
+- **Where:** a site that is active (or on hold with `holdLogging`) and set up (`422 site_not_set_up`). The person needn't be
+  on its staff.
+- **The last thing said wins.** Hours count from when the work ended (or from when they were logged or last changed, for
+  work still ahead), a correction from when it was made. The item moves with every log, edit, move, delete, restore,
+  refusal and undo, in the same transaction, so taking the last entry away brings back what was said before it. Hours
+  waiting for approval count only once approved. A lower percentage is allowed.
+- **Who sees the hours:** `site_hours:view` (Execution admins and super admins by default). `GET /api/projects/{id}/work`
+  (who logged how much), its `/people/{userId}` and `GET /api/work-entries?projectId=` answer them; a comment still needs
+  `work_entry:comment`, and can't be shared to a department chat. Everyone else sees percentages and who said them.
+- **In the site's history** (`/work-items/history`) they are reports of kind `work`: who, when and what percentage, never
+  how long.
+- **Money.** They are a cost of the site (`staffUsd`, priced with paid breaks as on Design). They lower its profit, not the
+  cash in its account: salaries aren't paid from it. Hours that would take a site's profit below zero wait, as on Design.
+- `work_logged` goes to people who see everyone's work in both businesses (super admins); an Execution admin gets none.
+- The phone app logs on Design projects only.
 
 ## Site staff workload
 
@@ -420,11 +446,11 @@ Everything is USD. Costs, profit, the price and the pocket money's moves come fr
 
 - **Price.** `workUsd` is the work price (`projects.project_fee`), `permitsUsd` the agreed permits (`projects.permits_price`), `supervisionUsd` = work × `supervisionRate`, `tvaUsd` = work × `tvaRate` (never on supervision or permits), `clientTotalUsd` = work + supervision + TVA + permits. They are the money response's `projectFee`, `permitsUsd`, `supervisionUsd` and `revenueWithTva`.
 - **Received.** `receivedUsd` is every live payment (TVA included; voided ones are left out). `restToPayUsd` = client total − received, **below zero when the client has paid ahead**.
-- **Costs** are the project's own cost figures (`ProjectCostResponse`), so they match `money.cost`: `siteExpensesUsd`, `groundLabourUsd`, `staffUsd` (employees' labour, the cost's `labour`; site staff are paid monthly and log no hours, so it is normally 0), `otherUsd` (project expenses, the cost's `expenses`; a site records its costs as site expenses, so it is 0) and `totalUsd`. `profitUsd` is the project's profit figure, with the pocket money counted.
+- **Costs** are the project's own cost figures (`ProjectCostResponse`), so they match `money.cost`: `siteExpensesUsd`, `groundLabourUsd`, `staffUsd` (the hours logged on it by employees who work in both businesses, the cost's `labour`; site staff are paid monthly and log none), `otherUsd` (project expenses, the cost's `expenses`; a site records its costs as site expenses, so it is 0) and `totalUsd`. `profitUsd` is the project's profit figure, with the pocket money counted.
 - **Supervision.** `dueUsd` = `supervisionUsd`, `takenUsd` is the withdrawals that were not removed, `leftUsd` = due − taken, **negative when more was taken than is due**.
 - **Pocket.** `movedToPocketUsd` and `paidByPocketUsd`: what was moved from the site into the pocket money, and what it paid back.
-- **`cashInAccountUsd`** = received − `costs.totalUsd` − supervision taken − moved to the pocket + paid by it. The pocket's moves count because the money physically left or entered the account. It is gross: the TVA a client paid is in the account too, and can go below zero.
-- **`byLabel`** has one row for each account label with a live payment or a site expense (archived labels too), in the labels' order, then **always** the unlabelled row last (`accountLabel: null`). On a label's row, `receivedUsd` is the payments filed under it, `spentUsd` the site expenses filed under it, and `otherUsd` is 0. The unlabelled row's `spentUsd` is every cost no label holds (unlabelled site expenses, ground labour, staff and other costs) and its `otherUsd` is supervision taken + moved to the pocket − paid by it. `restUsd` = received − spent − other. **The rows always add up to `cashInAccountUsd`** (`receivedUsd`, and the cost, as well): the unlabelled row is worked out as the remainder, and the rule is covered by unit and integration tests.
+- **`cashInAccountUsd`** = received − (`costs.totalUsd` − `costs.staffUsd`) − supervision taken − moved to the pocket + paid by it. Staff hours are left out: salaries are paid by the company, not from the site's account. The pocket's moves count because the money physically left or entered the account. It is gross: the TVA a client paid is in the account too, and can go below zero.
+- **`byLabel`** has one row for each account label with a live payment or a site expense (archived labels too), in the labels' order, then **always** the unlabelled row last (`accountLabel: null`). On a label's row, `receivedUsd` is the payments filed under it, `spentUsd` the site expenses filed under it, and `otherUsd` is 0. The unlabelled row's `spentUsd` is every cost no label holds (unlabelled site expenses, ground labour and other costs, never staff hours) and its `otherUsd` is supervision taken + moved to the pocket − paid by it. `restUsd` = received − spent − other. **The rows always add up to `cashInAccountUsd`** (`receivedUsd`, and the cost without `staffUsd`, as well): the unlabelled row is worked out as the remainder, and the rule is covered by unit and integration tests.
 - **`byCategory`** and **`byPayee`** break down site expenses only, largest first. Categories are `materials`, `contractor`, `equipment`, `fees` and `other`, and categories with the same spend keep that order. A payee is a site expense's `supplier` grouped by its text trimmed, with single spaces, in lower case, shown as it was last typed; expenses with no supplier are one row with `payee: null` (the client shows "No payee"), last among equal totals. Each payee carries `splits`, what was spent with it by category and account label (`accountLabelId` null for none), largest first, so the client can filter the payees by category or label.
 - **No rate.** Site expenses are converted at the rate of the day they were spent. One with no rate that day is left out of every sum above and listed in `unconverted` in its own currency, as the project's cost lists it (`unconverted` is exactly `money.cost.unconverted`, with `source` such as `site_expense`).
 - A site with nothing recorded answers zeros and the single unlabelled row.

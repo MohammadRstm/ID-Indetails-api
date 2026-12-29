@@ -23,13 +23,13 @@ public interface IWorkEntryRefusalRepository
 {
     void Add(WorkEntryRefusal refusal);
 
-    /// <summary>Whose hours a refusal is about, undone or not; null when there is no such refusal.</summary>
-    Task<long?> PersonOfAsync(long id, CancellationToken cancellationToken = default);
+    /// <summary>The hours a refusal is about, undone or not; null when there is no such refusal. Not tracked.</summary>
+    Task<WorkEntry?> EntryOfAsync(long id, CancellationToken cancellationToken = default);
 
-    /// <summary>Tracked, with its entry; undone or not.</summary>
+    /// <summary>Tracked, with its entry and the entry's project; undone or not.</summary>
     Task<WorkEntryRefusal?> GetForUpdateAsync(long id, CancellationToken cancellationToken = default);
 
-    /// <summary>Tracked, with their entries: the person's refused time starting in [from, to) that is still blocked.</summary>
+    /// <summary>Tracked, with their entries and the entries' projects: the person's refused time starting in [from, to) that is still blocked.</summary>
     Task<IReadOnlyList<WorkEntryRefusal>> BlockedForUpdateAsync(long userId, DateTime from, DateTime to, CancellationToken cancellationToken = default);
 
     /// <summary>Refused time starting in [from, to), earliest first; everyone's when <paramref name="userId"/> is null. Not tracked.</summary>

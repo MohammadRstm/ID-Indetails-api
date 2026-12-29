@@ -667,8 +667,8 @@ public sealed record LabourInsight(
 
 /// <summary>
 /// Design's labour cost and hours month by month, by project and by department, with the part logged outside the agreed
-/// scope. It prices every project's hours, so it is heavy. Design only: Execution logs no hours (its labour is ground
-/// labour, in its spending). Never a person: every figure is a sum over a month, a project or a department.
+/// scope. It prices every project's hours, so it is heavy. Design only: a site's hours are in its own costs, and its
+/// ground labour is in its spending. Never a person: every figure is a sum over a month, a project or a department.
 /// </summary>
 public sealed class AnalyzeLaborCostsTool(IDomainInsightService insights) : ProtonTool<LabourInsightInput>
 {

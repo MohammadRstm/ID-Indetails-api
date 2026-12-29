@@ -4,7 +4,7 @@ using ID_Indetails.api.DTO.Response.WorkEntries;
 
 namespace ID_Indetails.api.Services.WorkEntries.Abstraction;
 
-/// <summary>Reading work entries: everyone's (for people who see all Design work) and the caller's own.</summary>
+/// <summary>Reading work entries: everyone's (for people who see a business's hours) and the caller's own.</summary>
 public interface IWorkEntryQueryService
 {
     Task<PagedResponse<WorkEntryResponse>> ListAsync(WorkEntryListQuery query, CancellationToken cancellationToken = default);

@@ -13,7 +13,7 @@ public sealed record WorkTypeRefResponse(long Id, string Name, bool Archived);
 public sealed record WorkItemLastReportResponse(DateTime At, PersonRefResponse By, WorkItemReportKind Kind);
 
 /// <param name="StartsOn">When it should start, as planned; null when nobody said.</param>
-/// <param name="StartedOn">When it counts from: its planned start, or the day of the first progress on it.</param>
+/// <param name="StartedOn">When it counts from: its planned start, or the day of the first hours or progress on it.</param>
 /// <param name="Weight">Its part of the site, a fraction (0.25 is 25%).</param>
 /// <param name="PlannedPct">Where it should be by today; null while it has no start.</param>
 /// <param name="DaysLeft">Days to its deadline, below zero once it has passed.</param>
@@ -49,7 +49,8 @@ public sealed record SiteProgressResponse(
     bool CanChange,
     IReadOnlyList<SiteWorkItemResponse> Items);
 
-/// <summary>A percentage said for an item, oldest first.</summary>
+/// <summary>A percentage said for an item, oldest first: by whoever leads the site, or with hours (never how many).</summary>
+/// <param name="At">When it counts from: when it was said, or, with hours, when that work ended.</param>
 /// <param name="PreviousPct">What it was at before; null for its first.</param>
 /// <param name="Reason">Why it was corrected.</param>
 public sealed record WorkItemReportResponse(

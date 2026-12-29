@@ -21,7 +21,8 @@ using ID_Indetails.api.Services.WorkEntries.Abstraction;
 namespace ID_Indetails.api.Services.WorkEntries.Implementation;
 
 /// <summary>
-/// People holding <c>work_entry:view_all</c> read every Design entry; everyone else only their own.
+/// People holding <c>work_entry:view_all</c> read every Design entry, and those holding <c>site_hours:view</c> every entry
+/// on an Execution site; everyone else only their own.
 /// An entry the caller may not read is not found.
 /// </summary>
 public sealed class WorkEntryQueryService(
@@ -43,10 +44,14 @@ public sealed class WorkEntryQueryService(
 
     public async Task<PagedResponse<WorkEntryResponse>> ListAsync(WorkEntryListQuery query, CancellationToken cancellationToken = default)
     {
-        var actor = (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).Require(PermissionCodes.WorkEntryViewAll);
+        var actor = (await permissions.GetAccessAsync(currentUser.Id, cancellationToken))
+            .Require(PermissionCodes.WorkEntryViewAll, PermissionCodes.SiteHoursView);
+        var both = query.BothBusinesses || query.ProjectId is not null;
         return await PageAsync(
             actor,
-            new WorkEntrySearch(query.UserId, query.ProjectId, query.ClientId, DayStart(query.From), DayEnd(query.To), query.Search, query.Page, query.PageSize),
+            new WorkEntrySearch(
+                query.UserId, query.ProjectId, query.ClientId, DayStart(query.From), DayEnd(query.To), query.Search, query.Page, query.PageSize,
+                Businesses: DomainCodes.Businesses.Where(b => actor.SeesHoursOf(b) && (both || b == DomainCodes.Design)).ToList()),
             cancellationToken);
     }
 
@@ -178,11 +183,10 @@ public sealed class WorkEntryQueryService(
         return new WorkEntryExport($"work-entries-{from}-to-{to}.csv", Csv.Write(header, lines));
     }
 
-    /// <summary>Whether the caller may read this entry: anyone's with view_all, their own with view_own.</summary>
+    /// <summary>Whether the caller may read this entry: anyone's where they see that business's hours, their own with view_own.</summary>
     public static bool CanRead(UserAccess actor, WorkEntryView entry)
-        => actor.CanSee(entry.ProjectDomain)
-            && (actor.Has(PermissionCodes.WorkEntryViewAll)
-                || (entry.UserId == actor.UserId && actor.Has(PermissionCodes.WorkEntryViewOwn)));
+        => actor.SeesHoursOf(entry.ProjectDomain)
+            || (entry.UserId == actor.UserId && actor.CanSee(entry.ProjectDomain) && actor.Has(PermissionCodes.WorkEntryViewOwn));
 
     private async Task<PagedResponse<WorkEntryResponse>> PageAsync(UserAccess actor, WorkEntrySearch search, CancellationToken cancellationToken)
     {

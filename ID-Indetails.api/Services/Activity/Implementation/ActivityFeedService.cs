@@ -104,7 +104,7 @@ public sealed class ActivityFeedService(
             return null;
         }
 
-        var hidden = new List<string>(actor.Has(PermissionCodes.WorkEntryViewAll) ? [] : ActivityGroups.KindsOf(ActivityGroup.Work));
+        var hidden = new List<string>();
         if (!actor.Has(PermissionCodes.SalaryView))
         {
             hidden.AddRange([ActivityEventKinds.HoursExcused, ActivityEventKinds.HoursExcuseRemoved, ActivityEventKinds.HoursExcuseReduced]);
@@ -140,7 +140,8 @@ public sealed class ActivityFeedService(
             query.PageSize,
             query.Internal,
             query.From is { } from ? clock.CompanyDayStartUtc(from) : null,
-            query.To is { } to ? clock.CompanyDayStartUtc(to.AddDays(1)) : null);
+            query.To is { } to ? clock.CompanyDayStartUtc(to.AddDays(1)) : null,
+            DomainCodes.Businesses.Where(b => !actor.SeesHoursOf(b)).ToList());
     }
 
     public async Task<ActivityTodayResponse> TodayAsync(CancellationToken cancellationToken = default)

@@ -575,7 +575,9 @@ public sealed class MessagingService(
             : null;
         if (team is null)
         {
-            throw new BusinessRuleException(ErrorCodes.NoTeamChat, "The entry's author isn't in a department, so there's no department chat to post to.");
+            throw new BusinessRuleException(ErrorCodes.NoTeamChat, author.Domain == entryDomain
+                ? "The entry's author isn't in a department, so there's no department chat to post to."
+                : "Work on a site isn't shared to a department chat. Post the comment without sharing it.");
         }
 
         if (!MessagingRules.IsMember(Rule(people[commenterId]), Chat(team)))

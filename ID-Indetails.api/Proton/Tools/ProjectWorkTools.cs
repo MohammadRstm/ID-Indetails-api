@@ -27,7 +27,10 @@ public sealed record ProjectWorkInput
 }
 
 /// <param name="Attachment">The file attached to the entry, read with read_work_entry_file.</param>
-public sealed record WorkEntryBrief(long Id, string Person, string Started, decimal Hours, string Description, string? Attachment);
+/// <param name="WorkType">On a site, the work type worked on.</param>
+/// <param name="ProgressPct">On a site, how far along it was after this work.</param>
+public sealed record WorkEntryBrief(
+    long Id, string Person, string Started, decimal Hours, string Description, string? Attachment, string? WorkType, int? ProgressPct);
 
 /// <param name="Entries">The latest, newest first.</param>
 public sealed record RecentWork(decimal Hours, int EntryCount, IReadOnlyList<string> People, IReadOnlyList<WorkEntryBrief> Entries);
@@ -68,8 +71,8 @@ public sealed record ProjectWork(
     IReadOnlyList<string> Omitted);
 
 /// <summary>
-/// "Where does the work on this project stand?" in one call: what the team did lately (work entries on Design, daily logs
-/// on Execution), the open requirements, files added, the client discussion and the meetings around it. Each part is read
+/// "Where does the work on this project stand?" in one call: what the team did lately (work entries, and on Execution
+/// daily logs), the open requirements, files added, the client discussion and the meetings around it. Each part is read
 /// only when the user may read it on its own; the rest is listed in <c>omitted</c>. It says nothing about money.
 /// </summary>
 public sealed class GetProjectWorkTool(
@@ -83,7 +86,6 @@ public sealed class GetProjectWorkTool(
     IMeetingService meetings,
     IClock clock) : ProtonTool<ProjectWorkInput>
 {
-    private static readonly ProtonEndpoint WorkEntries = ProtonEndpoint.Of<WorkEntriesController>(nameof(WorkEntriesController.List));
     private static readonly ProtonEndpoint SiteLogs = ProtonEndpoint.Of<SiteLogsController>(nameof(SiteLogsController.List));
     private static readonly ProtonEndpoint Requirements = ProtonEndpoint.Of<RequirementsController>(nameof(RequirementsController.List));
     private static readonly ProtonEndpoint Meetings = ProtonEndpoint.Of<MeetingsController>(nameof(MeetingsController.ListForProject));
@@ -96,8 +98,8 @@ public sealed class GetProjectWorkTool(
     public override string Name => "get_project_work";
 
     public override string Description =>
-        "Where the work on one project stands, in one call: what the team did lately (Design: work entries with their " +
-        "descriptions and attached files; Execution: daily logs with their voice note transcripts and photo counts), the open " +
+        "Where the work on one project stands, in one call: what the team did lately (work entries with their " +
+        "descriptions and attached files; on Execution also daily logs with their voice note transcripts and photo counts), the open " +
         "requirements by deadline, files added lately, the client discussion (its last message, and whether the client is " +
         "waiting on the team), and the last meeting with its notes and the next one. Use it for \"where are we on X\", \"what " +
         "happened on X this week\" or before a meeting about X; use review_project for hours and money. Parts the user may not " +
@@ -117,13 +119,16 @@ public sealed class GetProjectWorkTool(
 
         RecentWork? work = null;
         RecentLogs? logs = null;
-        if (design)
+        if (DomainCodes.IsBusiness(project.Domain))
         {
-            work = await context.CanCallAsync(WorkEntries)
+            work = context.Access.SeesHoursOf(project.Domain)
                 ? await WorkAsync(project.Id, since, context, cancellationToken)
-                : Omit<RecentWork>(omitted, "recent work: needs permission to see everyone's work entries");
+                : Omit<RecentWork>(omitted, design
+                    ? "recent work: needs permission to see everyone's work entries"
+                    : "recent hours: need the site_hours:view permission");
         }
-        else if (project.Domain == DomainCodes.Execution)
+
+        if (project.Domain == DomainCodes.Execution)
         {
             logs = await context.CanCallAsync(SiteLogs)
                 ? await LogsAsync(project.Id, since, context, cancellationToken)
@@ -178,7 +183,8 @@ public sealed class GetProjectWorkTool(
             page.TotalCount,
             entries.Select(e => e.Person.Name).Distinct().ToList(),
             entries.Take(MaxEntries).Select(e => new WorkEntryBrief(
-                e.Id, e.Person.Name, clock.Local(e.StartedAt), ProtonText.Hours(e.Minutes), ProtonText.Cut(e.Description, 300)!, e.Attachment?.Name)).ToList());
+                e.Id, e.Person.Name, clock.Local(e.StartedAt), ProtonText.Hours(e.Minutes), ProtonText.Cut(e.Description, 300)!, e.Attachment?.Name,
+                e.WorkType, e.ProgressPct)).ToList());
     }
 
     private async Task<RecentLogs> LogsAsync(long projectId, DateOnly since, ProtonToolContext context, CancellationToken cancellationToken)

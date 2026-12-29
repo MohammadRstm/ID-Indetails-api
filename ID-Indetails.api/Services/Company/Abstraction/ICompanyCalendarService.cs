@@ -3,8 +3,8 @@ using ID_Indetails.api.DTO.Response.Company;
 namespace ID_Indetails.api.Services.Company.Abstraction;
 
 /// <summary>
-/// The company calendar (company:view): Design work across every project, day by day. Execution logs no hours, so it
-/// has none here. Holidays come from <c>GET /api/holidays</c>.
+/// The company calendar (company:view): Design work across every project, day by day. Hours on Execution's sites aren't
+/// in it yet. Holidays come from <c>GET /api/holidays</c>.
 /// </summary>
 public interface ICompanyCalendarService
 {

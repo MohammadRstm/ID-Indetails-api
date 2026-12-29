@@ -10,7 +10,12 @@ public class WorkEntryConfiguration : IEntityTypeConfiguration<WorkEntry>
     public void Configure(EntityTypeBuilder<WorkEntry> builder)
     {
         builder.ToTable("work_entries", t =>
-            t.HasCheckConstraint("ck_work_entries_ends_after_start", "`ended_at` > `started_at`"));
+        {
+            t.HasCheckConstraint("ck_work_entries_ends_after_start", "`ended_at` > `started_at`");
+            // a work item and its percentage come together, or not at all
+            t.HasCheckConstraint("ck_work_entries_work_item_progress",
+                "(`work_item_id` IS NULL AND `progress_pct` IS NULL) OR (`work_item_id` IS NOT NULL AND `progress_pct` IS NOT NULL AND `progress_pct` <= 100)");
+        });
 
         builder.HasKey(x => x.Id);
 
@@ -39,6 +44,11 @@ public class WorkEntryConfiguration : IEntityTypeConfiguration<WorkEntry>
         builder.HasOne(x => x.AttachmentFile)
             .WithMany()
             .HasForeignKey(x => x.AttachmentFileId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.WorkItem)
+            .WithMany()
+            .HasForeignKey(x => x.WorkItemId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<Team>()

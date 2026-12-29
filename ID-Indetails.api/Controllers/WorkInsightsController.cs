@@ -7,20 +7,23 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ID_Indetails.api.Controllers;
 
-/// <summary>Everyone's Design work by project and by person. Money only for callers with financial:view.</summary>
+/// <summary>Everyone's work by project and by person. Money only for callers with financial:view.</summary>
 [ApiController]
 [Route("api")]
 public sealed class WorkInsightsController(IWorkInsightsService workInsightsService) : ControllerBase
 {
-    /// <summary>A project's logged work: totals, activity level, weekly hours, when work happens and its contributors.</summary>
+    /// <summary>
+    /// A project's logged work: totals, activity level, weekly hours, when work happens and its contributors. An
+    /// Execution site's needs <c>site_hours:view</c>, a Design project's <c>work_entry:view_all</c>.
+    /// </summary>
     [HttpGet("projects/{projectId:long}/work")]
-    [HasPermission(PermissionCodes.WorkEntryViewAll)]
+    [HasAnyPermission(PermissionCodes.WorkEntryViewAll, PermissionCodes.SiteHoursView)]
     public Task<ProjectWorkResponse> ProjectWork(long projectId, [FromQuery] ProjectWorkQuery query, CancellationToken cancellationToken)
         => workInsightsService.ProjectWorkAsync(projectId, query, cancellationToken);
 
     /// <summary>One person's work on a project, narrowed like the contributors table.</summary>
     [HttpGet("projects/{projectId:long}/work/people/{userId:long}")]
-    [HasPermission(PermissionCodes.WorkEntryViewAll)]
+    [HasAnyPermission(PermissionCodes.WorkEntryViewAll, PermissionCodes.SiteHoursView)]
     public Task<ProjectContributorDetailResponse> Contributor(
         long projectId,
         long userId,
@@ -28,7 +31,7 @@ public sealed class WorkInsightsController(IWorkInsightsService workInsightsServ
         CancellationToken cancellationToken)
         => workInsightsService.ContributorAsync(projectId, userId, query, cancellationToken);
 
-    /// <summary>A project's history day by day, with its status changes, progress and quiet gaps.</summary>
+    /// <summary>A Design project's history day by day, with its status changes, progress and quiet gaps.</summary>
     [HttpGet("projects/{projectId:long}/timeline")]
     [HasPermission(PermissionCodes.WorkEntryViewAll)]
     public Task<ProjectTimelineResponse> Timeline(long projectId, CancellationToken cancellationToken)

@@ -48,5 +48,8 @@ internal static class WorkEntryMapper
             && open.IsOpen(e.StartedAt),
         e.CommentCount,
         e.Attachment is { } file ? FileMapper.ToResponse(file) : null,
-        e.OutsideScope);
+        e.OutsideScope,
+        e.WorkItemId,
+        e.WorkType,
+        e.ProgressPct);
 }

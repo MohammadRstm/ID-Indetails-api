@@ -22,7 +22,7 @@ public class ProjectWorkItem
     /// <summary>Its part of the site, a fraction (0.25 is 25%). The live items of a site add up to 1.</summary>
     public decimal Weight { get; set; }
 
-    /// <summary>How far along it is, 0–100: the latest report on it, cached.</summary>
+    /// <summary>How far along it is, 0–100: the latest percentage said for it, with hours or by a correction, cached.</summary>
     public byte ProgressPct { get; set; }
 
     public DateTime CreatedAt { get; set; }
