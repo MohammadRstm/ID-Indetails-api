@@ -1,8 +1,8 @@
 namespace ID_Indetails.api.Models;
 
 /// <summary>
-/// Time an employee logged against a Design project. Soft-deleted only, because the
-/// project timeline reconstructs history from these rows.
+/// Time an employee logged against a Design project or, for one who works in both businesses, an Execution site.
+/// Soft-deleted only, because the project timeline reconstructs history from these rows.
 /// </summary>
 public class WorkEntry
 {
@@ -41,6 +41,12 @@ public class WorkEntry
     /// </summary>
     public bool TimeOffOvertime { get; set; }
 
+    /// <summary>The site's work item the work was on; null on a Design project, as <see cref="ProgressPct"/> is.</summary>
+    public long? WorkItemId { get; set; }
+
+    /// <summary>How far along that work item was after this work, 0–100: the whole of it, not what was added.</summary>
+    public byte? ProgressPct { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
@@ -52,6 +58,8 @@ public class WorkEntry
     public Project Project { get; set; } = null!;
 
     public StoredFile? AttachmentFile { get; set; }
+
+    public ProjectWorkItem? WorkItem { get; set; }
 
     public ICollection<WorkEntryComment> Comments { get; set; } = new List<WorkEntryComment>();
 }

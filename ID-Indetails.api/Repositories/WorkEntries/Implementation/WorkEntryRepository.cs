@@ -131,15 +131,15 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
                 .Take(count),
             cancellationToken);
 
-    public async Task<IReadOnlyList<WorkProject>> OpenProjectsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<WorkProject>> OpenProjectsAsync(string business, CancellationToken cancellationToken = default)
         => await db.Projects
             .AsNoTracking()
-            .Where(p => p.DomainCode == DomainCodes.Design && (p.Status == ProjectStatus.Active || p.Status == ProjectStatus.Hold))
+            .Where(p => p.DomainCode == business && (p.Status == ProjectStatus.Active || p.Status == ProjectStatus.Hold))
             .OrderByDescending(p => p.CreatedAt)
             .ThenByDescending(p => p.Id)
             .Select(p => new WorkProject(
                 p.Id, p.Title, p.Description, p.Client != null ? p.Client.Name : null, p.Status, p.ProgressPct, p.StartDate, p.CreatedAt, p.Icon, p.Tint, p.Location,
-                p.ProjectCode + "-" + p.BuildingCode))
+                p.ProjectCode + "-" + p.BuildingCode, db.ProjectWorkItems.Any(i => i.ProjectId == p.Id && i.RemovedAt == null)))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Contribution>> ContributionsAsync(
@@ -282,7 +282,8 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
         ProjectStatus ProjectStatus, string ProjectDomain, long? ClientId, string? ClientName, string? ClientOrganisation, string Description,
         DateTime StartedAt, DateTime EndedAt, int Minutes, DateTime CreatedAt, DateTime? UpdatedAt, int CommentCount,
         long? AttachmentId, string? AttachmentName, string? AttachmentMimeType, long? AttachmentSize, DateTime? AttachmentCreatedAt,
-        string? ProjectIcon, string? ProjectTint, bool OutsideScope, string ProjectCode);
+        string? ProjectIcon, string? ProjectTint, bool OutsideScope, string ProjectCode,
+        long? WorkItemId, string? WorkType, byte? ProgressPct);
 
     /// <summary>Loads the entries of an already ordered and paged query, with the details shown for each.</summary>
     private static async Task<IReadOnlyList<WorkEntryView>> ViewsAsync(IQueryable<WorkEntry> entries, CancellationToken cancellationToken)
@@ -292,7 +293,8 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
             e.Project.Status, e.Project.DomainCode, e.Project.ClientId, e.Project.Client != null ? e.Project.Client.Name : null,
             e.Project.Client != null ? e.Project.Client.Organisation : null, e.Description, e.StartedAt, e.EndedAt, e.DurationMinutes, e.CreatedAt, e.UpdatedAt, e.Comments.Count(),
             e.AttachmentFileId, e.AttachmentFile!.OriginalName, e.AttachmentFile.MimeType, e.AttachmentFile.SizeBytes, e.AttachmentFile.CreatedAt,
-            e.Project.Icon, e.Project.Tint, e.OutsideScope, e.Project.ProjectCode + "-" + e.Project.BuildingCode))
+            e.Project.Icon, e.Project.Tint, e.OutsideScope, e.Project.ProjectCode + "-" + e.Project.BuildingCode,
+            e.WorkItemId, e.WorkItem!.WorkType.Name, e.ProgressPct))
             .ToListAsync(cancellationToken);
 
         return rows.Select(r => new WorkEntryView(
@@ -305,6 +307,9 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
             r.ProjectIcon,
             r.ProjectTint,
             r.OutsideScope,
-            r.ProjectCode)).ToList();
+            r.ProjectCode,
+            r.WorkItemId,
+            r.WorkType,
+            r.ProgressPct)).ToList();
     }
 }

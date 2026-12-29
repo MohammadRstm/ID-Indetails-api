@@ -90,8 +90,8 @@ public static class DesignTargets
                 ProtonEndpoint.OfWrite<ExpensesController>(nameof(ExpensesController.Create)), ProtonRefType.Project, DomainCodes.Design),
             [ProtonSurface.NewMeeting] = new("the new meeting form", "the new meeting form, optionally on a project",
                 ProtonEndpoint.OfWrite<MeetingsController>(nameof(MeetingsController.Create)), ProtonRefType.Project) { RecordOptional = true },
-            [ProtonSurface.LogWork] = new("the log work form", "the form that logs the user's own hours (Design), optionally on a project, a day and overtime; not the Log hours page (log_hours)",
-                ProtonEndpoint.OfWrite<WorkEntriesController>(nameof(WorkEntriesController.Create)), ProtonRefType.Project, DomainCodes.Design)
+            [ProtonSurface.LogWork] = new("the log work form", "the form that logs the user's own hours, optionally on a project or a site, a day and overtime; not the Log hours page (log_hours)",
+                ProtonEndpoint.OfWrite<WorkEntriesController>(nameof(WorkEntriesController.Create)), ProtonRefType.Project)
             {
                 RecordOptional = true,
                 TakesDay = true,

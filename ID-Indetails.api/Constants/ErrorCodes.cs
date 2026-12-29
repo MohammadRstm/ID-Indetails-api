@@ -108,6 +108,8 @@ public static class ErrorCodes
 
     // Work entries
     public const string ProjectNotAcceptingWork = "project_not_accepting_work";
+    /// <summary>422. Hours can't be logged on an Execution site until its work types are picked.</summary>
+    public const string SiteNotSetUp = "site_not_set_up";
     public const string EntryInFuture = "entry_in_future";
     public const string EntryOverlaps = "entry_overlaps";
     public const string DescriptionRequired = "description_required";

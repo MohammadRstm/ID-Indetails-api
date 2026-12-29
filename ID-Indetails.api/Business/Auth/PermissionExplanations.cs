@@ -45,6 +45,7 @@ public static class PermissionExplanations
         [PermissionCodes.SupplierOrderCreate] = "Write orders to suppliers under Execution projects, print them and download them as PDFs. You see only your own.",
         [PermissionCodes.SupplierOrderManage] = "See, edit and delete everyone's supplier orders.",
         [PermissionCodes.SiteProgressManage] = "Lead the progress of every site: pick its work types, give each its dates and weight, correct how far along it is, and edit the list of work types in Settings. A site's owner does this on their own site without it.",
+        [PermissionCodes.SiteHoursView] = "See who logged hours on each site, how many, and what they did. Without it, people see the percentages and who said them, never the hours.",
         [PermissionCodes.BoqCreate] = "Write your own internal draft BOQs for Execution's active client sites, from either business, on the BOQs page. A draft is yours alone until you submit it; then the site's pricing managers and owner see and edit it, and you're told when they change it. It is never sent to the client.",
 
         // Clients

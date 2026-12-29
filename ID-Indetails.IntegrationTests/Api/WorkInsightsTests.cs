@@ -159,8 +159,8 @@ public class WorkInsightsTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         await (await Client.GetAsync($"/api/projects/{project.Id}/work", employee.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
         await (await Client.GetAsync("/api/work/people", employee.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
-        await (await Client.GetAsync($"/api/projects/{project.Id}/work", executionAdmin.AccessToken)).ShouldFailWithAsync(403, ErrorCodes.Forbidden);
-        await (await Client.GetAsync($"/api/projects/{site.Id}/work", superAdmin.AccessToken)).ShouldFailWithAsync(422, ErrorCodes.NotForThisDomain);
+        await (await Client.GetAsync($"/api/projects/{project.Id}/work", executionAdmin.AccessToken)).ShouldFailWithAsync(404, ErrorCodes.NotFound);
+        await (await Client.GetAsync($"/api/projects/{site.Id}/timeline", superAdmin.AccessToken)).ShouldFailWithAsync(422, ErrorCodes.NotForThisDomain);
     }
 
     [Fact]

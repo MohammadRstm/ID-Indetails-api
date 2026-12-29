@@ -432,7 +432,7 @@ public class ProtonToolCatalogTests
     }
 
     /// <summary>
-    /// Design's labour and its employees' utilization: Design only (Execution logs no hours), heavy, found through tool
+    /// Design's labour and its employees' utilization: Design only, heavy, found through tool
     /// search, with nothing required. Labour is money (financial:view); utilization is hours (report:view, admins too).
     /// </summary>
     [Fact]

@@ -6,7 +6,9 @@ namespace ID_Indetails.api.Business.WorkEntries;
 
 /// <summary>
 /// <list type="bullet">
-/// <item>Work is logged on Design projects that are active, or on hold when the domain allows hold logging.</item>
+/// <item>Work is logged on projects that are active, or on hold when the settings allow it: Design's, and Execution's
+/// sites for employees who work in both businesses. One set of settings goes for both, Design's: it is one person's day.
+/// What work on a site also says is in <see cref="Execution.WorkItemRules.CheckReport"/>.</item>
 /// <item>An entry is 5 minutes to 16 hours long, in whole minutes, and ends no later than now unless future entries are allowed.</item>
 /// <item>A person's entries may not overlap unless the domain allows it. Back-to-back entries don't overlap.</item>
 /// <item>An entry can be edited, deleted or restored within the edit window, counted from when it was logged,
@@ -28,11 +30,12 @@ public static class WorkEntryRules
     public static bool AcceptsWork(ProjectStatus status, bool holdLogging)
         => status == ProjectStatus.Active || (status == ProjectStatus.Hold && holdLogging);
 
-    public static RuleDenial? CheckProject(string domainCode, ProjectStatus status, bool holdLogging)
+    /// <param name="isHybrid">The logger is a Design employee who also works in Execution.</param>
+    public static RuleDenial? CheckProject(string domainCode, ProjectStatus status, bool holdLogging, bool isHybrid)
     {
-        if (domainCode != DomainCodes.Design)
+        if (domainCode != DomainCodes.Design && !isHybrid)
         {
-            return RuleDenial.BusinessRule(ErrorCodes.NotForThisDomain, "Work is only logged on Design projects.");
+            return RuleDenial.BusinessRule(ErrorCodes.NotForThisDomain, "Only employees who work in both Design and Execution log hours on a site.");
         }
 
         return AcceptsWork(status, holdLogging)

@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ID_Indetails.api.Controllers;
 
-/// <summary>The caller's own Design work.</summary>
+/// <summary>The caller's own work.</summary>
 [ApiController]
 [Route("api/me")]
 public sealed class MyWorkController(
@@ -31,13 +31,16 @@ public sealed class MyWorkController(
     public Task<WorkSummaryResponse> Summary([FromQuery] WorkSummaryQuery query, CancellationToken cancellationToken)
         => myWorkService.SummaryForMeAsync(query, cancellationToken);
 
-    /// <summary>Every open project of the domain, with the caller's own time on it.</summary>
+    /// <summary>
+    /// Every open project of a business, with the caller's own time on it: Design's, or with <c>domain=execution</c> the
+    /// sites, for someone who works in both.
+    /// </summary>
     [HttpGet("projects")]
     [HasPermission(PermissionCodes.WorkEntryViewOwn)]
-    public Task<IReadOnlyList<MyProjectResponse>> Projects(CancellationToken cancellationToken)
-        => myWorkService.MyProjectsAsync(cancellationToken);
+    public Task<IReadOnlyList<MyProjectResponse>> Projects([FromQuery] MyProjectsQuery query, CancellationToken cancellationToken)
+        => myWorkService.MyProjectsAsync(query, cancellationToken);
 
-    /// <summary>The caller's work on one project, and the team's latest entries there.</summary>
+    /// <summary>The caller's work on one Design project, and the team's latest entries there.</summary>
     [HttpGet("projects/{projectId:long}/work")]
     [HasPermission(PermissionCodes.WorkEntryViewOwn)]
     public Task<MyProjectWorkResponse> ProjectWork(long projectId, CancellationToken cancellationToken)

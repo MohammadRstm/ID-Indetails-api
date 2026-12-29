@@ -28,7 +28,7 @@ public sealed record RoleHistory(
 
     /// <summary>
     /// Whether they were paid a fixed salary that day: as an admin or super admin (<see cref="PayRules.HasFixedSalary"/>), or
-    /// outside Design, whose site staff log no hours.
+    /// outside Design: site staff log no hours.
     /// </summary>
     public bool HasFixedSalaryOn(DateOnly day) => PayRules.HasFixedSalary(RoleOn(day)) || DomainOn(day) != DomainCodes.Design;
 

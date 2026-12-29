@@ -79,8 +79,9 @@ public sealed record ContributorResponse(long Id, string Name);
 
 public sealed record LastActivityResponse(long PersonId, string PersonName, DateTime StartedAt);
 
-/// <summary>An open Design project with the caller's own time on it. Other people's hours stay private.</summary>
+/// <summary>An open project with the caller's own time on it. Other people's hours stay private.</summary>
 /// <param name="Code">The full code, ID26Q4001-VK.</param>
+/// <param name="AcceptsWork">Whether the caller can log work on it now; a site only once its work types are set.</param>
 public sealed record MyProjectResponse(
     long Id,
     string Title,

@@ -49,6 +49,7 @@ public static class PermissionCatalog
         new(P.SupplierOrderCreate, "Write orders to suppliers under Execution projects, and see their own", DomainCodes.Execution),
         new(P.SupplierOrderManage, "See, edit and delete everyone's supplier orders", DomainCodes.Execution),
         new(P.SiteProgressManage, "Set sites' work types, their dates and weights, and correct how far along they are", DomainCodes.Execution),
+        new(P.SiteHoursView, "See who logged hours on Execution sites, and how many", DomainCodes.Execution),
 
         new(P.ClientView, "View clients"),
         new(P.ClientCreate, "Add clients"),

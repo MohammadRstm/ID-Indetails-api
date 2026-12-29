@@ -187,6 +187,41 @@ public static class WorkItemRules
         return progressPct == 0 && (start is null || start > today) ? WorkItemState.NotStarted : WorkItemState.OnTrack;
     }
 
+    /// <summary>
+    /// What logged work says of a project's progress: on a site, one of its work items and how far along that is now; on a
+    /// Design project, neither.
+    /// </summary>
+    /// <param name="items">The items work on the site can be about; none when it isn't set up yet.</param>
+    public static RuleDenial? CheckReport(string domainCode, IReadOnlyCollection<long> items, long? workItemId, int? progressPct)
+    {
+        if (domainCode != DomainCodes.Execution)
+        {
+            return workItemId is null && progressPct is null
+                ? null
+                : RuleDenial.Invalid(ErrorCodes.ValidationFailed, workItemId is null ? "progressPct" : "workItemId",
+                    "Only work on an Execution site has a work type and a percentage.");
+        }
+
+        if (items.Count == 0)
+        {
+            return RuleDenial.BusinessRule(ErrorCodes.SiteNotSetUp,
+                "This site has no work types yet. Its owner or an Execution admin picks them on the site's page first.");
+        }
+
+        if (workItemId is not { } id || !items.Contains(id))
+        {
+            return RuleDenial.Invalid(ErrorCodes.ValidationFailed, "workItemId", workItemId is null ? "Pick a work type." : "Pick one of this site's work types.");
+        }
+
+        return progressPct is null ? RuleDenial.Invalid(ErrorCodes.ValidationFailed, "progressPct", "Say how far along it is now.") : null;
+    }
+
+    /// <summary>
+    /// When the percentage logged with work counts from: the end of the work, or, for work still ahead, when it was logged
+    /// or last changed. The latest percentage of an item, by this or by when it was corrected, is where the item is.
+    /// </summary>
+    public static DateTime SaidAt(DateTime endedAt, DateTime loggedAt) => endedAt < loggedAt ? endedAt : loggedAt;
+
     /// <summary>A correction changes the figure.</summary>
     public static RuleDenial? CheckCorrection(byte current, int next)
         => next == current

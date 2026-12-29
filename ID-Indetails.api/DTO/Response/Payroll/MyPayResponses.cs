@@ -34,13 +34,14 @@ public sealed record MyLedgerMonthResponse(
 /// <param name="TotalMonths">Months from the one the person joined to this one (or the one they left).</param>
 public sealed record MyHoursResponse(bool Applies, int Page, int PageSize, int TotalMonths, IReadOnlyList<MyLedgerMonthResponse> Months);
 
+/// <param name="ProjectId">Null, with no description, for work on a site whose hours the caller can't see: its title is then "Execution site".</param>
 /// <param name="MadeUpMinutes">
 /// Part of its overtime that made up missing hours; null where the ledger doesn't apply, or on someone else's overtime
 /// for a caller without salary:view.
 /// </param>
 public sealed record MyOvertimeEntryResponse(
     long WorkEntryId,
-    long ProjectId,
+    long? ProjectId,
     string ProjectTitle,
     string? ProjectIcon,
     string? ProjectTint,

@@ -289,7 +289,7 @@ Judgements and simulations on one project or a whole domain, kept apart from the
 `GET /api/finance/insights/design/labour?months=12` shows where Design's labour money goes: month by month, by project and by department, with the part logged outside the agreed scope (`LabourInsightRules`). It is the shared calculator's labour, as a project's own `money` prices it ([projects.md](projects.md), "Cost, profit and margin"), loaded for every project of the domain in one batch (`IProjectFinanceService.DepartmentLabourAsync`: one query per source, whatever the number of projects).
 
 - **Who:** `financial:view`, like every Financial Intelligence endpoint (`403` without it).
-- **Design only.** Only Design logs hours. `execution` answers `422 not_for_this_domain`: a site's labour is its ground labour, in its spending and its account. Any other value, or a domain the caller can't see, answers `404`.
+- **Design only.** `execution` answers `422 not_for_this_domain`: hours on sites are in each site's own cost and account, and its ground labour in its spending. Any other value, or a domain the caller can't see, answers `404`.
 - **`months`:** how many months, ending with this one: 1 to 24, 12 when left out. This month runs to today.
 - **Never a person.** The calculator's rows are per person; they are added up by month, project and department before anything leaves the API, so no figure in the response is one person's. Who earns what stays on Salaries (`salary:view`) and a person's profile (`financial:view`).
 - **Every project of the domain, internal ones included:** their labour counts in the domain's totals (Q5).

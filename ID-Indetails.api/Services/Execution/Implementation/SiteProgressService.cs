@@ -6,6 +6,7 @@ using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Request.Execution;
 using ID_Indetails.api.DTO.Response.Common;
 using ID_Indetails.api.DTO.Response.Execution;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Models;
 using ID_Indetails.api.Repositories.Activity.Abstraction;
@@ -102,11 +103,18 @@ public sealed class SiteProgressService(
             if (isNew || item!.RemovedAt is not null)
             {
                 added.Add(types[plan.WorkTypeId].Name);
-                // put back without a figure, it is where it was left
-                if (isNew || start is not null)
+                // without a figure nothing is said of it: a new one is at 0% until something is, one put back is where it was left
+                if (start is { } figure)
                 {
-                    item!.ProgressPct = (byte)(start ?? 0);
-                    items.AddChange(new ProjectWorkItemChange { WorkItem = item, ProgressPct = item.ProgressPct, ChangedAt = now, ChangedById = actor.UserId });
+                    item!.ProgressPct = (byte)figure;
+                    items.AddChange(new ProjectWorkItemChange
+                    {
+                        WorkItem = item,
+                        ProgressPct = item.ProgressPct,
+                        // a new item's counts from the morning, so work of that day logged afterwards comes after it
+                        ChangedAt = isNew ? clock.CompanyDayStartUtc(clock.CompanyToday) : now,
+                        ChangedById = actor.UserId,
+                    });
                 }
             }
 
@@ -209,7 +217,8 @@ public sealed class SiteProgressService(
             live.Select(i =>
             {
                 var said = reports[i.Id].ToList();
-                var start = i.StartsOn ?? (said.FirstOrDefault(r => r.ProgressPct > 0) is { } first ? clock.ToCompanyDate(first.At) : (DateOnly?)null);
+                var first = said.FirstOrDefault(r => r.Kind == WorkItemReportKind.Work || r.ProgressPct > 0);
+                var start = i.StartsOn ?? (first is null ? (DateOnly?)null : clock.ToCompanyDate(first.At));
                 return new SiteWorkItemResponse(
                     i.Id,
                     new WorkTypeRefResponse(i.WorkTypeId, i.WorkType.Name, i.WorkType.ArchivedAt is not null),

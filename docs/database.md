@@ -342,6 +342,11 @@ hours"): `work_entry_id` (the soft-deleted entry holding the refused stretch), `
 log's times before it), `reason` `varchar(500)`, `refused_by_id` and `refused_at`, and, nullable, who opened it for logging
 again and when (`relog_opened_by_id`, `relog_opened_at`) and who undid it and when (`undone_by_id`, `undone_at`). Its
 foreign keys to `work_entries` and `users` are RESTRICT and indexed. It seeds `work_entry:refuse` (Design, super admins).
+
+The `SiteHours` migration (29 Dec 2026) adds to `work_entries` the site's item (`work_item_id`, a RESTRICT foreign key to
+`project_work_items`, indexed) and how far along it was (`progress_pct`), both NULL on every existing entry and on Design's:
+two checks keep them together and the percentage within 0 to 100. It seeds `site_hours:view` (admins, super admins),
+Execution's ([execution.md](execution.md#hours-on-a-site)).
 No existing row changes; `Down` drops the table, leaving refused hours deleted, and deletes people's grants of the
 permission before it. The model now has 162 tables.
 

@@ -40,6 +40,7 @@ public static class PermissionCodes
     public const string SupplierOrderCreate = "supplier_order:create";
     public const string SupplierOrderManage = "supplier_order:manage";
     public const string SiteProgressManage = "site_progress:manage";
+    public const string SiteHoursView = "site_hours:view";
 
     // Clients
     public const string ClientView = "client:view";

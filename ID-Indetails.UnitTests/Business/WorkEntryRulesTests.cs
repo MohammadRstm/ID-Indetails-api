@@ -11,15 +11,18 @@ public class WorkEntryRulesTests
 {
     private static readonly DateTime Nine = new(2026, 9, 28, 6, 0, 0, DateTimeKind.Utc);
 
-    [Fact]
-    public void Work_is_logged_on_active_design_projects_and_on_hold_only_when_allowed()
+    [Theory]
+    [InlineData(ProjectStatus.Active, false, null)]
+    [InlineData(ProjectStatus.Hold, true, null)]
+    [InlineData(ProjectStatus.Hold, false, ErrorCodes.ProjectNotAcceptingWork)]
+    [InlineData(ProjectStatus.Completed, true, ErrorCodes.ProjectNotAcceptingWork)]
+    [InlineData(ProjectStatus.Archived, true, ErrorCodes.ProjectNotAcceptingWork)]
+    public void Work_is_logged_on_active_projects_and_on_hold_only_when_allowed(ProjectStatus status, bool holdLogging, string? refusedAs)
     {
-        WorkEntryRules.CheckProject(DomainCodes.Design, ProjectStatus.Active, holdLogging: false).ShouldBeNull();
-        WorkEntryRules.CheckProject(DomainCodes.Design, ProjectStatus.Hold, holdLogging: true).ShouldBeNull();
-        WorkEntryRules.CheckProject(DomainCodes.Design, ProjectStatus.Hold, holdLogging: false)!.Code.ShouldBe(ErrorCodes.ProjectNotAcceptingWork);
-        WorkEntryRules.CheckProject(DomainCodes.Design, ProjectStatus.Completed, holdLogging: true)!.Code.ShouldBe(ErrorCodes.ProjectNotAcceptingWork);
-        WorkEntryRules.CheckProject(DomainCodes.Design, ProjectStatus.Archived, holdLogging: true)!.Code.ShouldBe(ErrorCodes.ProjectNotAcceptingWork);
-        WorkEntryRules.CheckProject(DomainCodes.Execution, ProjectStatus.Active, holdLogging: true)!.Code.ShouldBe(ErrorCodes.NotForThisDomain);
+        (WorkEntryRules.CheckProject(DomainCodes.Design, status, holdLogging, isHybrid: false)?.Code).ShouldBe(refusedAs);
+        // a site takes work under the same rules, from people who work in both businesses
+        (WorkEntryRules.CheckProject(DomainCodes.Execution, status, holdLogging, isHybrid: true)?.Code).ShouldBe(refusedAs);
+        WorkEntryRules.CheckProject(DomainCodes.Execution, status, holdLogging, isHybrid: false)!.Code.ShouldBe(ErrorCodes.NotForThisDomain);
     }
 
     [Fact]

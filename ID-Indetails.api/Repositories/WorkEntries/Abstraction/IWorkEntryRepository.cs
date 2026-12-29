@@ -6,6 +6,8 @@ using ID_Indetails.api.Repositories.Files.Abstraction;
 namespace ID_Indetails.api.Repositories.WorkEntries.Abstraction;
 
 /// <summary>A work entry with what the API shows about it.</summary>
+/// <param name="WorkType">On a site, the name of the work item's type; null on a Design project, as the two around it are.</param>
+/// <param name="ProgressPct">How far along the work item was said to be after this work.</param>
 public sealed record WorkEntryView(
     long Id,
     long UserId,
@@ -27,7 +29,10 @@ public sealed record WorkEntryView(
     string? ProjectIcon = null,
     string? ProjectTint = null,
     bool OutsideScope = false,
-    string? ProjectCode = null);
+    string? ProjectCode = null,
+    long? WorkItemId = null,
+    string? WorkType = null,
+    int? ProgressPct = null);
 
 /// <summary>
 /// Live entries. Times are UTC; <paramref name="From"/> is inclusive and <paramref name="To"/>
@@ -61,7 +66,8 @@ public sealed record WorkRow(long Id, long UserId, long ProjectId, DateTime Star
 
 public sealed record WorkPerson(long Id, string Name, string Email, string? TeamName, string? DomainCode);
 
-/// <summary>A project as the Design work pages list it.</summary>
+/// <summary>A project as the pages for logging work list it.</summary>
+/// <param name="HasWorkItems">A site with work items to log on; Design projects have none.</param>
 public sealed record WorkProject(
     long Id,
     string Title,
@@ -74,7 +80,8 @@ public sealed record WorkProject(
     string? Icon,
     string? Tint,
     string? Location,
-    string Code);
+    string Code,
+    bool HasWorkItems);
 
 /// <summary>
 /// An entry as the company calendar's day shows it: the project, and the department the hours were logged in (the
@@ -170,8 +177,8 @@ public interface IWorkEntryRepository
     /// <summary>The project's latest entries by anyone but <paramref name="exceptUserId"/>, newest first. Not tracked.</summary>
     Task<IReadOnlyList<WorkEntryView>> LatestByOthersAsync(long projectId, long exceptUserId, int count, CancellationToken cancellationToken = default);
 
-    /// <summary>Active and on-hold Design projects, newest first. Not tracked.</summary>
-    Task<IReadOnlyList<WorkProject>> OpenProjectsAsync(CancellationToken cancellationToken = default);
+    /// <summary>The business's active and on-hold projects, newest first. Not tracked.</summary>
+    Task<IReadOnlyList<WorkProject>> OpenProjectsAsync(string business, CancellationToken cancellationToken = default);
 
     /// <summary>Each person's minutes, entries and latest start on each of the projects. Not tracked.</summary>
     Task<IReadOnlyList<Contribution>> ContributionsAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken = default);

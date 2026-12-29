@@ -199,8 +199,8 @@ public sealed class WorkloadService(
                 person,
                 reading,
                 new WorkloadHoursResponse(hours.Logged, hours.Expected, hours.Overtime, reading.Pace),
-                // a site counts in the level, but is named only for a caller who sees Execution
-                projectRows.Where(p => actor.CanSee(p.Domain)).ToList(),
+                // a site counts in the level, but is named only for a caller who sees sites' hours
+                projectRows.Where(p => actor.NamesWorkOn(p.Domain)).ToList(),
                 off));
         }
 

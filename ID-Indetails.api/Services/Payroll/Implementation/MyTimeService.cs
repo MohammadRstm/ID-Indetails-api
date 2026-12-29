@@ -109,7 +109,7 @@ public sealed class MyTimeService(
     }
 
     public async Task<MyOvertimeResponse> OvertimeAsync(SalaryMonthQuery query, CancellationToken cancellationToken = default)
-        => await OvertimeOfAsync(await MeAsync(cancellationToken), query, withLedger: true, cancellationToken);
+        => await OvertimeOfAsync(await MeAsync(cancellationToken), query, withLedger: true, named: _ => true, cancellationToken);
 
     public async Task<MyShortDaysResponse> ShortDaysAsync(SalaryMonthQuery query, CancellationToken cancellationToken = default)
     {
@@ -167,7 +167,7 @@ public sealed class MyTimeService(
         var (person, actor) = await PersonAsync(userId, cancellationToken);
 
         // Which overtime made up missing hours is pay information, as in the prototype where only super admins see it.
-        return await OvertimeOfAsync(person, query, withLedger: actor.Has(PermissionCodes.SalaryView), cancellationToken);
+        return await OvertimeOfAsync(person, query, withLedger: actor.Has(PermissionCodes.SalaryView), named: actor.SeesHoursOf, cancellationToken);
     }
 
     private async Task<MyHoursResponse> HoursOfAsync(User person, MyHoursQuery query, CancellationToken cancellationToken)
@@ -190,7 +190,9 @@ public sealed class MyTimeService(
     }
 
     /// <param name="withLedger">Whether to say which overtime made up missing hours and which is paid as overtime.</param>
-    private async Task<MyOvertimeResponse> OvertimeOfAsync(User person, SalaryMonthQuery query, bool withLedger, CancellationToken cancellationToken)
+    /// <param name="named">Whether work on projects of a business is shown in full; if not, only its times are.</param>
+    private async Task<MyOvertimeResponse> OvertimeOfAsync(
+        User person, SalaryMonthQuery query, bool withLedger, Func<string, bool> named, CancellationToken cancellationToken)
     {
         var month = SelfService.MonthOf(query.Month, clock.CompanyToday, inputs.EmploymentOf(person).JoinedOn);
         var input = (await inputs.ForAsync([person], [month], cancellationToken))[0].Input;
@@ -219,20 +221,27 @@ public sealed class MyTimeService(
                     g.Sum(w => w.Overtime),
                     g.Select(w => views[w.Id])
                         .OrderBy(v => v.StartedAt)
-                        .Select(v => new MyOvertimeEntryResponse(
-                            v.Id,
-                            v.ProjectId,
-                            v.ProjectTitle,
-                            looks.GetValueOrDefault(v.ProjectId)?.Icon,
-                            looks.GetValueOrDefault(v.ProjectId)?.Tint,
-                            v.Description,
-                            v.StartedAt,
-                            v.EndedAt,
-                            v.Minutes,
-                            g.Single(w => w.Id == v.Id).Overtime,
-                            ledger?.MadeUpByWork.GetValueOrDefault(v.Id)))
+                        .Select(v => EntryOf(v, g.Single(w => w.Id == v.Id).Overtime))
                         .ToList()))
                 .ToList());
+
+        MyOvertimeEntryResponse EntryOf(WorkEntryView v, int minutes)
+        {
+            var shown = named(v.ProjectDomain);
+            var look = shown ? looks.GetValueOrDefault(v.ProjectId) : null;
+            return new MyOvertimeEntryResponse(
+                v.Id,
+                shown ? v.ProjectId : null,
+                shown ? v.ProjectTitle : "Execution site",
+                look?.Icon,
+                look?.Tint,
+                shown ? v.Description : string.Empty,
+                v.StartedAt,
+                v.EndedAt,
+                v.Minutes,
+                minutes,
+                ledger?.MadeUpByWork.GetValueOrDefault(v.Id));
+        }
     }
 
     private async Task<User> MeAsync(CancellationToken cancellationToken)

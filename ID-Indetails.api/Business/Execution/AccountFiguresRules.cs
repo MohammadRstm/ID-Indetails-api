@@ -9,10 +9,11 @@ namespace ID_Indetails.api.Business.Execution;
 /// the project account, split by account label, category and payee. Costs, profit and the price come from the shared
 /// finance calculator and are only arranged here.
 /// <list type="bullet">
-/// <item>Cash in account = received − cost − supervision taken − moved to the pocket money + paid by it. Received is
-/// what the client paid, TVA included: the account holds the money, whatever it is for.</item>
+/// <item>Cash in account = received − what was paid out of it − supervision taken − moved to the pocket money + paid by
+/// it. Received is what the client paid, TVA included: the account holds the money, whatever it is for. Paid out of it is
+/// every cost but the staff's hours: those lower the site's profit, but their salaries aren't paid from its account.</item>
 /// <item>Each label's row has what it received (payments filed under it), what it spent (site expenses under it) and the
-/// rest. The unlabelled row also carries every cost no label can hold (ground labour, staff, other, expenses with no
+/// rest. The unlabelled row also carries every such cost no label can hold (ground labour, other, expenses with no
 /// label) and, as <c>Other</c>, supervision taken and the pocket money's net move. It is worked out as the remainder, so
 /// the rows always add up to cash in account.</item>
 /// <item>The categories and payees break down site expenses only, the ones with a rate on their day.</item>
@@ -72,7 +73,7 @@ public static class AccountFiguresRules
     public static Figures Build(Inputs input)
     {
         var received = input.Payments.Sum(p => p.AmountUsd);
-        var cashInAccount = received - input.Costs.Total - input.SupervisionTaken - input.ToPocket + input.FromPocket;
+        var cashInAccount = received - PaidOut(input.Costs) - input.SupervisionTaken - input.ToPocket + input.FromPocket;
         var priced = input.Expenses.Where(e => e.Usd is not null).ToList();
         // equal spends follow the categories' own order (Settings), then any no longer listed by code
         var rank = (input.CategoryOrder ?? []).Select((code, index) => (code, index)).ToDictionary(x => x.code, x => x.index);
@@ -117,10 +118,13 @@ public static class AccountFiguresRules
         rows.Add(new LabelRow(
             null,
             received - rows.Sum(r => r.Received),
-            input.Costs.Total - rows.Sum(r => r.Spent),
+            PaidOut(input.Costs) - rows.Sum(r => r.Spent),
             input.SupervisionTaken + input.ToPocket - input.FromPocket));
         return rows;
     }
+
+    /// <summary>What the site's account paid: its cost without the staff's hours.</summary>
+    private static decimal PaidOut(ProjectFinance.Costs costs) => costs.Total - costs.Labour;
 
     /// <summary>Payees are grouped by their text trimmed, with single spaces, in lower case; none for a blank one.</summary>
     private static string? PayeeKey(string? payee) => string.IsNullOrWhiteSpace(payee) ? null : SiteExpenseRules.GroupKey(payee);

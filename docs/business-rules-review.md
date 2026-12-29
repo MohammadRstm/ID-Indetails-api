@@ -46,7 +46,7 @@ Taken when the Design work API was built (see [design.md](design.md)).
 | # | Rule |
 |---|---|
 | D1 | **The timer runs in the client.** Stopping it logs an ordinary entry; nothing is stored while it runs. |
-| D2 | **Nobody edits someone else's entries**, admins included. Whoever holds `work_entry:create` logs their own work: Design employees only (admins and super admins log no hours since 6 Oct 2026). |
+| D2 | **Nobody edits someone else's entries**, admins included. Whoever holds `work_entry:create` logs their own work: Design employees only, on Design projects and, if they work in both businesses, on sites (29 Dec 2026; admins and super admins log no hours since 6 Oct 2026). |
 | D3 | **Entry rules are enforced on the server.** An entry is locked once past the edit window (counted from when it was logged) or while its project no longer accepts work. 5 minutes to 16 hours, in whole minutes. With future entries allowed, any end time is accepted. |
 | D4 | **A work entry can carry one photo, video or document** (PDF, Word, Excel, PowerPoint, CSV since 24 Nov 2026; `attachmentFileId`), an upload of its author's, readable by whoever may read the entry (30 Sep 2026, with file uploads; see [files.md](files.md)). |
 | D5 | **Comments can't be edited or deleted.** Posting a comment to the team group chat is refused until messaging exists. |

@@ -158,6 +158,12 @@ public sealed record LogWorkFill
     [Description("The project: an id from find, list_my_work or another tool.")]
     public long? ProjectId { get; init; }
 
+    [Description("On an Execution site: the work type, by its name in get_site_progress.")]
+    public string? WorkType { get; init; }
+
+    [Description("On an Execution site: how far along the work type is now in all, 0 to 100, as the user said it.")]
+    public int? ProgressPct { get; init; }
+
     public DateOnly? Day { get; init; }
 
     [Description("Minutes after midnight, company time: 9:30 is 570.")]
@@ -657,6 +663,12 @@ public static partial class ProtonFormRules
                 break;
             case ProtonForm.LogWork when fill.LogWork is { } w:
                 Text("description", w.Description, TextLength);
+                Text("work_type", w.WorkType, NameLength);
+                if (w.ProgressPct is < 0 or > 100)
+                {
+                    problems.Add("progress_pct: 0 to 100.");
+                }
+
                 if (w.StartMinute is < 0 or > 1439 || w.EndMinute is < 0 or > 1439)
                 {
                     problems.Add("start_minute and end_minute: minutes after midnight, 0 to 1439.");
