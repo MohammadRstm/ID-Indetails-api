@@ -106,6 +106,7 @@ Employment is kept as dated periods (`employment_periods`): accepting the invita
 - The team is replaced (it must belong to the new domain, or be empty).
 - Personal permission changes are cleared, because they were made for the old domain.
 - Super admins have no domain and can't be moved.
+- **Pay follows the month.** The month of the move is a fixed salary whole, and the months before keep the business they were worked in, so a move never changes past pay or project cost. Someone who joins Design is asked for hours from the 1st of the next month ([company.md](company.md)).
 - A Design employee moved to Execution has their time off ended, as on a role change ([time-off.md](time-off.md)). Moving a Design admin into Design needs a `teamId` like an employee.
 
 ## Pay

@@ -93,6 +93,17 @@ public class ProjectFinanceTests
     }
 
     [Fact]
+    public void A_move_to_the_other_business_leaves_the_cost_of_the_months_before_alone()
+    {
+        static RoleHistory Moved(string from, string to)
+            => new(RoleCodes.Employee, [], to, [new RoleHistory.Change(new DateOnly(2026, 6, 15), from, to)]);
+        DateOnly[] days = [new(2026, 5, 29), new(2026, 6, 1), new(2026, 6, 30), new(2026, 7, 1)];
+
+        HourOn(Moved(DomainCodes.Design, DomainCodes.Execution), days).ShouldBe([10.4762m, 0m, 0m, 0m]);
+        HourOn(Moved(DomainCodes.Execution, DomainCodes.Design), days).ShouldBe([0m, 0m, 0m, 9.5652m]);
+    }
+
+    [Fact]
     public void Someone_who_was_never_an_employee_costs_nothing_on_any_day()
     {
         var neverChanged = new RoleHistory(RoleCodes.SuperAdmin, []);

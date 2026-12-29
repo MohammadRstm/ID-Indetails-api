@@ -137,8 +137,8 @@ public static class ProjectFinance
     /// (<see cref="PayRules.HourlyRate"/>), one rate a month up to <paramref name="until"/>, each with the pay's overtime
     /// rate. Ordered by date.
     /// Months paid as a fixed salary (<see cref="RoleHistory.FixedSalaryMonth"/>) cost nothing: that salary is a company
-    /// cost, counted once on the company overview, and pricing their hours would also give it away. A role change only
-    /// touches the months it falls in and after, so promoting someone never changes what their earlier months cost.
+    /// cost, counted once on the company overview, and pricing their hours would also give it away. A role change or a move
+    /// to the other business only touches the months it falls in and after, so it never changes what earlier months cost.
     /// </summary>
     public static IReadOnlyList<PayRate> RatesOf(IEnumerable<PayRecord> history, PersonCalendar calendar, DateOnly until, RoleHistory roles)
     {
@@ -161,7 +161,7 @@ public static class ProjectFinance
         return ByRole(rates, roles);
     }
 
-    /// <summary>The rates (overtime too) at 0 in fixed-salary months, with a new rate where the month of a role change starts and ends.</summary>
+    /// <summary>The rates (overtime too) at 0 in fixed-salary months, with a new rate where the month of a role change or a move starts and ends.</summary>
     private static IReadOnlyList<PayRate> ByRole(IReadOnlyList<PayRate> rates, RoleHistory roles)
     {
         if (rates.Count == 0)
@@ -169,10 +169,10 @@ public static class ProjectFinance
             return rates;
         }
 
-        var changeMonths = roles.Changes.Select(c => new DateOnly(c.Day.Year, c.Day.Month, 1)).ToList();
+        var changeMonths = roles.Changes.Concat(roles.Moves).Select(c => new DateOnly(c.Day.Year, c.Day.Month, 1)).Order().ToList();
         var days = rates.Select(r => r.EffectiveFrom).Concat(changeMonths).Concat(changeMonths.Select(m => m.AddMonths(1))).ToList();
-        // time before the first rate is priced at it, so when a role change comes first, the months before it get a rate
-        // of their own
+        // time before the first rate is priced at it, so when a change comes first, the months before it get a rate of
+        // their own
         if (changeMonths.Count > 0 && changeMonths[0] <= rates[0].EffectiveFrom)
         {
             days.Add(changeMonths[0].AddDays(-1));
