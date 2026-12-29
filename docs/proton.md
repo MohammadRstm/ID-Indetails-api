@@ -73,7 +73,7 @@ POST /api/proton/messages
     - a few refreshes and checks run from their own page;
   - elsewhere (37): what isn't the signed-in person's to do: signing in (the development sign-in too), someone else's invitation, the client's side of
     the portal, the phone app's own device, a website visitor's message, the development file store;
-  - a read-only POST (4), or Proton's own controls (15).
+  - a read-only POST (6), or Proton's own controls (15).
 
   An action that emails someone outside the company (an invoice, a BOQ, an invitation, a message to the developer) is flagged
   `ExternalSend` and is always strong: Proton calls the service, not the rate-limited endpoint.
