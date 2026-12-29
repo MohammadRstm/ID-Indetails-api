@@ -21,8 +21,8 @@ using ID_Indetails.api.Services.Payroll.Abstraction;
 namespace ID_Indetails.api.Services.Payroll.Implementation;
 
 /// <summary>
-/// Prices each Design work entry of the period. Overtime and made-up hours need the person's whole
-/// day and month, so their work of every month the period touches is loaded (one query per source).
+/// Prices each work entry of the period, on Design projects and on sites for a caller who sees their hours. Overtime and
+/// made-up hours need the person's whole day and month, so their work of every month the period touches is loaded (one query per source).
 /// </summary>
 public sealed class ProjectPayService(
     ICurrentUser currentUser,
@@ -54,6 +54,7 @@ public sealed class ProjectPayService(
                     project.Id,
                     project.Title,
                     project.Code,
+                    project.Domain,
                     ClientOf(project),
                     people.Sum(p => p.NormalMinutes),
                     people.Sum(p => p.OvertimeMinutes),
@@ -69,7 +70,8 @@ public sealed class ProjectPayService(
             query.Unit,
             from,
             until.AddDays(-1),
-            projects.Count,
+            projects.Count(p => p.Domain == DomainCodes.Design),
+            projects.Count(p => p.Domain == DomainCodes.Execution),
             groups,
             Totals(groups.SelectMany(g => g.People)),
             priced.Select(w => w.UserId).Distinct().Count(),
@@ -86,14 +88,14 @@ public sealed class ProjectPayService(
         var to = report.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var csv = new StringBuilder();
 
-        Csv.Line(csv, "Period", "From", "To", "Project", "Code", "Client", "Department", "Employee", "Email", "Entries",
+        Csv.Line(csv, "Period", "From", "To", "Project", "Code", "Business", "Client", "Department", "Employee", "Email", "Entries",
             "Normal hours", "Overtime hours", "Total hours", "Hourly rate", "Currency", "Pay");
 
         foreach (var project in report.Projects)
         {
             foreach (var p in project.People)
             {
-                Csv.Line(csv, period, from, to, project.Title, project.Code, project.Client, p.Team?.Name, p.Name, p.Email,
+                Csv.Line(csv, period, from, to, project.Title, project.Code, BusinessName(project.Domain), project.Client, p.Team?.Name, p.Name, p.Email,
                     p.Entries.ToString(CultureInfo.InvariantCulture),
                     Csv.Hours(p.NormalMinutes), Csv.Hours(p.OvertimeMinutes), Csv.Hours(p.NormalMinutes + p.OvertimeMinutes),
                     Csv.Money(p.HourlyRate), p.Currency, Csv.Money(p.Pay));
@@ -121,7 +123,7 @@ public sealed class ProjectPayService(
             throw new RequestValidationException(ErrorCodes.ProjectPayPeriodInFuture, "date", "Project pay can't be shown for a future period.");
         }
 
-        var allProjects = await payroll.ProjectsAsync(DomainCodes.Design, cancellationToken);
+        var allProjects = await payroll.ProjectsAsync(DomainCodes.Businesses.Where(actor.NamesWorkOn).ToList(), cancellationToken);
         var projects = query.ProjectId is { } id ? allProjects.Where(p => p.Id == id).ToList() : allProjects;
         if (query.ProjectId is not null && projects.Count == 0)
         {
@@ -191,6 +193,8 @@ public sealed class ProjectPayService(
 
     private static IReadOnlyList<CurrencyTotalResponse> Totals(IEnumerable<ProjectPayPersonResponse> people)
         => people.GroupBy(p => p.Currency).OrderBy(g => g.Key).Select(g => new CurrencyTotalResponse(g.Key, g.Sum(p => p.Pay))).ToList();
+
+    private static string BusinessName(string domain) => domain == DomainCodes.Execution ? "Execution" : "Design";
 
     private static string? ClientOf(ProjectLabel project)
         => project.ClientName is null ? null : ClientRules.DisplayName(project.ClientName, project.ClientOrganisation);

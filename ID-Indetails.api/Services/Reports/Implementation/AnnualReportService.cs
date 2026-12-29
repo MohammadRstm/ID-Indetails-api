@@ -121,7 +121,7 @@ public sealed class AnnualReportService(
             .Select(g => new AnnualClient(g.Key, g.Sum(c => c.Received), g.Sum(c => c.Profit), g.Count()))
             .OrderByDescending(c => c.Received).Take(TopClients).ToList();
         var hours = await HoursAsync(months.Select(m => m.Month).ToList(), cancellationToken);
-        var labour = (await finance.CostsAsync(DomainCodes.Design, new FinancePeriodQuery { From = from, To = through }, cancellationToken)).LabourByPerson.Take(TopPeople).ToList();
+        var labour = await finance.CompanyLabourAsync(new FinancePeriodQuery { From = from, To = through }, TopPeople, cancellationToken);
 
         var lastDomains = last?.Domains.ToDictionary(d => d.Domain);
         var top = projects.Count == 0 ? null : projects.MaxBy(p => p.Profit);
