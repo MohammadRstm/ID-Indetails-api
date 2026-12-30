@@ -1,5 +1,6 @@
 using System.Globalization;
 using ID_Indetails.api.Business.Reports;
+using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.DTO.Response.Finance;
 using MigraDoc.DocumentObjectModel;
@@ -15,6 +16,17 @@ internal static class ReportParts
     private static readonly Color Black = Colors.Black;
     private static readonly Color Grey = new(0x9A, 0x9A, 0x9A);
     private static readonly Color LightGrey = new(0xE3, 0xE3, 0xE3);
+
+    /// <summary>What clients still owe each business: agreed prices with TVA less what was received, invoiced or not.</summary>
+    internal static void WhatClientsOwe(Section section, CompanyOverviewResponse now)
+    {
+        PdfLayout.AddHeading(section, "What clients still owe, invoiced or not");
+        PdfLayout.AddTotals(section,
+        [
+            .. now.Domains.Select(d => new TotalRow(d.Domain == DomainCodes.Design ? "Design" : "Execution", Whole(d.Owed))),
+            new TotalRow("Owed in all", Whole(now.Owed), true),
+        ]);
+    }
 
     internal static void TrendChart(Section section, IReadOnlyList<CompanyMonthResponse> trend)
         => TrendChart(section, trend.Select(m => m.Month).ToList(), "Revenue", trend.Select(m => m.Revenue).ToList(), "Net profit", trend.Select(m => m.NetProfit).ToList());

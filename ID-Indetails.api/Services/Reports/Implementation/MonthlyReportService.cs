@@ -91,7 +91,7 @@ public sealed class MonthlyReportService(
             trend.TakeLast(EarnedMonths).Select(m => (m.Month, m.Month == month ? end : m.Month.AddMonths(1).AddDays(-1))).ToList(), cancellationToken);
         var earnedNow = earned.LastOrDefault();
         var hours = await HoursAsync(month, cancellationToken);
-        var costs = await finance.CostsAsync(DomainCodes.Design, period, cancellationToken);
+        var labour = await finance.CompanyLabourAsync(period, TopPeople, cancellationToken);
 
         var businesses = Domains
             .Select(d => (d.Name, Now: now.Domains.FirstOrDefault(x => x.Domain == d.Code), Before: previous.Domains.FirstOrDefault(x => x.Domain == d.Code), d.Code))
@@ -114,7 +114,7 @@ public sealed class MonthlyReportService(
             lead?.Name, lead is null || now.Revenue == 0 ? 0 : lead.Now.Revenue / now.Revenue, lead?.Now.Margin, lead?.Before?.Margin,
             earnedNow?.Earned ?? 0,
             businesses.FirstOrDefault(b => b.Name == "Design")?.Now.Revenue ?? 0, invoicedThisMonth,
-            billing.Position.Outstanding, billing.Position.Overdue, billing.Position.OverdueCount, billing.Position.OldestOverdueDays,
+            billing.Position.Owed, billing.Position.Overdue, billing.Position.OverdueCount, billing.Position.OldestOverdueDays,
             mostOverdue.Select(a => a.ProjectTitle).Distinct().ToList(), billing.Position.NotYetInvoiced,
             hours?.Total.LoggedMinutes ?? 0, hours?.Total.ExpectedMinutes ?? 0, hours?.Total.OvertimeMinutes ?? 0,
             year.Revenue, year.NetProfit,
@@ -124,7 +124,7 @@ public sealed class MonthlyReportService(
         return new MonthlyReport(
             month, inProgress, today, now, previous, year, trend, businesses,
             earned.Select(m => new ReportEarned(m.From, trend.First(t => t.Month == m.From).Revenue, m.Earned)).ToList(),
-            shown, billing, mostOverdue, hours, costs.LabourByPerson.Take(TopPeople).ToList(),
+            shown, billing, mostOverdue, hours, labour,
             MonthlyReportRules.Insights(facts), MonthlyReportRules.Watch(facts));
     }
 

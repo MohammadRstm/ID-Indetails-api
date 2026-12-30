@@ -138,14 +138,18 @@ public class EffectivePermissionsTests
         staff.Permissions.ShouldContain(PermissionCodes.SupplierOrderCreate);
         staff.Permissions.ShouldNotContain(PermissionCodes.SupplierOrderManage);
         staff.Permissions.ShouldNotContain(PermissionCodes.SiteProgressManage);
+        staff.Permissions.ShouldNotContain(PermissionCodes.SiteHoursView);
         staff.Permissions.ShouldNotContain(PermissionCodes.MaterialCreate);
 
         var admin = EffectivePermissions.Resolve(1, RoleCodes.Admin, DomainCodes.Execution, catalog, grants(RoleCodes.Admin), []);
         admin.Permissions.ShouldContain(PermissionCodes.SiteLogViewAll);
         admin.Permissions.ShouldContain(PermissionCodes.SiteProgressManage);
+        (admin.SeesHoursOf(DomainCodes.Execution), admin.SeesHoursOf(DomainCodes.Design)).ShouldBe((true, false));
         var designAdmin = EffectivePermissions.Resolve(1, RoleCodes.Admin, DomainCodes.Design, catalog, grants(RoleCodes.Admin), []);
         designAdmin.Permissions.ShouldNotContain(PermissionCodes.SiteLogViewAll);
         designAdmin.Permissions.ShouldNotContain(PermissionCodes.SiteProgressManage);
+        (designAdmin.SeesHoursOf(DomainCodes.Execution), designAdmin.SeesHoursOf(DomainCodes.Design)).ShouldBe((false, true));
+        (designAdmin.NamesWorkOn(DomainCodes.Execution), designAdmin.NamesWorkOn(DomainCodes.Design)).ShouldBe((false, true));
     }
 
     [Fact]

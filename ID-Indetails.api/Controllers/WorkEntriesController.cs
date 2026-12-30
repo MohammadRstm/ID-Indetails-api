@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace ID_Indetails.api.Controllers;
 
-/// <summary>Design work entries. People log, edit and delete only their own.</summary>
+/// <summary>Work entries, on Design projects and Execution sites. People log, edit and delete only their own.</summary>
 [ApiController]
 [Route("api/work-entries")]
 public sealed class WorkEntriesController(
@@ -18,14 +18,18 @@ public sealed class WorkEntriesController(
     IWorkEntryQueryService workEntryQueryService,
     IWorkEntryCommentService commentService) : ControllerBase
 {
-    /// <summary>Everyone's Design entries, newest first.</summary>
+    /// <summary>
+    /// Everyone's entries, newest first: Design's with <c>work_entry:view_all</c>, an Execution site's with
+    /// <c>site_hours:view</c>.
+    /// </summary>
     [HttpGet]
-    [HasPermission(PermissionCodes.WorkEntryViewAll)]
+    [HasAnyPermission(PermissionCodes.WorkEntryViewAll, PermissionCodes.SiteHoursView)]
     public Task<PagedResponse<WorkEntryResponse>> List([FromQuery] WorkEntryListQuery query, CancellationToken cancellationToken)
         => workEntryQueryService.ListAsync(query, cancellationToken);
 
     /// <summary>
-    /// Everyone's matching entries as a CSV timesheet, oldest first. The hourly rate, currency and labour cost
+    /// Everyone's matching entries as a CSV timesheet, oldest first: Design's, and the sites' with their work type and
+    /// percentage for callers with site_hours:view. The hourly rate, currency and labour cost
     /// columns are only included for callers with financial:view.
     /// </summary>
     [HttpGet("export")]
@@ -39,12 +43,12 @@ public sealed class WorkEntriesController(
 
     /// <summary>An entry with its comments and the same person's other entries on the project that day.</summary>
     [HttpGet("{id:long}")]
-    [HasAnyPermission(PermissionCodes.WorkEntryViewAll, PermissionCodes.WorkEntryViewOwn)]
+    [HasAnyPermission(PermissionCodes.WorkEntryViewAll, PermissionCodes.SiteHoursView, PermissionCodes.WorkEntryViewOwn)]
     public Task<WorkEntryDetailResponse> Get(long id, CancellationToken cancellationToken)
         => workEntryQueryService.GetAsync(id, cancellationToken);
 
     [HttpGet("{id:long}/comments")]
-    [HasAnyPermission(PermissionCodes.WorkEntryViewAll, PermissionCodes.WorkEntryViewOwn)]
+    [HasAnyPermission(PermissionCodes.WorkEntryViewAll, PermissionCodes.SiteHoursView, PermissionCodes.WorkEntryViewOwn)]
     public Task<IReadOnlyList<WorkEntryCommentResponse>> ListComments(long id, CancellationToken cancellationToken)
         => commentService.ListAsync(id, cancellationToken);
 

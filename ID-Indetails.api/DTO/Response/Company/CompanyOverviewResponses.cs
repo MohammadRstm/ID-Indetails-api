@@ -13,6 +13,7 @@ namespace ID_Indetails.api.DTO.Response.Company;
 /// <param name="TracksHours">Whether anyone in the domain has ever logged hours.</param>
 /// <param name="ClientsServed">Clients of projects with activity in the period.</param>
 /// <param name="Outstanding">Unpaid on issued invoices today, whatever the period.</param>
+/// <param name="Owed">What clients still owe today, invoiced or not, whatever the period.</param>
 /// <param name="UnconvertedCosts">Costs of the period with no exchange rate on their day, left out of <see cref="Cost"/>.</param>
 /// <param name="UnconvertedInvoices">Issued invoices with no exchange rate on their issue day, left out of invoiced and outstanding.</param>
 public sealed record DomainOverviewResponse(
@@ -31,6 +32,7 @@ public sealed record DomainOverviewResponse(
     decimal Invoiced,
     decimal Collected,
     decimal Outstanding,
+    decimal Owed,
     IReadOnlyList<UnconvertedCostResponse> UnconvertedCosts,
     IReadOnlyList<UnconvertedInvoicesResponse> UnconvertedInvoices);
 
@@ -94,6 +96,7 @@ public sealed record CompanyOverviewResponse(
     decimal Invoiced,
     decimal Collected,
     decimal Outstanding,
+    decimal Owed,
     int ProjectsWithActivity,
     int ClientsServed,
     IReadOnlyList<UnconvertedInvoicesResponse> UnconvertedInvoices);

@@ -6,6 +6,8 @@ using ID_Indetails.api.Repositories.Files.Abstraction;
 namespace ID_Indetails.api.Repositories.WorkEntries.Abstraction;
 
 /// <summary>A work entry with what the API shows about it.</summary>
+/// <param name="WorkType">On a site, the name of the work item's type; null on a Design project, as the two around it are.</param>
+/// <param name="ProgressPct">How far along the work item was said to be after this work.</param>
 public sealed record WorkEntryView(
     long Id,
     long UserId,
@@ -27,13 +29,20 @@ public sealed record WorkEntryView(
     string? ProjectIcon = null,
     string? ProjectTint = null,
     bool OutsideScope = false,
-    string? ProjectCode = null);
+    string? ProjectCode = null,
+    long? WorkItemId = null,
+    string? WorkType = null,
+    int? ProgressPct = null);
 
 /// <summary>
-/// Live entries on Design projects. Times are UTC; <paramref name="From"/> is inclusive and <paramref name="To"/>
+/// Live entries. Times are UTC; <paramref name="From"/> is inclusive and <paramref name="To"/>
 /// exclusive, both on the start time. <paramref name="Text"/> matches the description or project title.
 /// <paramref name="InternalOnly"/> keeps work on projects with no client.
 /// </summary>
+/// <param name="Businesses">
+/// Whose projects' work is read: Design's alone unless given. Whatever counts a person's time gives both, since a hybrid
+/// employee works in both.
+/// </param>
 public sealed record WorkEntrySearch(
     long? UserId = null,
     long? ProjectId = null,
@@ -43,20 +52,22 @@ public sealed record WorkEntrySearch(
     string? Text = null,
     int Page = 1,
     int PageSize = 25,
-    bool InternalOnly = false);
+    bool InternalOnly = false,
+    IReadOnlyList<string>? Businesses = null);
 
-/// <summary>A person's Design work over all time, counted by the database.</summary>
+/// <summary>A person's work over all time, on either business, counted by the database.</summary>
 public sealed record PersonWorkTotal(long UserId, int Minutes, int Entries, DateTime LastStartedAt);
 
 /// <summary>A project's work over all time: how many people logged it, and how many minutes.</summary>
 public sealed record ProjectWorkTotal(int People, int Minutes);
 
 /// <summary>The few fields totals and charts are calculated from.</summary>
-public sealed record WorkRow(long Id, long UserId, long ProjectId, DateTime StartedAt, DateTime EndedAt, int Minutes, DateTime CreatedAt);
+public sealed record WorkRow(long Id, long UserId, long ProjectId, DateTime StartedAt, DateTime EndedAt, int Minutes, DateTime CreatedAt, string ProjectDomain);
 
 public sealed record WorkPerson(long Id, string Name, string Email, string? TeamName, string? DomainCode);
 
-/// <summary>A project as the Design work pages list it.</summary>
+/// <summary>A project as the pages for logging work list it.</summary>
+/// <param name="HasWorkItems">A site with work items to log on; Design projects have none.</param>
 public sealed record WorkProject(
     long Id,
     string Title,
@@ -69,7 +80,8 @@ public sealed record WorkProject(
     string? Icon,
     string? Tint,
     string? Location,
-    string Code);
+    string Code,
+    bool HasWorkItems);
 
 /// <summary>
 /// An entry as the company calendar's day shows it: the project, and the department the hours were logged in (the
@@ -83,6 +95,7 @@ public sealed record CalendarEntry(
     string ProjectTitle,
     string ProjectCode,
     string? ProjectTint,
+    string ProjectDomain,
     string? Department,
     DateTime StartedAt,
     DateTime EndedAt,
@@ -128,8 +141,9 @@ public interface IWorkEntryRepository
     /// <summary>The person's live entries overlapping [from, to). Not tracked.</summary>
     Task<IReadOnlyList<WorkEntryRules.Span>> SpansAsync(long userId, DateTime from, DateTime to, CancellationToken cancellationToken = default);
 
-    /// <summary>The person's Design entries deleted since <paramref name="since"/>, most recently deleted first; refused hours aren't theirs to restore, so not among them. Not tracked.</summary>
-    Task<IReadOnlyList<WorkEntryView>> DeletedViewsAsync(long userId, DateTime since, int count, CancellationToken cancellationToken = default);
+    /// <summary>The person's entries on projects of these businesses deleted since <paramref name="since"/>, most recently deleted first; refused hours aren't theirs to restore, so not among them. Not tracked.</summary>
+    Task<IReadOnlyList<WorkEntryView>> DeletedViewsAsync(
+        long userId, IReadOnlyList<string> businesses, DateTime since, int count, CancellationToken cancellationToken = default);
 
     /// <summary>A live entry. Not tracked.</summary>
     Task<WorkEntryView?> GetViewAsync(long id, CancellationToken cancellationToken = default);
@@ -150,12 +164,12 @@ public interface IWorkEntryRepository
     Task<IReadOnlyList<WorkRow>> RowsAsync(WorkEntrySearch search, CancellationToken cancellationToken = default);
 
     /// <summary>Every live Design entry starting in [from, to), oldest first, with its project and department. Not tracked.</summary>
-    Task<IReadOnlyList<CalendarEntry>> CalendarEntriesAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CalendarEntry>> CalendarEntriesAsync(DateTime from, DateTime to, IReadOnlyList<string> businesses, CancellationToken cancellationToken = default);
 
     /// <summary>The minutes of every matching entry, ignoring the search's text and paging, added up by the database.</summary>
     Task<int> MinutesAsync(WorkEntrySearch search, CancellationToken cancellationToken = default);
 
-    /// <summary>Each person's Design work over all time, by user id.</summary>
+    /// <summary>Each person's work over all time, on either business, by user id.</summary>
     Task<IReadOnlyDictionary<long, PersonWorkTotal>> PersonTotalsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>The project's work over all time.</summary>
@@ -164,8 +178,8 @@ public interface IWorkEntryRepository
     /// <summary>The project's latest entries by anyone but <paramref name="exceptUserId"/>, newest first. Not tracked.</summary>
     Task<IReadOnlyList<WorkEntryView>> LatestByOthersAsync(long projectId, long exceptUserId, int count, CancellationToken cancellationToken = default);
 
-    /// <summary>Active and on-hold Design projects, newest first. Not tracked.</summary>
-    Task<IReadOnlyList<WorkProject>> OpenProjectsAsync(CancellationToken cancellationToken = default);
+    /// <summary>The business's active and on-hold projects, newest first. Not tracked.</summary>
+    Task<IReadOnlyList<WorkProject>> OpenProjectsAsync(string business, CancellationToken cancellationToken = default);
 
     /// <summary>Each person's minutes, entries and latest start on each of the projects. Not tracked.</summary>
     Task<IReadOnlyList<Contribution>> ContributionsAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken = default);

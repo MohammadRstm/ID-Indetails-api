@@ -23,7 +23,7 @@ public class ProjectLookTests(ApiFactory api) : IClassFixture<ApiFactory>
         await _steps.ExecuteAsync("UPDATE projects SET icon = 'compass', tint = '#3366ff' WHERE id = @id", ("@id", project.Id));
 
         var entry = await work.LogAsync(designer.AccessToken, project.Id, WorkEntryTestSteps.HoursAgo(3), 60);
-        entry.Project.ShouldBe(new WorkEntryProjectResponse(project.Id, project.Title, "compass", "#3366ff"));
+        entry.Project.ShouldBe(new WorkEntryProjectResponse(project.Id, project.Title, "compass", "#3366ff", DomainCodes.Design));
         await work.InsertAsync(colleague.User.Id, project.Id, "2026-06-10 06:00:00", "2026-06-10 07:00:00");
 
         var response = await Client.GetAsync("/api/me/projects", designer.AccessToken);

@@ -42,7 +42,7 @@ public sealed record WorkloadAwayRow(DateOnly FirstDay, DateOnly LastDay, int Wo
 /// <summary>One person's workload. Hours only for Design employees; never pay or money.</summary>
 /// <param name="RoomRank">1 is the most room, by the order in the note.</param>
 /// <param name="Projects">Design: the open projects they worked on in the last 2 weeks (at most 5). Execution: the sites they oversee.</param>
-/// <param name="MoreProjects">How many more projects there are than are listed.</param>
+/// <param name="MoreProjects">How many more projects there are than are listed, of those the user can see.</param>
 /// <param name="RequirementsDueSoon">Their open requirements due today or in the 13 days after.</param>
 /// <param name="MeetingsNext7Days">Meetings they are in (invited or attending) from today to 6 days ahead: shown, never a sign.</param>
 /// <param name="Signs">Signs of load, hard ones first.</param>
@@ -142,7 +142,7 @@ public sealed class AnalyzeTeamWorkloadTool(IWorkloadService workload) : ProtonT
         var period = new DayRange(w.HoursFrom ?? w.Today, w.AheadTo);
         var refs = w.People.Select(p => new ProtonRef(ProtonRefType.Person, p.UserId, p.Name, w.Domain))
             .Concat(w.People.SelectMany(p => p.Projects.Take(MaxProjectsPerPerson))
-                .Select(x => new ProtonRef(ProtonRefType.Project, x.ProjectId, x.Title, w.Domain)))
+                .Select(x => new ProtonRef(ProtonRefType.Project, x.ProjectId, x.Title, x.Domain)))
             .Distinct()
             .ToList();
         var name = ProtonInsights.DomainName(w.Domain);

@@ -17,6 +17,7 @@ public enum ScheduledCheck
     MissedHours,
     TimeOff,
     HolidayReminders,
+    SiteProgress,
 
     /// <summary>Run every minute, the rest every <c>NotificationScheduler:IntervalMinutes</c>.</summary>
     MeetingReminders,

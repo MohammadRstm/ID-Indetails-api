@@ -42,10 +42,11 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
             .Select(e => new WorkEntryRules.Span(e.Id, e.StartedAt, e.EndedAt, e.Project.Title))
             .ToListAsync(cancellationToken);
 
-    public Task<IReadOnlyList<WorkEntryView>> DeletedViewsAsync(long userId, DateTime since, int count, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<WorkEntryView>> DeletedViewsAsync(
+        long userId, IReadOnlyList<string> businesses, DateTime since, int count, CancellationToken cancellationToken = default)
         => ViewsAsync(
             db.WorkEntries
-                .Where(e => e.UserId == userId && e.DeletedAt != null && e.DeletedAt >= since && e.Project.DomainCode == DomainCodes.Design
+                .Where(e => e.UserId == userId && e.DeletedAt != null && e.DeletedAt >= since && businesses.Contains(e.Project.DomainCode)
                     && !db.WorkEntryRefusals.Any(r => r.WorkEntryId == e.Id && r.UndoneAt == null))
                 .OrderByDescending(e => e.DeletedAt)
                 .ThenByDescending(e => e.Id)
@@ -84,23 +85,24 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
 
     public async Task<IReadOnlyList<WorkRow>> RowsAsync(WorkEntrySearch search, CancellationToken cancellationToken = default)
         => await Filter(search, withText: false)
-            .Select(e => new WorkRow(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.DurationMinutes, e.CreatedAt))
+            .Select(e => new WorkRow(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.DurationMinutes, e.CreatedAt, e.Project.DomainCode))
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<CalendarEntry>> CalendarEntriesAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CalendarEntry>> CalendarEntriesAsync(
+        DateTime from, DateTime to, IReadOnlyList<string> businesses, CancellationToken cancellationToken = default)
     {
-        var rows = await Filter(new WorkEntrySearch(From: from, To: to), withText: false)
+        var rows = await Filter(new WorkEntrySearch(From: from, To: to, Businesses: businesses), withText: false)
             .OrderBy(e => e.StartedAt).ThenBy(e => e.Id)
             .Select(e => new
             {
-                e.Id, e.UserId, e.User.FirstName, e.User.LastName, e.User.Email, e.ProjectId, e.Project.Title,
+                e.Id, e.UserId, e.User.FirstName, e.User.LastName, e.User.Email, e.ProjectId, e.Project.Title, e.Project.DomainCode,
                 Code = e.Project.ProjectCode + "-" + e.Project.BuildingCode, e.Project.Tint,
                 Department = db.Teams.Where(t => t.Id == e.TeamId).Select(t => t.Name).FirstOrDefault(),
                 e.StartedAt, e.EndedAt, e.DurationMinutes, e.Description,
             })
             .ToListAsync(cancellationToken);
         return rows.Select(r => new CalendarEntry(
-            r.Id, r.UserId, PersonName.Of(r.FirstName, r.LastName, r.Email), r.ProjectId, r.Title, r.Code, r.Tint, r.Department,
+            r.Id, r.UserId, PersonName.Of(r.FirstName, r.LastName, r.Email), r.ProjectId, r.Title, r.Code, r.Tint, r.DomainCode, r.Department,
             r.StartedAt, r.EndedAt, r.DurationMinutes, r.Description)).ToList();
     }
 
@@ -108,7 +110,7 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
         => await Filter(search, withText: false).SumAsync(e => (int?)e.DurationMinutes, cancellationToken) ?? 0;
 
     public async Task<IReadOnlyDictionary<long, PersonWorkTotal>> PersonTotalsAsync(CancellationToken cancellationToken = default)
-        => await Filter(new WorkEntrySearch(), withText: false)
+        => await Filter(new WorkEntrySearch(Businesses: DomainCodes.Businesses), withText: false)
             .GroupBy(e => e.UserId)
             .Select(g => new PersonWorkTotal(g.Key, g.Sum(e => e.DurationMinutes), g.Count(), g.Max(e => e.StartedAt)))
             .ToDictionaryAsync(t => t.UserId, cancellationToken);
@@ -130,15 +132,15 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
                 .Take(count),
             cancellationToken);
 
-    public async Task<IReadOnlyList<WorkProject>> OpenProjectsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<WorkProject>> OpenProjectsAsync(string business, CancellationToken cancellationToken = default)
         => await db.Projects
             .AsNoTracking()
-            .Where(p => p.DomainCode == DomainCodes.Design && (p.Status == ProjectStatus.Active || p.Status == ProjectStatus.Hold))
+            .Where(p => p.DomainCode == business && (p.Status == ProjectStatus.Active || p.Status == ProjectStatus.Hold))
             .OrderByDescending(p => p.CreatedAt)
             .ThenByDescending(p => p.Id)
             .Select(p => new WorkProject(
                 p.Id, p.Title, p.Description, p.Client != null ? p.Client.Name : null, p.Status, p.ProgressPct, p.StartDate, p.CreatedAt, p.Icon, p.Tint, p.Location,
-                p.ProjectCode + "-" + p.BuildingCode))
+                p.ProjectCode + "-" + p.BuildingCode, db.ProjectWorkItems.Any(i => i.ProjectId == p.Id && i.RemovedAt == null)))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Contribution>> ContributionsAsync(
@@ -231,7 +233,10 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
 
     private IQueryable<WorkEntry> Filter(WorkEntrySearch search, bool withText)
     {
-        var query = db.WorkEntries.AsNoTracking().Where(e => e.DeletedAt == null && e.Project.DomainCode == DomainCodes.Design);
+        var live = db.WorkEntries.AsNoTracking().Where(e => e.DeletedAt == null);
+        var query = search.Businesses is { } businesses
+            ? live.Where(e => businesses.Contains(e.Project.DomainCode))
+            : live.Where(e => e.Project.DomainCode == DomainCodes.Design);
         if (search.UserId is { } userId)
         {
             query = query.Where(e => e.UserId == userId);
@@ -278,7 +283,8 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
         ProjectStatus ProjectStatus, string ProjectDomain, long? ClientId, string? ClientName, string? ClientOrganisation, string Description,
         DateTime StartedAt, DateTime EndedAt, int Minutes, DateTime CreatedAt, DateTime? UpdatedAt, int CommentCount,
         long? AttachmentId, string? AttachmentName, string? AttachmentMimeType, long? AttachmentSize, DateTime? AttachmentCreatedAt,
-        string? ProjectIcon, string? ProjectTint, bool OutsideScope, string ProjectCode);
+        string? ProjectIcon, string? ProjectTint, bool OutsideScope, string ProjectCode,
+        long? WorkItemId, string? WorkType, byte? ProgressPct);
 
     /// <summary>Loads the entries of an already ordered and paged query, with the details shown for each.</summary>
     private static async Task<IReadOnlyList<WorkEntryView>> ViewsAsync(IQueryable<WorkEntry> entries, CancellationToken cancellationToken)
@@ -288,7 +294,8 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
             e.Project.Status, e.Project.DomainCode, e.Project.ClientId, e.Project.Client != null ? e.Project.Client.Name : null,
             e.Project.Client != null ? e.Project.Client.Organisation : null, e.Description, e.StartedAt, e.EndedAt, e.DurationMinutes, e.CreatedAt, e.UpdatedAt, e.Comments.Count(),
             e.AttachmentFileId, e.AttachmentFile!.OriginalName, e.AttachmentFile.MimeType, e.AttachmentFile.SizeBytes, e.AttachmentFile.CreatedAt,
-            e.Project.Icon, e.Project.Tint, e.OutsideScope, e.Project.ProjectCode + "-" + e.Project.BuildingCode))
+            e.Project.Icon, e.Project.Tint, e.OutsideScope, e.Project.ProjectCode + "-" + e.Project.BuildingCode,
+            e.WorkItemId, e.WorkItem!.WorkType.Name, e.ProgressPct))
             .ToListAsync(cancellationToken);
 
         return rows.Select(r => new WorkEntryView(
@@ -301,6 +308,9 @@ public sealed class WorkEntryRepository(IdIndetailsDbContext db) : IWorkEntryRep
             r.ProjectIcon,
             r.ProjectTint,
             r.OutsideScope,
-            r.ProjectCode)).ToList();
+            r.ProjectCode,
+            r.WorkItemId,
+            r.WorkType,
+            r.ProgressPct)).ToList();
     }
 }

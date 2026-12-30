@@ -1,4 +1,4 @@
-# Version 1 status (30 Sep 2026, updated after the decisions)
+# Status (started 30 Sep 2026, kept up to date since)
 
 This page covers what the API does today, what is in progress, and what the prototype (`hourline`, the source of truth for business rules) still has that the API lacks. Decisions and open questions are in [business-rules-review.md](business-rules-review.md).
 
@@ -36,17 +36,21 @@ This page covers what the API does today, what is in progress, and what the prot
 | Supplier orders: Execution employees' orders to suppliers, kept under an Execution project and apart from its money, with free fields and columns (Arabic and English), worked-out amounts and totals, the other currency at the company's LBP rate, the amount in words, search, and a PDF in Arabic and English (QuestPDF) | [execution.md](execution.md#supplier-orders), [documents.md](documents.md) | `MR-Supplier-Orders` |
 | Progress by work type: an Execution site is measured by its work types, each with its dates and weight, from a list the Execution admins edit; it is set up and corrected by its owner and those admins | [execution.md](execution.md#progress-by-work-type) | `MR-Site-Work-Types` |
 | Hybrid employees: Design employees who also work in Execution, with an employee's access in both, chosen when inviting them or later by someone who sees both businesses | [employees.md](employees.md#hybrid-employees) | `MR-Hybrid-Employees` |
-| Refused hours: super admins refuse part or all of the time people logged on Design, with its effect shown first, undo it, or open the time for logging again | [design.md](design.md#work-entries) | `MR-Refuse-Hours` |
+| Hours on sites: hybrid employees log on Execution sites with the work type and how far along it is, which moves the site's progress; a cost of the site, read by those with `site_hours:view` | [execution.md](execution.md#hours-on-a-site) | `MR-Site-Hours` |
+| Site warnings: the site's owner and Execution's admins are told when a deadline is near or passed, a work type is behind its plan or has gone quiet, or a percentage goes down | [execution.md](execution.md#progress-by-work-type), [notifications.md](notifications.md) | `MR-Site-Warnings` |
+| Sites' hours in the reports: the company calendar, Project pay, the timesheet export (with work type and percentage) and the monthly and annual reports' labour by person | [execution.md](execution.md#hours-on-a-site) | `MR-Site-Hours-Reports` |
+| Refused hours: super admins refuse part or all of the time people logged, on projects and sites, with its effect shown first, undo it, or open the time for logging again | [design.md](design.md#work-entries) | `MR-Refuse-Hours` |
+| Hourline in Claude and ChatGPT (an MCP server): people sign in with their own account, and Proton's tools read and change things there under Proton's own rules, with its confirm card in the chat. Off until switched on; super admins only by default | [connector.md](connector.md) | `MR-Hourline-MCP` |
 
-The tests: 369 unit tests and 297 integration tests against real MySQL. The integration run takes about 4 minutes ([local-development.md](local-development.md#tests)).
+The tests: unit tests, and integration tests against real MySQL. CI runs them all on every pull request that changes code ([deployment.md](deployment.md)); [local-development.md](local-development.md#tests) says how to run them here.
 
 ## Not built yet
 
 Every gap found by comparing the API with the prototype on 30 Sep 2026 is built on `MR-Gaps`: Design cost over time, the client overview, list totals and the financials CSV, wider search and filters, the Timeline tab's entries, People page columns, the overtime preview, site teams, project looks, PDFs and emailing. What is left:
 
 - **PDF layout.** The documents are a plain first version. The project report doesn't have the prototype's "Performance" charts yet ([documents.md](documents.md)).
-- **The React client** isn't connected yet.
-- **There is no CI pipeline.**
+- **Hours on sites from the phone app:** it logs on Design projects only.
+- **Hours for site staff:** on hold until the owner decides; only hybrid employees log on sites.
 
 ## Technical follow-ups
 

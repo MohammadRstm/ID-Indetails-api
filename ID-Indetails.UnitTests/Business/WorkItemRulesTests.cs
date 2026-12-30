@@ -154,4 +154,30 @@ public class WorkItemRulesTests
         WorkItemRules.CheckCorrection(40, 35).ShouldBeNull();
         WorkItemRules.CheckCorrection(40, 40)!.Field.ShouldBe("progressPct");
     }
+
+    [Fact]
+    public void Work_on_a_site_says_which_item_and_how_far_along_it_is_and_work_on_a_project_neither()
+    {
+        long[] items = [4, 7];
+
+        WorkItemRules.CheckReport(DomainCodes.Execution, items, 7, 0).ShouldBeNull();
+        WorkItemRules.CheckReport(DomainCodes.Execution, items, 7, 100).ShouldBeNull();
+        WorkItemRules.CheckReport(DomainCodes.Execution, items, null, 50)!.Field.ShouldBe("workItemId");
+        WorkItemRules.CheckReport(DomainCodes.Execution, items, 5, 50)!.Field.ShouldBe("workItemId");
+        WorkItemRules.CheckReport(DomainCodes.Execution, items, 4, null)!.Field.ShouldBe("progressPct");
+        WorkItemRules.CheckReport(DomainCodes.Execution, [], 4, 50)!.Code.ShouldBe(ErrorCodes.SiteNotSetUp);
+
+        WorkItemRules.CheckReport(DomainCodes.Design, [], null, null).ShouldBeNull();
+        WorkItemRules.CheckReport(DomainCodes.Design, [], 4, null)!.Field.ShouldBe("workItemId");
+        WorkItemRules.CheckReport(DomainCodes.Design, [], null, 50)!.Field.ShouldBe("progressPct");
+    }
+
+    [Fact]
+    public void A_percentage_counts_from_the_end_of_the_work_or_from_when_it_was_logged_if_that_is_still_ahead()
+    {
+        var logged = new DateTime(2026, 11, 10, 12, 0, 0, DateTimeKind.Utc);
+
+        WorkItemRules.SaidAt(logged.AddHours(-5), logged).ShouldBe(logged.AddHours(-5));
+        WorkItemRules.SaidAt(logged.AddHours(5), logged).ShouldBe(logged);
+    }
 }

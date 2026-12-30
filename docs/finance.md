@@ -75,7 +75,7 @@ Each business keeps its own list (23 Nov 2026, `Business/Expenses/ExpenseCategor
 
 - **Money follow-ups** (`Business/Finance/MoneyAttention.cs`, as in the prototype), 6 at most, in this order:
   - `overdue_invoice`: each overdue invoice, oldest due first, with its number, days overdue and balance;
-  - `finished_owed`: completed or archived projects still owed on their invoices, when none of it is overdue (auto-archive doesn't wait for payment, so this keeps them in sight);
+  - `finished_owed`: completed or archived projects still owed, invoiced or not, when no invoice is overdue (auto-archive doesn't wait for payment, so this keeps them in sight);
   - `no_payment`: active client projects with no payment (revenue) agreed;
   - `cost_high` (Design only): active client projects whose cost has passed 85% of the payment, with the cost, the payment and the whole percentage used. An Execution site's profit is watched by the profit floor instead.
   The payment is the agreed revenue (Execution: the agreed amount), not what was received. Projects come oldest first.
@@ -85,9 +85,9 @@ Each business keeps its own list (23 Nov 2026, `Business/Expenses/ExpenseCategor
 
 - **Summary:** `revenue` (received), `expectedRevenue`, `cost { labour, expenses, materials, groundLabour, total }` (`materials` is the site expenses), `profit`, `margin`, `unconverted[]`, `unpricedLabourMinutes`, counts of client and internal projects, all-time client revenue and profit and internal cost, `stillToEarn` (for each client project, its agreed revenue minus what was received, never below zero, summed), and `billing` (the position as of today, whatever the period).
 - **Monthly:** each month's revenue, cost by source, profit and `unconverted[]` (costs of that month with no rate).
-- **Billing:** `position` (value, invoiced, issued count, received, payment count, on account, outstanding, overdue, overdue count, days overdue of the oldest, not yet invoiced, drafts), `aging[]`, `monthly[]` (invoiced by issue month, collected by the month received), `byClient[]` (clients with invoices or drafts, most outstanding first), `byMethod[]`, `openInvoices[]` (soonest due first) and `unconvertedInvoices[]`.
+- **Billing:** `position` (value, invoiced, issued count, received, payment count, on account, outstanding, overdue, overdue count, days overdue of the oldest, not yet invoiced, drafts, owed), `aging[]`, `monthly[]` (invoiced by issue month, collected by the month received), `byClient[]` (clients who still owe or have invoices or drafts, most owed first, each with the `projects[]` it is owed on: price with TVA, received, owed and overdue), `byMethod[]`, `openInvoices[]` (soonest due first) and `unconvertedInvoices[]`.
 - **Costs:** labour by person is the 10 people who cost most; the biggest expenses are the 12 largest in USD (unconverted ones last); `unconverted[]` lists the period's costs with no rate, by source and currency.
-- **Project list `money`:** revenue, recognised to date, cost, profit, margin, `marginKnown`, invoiced and outstanding, plus `hasUnconverted` (a cost or invoice of the project has no rate, so the USD figures leave it out) and `unpricedLabourMinutes` (time of people with no pay record). Sorting and filtering by money isn't offered on this paged list; the Financials projects table has every project.
+- **Project list `money`:** revenue, recognised to date, cost, profit, margin, `marginKnown`, invoiced, outstanding, received, owed and paid ahead, plus `hasUnconverted` (a cost or invoice of the project has no rate, so the USD figures leave it out) and `unpricedLabourMinutes` (time of people with no pay record). Sorting and filtering by money isn't offered on this paged list; the Financials projects table has every project.
 - **Client `money`:** projects (active, completed), hours, revenue, recognised, cost, profit, margin, active and completed revenue, the margin of completed work, billing and `unconvertedInvoices[]`. The detail's `projectMoney` lists each project the same way, with the same `hasUnconverted` and `unpricedLabourMinutes` as the project list.
 
 ## Financial Intelligence
@@ -289,7 +289,7 @@ Judgements and simulations on one project or a whole domain, kept apart from the
 `GET /api/finance/insights/design/labour?months=12` shows where Design's labour money goes: month by month, by project and by department, with the part logged outside the agreed scope (`LabourInsightRules`). It is the shared calculator's labour, as a project's own `money` prices it ([projects.md](projects.md), "Cost, profit and margin"), loaded for every project of the domain in one batch (`IProjectFinanceService.DepartmentLabourAsync`: one query per source, whatever the number of projects).
 
 - **Who:** `financial:view`, like every Financial Intelligence endpoint (`403` without it).
-- **Design only.** Only Design logs hours. `execution` answers `422 not_for_this_domain`: a site's labour is its ground labour, in its spending and its account. Any other value, or a domain the caller can't see, answers `404`.
+- **Design only.** `execution` answers `422 not_for_this_domain`: hours on sites are in each site's own cost and account, and its ground labour in its spending. Any other value, or a domain the caller can't see, answers `404`.
 - **`months`:** how many months, ending with this one: 1 to 24, 12 when left out. This month runs to today.
 - **Never a person.** The calculator's rows are per person; they are added up by month, project and department before anything leaves the API, so no figure in the response is one person's. Who earns what stays on Salaries (`salary:view`) and a person's profile (`financial:view`).
 - **Every project of the domain, internal ones included:** their labour counts in the domain's totals (Q5).
@@ -390,7 +390,7 @@ nothing is saved and nothing needs a new table.
 - **Agreed** (`agreed`) is the open client projects (active or on hold) as Financials counts them
   (`MoneyRollup.Billing`), TVA included as billed: `toBill` (agreed and not yet invoiced, less what was paid on account),
   `outstanding`, `overdue` and `overdueCount` over every open invoice of the business (a completed project can still be
-  owed), `dueSoon` (open invoices not overdue due within the due-soon days), and the projects with most left to bill.
+  owed), `owed` (what clients still owe on every project of the business, invoiced or not), `dueSoon` (open invoices not overdue due within the due-soon days), and the projects with most left to bill.
 - **Totals** add up the businesses shown. A business the caller can't see is left out and named in `basis.leftOut`,
   as are invoices with no exchange rate and, without Lead Search, the leads.
 

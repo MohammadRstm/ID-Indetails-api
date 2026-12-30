@@ -19,6 +19,8 @@ public class EndpointAuthorizationTests
     [
         "AuthController.Login", "AuthController.Refresh", "AuthController.Logout", "AuthController.ForgotPassword", "AuthController.ResetPassword",
         "CompanyController.Branding", "CompanyController.Logo", "CompanyController.SignInPicture", "CompanyController.BackgroundMark",
+        // how Claude's and ChatGPT's servers connect a person, as OAuth has it: off unless Connector:Enabled, and nothing without the app's secret
+        "ConnectorOAuthController.Resource", "ConnectorOAuthController.Server", "ConnectorOAuthController.Authorize", "ConnectorOAuthController.Token",
         // the demo server's status: its controller is part of the app on the demo server only (Demo:Enabled)
         "DemoController.Status", "DemoController.Access", "DemoController.Check",
         "DemoController.Presentation", "DemoController.ResetStatus", "DemoController.Reset",

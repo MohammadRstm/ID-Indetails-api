@@ -119,8 +119,9 @@ public sealed class NotLoggingService(
         var today = clock.CompanyToday;
         var weekStart = WorkStats.WeekStartOf(today, calendar.FirstDayOfWeek);
 
-        // the dashboard's own reading: anyone with work from the start of the week to today is logging
-        var rows = await entries.RowsAsync(new WorkEntrySearch(From: clock.CompanyDayStartUtc(weekStart)), cancellationToken);
+        // the dashboard's own reading: anyone with work from the start of the week to today, on either business, is logging
+        var rows = await entries.RowsAsync(
+            new WorkEntrySearch(From: clock.CompanyDayStartUtc(weekStart), Businesses: DomainCodes.Businesses), cancellationToken);
         var logging = rows.Where(r => clock.ToCompanyDate(r.StartedAt) <= today).Select(r => r.UserId).ToHashSet();
         var everyone = await entries.DesignPeopleAsync(cancellationToken);
 

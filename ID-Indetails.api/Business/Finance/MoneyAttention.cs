@@ -6,7 +6,7 @@ namespace ID_Indetails.api.Business.Finance;
 
 /// <summary>
 /// A domain dashboard's money follow-ups, as in the prototype, 6 at most: overdue invoices (oldest due first), then
-/// finished projects (completed or archived) still owed on their invoices with nothing overdue, then active client
+/// finished projects (completed or archived) still owed, invoiced or not, with nothing overdue, then active client
 /// projects with no payment agreed or, in Design, whose cost has passed 85% of it.
 /// </summary>
 public static class MoneyAttention
@@ -14,11 +14,11 @@ public static class MoneyAttention
     public const decimal CostWarning = 0.85m;
     public const int MaxItems = 6;
 
-    /// <param name="Outstanding">Left to pay on its issued invoices.</param>
+    /// <param name="Owed">What the client still owes on it, invoiced or not.</param>
     /// <param name="Overdue">Left to pay on its overdue invoices.</param>
-    public sealed record Project(long Id, ProjectStatus Status, bool IsClientWork, decimal Revenue, decimal Cost, decimal Outstanding, decimal Overdue);
+    public sealed record Project(long Id, ProjectStatus Status, bool IsClientWork, decimal Revenue, decimal Cost, decimal Owed, decimal Overdue);
 
-    /// <param name="Amount">Overdue invoice: its balance. Finished but owed: what is outstanding. Cost warning: the cost.</param>
+    /// <param name="Amount">Overdue invoice: its balance. Finished but owed: what is still owed. Cost warning: the cost.</param>
     /// <param name="Revenue">Cost warning: the payment.</param>
     /// <param name="UsedPct">Cost warning: the cost as a whole percentage of the payment.</param>
     public sealed record Item(MoneyAttentionKind Kind, long ProjectId, long? InvoiceId, int? DaysOverdue, decimal? Amount, decimal? Revenue, int? UsedPct);
@@ -49,8 +49,8 @@ public static class MoneyAttention
             .ToList();
 
         items.AddRange(projects
-            .Where(p => p.Status is ProjectStatus.Completed or ProjectStatus.Archived && p.Outstanding > 0 && p.Overdue == 0)
-            .Select(p => new Item(MoneyAttentionKind.FinishedOwed, p.Id, null, null, p.Outstanding, null, null)));
+            .Where(p => p.Status is ProjectStatus.Completed or ProjectStatus.Archived && ProjectBilling.IsOwed(p.Owed) && p.Overdue == 0)
+            .Select(p => new Item(MoneyAttentionKind.FinishedOwed, p.Id, null, null, p.Owed, null, null)));
 
         foreach (var p in projects.Where(p => p.Status == ProjectStatus.Active && p.IsClientWork))
         {

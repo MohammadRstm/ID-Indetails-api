@@ -65,13 +65,21 @@ public class ScheduledNotificationTests(ApiFactory api) : IClassFixture<ApiFacto
         var (_, _, siteWorker) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
         var project = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
 
+        // a hybrid, whose hours on a site count too
+        var (_, _, hybrid) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        (await Client.PutJsonAsync($"/api/employees/{hybrid.User.Id}/hybrid", new { isHybrid = true }, superAdmin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+
         // Three hours on the Tuesday of last week (the week starts on Monday by default): 09:00 to 12:00 in Beirut.
         var lastWeek = Today.AddDays(-(((int)Today.DayOfWeek + 6) % 7) - 7);
         var tuesday = lastWeek.AddDays(1).ToDateTime(new TimeOnly(6, 0));
-        await ExecuteAsync(
-            "INSERT INTO work_entries (user_id, project_id, description, started_at, ended_at, created_at) " +
-            "VALUES (@u, @p, 'Drawings', @s, @e, UTC_TIMESTAMP(3))",
-            ("@u", busy.User.Id), ("@p", project.Id), ("@s", tuesday), ("@e", tuesday.AddHours(3)));
+        foreach (var (person, projectId, start) in new[] { (busy, project.Id, tuesday), (hybrid, project.Id, tuesday), (hybrid, site.Id, tuesday.AddHours(3)) })
+        {
+            await ExecuteAsync(
+                "INSERT INTO work_entries (user_id, project_id, description, started_at, ended_at, created_at) " +
+                "VALUES (@u, @p, 'Drawings', @s, @e, UTC_TIMESTAMP(3))",
+                ("@u", person.User.Id), ("@p", projectId), ("@s", start), ("@e", start.AddHours(3)));
+        }
 
         await RunTwiceAsync(ScheduledCheck.WeeklySummary);
 
@@ -80,6 +88,8 @@ public class ScheduledNotificationTests(ApiFactory api) : IClassFixture<ApiFacto
         summary.Payload!.Value.GetProperty("weekStart").GetString().ShouldBe(lastWeek.ToString("yyyy-MM-dd"));
         summary.Payload!.Value.GetProperty("minutes").GetInt32().ShouldBe(180);
         summary.Payload!.Value.GetProperty("projects").GetInt32().ShouldBe(1);
+        var both = (await OfKindAsync(hybrid, NotificationKinds.WeeklySummary)).ShouldHaveSingleItem().Payload!.Value;
+        (both.GetProperty("minutes").GetInt32(), both.GetProperty("projects").GetInt32()).ShouldBe((360, 2));
         (await OfKindAsync(quiet, NotificationKinds.WeeklySummary)).ShouldHaveSingleItem()
             .Payload!.Value.GetProperty("minutes").GetInt32().ShouldBe(0);
         (await OfKindAsync(siteWorker, NotificationKinds.WeeklySummary)).ShouldBeEmpty();
@@ -208,15 +218,18 @@ public class ScheduledNotificationTests(ApiFactory api) : IClassFixture<ApiFacto
         var (_, _, executionAdmin) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Admin, DomainCodes.Execution);
         var (_, _, shortDay) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
         var (_, _, fullDay) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        var (_, _, splitDay) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        (await Client.PutJsonAsync($"/api/employees/{splitDay.User.Id}/hybrid", new { isHybrid = true }, superAdmin.AccessToken)).IsSuccessStatusCode.ShouldBeTrue();
         var (_, _, refusedDay) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
         var (_, _, siteWorker) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Execution);
         var project = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Design);
+        var site = await Projects.CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
 
         // The day the check judges (yesterday from 09:00 in Beirut). Every day of the week is a working day for these
         // people, 8 to 4 with the paid break (7h required), so it always asks for work.
         var beirut = TimeZoneInfo.FindSystemTimeZoneById("Asia/Beirut");
         var day = MissedHours.DayToCheck(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, beirut));
-        foreach (var person in new[] { shortDay, fullDay, refusedDay, siteWorker })
+        foreach (var person in new[] { shortDay, fullDay, splitDay, refusedDay, siteWorker })
         {
             await _steps.SetJoinedOnAsync(person.User.Id, day.AddDays(-30).ToString("yyyy-MM-dd"));
             (await Client.PutJsonAsync($"/api/employees/{person.User.Id}/schedule",
@@ -227,12 +240,14 @@ public class ScheduledNotificationTests(ApiFactory api) : IClassFixture<ApiFacto
         }
 
         var eight = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(8, 0)), beirut);
-        foreach (var (person, hours) in new[] { (shortDay, 3), (fullDay, 7) })
+        // the split day is 3 hours on a project and 4 on a site: a full one
+        foreach (var (person, projectId, from, hours) in new[]
+            { (shortDay, project.Id, 0, 3), (fullDay, project.Id, 0, 7), (splitDay, project.Id, 0, 3), (splitDay, site.Id, 3, 4) })
         {
             await ExecuteAsync(
                 "INSERT INTO work_entries (user_id, project_id, description, started_at, ended_at, created_at) " +
                 "VALUES (@u, @p, 'Drawings', @s, @e, UTC_TIMESTAMP(3))",
-                ("@u", person.User.Id), ("@p", project.Id), ("@s", eight), ("@e", eight.AddHours(hours)));
+                ("@u", person.User.Id), ("@p", projectId), ("@s", eight.AddHours(from)), ("@e", eight.AddHours(from + hours)));
         }
 
         // refused and still blocked: they can't log the day in full, so they aren't reminded of it
@@ -251,6 +266,7 @@ public class ScheduledNotificationTests(ApiFactory api) : IClassFixture<ApiFacto
         reminder.Payload!.Value.GetProperty("loggedMinutes").GetInt32().ShouldBe(180);
         reminder.Payload!.Value.GetProperty("requiredMinutes").GetInt32().ShouldBe(420);
         (await OfKindAsync(fullDay, NotificationKinds.HoursMissed)).ShouldBeEmpty();
+        (await OfKindAsync(splitDay, NotificationKinds.HoursMissed)).ShouldBeEmpty();
         (await OfKindAsync(refusedDay, NotificationKinds.HoursMissed)).ShouldBeEmpty();
         (await OfKindAsync(siteWorker, NotificationKinds.HoursMissed)).ShouldBeEmpty();
 
@@ -262,6 +278,7 @@ public class ScheduledNotificationTests(ApiFactory api) : IClassFixture<ApiFacto
             var named = list.Payload!.Value.GetProperty("people").EnumerateArray().Select(p => p.GetProperty("id").GetInt64()).ToList();
             named.ShouldContain(shortDay.User.Id);
             named.ShouldNotContain(fullDay.User.Id);
+            named.ShouldNotContain(splitDay.User.Id);
             named.ShouldNotContain(refusedDay.User.Id);
             named.ShouldNotContain(siteWorker.User.Id);
         }

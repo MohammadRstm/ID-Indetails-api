@@ -15,15 +15,21 @@ public sealed record UtilizationTotalsResponse(
     decimal? Utilization);
 
 /// <param name="Share">Its part of the person's logged minutes, a fraction.</param>
-public sealed record UtilizationProjectResponse(long ProjectId, string Title, int Minutes, decimal Share);
+public sealed record UtilizationProjectResponse(long ProjectId, string Title, int Minutes, decimal Share, string Domain);
+
+/// <summary>A hybrid's time on a business the caller can't see: one total, no project named.</summary>
+/// <param name="Share">Its part of the person's logged minutes, a fraction.</param>
+public sealed record UtilizationOtherBusinessResponse(string Domain, int Minutes, decimal Share);
 
 /// <summary>One Design employee's hours in the month and where they went. Hours only.</summary>
+/// <param name="Projects">Each project they logged on, a hybrid's sites too when the caller sees Execution, the most first.</param>
 public sealed record UtilizationPersonResponse(
     long UserId,
     string Name,
     string? Department,
     UtilizationTotalsResponse Hours,
-    IReadOnlyList<UtilizationProjectResponse> Projects);
+    IReadOnlyList<UtilizationProjectResponse> Projects,
+    IReadOnlyList<UtilizationOtherBusinessResponse> OtherBusinesses);
 
 /// <param name="TeamId">Null for people in no department.</param>
 public sealed record UtilizationDepartmentResponse(long? TeamId, string Name, int People, UtilizationTotalsResponse Hours);

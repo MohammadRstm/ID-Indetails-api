@@ -27,7 +27,7 @@ public sealed record AnnualHours(DateOnly Month, UtilizationTotalsResponse Hours
 /// <param name="To">The last day counted: the 31st of December, or today for the year in progress.</param>
 /// <param name="LastYear">The same months of last year; null when the app has no revenue for them.</param>
 /// <param name="Months">The year's whole months, up to this one while the year is in progress.</param>
-/// <param name="Billing">Design's billing: what clients owe stands as of the day the report is made.</param>
+/// <param name="Billing">Design's billing, as of the day the report is made.</param>
 /// <param name="Book">The company's cash book for the year; null before it starts (2027) or while the year has no opening.</param>
 public sealed record AnnualReport(
     int Year,
@@ -84,7 +84,7 @@ public static class AnnualReportPdf
             new("Revenue", Whole(revenue), r.LastYear is { } ly ? ChangeNote(revenue, ly.Sum(m => m.Revenue)).Replace("the month before", "last year") : "No last year to compare"),
             new("Gross profit", Whole(gross), Margin(gross, revenue)),
             new("Net profit", Whole(net), Margin(net, revenue)),
-            new("Clients owe", Whole(r.Billing.Position.Outstanding), $"{Whole(r.Billing.Position.Overdue)} overdue"),
+            new("Clients owe", Whole(r.Now.Owed), $"{Whole(r.Billing.Position.Overdue)} overdue on Design's invoices"),
         ]);
 
         PdfLayout.AddHeading(section, "What stood out");
@@ -137,7 +137,7 @@ public static class AnnualReportPdf
             }
 
             QuarterLine("Revenue", m => m.Revenue, strong: true);
-            QuarterLine("    Design labour", m => m.Labour, cost: true);
+            QuarterLine("    Labour", m => m.Labour, cost: true);
             QuarterLine("    Project expenses", m => m.Expenses, cost: true);
             QuarterLine("    Site materials", m => m.Materials, cost: true);
             QuarterLine("    Ground labour", m => m.GroundLabour, cost: true);
@@ -243,7 +243,7 @@ public static class AnnualReportPdf
 
         if (r.TopLabour.Count > 0)
         {
-            PdfLayout.AddHeading(section, "Highest Design labour cost over the year");
+            PdfLayout.AddHeading(section, "Highest labour cost over the year");
             var people = PdfLayout.AddTable(section, new TableColumn("Person", 9.4), new TableColumn("Hours", 4.0, true), new TableColumn("Cost", 4.0, true));
             foreach (var p in r.TopLabour)
             {
@@ -257,10 +257,11 @@ public static class AnnualReportPdf
     private static void Cash(Section section, AnnualReport r)
     {
         var position = r.Billing.Position;
-        PdfLayout.AddHeading(section, $"Cash and what clients owe (Design's invoices, as of {PdfLayout.Date(r.Today)})");
+        PdfLayout.AddHeading(section, $"Cash and what clients owe (as of {PdfLayout.Date(r.Today)})");
         var months = r.Billing.Monthly.Where(m => m.Month.Year == r.Year && m.Month <= r.To).ToList();
         if (months.Count > 0)
         {
+            PdfLayout.AddHeading(section, "Invoiced and collected in Design");
             var table = PdfLayout.AddTable(section, new TableColumn("Month", 5.4), new TableColumn("Invoiced", 4.0, true), new TableColumn("Collected", 4.0, true),
                 new TableColumn("Difference", 4.0, true));
             foreach (var m in months)
@@ -272,18 +273,20 @@ public static class AnnualReportPdf
                 Signed(months.Sum(m => m.Collected - m.Invoiced)));
         }
 
-        PdfLayout.AddHeading(section, "What clients owe, by how late it is");
+        ReportParts.WhatClientsOwe(section, r.Now);
+
+        PdfLayout.AddHeading(section, "Design's unpaid invoices, by how late they are");
         var aging = PdfLayout.AddTable(section, new TableColumn("Age", 5.4), new TableColumn("Invoices", 3.0, true), new TableColumn("Amount", 4.5, true),
             new TableColumn("Share", 4.5, true));
-        var owed = r.Billing.Aging.Sum(a => a.Amount);
+        var unpaid = r.Billing.Aging.Sum(a => a.Amount);
         foreach (var a in r.Billing.Aging)
         {
-            PdfLayout.AddRow(aging, false, AgeLabel(a), a.Count.ToString(Invariant), Whole(a.Amount), owed == 0 ? "-" : MonthlyReportRules.Pct(a.Amount / owed, 0));
+            PdfLayout.AddRow(aging, false, AgeLabel(a), a.Count.ToString(Invariant), Whole(a.Amount), unpaid == 0 ? "-" : MonthlyReportRules.Pct(a.Amount / unpaid, 0));
         }
 
         KeepTogether(aging);
         PdfLayout.AddTotals(section,
-            new TotalRow("Owed in all", Whole(position.Outstanding)),
+            new TotalRow("Unpaid on invoices", Whole(position.Outstanding)),
             new TotalRow("Overdue", Whole(position.Overdue)),
             new TotalRow("Agreed, not invoiced yet", Whole(position.NotYetInvoiced), true));
 
@@ -312,7 +315,7 @@ public static class AnnualReportPdf
 
         PdfLayout.AddNote(section,
             "How these figures are counted: revenue is cash received, net of TVA, converted to US dollars at each day's rate. Costs are those dated in the year; " +
-            "salaries of admins and site staff are company costs, while Design hours are costed to their projects. Amounts with no exchange rate for their day " +
+            "salaries of admins and site staff are company costs, while hours logged are costed to their projects and sites. Amounts with no exchange rate for their day " +
             "are left out of the totals. Nothing is stored: a report made again later may differ.", 14);
     }
 

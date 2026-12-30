@@ -6,6 +6,7 @@ using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Request.Execution;
 using ID_Indetails.api.DTO.Response.Common;
 using ID_Indetails.api.DTO.Response.Execution;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Models;
 using ID_Indetails.api.Repositories.Activity.Abstraction;
@@ -31,6 +32,7 @@ public sealed class SiteProgressService(
     IWorkItemRepository items,
     IWorkTypeRepository workTypes,
     IProjectProgress progress,
+    ISiteProgressAlerts alerts,
     IActivityEventRepository activity,
     IUnitOfWork unitOfWork,
     IClock clock) : ISiteProgressService
@@ -102,11 +104,18 @@ public sealed class SiteProgressService(
             if (isNew || item!.RemovedAt is not null)
             {
                 added.Add(types[plan.WorkTypeId].Name);
-                // put back without a figure, it is where it was left
-                if (isNew || start is not null)
+                // without a figure nothing is said of it: a new one is at 0% until something is, one put back is where it was left
+                if (start is { } figure)
                 {
-                    item!.ProgressPct = (byte)(start ?? 0);
-                    items.AddChange(new ProjectWorkItemChange { WorkItem = item, ProgressPct = item.ProgressPct, ChangedAt = now, ChangedById = actor.UserId });
+                    item!.ProgressPct = (byte)figure;
+                    items.AddChange(new ProjectWorkItemChange
+                    {
+                        WorkItem = item,
+                        ProgressPct = item.ProgressPct,
+                        // a new item's counts from the morning, so work of that day logged afterwards comes after it
+                        ChangedAt = isNew ? clock.CompanyDayStartUtc(clock.CompanyToday) : now,
+                        ChangedById = actor.UserId,
+                    });
                 }
             }
 
@@ -154,6 +163,7 @@ public sealed class SiteProgressService(
             new { name = item.WorkType.Name, progressPct = (int)item.ProgressPct, previousPct = (int)previous, reason }));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await progress.RefreshAsync(site, actor.UserId, cancellationToken);
+        await alerts.LoweredAsync(site, item, previous, reason, actor.UserId, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -209,7 +219,7 @@ public sealed class SiteProgressService(
             live.Select(i =>
             {
                 var said = reports[i.Id].ToList();
-                var start = i.StartsOn ?? (said.FirstOrDefault(r => r.ProgressPct > 0) is { } first ? clock.ToCompanyDate(first.At) : (DateOnly?)null);
+                var start = SiteStanding.Of(i, said, clock).Start;
                 return new SiteWorkItemResponse(
                     i.Id,
                     new WorkTypeRefResponse(i.WorkTypeId, i.WorkType.Name, i.WorkType.ArchivedAt is not null),
@@ -222,7 +232,8 @@ public sealed class SiteProgressService(
                     WorkItemRules.StateOf(i.ProgressPct, start, i.Deadline, today),
                     i.Deadline.DayNumber - today.DayNumber,
                     said.LastOrDefault() is { } last ? new WorkItemLastReportResponse(last.At, new PersonRefResponse(last.ById, last.ByName), last.Kind) : null);
-            }).ToList());
+            }).ToList(),
+            SiteStanding.WarningsOf(site, live, reports, clock));
     }
 
     private ActivityEvent Event(Project site, string kind, long actorId, long subjectId, string subjectType, object payload) => new()

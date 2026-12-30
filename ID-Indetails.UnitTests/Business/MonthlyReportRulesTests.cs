@@ -13,7 +13,7 @@ public class MonthlyReportRulesTests
         TrendRevenue: 13_078_000m, TrendNetProfit: 1_790_000m,
         LeadBusiness: "Execution", LeadShare: 0.947m, LeadMargin: 0.354m, LeadPrevMargin: 0.226m,
         Earned: earned, DesignCollected: 68_649m, DesignInvoiced: 274_147m,
-        Outstanding: 272_153m, Overdue: 207_802m, OverdueCount: 8, OldestOverdueDays: 46, OverdueProjects: ["HHPM Villa", "ZS House", "AQA Riyadh"],
+        Owed: 272_153m, Overdue: 207_802m, OverdueCount: 8, OldestOverdueDays: 46, OverdueProjects: ["HHPM Villa", "ZS House", "AQA Riyadh"],
         NotYetInvoiced: 515_867m, LoggedMinutes: 79_020, ExpectedMinutes: 88_200, OvertimeMinutes: 240,
         YearRevenue: 11_617_000m, YearNetProfit: 1_349_801m,
         LossMonths: [new DateOnly(2026, 2, 1), new DateOnly(2026, 5, 1)], LosingProjects: 2, Overhead: overhead, HasUnconverted: false);

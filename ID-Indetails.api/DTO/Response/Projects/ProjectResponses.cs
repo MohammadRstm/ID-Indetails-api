@@ -229,11 +229,14 @@ public sealed record ProjectSummaryResponse
 
     public int ProgressPct { get; init; }
 
+    /// <summary>How many of an active Execution site's work types are past their deadline and not done; 0 for any other project.</summary>
+    public int LateWorkTypes { get; init; }
+
     /// <summary>Only for callers with financial:view; left out entirely otherwise.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProjectListMoneyResponse? Money { get; init; }
 
-    /// <summary>Design projects only, for callers with work_entry:view_all; left out entirely otherwise.</summary>
+    /// <summary>For callers who may see the project's hours (work_entry:view_all, or site_hours:view on a site); left out entirely otherwise.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProjectListWorkResponse? Work { get; init; }
 

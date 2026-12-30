@@ -76,13 +76,14 @@ public sealed class PipelineService(
             businesses.Sum(b => b.Quoted.ToChase),
             businesses.Sum(b => b.Agreed.ToBill),
             businesses.Sum(b => b.Agreed.Outstanding),
+            businesses.Sum(b => b.Agreed.Owed),
             businesses.Sum(b => b.Agreed.Overdue),
             businesses.Sum(b => b.Agreed.DueSoon));
 
         return new PipelineResponse(today, settings.DueSoonDays, settings.ChaseQuoteDays, leadsPart, businesses, totals,
             new InsightBasisResponse(
                 "Leads come from Lead Search. Quoted: Execution's client BOQs and VOs sent and not yet agreed, at the site's rates. " +
-                "Agreed: the open client projects' agreed amount not yet invoiced, and every open invoice not yet paid, as Financials counts them.",
+                "Agreed: the open client projects' agreed amount not yet invoiced, every open invoice not yet paid, and all that clients still owe, invoiced or not, as Financials counts them.",
                 [
                     "A site with its client BOQ agreed has no client draft waiting; a site with none agreed counts only its latest sent client draft.",
                     "A draft counts at its total as it stands now, priced at the site's supervision and TVA rates.",
@@ -104,9 +105,10 @@ public sealed class PipelineService(
             open.Select(p =>
             {
                 var b = rollup.Billing([p]);
-                return new PipelineRules.AgreedProject(p.Id, p.Title, ClientName(p), b.NotYetInvoiced, b.Outstanding, b.Overdue);
+                return new PipelineRules.AgreedProject(p.Id, p.Title, ClientName(p), b.NotYetInvoiced, b.Outstanding, b.Overdue, b.Owed);
             }).ToList(),
             rollup.Invoices.Where(i => i.IsOpen).Select(i => new PipelineRules.OpenInvoice(i.DueOn, i.Balance)),
+            rollup.Billing(projects).Owed,
             today,
             settings);
         leftOut.AddRange(rollup.UnconvertedInvoices(issuedOnly: true)

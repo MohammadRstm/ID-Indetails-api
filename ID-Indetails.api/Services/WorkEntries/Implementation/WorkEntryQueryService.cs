@@ -21,7 +21,8 @@ using ID_Indetails.api.Services.WorkEntries.Abstraction;
 namespace ID_Indetails.api.Services.WorkEntries.Implementation;
 
 /// <summary>
-/// People holding <c>work_entry:view_all</c> read every Design entry; everyone else only their own.
+/// People holding <c>work_entry:view_all</c> read every Design entry, and those holding <c>site_hours:view</c> every entry
+/// on an Execution site; everyone else only their own.
 /// An entry the caller may not read is not found.
 /// </summary>
 public sealed class WorkEntryQueryService(
@@ -43,10 +44,14 @@ public sealed class WorkEntryQueryService(
 
     public async Task<PagedResponse<WorkEntryResponse>> ListAsync(WorkEntryListQuery query, CancellationToken cancellationToken = default)
     {
-        var actor = (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).Require(PermissionCodes.WorkEntryViewAll);
+        var actor = (await permissions.GetAccessAsync(currentUser.Id, cancellationToken))
+            .Require(PermissionCodes.WorkEntryViewAll, PermissionCodes.SiteHoursView);
+        var both = query.BothBusinesses || query.ProjectId is not null;
         return await PageAsync(
             actor,
-            new WorkEntrySearch(query.UserId, query.ProjectId, query.ClientId, DayStart(query.From), DayEnd(query.To), query.Search, query.Page, query.PageSize),
+            new WorkEntrySearch(
+                query.UserId, query.ProjectId, query.ClientId, DayStart(query.From), DayEnd(query.To), query.Search, query.Page, query.PageSize,
+                Businesses: DomainCodes.Businesses.Where(b => actor.SeesHoursOf(b) && (both || b == DomainCodes.Design)).ToList()),
             cancellationToken);
     }
 
@@ -55,20 +60,18 @@ public sealed class WorkEntryQueryService(
         var actor = await permissions.GetAccessAsync(currentUser.Id, cancellationToken);
         return await PageAsync(
             actor,
-            new WorkEntrySearch(actor.UserId, query.ProjectId, null, DayStart(query.From), DayEnd(query.To), query.Search, query.Page, query.PageSize),
+            new WorkEntrySearch(
+                actor.UserId, query.ProjectId, null, DayStart(query.From), DayEnd(query.To), query.Search, query.Page, query.PageSize,
+                Businesses: actor.VisibleBusinesses),
             cancellationToken);
     }
 
     public async Task<IReadOnlyList<WorkEntryResponse>> ListMyDeletedAsync(CancellationToken cancellationToken = default)
     {
         var actor = await permissions.GetAccessAsync(currentUser.Id, cancellationToken);
-        if (!actor.CanSee(DomainCodes.Design))
-        {
-            return [];
-        }
-
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
-        var deleted = await entries.DeletedViewsAsync(actor.UserId, clock.UtcNow - RestorableFor, MaxDeletedListed, cancellationToken);
+        var deleted = await entries.DeletedViewsAsync(
+            actor.UserId, actor.VisibleBusinesses, clock.UtcNow - RestorableFor, MaxDeletedListed, cancellationToken);
         var open = await openMonths.CurrentAsync(cancellationToken);
         return deleted.Select(e => WorkEntryMapper.ToResponse(e, actor.UserId, settings, clock, new Dictionary<long, int>(), open)).ToList();
     }
@@ -85,7 +88,9 @@ public sealed class WorkEntryQueryService(
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
         var day = clock.ToCompanyDate(view.StartedAt);
         var sameDay = await entries.ListAsync(
-            new WorkEntrySearch(view.UserId, view.ProjectId, From: clock.CompanyDayStartUtc(day), To: clock.CompanyDayStartUtc(day.AddDays(1))),
+            new WorkEntrySearch(
+                view.UserId, view.ProjectId, From: clock.CompanyDayStartUtc(day), To: clock.CompanyDayStartUtc(day.AddDays(1)),
+                Businesses: [view.ProjectDomain]),
             cancellationToken);
         var overtimeById = await overtime.OvertimeOfAsync([view, .. sameDay], cancellationToken);
 
@@ -102,11 +107,13 @@ public sealed class WorkEntryQueryService(
     public async Task<WorkEntryExport> ExportAsync(WorkEntryListQuery query, CancellationToken cancellationToken = default)
     {
         var actor = (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).Require(PermissionCodes.WorkEntryViewAll);
-        var rows = actor.CanSee(DomainCodes.Design)
-            ? await entries.ListAsync(
-                new WorkEntrySearch(query.UserId, query.ProjectId, query.ClientId, DayStart(query.From), DayEnd(query.To), query.Search),
-                cancellationToken)
-            : [];
+        // a site's hours only for a caller who may see them, as in the list
+        var rows = await entries.ListAsync(
+            new WorkEntrySearch(
+                query.UserId, query.ProjectId, query.ClientId, DayStart(query.From), DayEnd(query.To), query.Search,
+                Businesses: DomainCodes.Businesses.Where(actor.SeesHoursOf).ToList()),
+            cancellationToken);
+        var withSites = actor.SeesHoursOf(DomainCodes.Execution);
 
         var userIds = rows.Select(e => e.UserId).Distinct().ToList();
         var people = (await entries.PeopleAsync(userIds, cancellationToken)).ToDictionary(p => p.Id);
@@ -123,6 +130,11 @@ public sealed class WorkEntryQueryService(
             : new Dictionary<long, PaidOvertime>();
 
         var header = new List<string> { "Date", "Weekday", "Start", "End", "Hours", "Overtime hours", "Employee", "Email", "Department", "Project", "Code", "Client", "Task", "Outside scope" };
+        if (withSites)
+        {
+            header.AddRange(["Work type", "Percentage"]);
+        }
+
         if (withMoney)
         {
             header.AddRange(["Hourly rate", "Overtime paid hours", "Overtime rate", "Currency", "Labour cost"]);
@@ -152,6 +164,11 @@ public sealed class WorkEntryQueryService(
                 e.OutsideScope ? "Yes" : "No",
             };
 
+            if (withSites)
+            {
+                line.AddRange([e.WorkType ?? string.Empty, e.ProgressPct?.ToString(CultureInfo.InvariantCulture) ?? string.Empty]);
+            }
+
             if (withMoney)
             {
                 var day = DateOnly.FromDateTime(start);
@@ -178,15 +195,14 @@ public sealed class WorkEntryQueryService(
         return new WorkEntryExport($"work-entries-{from}-to-{to}.csv", Csv.Write(header, lines));
     }
 
-    /// <summary>Whether the caller may read this entry: anyone's with view_all, their own with view_own.</summary>
+    /// <summary>Whether the caller may read this entry: anyone's where they see that business's hours, their own with view_own.</summary>
     public static bool CanRead(UserAccess actor, WorkEntryView entry)
-        => actor.CanSee(entry.ProjectDomain)
-            && (actor.Has(PermissionCodes.WorkEntryViewAll)
-                || (entry.UserId == actor.UserId && actor.Has(PermissionCodes.WorkEntryViewOwn)));
+        => actor.SeesHoursOf(entry.ProjectDomain)
+            || (entry.UserId == actor.UserId && actor.CanSee(entry.ProjectDomain) && actor.Has(PermissionCodes.WorkEntryViewOwn));
 
     private async Task<PagedResponse<WorkEntryResponse>> PageAsync(UserAccess actor, WorkEntrySearch search, CancellationToken cancellationToken)
     {
-        if (!actor.CanSee(DomainCodes.Design))
+        if (!(search.Businesses ?? [DomainCodes.Design]).Any(actor.CanSee))
         {
             return new PagedResponse<WorkEntryResponse>([], search.Page, search.PageSize, 0);
         }

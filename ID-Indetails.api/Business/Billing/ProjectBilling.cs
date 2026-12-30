@@ -19,6 +19,11 @@ namespace ID_Indetails.api.Business.Billing;
 /// </summary>
 public static class ProjectBilling
 {
+    /// <summary>Half a dollar or less is rounding, not a debt.</summary>
+    public const decimal Rounding = 0.5m;
+
+    public static bool IsOwed(decimal owed) => owed > Rounding;
+
     /// <param name="Total">In USD.</param>
     /// <param name="Paid">Live payments against it, in USD.</param>
     public sealed record Invoice(long Id, long ProjectId, long ClientId, bool IsIssued, bool IsVoided, DateOnly? DueOn, decimal Total, decimal Paid)

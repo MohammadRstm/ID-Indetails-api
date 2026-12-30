@@ -58,6 +58,9 @@ public static class HostingServiceCollectionExtensions
         services.AddOptions<FrontendOptions>()
             .Validate(o => IsPublicHttps(o.BaseUrl), "Frontend:BaseUrl must be the public https address of the client.")
             .ValidateOnStart();
+        services.AddOptions<ConnectorOptions>()
+            .Validate(o => !o.Enabled || IsPublicHttps(o.PublicUrl), "Connector:PublicUrl must be the connector's public https address.")
+            .ValidateOnStart();
         // the demo server sends no real mail: its mail catcher (Mailpit) keeps it, to be shown in a pitch (docs/demo.md)
         if (!demo)
         {

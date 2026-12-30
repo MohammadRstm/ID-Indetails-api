@@ -15,6 +15,7 @@ using ID_Indetails.api.Repositories.Projects.Abstraction;
 using ID_Indetails.api.Repositories.WorkEntries.Abstraction;
 using ID_Indetails.api.Services.Auth.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
+using ID_Indetails.api.Services.Execution.Abstraction;
 using ID_Indetails.api.Services.Files.Implementation;
 using ID_Indetails.api.Services.Notifications.Abstraction;
 using ID_Indetails.api.Services.Payroll.Abstraction;
@@ -26,7 +27,8 @@ namespace ID_Indetails.api.Services.WorkEntries.Implementation;
 
 /// <summary>
 /// A refused stretch becomes a soft-deleted entry of its own, so every total, salary and project cost leaves it out by
-/// itself. The log keeps its first remaining piece, with its comments and file; further pieces are new entries. Each
+/// itself, and what it said of a site's progress no longer counts. The log keeps its first remaining piece, with its
+/// comments and file; further pieces are new entries. Each
 /// change locks the person's row, like the changes they make themselves (<see cref="WorkEntryService"/>).
 /// </summary>
 public sealed class WorkEntryRefusalService(
@@ -43,6 +45,7 @@ public sealed class WorkEntryRefusalService(
     IExcuseTrimmer excuseTrim,
     IActivityEventRepository activity,
     INotificationSender notifications,
+    IWorkItemProgress workItemProgress,
     IUnitOfWork unitOfWork,
     IClock clock) : IWorkEntryRefusalService
 {
@@ -57,13 +60,13 @@ public sealed class WorkEntryRefusalService(
         }
 
         var userId = actor.Has(PermissionCodes.WorkEntryViewAll) ? query.UserId : actor.UserId;
-        return await DaysAsync(userId, query.From, query.To, cancellationToken);
+        return await DaysAsync(actor, userId, query.From, query.To, cancellationToken);
     }
 
     public async Task<RefusalPreviewResponse> PreviewAsync(RefusalPreviewRequest request, CancellationToken cancellationToken = default)
     {
         var actor = await ActorAsync(request.UserId, cancellationToken);
-        var (day, cuts) = await CutsAsync(request, cancellationToken);
+        var (day, cuts) = await CutsAsync(actor, request, cancellationToken);
         var month = WorkStats.MonthStartOf(day);
         var person = (await payroll.UsersAsync([request.UserId], cancellationToken)).Single();
         var input = (await payrollInputs.ForAsync([person], [month], cancellationToken)).Single().Input;
@@ -86,10 +89,12 @@ public sealed class WorkEntryRefusalService(
     public async Task<IReadOnlyList<RefusedHoursResponse>> RefuseAsync(RefuseHoursRequest request, CancellationToken cancellationToken = default)
     {
         var actor = await ActorAsync(request.UserId, cancellationToken);
+        var sites = await workItemProgress.SitesOfAsync([], request.Logs.Select(l => l.EntryId).ToList(), cancellationToken);
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await entries.LockPersonAsync(request.UserId, cancellationToken);
+        await workItemProgress.LockSitesAsync(sites, cancellationToken);
 
-        var (day, cuts) = await CutsAsync(request, cancellationToken);
+        var (day, cuts) = await CutsAsync(actor, request, cancellationToken);
         var now = clock.UtcNow;
         var added = new List<WorkEntryRefusal>();
         foreach (var (log, cut) in cuts)
@@ -131,8 +136,9 @@ public sealed class WorkEntryRefusalService(
         await TellAsync(NotificationKinds.HoursRefused, request.UserId,
             new { day, minutes = MinutesOf(added), reason = request.Reason.Trim(), relogOpen = request.AllowRelog }, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await workItemProgress.RefreshAsync(cuts.Select(c => c.Log.WorkItemId), actor.UserId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return await DaysAsync(request.UserId, day, day, cancellationToken);
+        return await DaysAsync(actor, request.UserId, day, day, cancellationToken);
     }
 
     public async Task<IReadOnlyList<RefusedHoursResponse>> OpenAsync(OpenRefusedDayRequest request, CancellationToken cancellationToken = default)
@@ -160,19 +166,22 @@ public sealed class WorkEntryRefusalService(
             new { day = request.Day, minutes = MinutesOf(blocked), change = "opened" }, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return await DaysAsync(request.UserId, request.Day, request.Day, cancellationToken);
+        return await DaysAsync(actor, request.UserId, request.Day, request.Day, cancellationToken);
     }
 
     public async Task UndoAsync(long id, CancellationToken cancellationToken = default)
     {
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
-        var userId = await refusals.PersonOfAsync(id, cancellationToken) ?? throw NotFound();
+        var hours = await refusals.EntryOfAsync(id, cancellationToken) ?? throw NotFound();
+        var userId = hours.UserId;
         var actor = await ActorAsync(userId, cancellationToken);
+        var sites = await workItemProgress.SitesOfAsync([hours.ProjectId], [], cancellationToken);
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await entries.LockPersonAsync(userId, cancellationToken);
+        await workItemProgress.LockSitesAsync(sites, cancellationToken);
 
         var refusal = await refusals.GetForUpdateAsync(id, cancellationToken);
-        if (refusal is null || refusal.UndoneAt is not null)
+        if (refusal is null || refusal.UndoneAt is not null || !actor.SeesHoursOf(refusal.WorkEntry.Project.DomainCode))
         {
             throw NotFound();
         }
@@ -195,6 +204,7 @@ public sealed class WorkEntryRefusalService(
         await TellAsync(NotificationKinds.HoursRefusalChanged, userId,
             new { day = clock.ToCompanyDate(entry.StartedAt), minutes = MinutesOf([refusal]), change = "undone" }, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await workItemProgress.RefreshAsync([entry.WorkItemId], actor.UserId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -206,9 +216,11 @@ public sealed class WorkEntryRefusalService(
     }
 
     /// <summary>The person's logs cut as asked, checked: all still as the caller saw them, of one day, in an open month.</summary>
-    private async Task<(DateOnly Day, IReadOnlyList<LogCut> Cuts)> CutsAsync(RefusalPreviewRequest request, CancellationToken cancellationToken)
+    private async Task<(DateOnly Day, IReadOnlyList<LogCut> Cuts)> CutsAsync(
+        UserAccess actor, RefusalPreviewRequest request, CancellationToken cancellationToken)
     {
         var logs = (await entries.ListOwnForUpdateAsync(request.UserId, request.Logs.Select(l => l.EntryId).ToList(), cancellationToken))
+            .Where(e => actor.SeesHoursOf(e.Project.DomainCode))
             .ToDictionary(e => e.Id);
         var cuts = new List<LogCut>();
         foreach (var asked in request.Logs)
@@ -236,7 +248,10 @@ public sealed class WorkEntryRefusalService(
     {
         UserId = log.UserId,
         ProjectId = log.ProjectId,
+        Project = log.Project,
         Description = log.Description,
+        WorkItemId = log.WorkItemId,
+        ProgressPct = log.ProgressPct,
         StartedAt = stretch.Start,
         EndedAt = stretch.End,
         OutsideScope = log.OutsideScope,
@@ -260,7 +275,7 @@ public sealed class WorkEntryRefusalService(
 
     private void Record(WorkEntry entry, string kind, long actorId) => activity.Add(new ActivityEvent
     {
-        DomainCode = DomainCodes.Design,
+        DomainCode = entry.Project.DomainCode,
         Kind = kind,
         OccurredAt = clock.UtcNow,
         ActorId = actorId,
@@ -270,8 +285,11 @@ public sealed class WorkEntryRefusalService(
         Payload = JsonSerializer.Serialize(new { minutes = (int)(entry.EndedAt - entry.StartedAt).TotalMinutes, userId = entry.UserId }),
     });
 
-    private async Task<IReadOnlyList<RefusedHoursResponse>> DaysAsync(long? userId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    /// <summary>The refused hours of those days: one's own, and other people's where the caller sees their hours.</summary>
+    private async Task<IReadOnlyList<RefusedHoursResponse>> DaysAsync(
+        UserAccess actor, long? userId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
         => (await refusals.ListAsync(userId, clock.CompanyDayStartUtc(from), clock.CompanyDayStartUtc(to.AddDays(1)), cancellationToken))
+            .Where(r => r.Entry.UserId == actor.UserId || actor.SeesHoursOf(r.Entry.ProjectDomain))
             .Select(r => ToResponse(r, clock))
             .ToList();
 
@@ -279,7 +297,7 @@ public sealed class WorkEntryRefusalService(
         r.Id,
         clock.ToCompanyDate(r.Entry.StartedAt),
         new WorkEntryPersonResponse(r.Entry.UserId, r.Entry.UserName),
-        new WorkEntryProjectResponse(r.Entry.ProjectId, r.Entry.ProjectTitle, r.Entry.ProjectIcon, r.Entry.ProjectTint),
+        new WorkEntryProjectResponse(r.Entry.ProjectId, r.Entry.ProjectTitle, r.Entry.ProjectIcon, r.Entry.ProjectTint, r.Entry.ProjectDomain),
         r.Entry.Description,
         r.Entry.StartedAt,
         r.Entry.EndedAt,

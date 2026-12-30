@@ -15,6 +15,12 @@ public static class AuthorizationPolicies
     /// <summary>The client portal's token scheme: its own audience and claims, so its tokens and staff tokens never cross.</summary>
     public const string PortalScheme = "Portal";
 
+    /// <summary>A person using Hourline from Claude or ChatGPT, through the connector's own key (docs/connector.md). No other key passes.</summary>
+    public const string Connector = "Connector";
+
+    /// <summary>The connector's key scheme: its own issuer and audience, so its keys and staff tokens never cross.</summary>
+    public const string ConnectorScheme = "Connector";
+
     /// <summary>Prefix of the dynamic permission policies built by <see cref="PermissionPolicyProvider"/>.</summary>
     public const string PermissionPrefix = "permission:";
 
@@ -22,7 +28,7 @@ public static class AuthorizationPolicies
     public const char AnyOfSeparator = '|';
 
     /// <summary>The default for <c>[Authorize]</c>: signed in and not stuck on a generated password.</summary>
-    /// <summary>The default scheme: the portal's for the portal's paths, the staff one for the rest.</summary>
+    /// <summary>The default scheme: the portal's for the portal's paths, the connector's for its own, the staff one for the rest.</summary>
     public const string ByPathScheme = "StaffOrPortal";
 
     public static AuthorizationPolicy Default { get; } = new AuthorizationPolicyBuilder()

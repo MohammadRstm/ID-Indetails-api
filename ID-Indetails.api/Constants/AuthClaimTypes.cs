@@ -23,6 +23,12 @@ public static class AuthClaimTypes
     /// <summary>The phone app's session id. Only on tokens issued to the app; device registration ties a push token to it.</summary>
     public const string SessionId = "sid";
 
+    /// <summary>The connection a key of the connector belongs to (docs/connector.md). Only on those keys, which nothing else accepts.</summary>
+    public const string ConnectionId = "connection";
+
+    /// <summary>Which app a connector key was given to: <c>claude</c> or <c>chat_gpt</c>. Only on those keys.</summary>
+    public const string ConnectorApp = "connector_app";
+
     /// <summary>
     /// The client portal account id. Portal tokens carry it instead of <see cref="UserId"/>, so nothing that reads a
     /// staff user id ever finds one in a client's token.

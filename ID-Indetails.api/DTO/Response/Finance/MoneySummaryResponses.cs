@@ -23,7 +23,8 @@ public sealed record BillingPositionResponse(
     int? OldestOverdueDays,
     decimal NotYetInvoiced,
     decimal Drafts,
-    int PaymentCount);
+    int PaymentCount,
+    decimal Owed);
 
 /// <summary>A domain's money over a period (the dashboard's money cards and the Financials header).</summary>
 /// <param name="Revenue">The money received in the period, each payment on the day it arrived, TVA left out.</param>
@@ -115,7 +116,21 @@ public sealed record AgingResponse(int FromDays, int? ToDays, decimal Amount, in
 
 public sealed record BillingMonthResponse(DateOnly Month, decimal Invoiced, decimal Collected);
 
-public sealed record ClientBillingResponse(long ClientId, string Name, decimal Value, decimal Invoiced, decimal Received, decimal Outstanding, decimal Overdue);
+/// <summary>A client's billing. <paramref name="Owed"/> is what they still owe, invoiced or not.</summary>
+/// <param name="Projects">The projects they still owe on, the most owed first.</param>
+public sealed record ClientBillingResponse(
+    long ClientId,
+    string Name,
+    decimal Value,
+    decimal Invoiced,
+    decimal Received,
+    decimal Outstanding,
+    decimal Overdue,
+    decimal Owed,
+    IReadOnlyList<OwedProjectResponse> Projects);
+
+/// <param name="Price">What the client agreed to pay, TVA included.</param>
+public sealed record OwedProjectResponse(long ProjectId, string Title, ProjectStatus Status, decimal Price, decimal Received, decimal Owed, decimal Overdue);
 
 public sealed record MethodTotalResponse(PaymentMethod Method, decimal Amount);
 
@@ -166,11 +181,13 @@ public sealed record FinanceCostsResponse(
     IReadOnlyList<UnconvertedCostResponse> Unconverted);
 
 /// <summary>Billing figures of one project or client, in USD.</summary>
-public sealed record BillingTotalsResponse(decimal Invoiced, decimal Received, decimal Outstanding, decimal Overdue, decimal NotYetInvoiced, decimal Drafts);
+/// <param name="Owed">Agreed price with TVA less everything received, project by project, whether or not it was invoiced.</param>
+public sealed record BillingTotalsResponse(decimal Invoiced, decimal Received, decimal Outstanding, decimal Overdue, decimal NotYetInvoiced, decimal Drafts, decimal Owed);
 
 /// <summary>The money shown on a row of the projects list.</summary>
 /// <param name="HasUnconverted">A cost or an invoice is left out of these USD figures for want of an exchange rate.</param>
 /// <param name="UnpricedLabourMinutes">Work by people with no pay record, left out of the cost.</param>
+/// <param name="Owed">Agreed price with TVA less everything received, whether or not it was invoiced.</param>
 public sealed record ProjectListMoneyResponse(
     decimal Revenue,
     decimal RecognisedToDate,
@@ -181,7 +198,10 @@ public sealed record ProjectListMoneyResponse(
     decimal Invoiced,
     decimal Outstanding,
     bool HasUnconverted,
-    int UnpricedLabourMinutes);
+    int UnpricedLabourMinutes,
+    decimal Received,
+    decimal Owed,
+    decimal PaidAhead);
 
 /// <summary>A client's money across their projects, all time, with the project margin rule applied to the client as a whole.</summary>
 /// <param name="CompletedMargin">Margin of the completed and archived projects only.</param>
@@ -252,7 +272,23 @@ public sealed record ProjectListTotalsResponse(
     decimal Profit,
     decimal InternalCost,
     bool HasUnconverted,
+    ProjectPricesResponse Prices,
     string Currency);
+
+/// <summary>What the client projects are priced at, before TVA; a project without a price is left out.</summary>
+/// <param name="Average">Null without a price.</param>
+/// <param name="Deviation">The standard deviation; null with fewer than two prices, like the usual range.</param>
+/// <param name="UsualFrom">The average less the deviation, never below zero.</param>
+/// <param name="UsualTo">The average plus the deviation.</param>
+/// <param name="Projects">The priced projects, oldest first.</param>
+public sealed record ProjectPricesResponse(
+    decimal? Average,
+    decimal? Deviation,
+    decimal? UsualFrom,
+    decimal? UsualTo,
+    IReadOnlyList<ProjectPriceResponse> Projects);
+
+public sealed record ProjectPriceResponse(long ProjectId, string Title, DateOnly StartDate, decimal Price);
 
 /// <summary>A domain's money over one period, as <see cref="FinanceSummaryResponse"/> counts it.</summary>
 /// <param name="Received">Payments received in the period, each on the day it arrived.</param>

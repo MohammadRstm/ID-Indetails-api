@@ -140,7 +140,7 @@ These are computed **by MySQL** as stored generated columns:
 - `labour_week_days.cost` (a week reported as one sum keeps it in `labour_weeks.lump_sum` and has no days)
 - `payments.initial_for_project_id`, which backs the one-live-initial-payment rule
 
-One value is a deliberate cache: `projects.progress_pct` (done ÷ total requirements). It is updated in the same transaction as every requirement change, which also writes a `progress_set` event.
+Two values are deliberate caches of progress. `projects.progress_pct` is, on Design, done ÷ total requirements unless set by hand and, on an Execution site that is set up, its work types' percentages by weight. `project_work_items.progress_pct` is the last percentage said for a site's work type, by logged hours or a correction. Each is updated in the same transaction as the change that moves it, and a project's also writes a `progress_set` event.
 
 ## Seed data
 
@@ -363,6 +363,16 @@ work in Execution ([employees.md](employees.md#hybrid-employees)), with the chec
 an employee whose `domain_code` is `design` can be one. `Down` drops both.
 
 The `CpmPermissionTitle` migration (28 Dec 2026) only rewords the title of `boa:manage` in `permissions`: the record is called CPM, not BOA. No table changes.
+
+The `SiteHours` migration (29 Dec 2026) adds to `work_entries` the site's item (`work_item_id`, a RESTRICT foreign key to
+`project_work_items`, indexed) and how far along it was (`progress_pct`), both NULL on every existing entry and on Design's:
+two checks keep them together and the percentage within 0 to 100. It seeds `site_hours:view` (admins, super admins),
+Execution's ([execution.md](execution.md#hours-on-a-site)). `Down` drops both columns and the permission. No new table: the model still
+has 165.
+
+The `Connector` migration (30 Dec 2026) lets `refresh_tokens.client` also be `claude` or `chat_gpt` (the check
+`ck_refresh_tokens_client`) and seeds the permission `connector:use`, held by super admins
+([connector.md](connector.md)). No table or column is added. `Down` deletes those connections, so people connect again.
 
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 

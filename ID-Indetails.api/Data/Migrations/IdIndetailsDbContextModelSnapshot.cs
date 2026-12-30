@@ -4182,6 +4182,12 @@ namespace ID_Indetails.api.Data.Migrations
                         },
                         new
                         {
+                            Code = "site_hours:view",
+                            Description = "See who logged hours on Execution sites, and how many",
+                            DomainCode = "execution"
+                        },
+                        new
+                        {
                             Code = "client:view",
                             Description = "View clients"
                         },
@@ -4494,6 +4500,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             Code = "proton_memory:use",
                             Description = "Have Proton keep a memory file about them: notes it takes from what they tell it, to use in later chats"
+                        },
+                        new
+                        {
+                            Code = "connector:use",
+                            Description = "Connect Claude or ChatGPT to Hourline, to read and change from there what they may read and change here"
                         });
                 });
 
@@ -7660,7 +7671,7 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.ToTable("refresh_tokens", null, t =>
                         {
-                            t.HasCheckConstraint("ck_refresh_tokens_client", "`client` IN ('web', 'mobile', 'installed')");
+                            t.HasCheckConstraint("ck_refresh_tokens_client", "`client` IN ('web', 'mobile', 'installed', 'claude', 'chat_gpt')");
 
                             t.HasCheckConstraint("ck_refresh_tokens_revoke_reason", "`revoke_reason` IN ('rotated', 'superseded', 'signed_out', 'revoked')");
                         });
@@ -8066,6 +8077,11 @@ namespace ID_Indetails.api.Data.Migrations
                         new
                         {
                             RoleCode = "super_admin",
+                            PermissionCode = "site_hours:view"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
                             PermissionCode = "client:view"
                         },
                         new
@@ -8355,6 +8371,11 @@ namespace ID_Indetails.api.Data.Migrations
                         },
                         new
                         {
+                            RoleCode = "super_admin",
+                            PermissionCode = "connector:use"
+                        },
+                        new
+                        {
                             RoleCode = "admin",
                             PermissionCode = "project:view"
                         },
@@ -8452,6 +8473,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             RoleCode = "admin",
                             PermissionCode = "site_progress:manage"
+                        },
+                        new
+                        {
+                            RoleCode = "admin",
+                            PermissionCode = "site_hours:view"
                         },
                         new
                         {
@@ -12566,6 +12592,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("outside_scope");
 
+                    b.Property<byte?>("ProgressPct")
+                        .HasColumnType("tinyint unsigned")
+                        .HasColumnName("progress_pct");
+
                     b.Property<long>("ProjectId")
                         .HasColumnType("bigint")
                         .HasColumnName("project_id");
@@ -12592,6 +12622,10 @@ namespace ID_Indetails.api.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("user_id");
 
+                    b.Property<long?>("WorkItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("work_item_id");
+
                     b.HasKey("Id")
                         .HasName("pk_work_entries");
 
@@ -12604,6 +12638,9 @@ namespace ID_Indetails.api.Data.Migrations
                     b.HasIndex("TeamId")
                         .HasDatabaseName("ix_work_entries_team_id");
 
+                    b.HasIndex("WorkItemId")
+                        .HasDatabaseName("ix_work_entries_work_item_id");
+
                     b.HasIndex("ProjectId", "StartedAt")
                         .HasDatabaseName("ix_work_entries_project_id_started_at");
 
@@ -12613,6 +12650,8 @@ namespace ID_Indetails.api.Data.Migrations
                     b.ToTable("work_entries", null, t =>
                         {
                             t.HasCheckConstraint("ck_work_entries_ends_after_start", "`ended_at` > `started_at`");
+
+                            t.HasCheckConstraint("ck_work_entries_work_item_progress", "(`work_item_id` IS NULL AND `progress_pct` IS NULL) OR (`work_item_id` IS NOT NULL AND `progress_pct` IS NOT NULL AND `progress_pct` <= 100)");
                         });
                 });
 
@@ -15804,11 +15843,19 @@ namespace ID_Indetails.api.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_work_entries_users_user_id");
 
+                    b.HasOne("ID_Indetails.api.Models.ProjectWorkItem", "WorkItem")
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_entries_project_work_items_work_item_id");
+
                     b.Navigation("AttachmentFile");
 
                     b.Navigation("Project");
 
                     b.Navigation("User");
+
+                    b.Navigation("WorkItem");
                 });
 
             modelBuilder.Entity("ID_Indetails.api.Models.WorkEntryComment", b =>

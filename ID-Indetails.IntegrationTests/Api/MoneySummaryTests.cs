@@ -95,6 +95,8 @@ public class MoneySummaryTests(ApiFactory api) : IClassFixture<ApiFactory>
         summary.Billing.Received.ShouldBe(1500m);
         summary.Billing.OnAccount.ShouldBe(500m);
         summary.Billing.Outstanding.ShouldBe(2000m);
+        // owed: 10,000 agreed less the 1,500 received, invoiced or not
+        summary.Billing.Owed.ShouldBe(8500m);
         summary.Billing.Overdue.ShouldBe(2000m);
         summary.Billing.OverdueCount.ShouldBe(1);
         summary.Billing.OldestOverdueDays.ShouldBe(15);
@@ -126,7 +128,10 @@ public class MoneySummaryTests(ApiFactory api) : IClassFixture<ApiFactory>
         var billing = await OkAsync<FinanceBillingResponse>("/api/finance/design/billing", admin.AccessToken);
         billing.Aging.Single(a => a.FromDays == 1).Amount.ShouldBe(2000m);
         billing.OpenInvoices.Single().DaysOverdue.ShouldBe(15);
-        billing.ByClient.Single().ClientId.ShouldBe(clientId);
+        var owing = billing.ByClient.Single();
+        (owing.ClientId, owing.Owed).ShouldBe((clientId, 8500m));
+        var owedOn = owing.Projects.Single();
+        (owedOn.ProjectId, owedOn.Price, owedOn.Received, owedOn.Owed, owedOn.Overdue).ShouldBe((project.Id, 10_000m, 1500m, 8500m, 2000m));
         billing.ByMethod.ShouldContain(m => m.Method == PaymentMethod.Cash && m.Amount == 500m);
         billing.Monthly.Sum(m => m.Collected).ShouldBe(1500m);
 
@@ -180,6 +185,7 @@ public class MoneySummaryTests(ApiFactory api) : IClassFixture<ApiFactory>
         // The project list and the client pages carry the same money, and flag the unconverted December expense.
         var list = await OkAsync<PagedResponse<ProjectSummaryResponse>>($"/api/projects?clientId={clientId}", admin.AccessToken);
         list.Items.Single().Money!.Outstanding.ShouldBe(2000m);
+        (list.Items.Single().Money!.Received, list.Items.Single().Money!.Owed).ShouldBe((1500m, 8500m));
         list.Items.Single().Money!.HasUnconverted.ShouldBeTrue();
         list.Items.Single().Money!.UnpricedLabourMinutes.ShouldBe(0);
         var detail = await OkAsync<ClientResponse>($"/api/clients/{clientId}", admin.AccessToken);

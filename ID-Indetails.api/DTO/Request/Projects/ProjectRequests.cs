@@ -29,6 +29,9 @@ public sealed record ProjectListQuery
     /// <summary>Leaves archived projects out when no <see cref="Status"/> is asked for: the list's "All".</summary>
     public bool ExcludeArchived { get; init; }
 
+    /// <summary>Only projects the client still owes money on. Needs <c>financial:view</c>.</summary>
+    public bool Owing { get; init; }
+
     public ProjectSort Sort { get; init; } = ProjectSort.Start;
 
     public int Page { get; init; } = 1;

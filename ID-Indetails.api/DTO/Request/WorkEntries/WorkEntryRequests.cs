@@ -18,6 +18,15 @@ public sealed record SaveWorkEntryRequest
     public bool? OutsideScope { get; init; }
 
     /// <summary>
+    /// On an Execution site, the work item worked on (<c>GET /api/projects/{id}/work-items</c>); required there with
+    /// <see cref="ProgressPct"/>, and refused on a Design project. Left out of an edit on the same site, both stay as they were.
+    /// </summary>
+    public long? WorkItemId { get; init; }
+
+    /// <summary>How far along that work item is after this work, 0 to 100: the whole of it, not what was added.</summary>
+    public int? ProgressPct { get; init; }
+
+    /// <summary>
     /// Other entries of the caller moved to make room, saved together with this one (the timeline's swap).
     /// Each must still be changeable.
     /// </summary>
@@ -45,7 +54,10 @@ public sealed record WorkEntryMoveRequest
     public DateTime EndedAt { get; init; }
 }
 
-/// <summary>Everyone's Design entries. Days are company-time-zone days, both inclusive, on the start time.</summary>
+/// <summary>
+/// Everyone's entries: Design's, unless one project's or <see cref="BothBusinesses"/> are asked for. Days are
+/// company-time-zone days, both inclusive, on the start time.
+/// </summary>
 public sealed record WorkEntryListQuery
 {
     public DateOnly? From { get; init; }
@@ -57,6 +69,9 @@ public sealed record WorkEntryListQuery
     public long? UserId { get; init; }
 
     public long? ClientId { get; init; }
+
+    /// <summary>Entries on Execution sites too, for a caller who sees their hours: a person's whole day, for example. The export is Design's alone.</summary>
+    public bool BothBusinesses { get; init; }
 
     /// <summary>Matches the description or project title; every word must match.</summary>
     public string? Search { get; init; }
@@ -81,6 +96,13 @@ public sealed record MyWorkEntryListQuery
     public int Page { get; init; } = 1;
 
     public int PageSize { get; init; } = 25;
+}
+
+/// <summary>Which open projects the caller may log work on.</summary>
+public sealed record MyProjectsQuery
+{
+    /// <summary><c>design</c> (left out too) or <c>execution</c>.</summary>
+    public string? Domain { get; init; }
 }
 
 public sealed record AddWorkEntryCommentRequest

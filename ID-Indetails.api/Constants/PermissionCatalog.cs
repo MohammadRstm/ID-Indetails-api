@@ -49,6 +49,7 @@ public static class PermissionCatalog
         new(P.SupplierOrderCreate, "Write orders to suppliers under Execution projects, and see their own", DomainCodes.Execution),
         new(P.SupplierOrderManage, "See, edit and delete everyone's supplier orders", DomainCodes.Execution),
         new(P.SiteProgressManage, "Set sites' work types, their dates and weights, and correct how far along they are", DomainCodes.Execution),
+        new(P.SiteHoursView, "See who logged hours on Execution sites, and how many", DomainCodes.Execution),
 
         new(P.ClientView, "View clients"),
         new(P.ClientCreate, "Add clients"),
@@ -125,6 +126,7 @@ public static class PermissionCatalog
         new(P.ProtonUse, "Ask Proton, the company assistant, which proposes changes only for the person to confirm"),
         new(P.ProtonBudgetManage, "See Proton's costs and usage, and top up its monthly budget"),
         new(P.ProtonMemoryUse, "Have Proton keep a memory file about them: notes it takes from what they tell it, to use in later chats"),
+        new(P.ConnectorUse, "Connect Claude or ChatGPT to Hourline, to read and change from there what they may read and change here"),
     ];
 
     private static readonly string[] CompanyOnly =
@@ -153,6 +155,8 @@ public static class PermissionCatalog
         P.SocialAdsManage, P.SocialLeadsView,
         // Proton keeps a memory file for the people who run the company first (14 Dec 2026)
         P.ProtonMemoryUse,
+        // Claude and ChatGPT: the super admins first, others when they are given it (29 Dec 2026)
+        P.ConnectorUse,
     ];
 
     /// <summary>

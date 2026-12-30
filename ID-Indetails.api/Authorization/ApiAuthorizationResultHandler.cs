@@ -1,9 +1,11 @@
 using ID_Indetails.api.Authorization.Requirements;
+using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.Enums;
 using ID_Indetails.api.Middlewares;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.Extensions.Options;
 
 namespace ID_Indetails.api.Authorization;
 
@@ -11,7 +13,7 @@ namespace ID_Indetails.api.Authorization;
 /// Turns authorization failures into the uniform error response: 401 when not signed in,
 /// 403 <c>password_change_required</c> while a generated password is pending, 403 otherwise.
 /// </summary>
-public sealed class ApiAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
+public sealed class ApiAuthorizationResultHandler(IOptions<ConnectorOptions> connector) : IAuthorizationMiddlewareResultHandler
 {
     private readonly AuthorizationMiddlewareResultHandler _default = new();
 
@@ -23,7 +25,9 @@ public sealed class ApiAuthorizationResultHandler : IAuthorizationMiddlewareResu
     {
         if (authorizeResult.Challenged)
         {
-            context.Response.Headers.WWWAuthenticate = "Bearer";
+            context.Response.Headers.WWWAuthenticate = connector.Value.Enabled && context.Request.Path.StartsWithSegments(ConnectorOptions.Path)
+                ? ConnectorBearer.Challenge(connector.Value, keyRefused: context.Request.Headers.Authorization.Count > 0)
+                : "Bearer";
             await ApiErrorWriter.WriteAsync(
                 context, ErrorType.Authentication, ErrorCodes.Unauthenticated, "You need to sign in.");
             return;

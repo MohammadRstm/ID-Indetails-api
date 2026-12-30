@@ -255,7 +255,7 @@ public sealed class ProtonToolbox(
         }
         catch (JsonException exception)
         {
-            return Fail(tool.Name, input, ProtonToolStatus.Invalid, exception.Message, watch);
+            return Fail(tool.Name, input, ProtonToolStatus.Invalid, ProtonJson.Problem(exception), watch);
         }
 
         var context = session.Context;

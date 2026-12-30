@@ -33,25 +33,26 @@ public sealed record PipelineQuotedResponse(int Count, decimal Revenue, decimal 
 }
 
 /// <summary>An open client project's agreed money still to come, TVA included as it is billed.</summary>
-public sealed record PipelineProjectResponse(long ProjectId, string Title, string? ClientName, decimal ToBill, decimal Outstanding, decimal Overdue)
+public sealed record PipelineProjectResponse(long ProjectId, string Title, string? ClientName, decimal ToBill, decimal Outstanding, decimal Overdue, decimal Owed)
 {
-    public static PipelineProjectResponse Of(PipelineRules.AgreedProject p) => new(p.ProjectId, p.Title, p.ClientName, p.ToBill, p.Outstanding, p.Overdue);
+    public static PipelineProjectResponse Of(PipelineRules.AgreedProject p) => new(p.ProjectId, p.Title, p.ClientName, p.ToBill, p.Outstanding, p.Overdue, p.Owed);
 }
 
 /// <summary>
 /// Agreed work, TVA included as it is billed: what is left to invoice on the open client projects, what is invoiced and
-/// unpaid (overdue, and due within the due-soon days), and the projects with most left to invoice.
+/// unpaid (overdue, and due within the due-soon days), all that clients still owe (invoiced or not), and the projects with most left to invoice.
 /// </summary>
 public sealed record PipelineAgreedResponse(
     int OpenProjects,
     decimal ToBill,
     decimal Outstanding,
+    decimal Owed,
     decimal Overdue,
     int OverdueCount,
     decimal DueSoon,
     IReadOnlyList<PipelineProjectResponse> TopToBill)
 {
-    public static PipelineAgreedResponse Of(PipelineRules.Agreed a) => new(a.OpenProjects, a.ToBill, a.Outstanding, a.Overdue, a.OverdueCount, a.DueSoon,
+    public static PipelineAgreedResponse Of(PipelineRules.Agreed a) => new(a.OpenProjects, a.ToBill, a.Outstanding, a.Owed, a.Overdue, a.OverdueCount, a.DueSoon,
         a.TopToBill.Select(PipelineProjectResponse.Of).ToList());
 }
 
@@ -77,7 +78,7 @@ public sealed record PipelineLeadsResponse(int Shortlisted, int NewQualified, in
 
 /// <summary>The pipeline's totals over the businesses shown, in USD.</summary>
 public sealed record PipelineTotalsResponse(decimal QuotedRevenue, decimal QuotedClientTotal, int QuotesToChase, decimal ToBill, decimal Outstanding,
-    decimal Overdue, decimal DueSoon);
+    decimal Owed, decimal Overdue, decimal DueSoon);
 
 /// <summary>
 /// The company's pipeline today: the leads (only for holders of lead_search:view, otherwise null), then each business the

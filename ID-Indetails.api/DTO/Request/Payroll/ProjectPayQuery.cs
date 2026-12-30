@@ -9,6 +9,6 @@ public sealed record ProjectPayQuery
     /// <summary>Any day in the period (the week follows the company's week start); today when empty.</summary>
     public DateOnly? Date { get; init; }
 
-    /// <summary>One Design project only.</summary>
+    /// <summary>One project or site only.</summary>
     public long? ProjectId { get; init; }
 }

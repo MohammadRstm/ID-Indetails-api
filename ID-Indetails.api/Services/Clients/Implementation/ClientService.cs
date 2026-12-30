@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Business.Auth;
+using ID_Indetails.api.Business.Billing;
 using ID_Indetails.api.Business.Clients;
 using ID_Indetails.api.Business.Common;
 using ID_Indetails.api.Business.WorkEntries;
@@ -128,7 +129,7 @@ public sealed class ClientService(
             // The money of every matching client is needed to filter and sort, so they are paged here.
             var (all, _) = await clients.SearchAsync(search with { Page = 1, PageSize = int.MaxValue }, cancellationToken);
             var allMoney = await MoneyOfAsync(all, cancellationToken);
-            var matching = all.Where(r => query.Filter != ClientFilter.Owing || allMoney[r.Client.Id].Billing.Outstanding > 0).ToList();
+            var matching = all.Where(r => query.Filter != ClientFilter.Owing || ProjectBilling.IsOwed(allMoney[r.Client.Id].Billing.Owed)).ToList();
             rows = SortedByMoney(matching, allMoney, query.Sort, query.Reverse).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToList();
             total = matching.Count;
             money = allMoney;
@@ -139,14 +140,13 @@ public sealed class ClientService(
             money = actor.Has(PermissionCodes.FinancialView) ? await MoneyOfAsync(rows, cancellationToken) : null;
         }
 
-        var work = actor.Has(PermissionCodes.WorkEntryViewAll)
-            ? (await clients.WorkAsync(rows.Select(r => r.Client.Id).ToList(), cancellationToken)).ToDictionary(w => w.ClientId)
-            : null;
+        var withHours = rows.Where(r => SeesWorkOf(actor, r.Client.DomainCode)).Select(r => r.Client.Id).ToList();
+        var work = (await clients.WorkAsync(withHours, cancellationToken)).ToDictionary(w => w.ClientId);
         return new PagedResponse<ClientSummaryResponse>(
             rows.Select(r => ToSummary(r) with
                 {
                     Money = money?[r.Client.Id],
-                    Work = work is null ? null
+                    Work = !withHours.Contains(r.Client.Id) ? null
                         : work.TryGetValue(r.Client.Id, out var w) ? new ClientListWorkResponse(w.Minutes, w.LastStartedAt)
                         : new ClientListWorkResponse(0, null),
                 })
@@ -160,9 +160,9 @@ public sealed class ClientService(
     {
         var actor = await ActorAsync(cancellationToken);
         var client = await DescribeAsync(actor, clientId, cancellationToken);
-        if (actor.Has(PermissionCodes.WorkEntryViewAll))
+        if (SeesWorkOf(actor, client.Domain))
         {
-            client = client with { Work = await WorkOfAsync(clientId, cancellationToken) };
+            client = client with { Work = await WorkOfAsync(clientId, client.Domain, cancellationToken) };
         }
 
         if (!actor.Has(PermissionCodes.FinancialView))
@@ -383,10 +383,13 @@ public sealed class ClientService(
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    /// <summary>Hours on clients are for whoever sees everyone's work; an Execution client's are its sites', which need their own permission too.</summary>
+    private static bool SeesWorkOf(UserAccess actor, string business) => actor.Has(PermissionCodes.WorkEntryViewAll) && actor.SeesHoursOf(business);
+
     /// <summary>The client's logged work: the last 12 months and who logged it, most time first.</summary>
-    private async Task<ClientWorkResponse> WorkOfAsync(long clientId, CancellationToken cancellationToken)
+    private async Task<ClientWorkResponse> WorkOfAsync(long clientId, string business, CancellationToken cancellationToken)
     {
-        var rows = await entries.RowsAsync(new WorkEntrySearch(ClientId: clientId), cancellationToken);
+        var rows = await entries.RowsAsync(new WorkEntrySearch(ClientId: clientId, Businesses: [business]), cancellationToken);
         var thisMonth = WorkStats.MonthStartOf(clock.CompanyToday);
         var byMonth = rows
             .GroupBy(r => WorkStats.MonthStartOf(clock.ToCompanyDate(r.StartedAt)))
@@ -433,7 +436,7 @@ public sealed class ClientService(
             ClientSort.Revenue => By(r => money[r.Client.Id].Revenue),
             ClientSort.Profit => By(r => money[r.Client.Id].Profit),
             ClientSort.Margin => By(r => money[r.Client.Id].Margin ?? decimal.MinValue),
-            ClientSort.Outstanding => By(r => money[r.Client.Id].Billing.Outstanding),
+            ClientSort.Outstanding => By(r => money[r.Client.Id].Billing.Owed),
             // Filtered by money but sorted by something else: the repository's order stands.
             _ => null,
         };

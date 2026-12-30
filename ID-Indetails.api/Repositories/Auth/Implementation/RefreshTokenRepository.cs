@@ -64,6 +64,19 @@ public sealed class RefreshTokenRepository(IdIndetailsDbContext db) : IRefreshTo
         => db.RefreshTokens.AnyAsync(
             t => t.UserId == userId && t.SessionId == sessionId && t.RevokedAt == null && t.ExpiresAt > now, cancellationToken);
 
+    public Task<bool> WasSessionEndedAsync(Guid sessionId, CancellationToken cancellationToken = default)
+        => db.RefreshTokens.AnyAsync(
+            t => t.SessionId == sessionId && (t.RevokeReason == RevokeReason.SignedOut || t.RevokeReason == RevokeReason.Revoked), cancellationToken);
+
+    public async Task<IReadOnlyList<ClientSession>> ListConnectionsAsync(
+        long userId, IReadOnlyList<RefreshTokenClient> clients, DateTime now, CancellationToken cancellationToken = default)
+        => await db.RefreshTokens
+            .Where(t => t.UserId == userId && t.SessionId != null && clients.Contains(t.Client))
+            .GroupBy(t => new { t.SessionId, t.Client })
+            .Where(g => g.Any(t => t.RevokedAt == null && t.ExpiresAt > now))
+            .Select(g => new ClientSession(g.Key.SessionId!.Value, g.Key.Client, g.Min(t => t.CreatedAt), g.Max(t => t.CreatedAt)))
+            .ToListAsync(cancellationToken);
+
     public Task RevokeSessionAsync(Guid sessionId, DateTime revokedAt, RevokeReason reason, CancellationToken cancellationToken = default)
         => db.RefreshTokens
             .Where(t => t.SessionId == sessionId && t.RevokedAt == null)

@@ -1,6 +1,8 @@
+using ID_Indetails.api.Business.Activity;
 using ID_Indetails.api.Business.Clients;
 using ID_Indetails.api.Business.Common;
 using ID_Indetails.api.Data;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Models;
 using ID_Indetails.api.Repositories.Activity.Abstraction;
 using Microsoft.EntityFrameworkCore;
@@ -53,6 +55,13 @@ public sealed class ActivityFeedRepository(IdIndetailsDbContext db) : IActivityF
         {
             var excluded = search.ExcludedKinds.ToList();
             query = query.Where(e => !excluded.Contains(e.Kind));
+        }
+
+        if (search.HoursHiddenOf is { Count: > 0 } hidden)
+        {
+            var hiddenOf = hidden.ToList();
+            var work = ActivityGroups.KindsOf(ActivityGroup.Work).ToList();
+            query = query.Where(e => e.DomainCode == null || !hiddenOf.Contains(e.DomainCode) || !work.Contains(e.Kind));
         }
 
         if (search.ProjectId is { } projectId)

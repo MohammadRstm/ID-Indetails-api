@@ -7,6 +7,7 @@ using ID_Indetails.api.Constants;
 using ID_Indetails.api.Controllers;
 using ID_Indetails.api.DTO.Request.Payroll;
 using ID_Indetails.api.DTO.Request.WorkEntries;
+using ID_Indetails.api.DTO.Response.Execution;
 using ID_Indetails.api.DTO.Response.Projects;
 using ID_Indetails.api.DTO.Response.WorkEntries;
 using ID_Indetails.api.Enums;
@@ -17,6 +18,7 @@ using ID_Indetails.api.Repositories.Auth.Abstraction;
 using ID_Indetails.api.Repositories.Projects.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Employees.Abstraction;
+using ID_Indetails.api.Services.Execution.Abstraction;
 using ID_Indetails.api.Services.Payroll.Abstraction;
 using ID_Indetails.api.Services.Projects.Abstraction;
 using ID_Indetails.api.Services.Teams.Abstraction;
@@ -72,13 +74,18 @@ public sealed class ProposeCommentWorkEntryTool(
         var preview = new ProtonPreview(
             $"Comment on {entry.Person.Name}'s work",
             [
-                new ProtonChange("Entry", null, $"{clock.Local(entry.StartedAt)}, {entry.Project.Title}: {ProtonText.Cut(entry.Description, 120)}"),
+                new ProtonChange("Entry", null, WorkText.Line(clock, entry)),
                 new ProtonChange("Comment", null, request.Body),
             ],
             entry.Person.Id == context.Access.UserId ? null : $"{entry.Person.Name} is notified.");
         if (input.SendToGroup)
         {
             CheckGroupAllowed(context.OwnWords);
+            if (entry.Project.Domain != DomainCodes.Design)
+            {
+                throw new ProtonToolInputException("Work on a site isn't shared to a department chat: post the comment alone.");
+            }
+
             var team = (await employees.GetAsync(entry.Person.Id, cancellationToken)).Team
                 ?? throw new ProtonToolInputException($"{entry.Person.Name} isn't in a department, so there is no department chat to share it to.");
             var members = (await TeamText.FindAsync(teams, team.Id, cancellationToken)).MemberCount;
@@ -92,7 +99,7 @@ public sealed class ProposeCommentWorkEntryTool(
             };
         }
 
-        return (new CommentWorkEntryArgs(entry.Id, request), preview, new ProtonRef(ProtonRefType.Project, entry.Project.Id, entry.Project.Title, DomainCodes.Design));
+        return (new CommentWorkEntryArgs(entry.Id, request), preview, WorkText.Ref(entry));
     }
 
     protected override object RequestOf(CommentWorkEntryArgs args) => args.Request;
@@ -107,10 +114,10 @@ public sealed class ProposeCommentWorkEntryTool(
         var project = (await workEntries.GetAsync(args.WorkEntryId, cancellationToken)).Entry.Project;
         var comment = await comments.AddAsync(args.WorkEntryId, args.Request, cancellationToken);
         return new ProtonActionDone(comment.SentToGroup ? "Posted the comment and shared it to the department chat." : "Posted the comment.", "work_entry_comment", comment.Id,
-            [new ProtonRef(ProtonRefType.Project, project.Id, project.Title, DomainCodes.Design)]);
+            [new ProtonRef(ProtonRefType.Project, project.Id, project.Title, project.Domain)]);
     }
 
-    // the project's timeline tab, where its entries and their comments are
+    // the project's timeline tab, where its entries and their comments are, on a site too
     protected override ProtonResultPlace PlaceOf(CommentWorkEntryArgs args, ProtonActionDone done)
         => ProtonResultPlace.Of(done.Refs[0], ProtonProjectSection.Timeline);
 
@@ -134,7 +141,7 @@ public sealed record MyWorkArgs(long? EntryId, SaveWorkEntryRequest Request, Sav
 
 public sealed record LogWorkInput : ProtonActionInput
 {
-    [Description("The project worked on (from find or list_my_work).")]
+    [Description("The Design project or Execution site worked on (from find or list_my_work).")]
     public required long ProjectId { get; init; }
 
     [Description("The day, in the company's time zone. Default today.")]
@@ -148,6 +155,12 @@ public sealed record LogWorkInput : ProtonActionInput
 
     [Description("What they did, in their words.")]
     public string? Description { get; init; }
+
+    [Description("On a site only, and needed there: the work type worked on, by its name in get_site_progress.")]
+    public string? WorkType { get; init; }
+
+    [Description("On a site only, and needed there: how far along that work type is now in all, 0 to 100, exactly as the user said it.")]
+    public int? ProgressPct { get; init; }
 }
 
 /// <summary>
@@ -155,15 +168,16 @@ public sealed record LogWorkInput : ProtonActionInput
 /// overtime, from the same preview the log form shows; the app's own rules (edit window, overlaps, future entries) apply.
 /// </summary>
 public sealed class ProposeLogWorkTool(
-    IProjectService projects, IWorkEntryService workEntries, IMyTimeService myTime, IClock clock,
+    IProjectService projects, ISiteProgressService progress, IWorkEntryService workEntries, IMyTimeService myTime, IClock clock,
     IUserRepository users, IProjectDepartmentRepository departments)
     : ProtonActionTool<LogWorkInput, MyWorkArgs>
 {
     public override string Name => "propose_log_work";
 
     public override string Description =>
-        "Propose logging the user's own work on a project: a day, start and end in company time, and what they did. " +
-        "Nothing is logged until they confirm the card.";
+        "Propose logging the user's own work on a project: a day, start and end in company time, and what they did. On an " +
+        "Execution site (for people who work in both businesses), also the work type and how far along it is now: ask for " +
+        "whichever they didn't say. Nothing is logged until they confirm the card.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Low;
 
@@ -183,7 +197,20 @@ public sealed class ProposeLogWorkTool(
             new("Description", null, request.Description ?? "none"),
         };
         var note = await WorkText.OvertimeAsync(myTime, request, null, cancellationToken);
-        note = Join(note, await DepartmentNoteAsync(project, context, cancellationToken));
+        if (project.Domain == DomainCodes.Execution)
+        {
+            var (item, pct) = WorkText.ReportOf(context, await progress.GetAsync(project.Id, cancellationToken), input.WorkType, input.ProgressPct);
+            request = request with { WorkItemId = item.Id, ProgressPct = pct };
+            changes.Add(new ProtonChange("Work type", null, item.WorkType.Name));
+            changes.Add(new ProtonChange("Percentage", $"{item.ProgressPct}%", $"{pct}%"));
+            note = WorkText.Join(note, WorkText.LowerNote(item, pct));
+        }
+        else
+        {
+            WorkText.RefuseReport(input.WorkType, input.ProgressPct);
+        }
+
+        note = WorkText.Join(note, await DepartmentNoteAsync(project, context, cancellationToken));
         return (new MyWorkArgs(null, request, null), new ProtonPreview("Log your work", changes, note), ProjectText.Ref(project));
     }
 
@@ -221,9 +248,6 @@ public sealed class ProposeLogWorkTool(
             ? null
             : $"Your department isn't one of {project.Title}'s, so these hours wait, not logged yet, until it is added to the project.";
     }
-
-    private static string? Join(string? first, string? second)
-        => first is null ? second : second is null ? first : $"{first} {second}";
 }
 
 public sealed record UpdateMyWorkInput : ProtonActionInput
@@ -242,18 +266,25 @@ public sealed record UpdateMyWorkInput : ProtonActionInput
     public string? End { get; init; }
 
     public string? Description { get; init; }
+
+    [Description("On a site only: another of its work types, by name. Give progress_pct with it. Needed when moving the entry to a site.")]
+    public string? WorkType { get; init; }
+
+    [Description("On a site only: how far along the work type was after this work, 0 to 100, exactly as the user said it.")]
+    public int? ProgressPct { get; init; }
 }
 
 /// <summary>Edits one of the user's own work entries, through PUT /api/work-entries/{id} once confirmed, while it is still editable.</summary>
 public sealed class ProposeUpdateMyWorkTool(
-    IWorkEntryQueryService queries, IWorkEntryService workEntries, IProjectService projects, IMyTimeService myTime, IClock clock)
+    IWorkEntryQueryService queries, IWorkEntryService workEntries, IProjectService projects, ISiteProgressService progress,
+    IMyTimeService myTime, IClock clock)
     : ProtonActionTool<UpdateMyWorkInput, MyWorkArgs>
 {
     public override string Name => "propose_update_my_work";
 
     public override string Description =>
-        "Propose changing one of the user's own work entries (its project, time or description) while it is still " +
-        "editable. Nothing changes until they confirm the card.";
+        "Propose changing one of the user's own work entries (its project, time or description, and on a site its work type " +
+        "or percentage) while it is still editable. Nothing changes until they confirm the card.";
 
     public override ProtonActionRisk Risk => ProtonActionRisk.Low;
 
@@ -274,9 +305,37 @@ public sealed class ProposeUpdateMyWorkTool(
             input.Description ?? entry.Description) with { AttachmentFileId = before.AttachmentFileId };
 
         var changes = new List<ProtonChange>();
-        if (after.ProjectId != before.ProjectId)
+        var moved = after.ProjectId != before.ProjectId ? await projects.GetAsync(after.ProjectId, cancellationToken) : null;
+        if (moved is not null)
         {
-            changes.Add(new ProtonChange("Project", entry.Project.Title, (await projects.GetAsync(after.ProjectId, cancellationToken)).Title));
+            changes.Add(new ProtonChange("Project", entry.Project.Title, moved.Title));
+        }
+
+        // on the same site, what isn't given stays; another work type, or another site, has its own percentage
+        string? lower = null;
+        if ((moved?.Domain ?? entry.Project.Domain) != DomainCodes.Execution)
+        {
+            WorkText.RefuseReport(input.WorkType, input.ProgressPct);
+        }
+        else if (moved is null && input.WorkType is null)
+        {
+            MoneyText.RequireGiven(context, input.ProgressPct);
+            after = after with { WorkItemId = before.WorkItemId, ProgressPct = input.ProgressPct ?? before.ProgressPct };
+        }
+        else
+        {
+            var (item, pct) = WorkText.ReportOf(context, await progress.GetAsync(after.ProjectId, cancellationToken), input.WorkType, input.ProgressPct);
+            after = after with { WorkItemId = item.Id, ProgressPct = pct };
+            lower = WorkText.LowerNote(item, pct);
+            if (after.WorkItemId != before.WorkItemId)
+            {
+                changes.Add(new ProtonChange("Work type", entry.WorkType, item.WorkType.Name));
+            }
+        }
+
+        if (after.ProgressPct != before.ProgressPct && after.ProgressPct is { } said)
+        {
+            changes.Add(new ProtonChange("Percentage", before.ProgressPct is { } was ? $"{was}%" : null, $"{said}%"));
         }
 
         if (after.StartedAt != before.StartedAt || after.EndedAt != before.EndedAt)
@@ -294,9 +353,9 @@ public sealed class ProposeUpdateMyWorkTool(
             throw new ProtonToolInputException("Nothing would change: say what should be different.");
         }
 
-        var note = await WorkText.OvertimeAsync(myTime, after, entry.Id, cancellationToken);
+        var note = WorkText.Join(await WorkText.OvertimeAsync(myTime, after, entry.Id, cancellationToken), lower);
         return (new MyWorkArgs(entry.Id, after, before), new ProtonPreview("Change your work entry", changes, note),
-            new ProtonRef(ProtonRefType.Project, entry.Project.Id, entry.Project.Title, DomainCodes.Design));
+            WorkText.Ref(entry));
     }
 
     protected override object RequestOf(MyWorkArgs args) => args.Request;
@@ -351,9 +410,10 @@ public sealed class ProposeDeleteMyWorkTool(IWorkEntryQueryService queries, IWor
         var entry = await WorkText.MineAsync(queries, input.WorkEntryId, context, cancellationToken);
         return (new DeleteMyWorkArgs(entry.Id),
             new ProtonPreview("Delete your work entry",
-                [new ProtonChange("Entry", $"{clock.Local(entry.StartedAt)}, {entry.Project.Title}: {ProtonText.Cut(entry.Description, 120)}", "deleted")],
-                "You can restore it from My work while it is still editable."),
-            new ProtonRef(ProtonRefType.Project, entry.Project.Id, entry.Project.Title, DomainCodes.Design));
+                [new ProtonChange("Entry", WorkText.Line(clock, entry), "deleted")],
+                "You can restore it from My work while it is still editable." +
+                (entry.WorkType is { } type ? $" If nobody has said since how far along {type} is, it goes back to what was said before." : "")),
+            WorkText.Ref(entry));
     }
 
     protected override object? RequestOf(DeleteMyWorkArgs args) => null;
@@ -412,9 +472,9 @@ public sealed class ProposeRestoreMyWorkTool(IWorkEntryQueryService queries, IWo
         var note = await WorkText.OvertimeAsync(myTime, WorkText.RequestOf(entry), null, cancellationToken);
         return (new RestoreMyWorkArgs(entry.Id),
             new ProtonPreview("Restore your work entry",
-                [new ProtonChange("Entry", "deleted", $"{clock.Local(entry.StartedAt)}, {entry.Project.Title}: {ProtonText.Cut(entry.Description, 120)}")],
+                [new ProtonChange("Entry", "deleted", WorkText.Line(clock, entry))],
                 note),
-            new ProtonRef(ProtonRefType.Project, entry.Project.Id, entry.Project.Title, DomainCodes.Design));
+            WorkText.Ref(entry));
     }
 
     protected override object? RequestOf(RestoreMyWorkArgs args) => null;
@@ -473,7 +533,7 @@ public sealed class ProposeSetWorkEntryScopeTool(IWorkEntryQueryService queries,
 
         var changes = new List<ProtonChange>
         {
-            new("Entry", null, $"{entry.Person.Name}, {clock.Local(entry.StartedAt)}, {entry.Project.Title}: {ProtonText.Cut(entry.Description, 120)}"),
+            new("Entry", null, $"{entry.Person.Name}, {WorkText.Line(clock, entry)}"),
             new("Scope", entry.OutsideScope ? "outside the original scope" : "inside the original scope", input.OutsideScope ? "outside the original scope" : "inside the original scope"),
         };
         return (new SetWorkEntryScopeArgs(entry.Id, input.OutsideScope),
@@ -481,7 +541,7 @@ public sealed class ProposeSetWorkEntryScopeTool(IWorkEntryQueryService queries,
                 input.OutsideScope ? $"Mark {entry.Person.Name}'s work as outside the scope" : $"Count {entry.Person.Name}'s work as inside the scope",
                 changes,
                 "The project's work page splits its hours by this. It's recorded in the activity feed."),
-            new ProtonRef(ProtonRefType.Project, entry.Project.Id, entry.Project.Title, DomainCodes.Design));
+            WorkText.Ref(entry));
     }
 
     protected override object? RequestOf(SetWorkEntryScopeArgs args) => new SetWorkEntryScopeRequest { OutsideScope = args.OutsideScope };
@@ -491,12 +551,12 @@ public sealed class ProposeSetWorkEntryScopeTool(IWorkEntryQueryService queries,
         var entry = await workEntries.SetScopeAsync(args.EntryId, new SetWorkEntryScopeRequest { OutsideScope = args.OutsideScope }, cancellationToken);
         return new ProtonActionDone(
             args.OutsideScope ? $"Marked the entry on {entry.Project.Title} as outside the scope." : $"Counted the entry on {entry.Project.Title} as inside the scope.",
-            "work_entry", entry.Id, [new ProtonRef(ProtonRefType.Project, entry.Project.Id, entry.Project.Title, DomainCodes.Design)]);
+            "work_entry", entry.Id, [WorkText.Ref(entry)]);
     }
 
-    // the project's contributors tab, where each person's hours outside the scope are split out
+    // the project's contributors tab, where each person's hours outside the scope are split out; a site's are on its timeline
     protected override ProtonResultPlace PlaceOf(SetWorkEntryScopeArgs args, ProtonActionDone done)
-        => ProtonResultPlace.Of(done.Refs[0], ProtonProjectSection.Contributors);
+        => ProtonResultPlace.Of(done.Refs[0], done.Refs[0].Domain == DomainCodes.Execution ? ProtonProjectSection.Timeline : ProtonProjectSection.Contributors);
 }
 
 /// <summary>Shared times, lookups and wording of the own-work actions.</summary>
@@ -519,13 +579,50 @@ internal static class WorkText
         => new()
         {
             ProjectId = e.Project.Id, StartedAt = e.StartedAt, EndedAt = e.EndedAt, Description = e.Description, AttachmentFileId = e.Attachment?.Id,
-            OutsideScope = e.OutsideScope,
+            OutsideScope = e.OutsideScope, WorkItemId = e.WorkItemId, ProgressPct = e.ProgressPct,
         };
 
     /// <summary>The fields an entry is saved with (its lists of moves and deletes are only for the timeline's swaps).</summary>
     public static bool Same(SaveWorkEntryRequest a, SaveWorkEntryRequest b)
         => a.ProjectId == b.ProjectId && a.StartedAt == b.StartedAt && a.EndedAt == b.EndedAt && a.Description == b.Description
-            && a.AttachmentFileId == b.AttachmentFileId && (a.OutsideScope ?? false) == (b.OutsideScope ?? false);
+            && a.AttachmentFileId == b.AttachmentFileId && (a.OutsideScope ?? false) == (b.OutsideScope ?? false)
+            && a.WorkItemId == b.WorkItemId && a.ProgressPct == b.ProgressPct;
+
+    /// <summary>The site's work type the user named and the percentage they gave for it; both are needed there.</summary>
+    public static (SiteWorkItemResponse Item, int ProgressPct) ReportOf(
+        ProtonToolContext context, SiteProgressResponse site, string? workType, int? progressPct)
+    {
+        if (!site.IsSetUp)
+        {
+            throw new ProtonToolInputException("This site has no work types yet, so no hours can be logged on it: its owner or an Execution admin sets them up first.");
+        }
+
+        var item = SiteProgressText.Find(site, workType ?? throw new ProtonToolInputException(
+            $"Which work type was it? This site has {string.Join(", ", site.Items.Select(i => i.WorkType.Name))}. Ask."));
+        var pct = progressPct ?? throw new ProtonToolInputException($"How far along is {item.WorkType.Name} now, in all? Ask for the percentage.");
+        MoneyText.RequireGiven(context, pct);
+        return (item, pct);
+    }
+
+    public static void RefuseReport(string? workType, int? progressPct)
+    {
+        if (workType is not null || progressPct is not null)
+        {
+            throw new ProtonToolInputException("Only work on an Execution site has a work type and a percentage.");
+        }
+    }
+
+    public static string? LowerNote(SiteWorkItemResponse item, int progressPct)
+        => progressPct < item.ProgressPct ? $"{item.WorkType.Name} is at {item.ProgressPct}% now, so this takes it down." : null;
+
+    public static string? Join(string? first, string? second)
+        => first is null ? second : second is null ? first : $"{first} {second}";
+
+    public static ProtonRef Ref(WorkEntryResponse e) => new(ProtonRefType.Project, e.Project.Id, e.Project.Title, e.Project.Domain);
+
+    /// <summary>An entry in one line: when, where, what, and on a site how far along its work type was.</summary>
+    public static string Line(IClock clock, WorkEntryResponse e)
+        => $"{clock.Local(e.StartedAt)}, {e.Project.Title}: {ProtonText.Cut(e.Description, 120)}{(e.WorkType is { } type ? $" ({type}, {e.ProgressPct}%)" : "")}";
 
     private static int Minute(string time)
         => TimeOnly.TryParseExact(time.Trim(), "H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)

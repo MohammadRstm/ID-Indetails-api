@@ -6,7 +6,7 @@ public enum ClientFilter
     /// <summary>With an active or on-hold project.</summary>
     Active,
 
-    /// <summary>Still owed on their invoices. Needs <c>financial:view</c>.</summary>
+    /// <summary>Still owing on a project, invoiced or not. Needs <c>financial:view</c>.</summary>
     Owing,
 
     /// <summary>With no projects at all.</summary>

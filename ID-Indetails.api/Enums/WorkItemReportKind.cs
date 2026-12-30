@@ -8,4 +8,7 @@ public enum WorkItemReportKind
 
     /// <summary>Said by whoever leads the site, with a reason.</summary>
     Correction,
+
+    /// <summary>Said by someone with the hours they logged on it.</summary>
+    Work,
 }

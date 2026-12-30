@@ -48,12 +48,19 @@ public sealed class MoneyRollup(
     {
         var list = projects.ToList();
         var ids = list.Select(p => p.Id).ToHashSet();
+        var paid = Payments.Where(p => ids.Contains(p.ProjectId)).GroupBy(p => p.ProjectId).ToDictionary(g => g.Key, g => g.Sum(p => p.AmountUsd));
+        // project by project: money paid ahead on one never hides what is owed on another
+        var left = list.Select(p => (p.BillingType == BillingType.Client ? Money(p.Id).RevenueWithTva : 0m) - paid.GetValueOrDefault(p.Id)).ToList();
         return ProjectBilling.Summarise(
             // the client owes the agreed amount with TVA on it
             list.Where(p => p.BillingType == BillingType.Client).Sum(p => Money(p.Id).RevenueWithTva),
             Invoices.Where(i => ids.Contains(i.ProjectId)).ToList(),
             Payments.Where(p => ids.Contains(p.ProjectId)).ToList(),
-            Today);
+            Today) with
+        {
+            Owed = left.Where(x => x > 0).Sum(),
+            PaidAhead = -left.Where(x => x < 0).Sum(),
+        };
     }
 
     /// <summary>
@@ -99,7 +106,8 @@ public sealed class MoneyRollup(
         var billing = Billing([project]);
         return new ProjectListMoneyResponse(
             s.Revenue, s.RecognisedToDate, s.Cost, s.Profit, s.Margin, s.MarginKnown,
-            billing.Invoiced, billing.Outstanding, HasUnconverted([project]), money.UnpricedLabourMinutes);
+            billing.Invoiced, billing.Outstanding, HasUnconverted([project]), money.UnpricedLabourMinutes,
+            billing.Received, billing.Owed, billing.PaidAhead);
     }
 
     /// <summary>
@@ -159,11 +167,11 @@ public sealed class MoneyRollup(
         unpricedMinutes);
 
     public static BillingTotalsResponse BillingTotals(ProjectBilling.Summary b)
-        => new(b.Invoiced, b.Received, b.Outstanding, b.Overdue, b.NotYetInvoiced, b.Drafts);
+        => new(b.Invoiced, b.Received, b.Outstanding, b.Overdue, b.NotYetInvoiced, b.Drafts, b.Owed);
 
     public BillingPositionResponse Position(ProjectBilling.Summary b) => new(
         b.Revenue, b.Invoiced, b.IssuedCount, b.Received, b.OnAccount, b.Outstanding, b.Overdue, b.OverdueCount,
-        DaysSince(b.OldestOverdueDue), b.NotYetInvoiced, b.Drafts, b.PaymentCount);
+        DaysSince(b.OldestOverdueDue), b.NotYetInvoiced, b.Drafts, b.PaymentCount, b.Owed);
 
     public static decimal Hours(int minutes) => Math.Round(minutes / 60m, 2, MidpointRounding.AwayFromZero);
 

@@ -59,6 +59,11 @@ public sealed class ProjectRepository(IdIndetailsDbContext db) : IProjectReposit
             query = query.Where(p => p.Status != ProjectStatus.Archived);
         }
 
+        if (search.Ids is { } ids)
+        {
+            query = query.Where(p => ids.Contains(p.Id));
+        }
+
         if (search.ClientId is { } clientId)
         {
             query = query.Where(p => p.ClientId == clientId);
@@ -115,7 +120,7 @@ public sealed class ProjectRepository(IdIndetailsDbContext db) : IProjectReposit
         => await db.WorkEntries
             .AsNoTracking()
             .Where(e => projectIds.Contains(e.ProjectId) && e.DeletedAt == null && e.StartedAt >= fromUtc)
-            .Select(e => new WorkRow(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.DurationMinutes, e.CreatedAt))
+            .Select(e => new WorkRow(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.DurationMinutes, e.CreatedAt, e.Project.DomainCode))
             .ToListAsync(cancellationToken);
 
     public Task<Project?> GetAsync(long id, CancellationToken cancellationToken = default)

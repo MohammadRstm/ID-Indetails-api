@@ -251,6 +251,19 @@ public static class NotificationKinds
     /// <summary>An active Design project has had no work for 7 days (subject: the project). Once per quiet stretch, while <c>notify_idle</c> is on.</summary>
     public const string ProjectIdle = "project_idle";
 
+    /// <summary>
+    /// An active Execution site needs attention (subject: the site): the <c>warning</c> in the payload is
+    /// <c>deadline_near</c>, <c>deadline_passed</c>, <c>behind</c> or <c>quiet</c>, about the site's own deadline or one
+    /// <c>workType</c>. Once per deadline or quiet stretch, to the site's owner and whoever holds <c>site_progress:manage</c>.
+    /// </summary>
+    public const string SiteProgressWarning = "site_progress_warning";
+
+    /// <summary>
+    /// A site's work type is less far along than it was (subject: the site; <c>progressPct</c> and <c>previousPct</c>),
+    /// said with hours or by a correction, or because the hours that said more are gone. To the same people.
+    /// </summary>
+    public const string SiteProgressDropped = "site_progress_dropped";
+
     /// <summary>Your open requirement is due tomorrow (subject: the requirement).</summary>
     public const string RequirementDueSoon = "requirement_due_soon";
 

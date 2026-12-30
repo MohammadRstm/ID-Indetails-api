@@ -27,7 +27,7 @@ namespace ID_Indetails.api.Services.WorkEntries.Implementation;
 
 /// <summary>
 /// Totals are calculated on each request from the entries themselves (see <see cref="WorkStats"/>), so they are
-/// never stale. Employees see every open project of their domain but only their own hours on it.
+/// never stale. Employees see every open project where they work but only their own hours on it.
 /// </summary>
 public sealed class MyWorkService(
     ICurrentUser currentUser,
@@ -58,7 +58,7 @@ public sealed class MyWorkService(
     {
         var actor = await ActorAsync(cancellationToken);
         var person = (await entries.PeopleAsync([actor.UserId], cancellationToken)).Single();
-        return await SummaryAsync(person, query, withBalance: true, cancellationToken);
+        return await SummaryAsync(actor, person, query, withBalance: true, cancellationToken);
     }
 
     public async Task<WorkSummaryResponse> SummaryForPersonAsync(long userId, WorkSummaryQuery query, CancellationToken cancellationToken = default)
@@ -71,19 +71,23 @@ public sealed class MyWorkService(
         }
 
         // which overtime made up missing hours is pay information, as on their overtime
-        return await SummaryAsync(person, query, withBalance: actor.Has(PermissionCodes.SalaryView), cancellationToken);
+        return await SummaryAsync(actor, person, query, withBalance: actor.Has(PermissionCodes.SalaryView), cancellationToken);
     }
 
-    public async Task<IReadOnlyList<MyProjectResponse>> MyProjectsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MyProjectResponse>> MyProjectsAsync(MyProjectsQuery query, CancellationToken cancellationToken = default)
     {
         var actor = await ActorAsync(cancellationToken);
-        if (!actor.CanSee(DomainCodes.Design))
+        var business = query.Domain ?? DomainCodes.Design;
+        if (!actor.CanSee(business))
         {
             return [];
         }
 
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
-        var open = await entries.OpenProjectsAsync(cancellationToken);
+        var open = await entries.OpenProjectsAsync(business, cancellationToken);
+        // a site takes hours once its work types are set, and only of people who work in both businesses
+        bool TakesWork(WorkProject p) => WorkEntryRules.AcceptsWork(p.Status, settings.HoldLogging)
+            && (business == DomainCodes.Design || (actor.IsHybrid && p.HasWorkItems));
         var contributions = (await entries.ContributionsAsync(open.Select(p => p.Id).ToList(), cancellationToken)).ToLookup(c => c.ProjectId);
 
         return open
@@ -105,7 +109,7 @@ public sealed class MyWorkService(
                     p.ProgressPct,
                     p.StartDate,
                     p.CreatedAt,
-                    WorkEntryRules.AcceptsWork(p.Status, settings.HoldLogging),
+                    TakesWork(p),
                     mine?.Minutes ?? 0,
                     mine?.LastStartedAt,
                     people.OrderByDescending(c => c.LastStartedAt).Select(c => new ContributorResponse(c.UserId, c.UserName)).ToList(),
@@ -128,7 +132,7 @@ public sealed class MyWorkService(
 
         if (project.DomainCode != DomainCodes.Design)
         {
-            throw new BusinessRuleException(ErrorCodes.NotForThisDomain, "Work is only logged on Design projects.");
+            throw new BusinessRuleException(ErrorCodes.NotForThisDomain, "Your work on one project is shown for Design projects. Your hours on sites are in My work.");
         }
 
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
@@ -164,7 +168,8 @@ public sealed class MyWorkService(
         var from = clock.CompanyDayStartUtc(day);
         var to = clock.CompanyDayStartUtc(day.AddDays(1));
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
-        var mine = await entries.ListAsync(new WorkEntrySearch(actor.UserId, From: from, To: to), cancellationToken);
+        var mine = await entries.ListAsync(
+            new WorkEntrySearch(actor.UserId, From: from, To: to, Businesses: DomainCodes.Businesses), cancellationToken);
         var overtimeById = await overtime.OvertimeOfAsync(mine, cancellationToken);
         var domainMeetings = actor.CanSee(DomainCodes.Design)
             ? await meetings.ListAsync(
@@ -239,9 +244,17 @@ public sealed class MyWorkService(
     }
 
     /// <param name="withBalance">Whether to say how much of the overtime made up missing hours.</param>
-    private async Task<WorkSummaryResponse> SummaryAsync(WorkPerson person, WorkSummaryQuery query, bool withBalance, CancellationToken cancellationToken)
+    private async Task<WorkSummaryResponse> SummaryAsync(
+        UserAccess actor,
+        WorkPerson person,
+        WorkSummaryQuery query,
+        bool withBalance,
+        CancellationToken cancellationToken)
     {
-        var views = await entries.ListAsync(new WorkEntrySearch(UserId: person.Id), cancellationToken);
+        // their whole time, on either business; to someone else, a project of one whose hours they can't see is never named
+        bool Named(WorkEntryView e) => person.Id == actor.UserId ? actor.CanSee(e.ProjectDomain) : actor.SeesHoursOf(e.ProjectDomain);
+        var views = await entries.ListAsync(new WorkEntrySearch(UserId: person.Id, Businesses: DomainCodes.Businesses), cancellationToken);
+        var visible = views.Where(Named).ToList();
         var overtimeById = await overtime.OvertimeOfAsync(views, cancellationToken);
         var calendar = CompanyCalendar.Of(await company.GetSettingsAsync(cancellationToken: cancellationToken));
         var today = clock.CompanyToday;
@@ -255,19 +268,22 @@ public sealed class MyWorkService(
         var (activeDays, longestStreak) = WorkStats.Streaks(worked, yearAgo, today);
         var words = query.Search?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
         // a day is drawn in the colour of the project with the most time that day
-        var topProject = WorkStats.TopProjectByDay(worked);
-        var tints = views.GroupBy(e => e.ProjectId).ToDictionary(g => g.Key, g => g.First().ProjectTint);
+        var topProject = WorkStats.TopProjectByDay(visible.Select(ToWorked));
+        var tints = visible.GroupBy(e => e.ProjectId).ToDictionary(g => g.Key, g => g.First().ProjectTint);
         string? TintOn(DateOnly day) => topProject.TryGetValue(day, out var projectId) ? tints[projectId] : null;
 
-        var inRange = views.Where(e =>
+        bool InRange(WorkEntryView e)
         {
             var day = clock.ToCompanyDate(e.StartedAt);
-            return (query.From is null || day >= query.From)
-                && (query.To is null || day <= query.To)
-                && (query.ProjectId is null || e.ProjectId == query.ProjectId)
-                && words.All(w => e.Description.Contains(w, StringComparison.OrdinalIgnoreCase)
-                    || e.ProjectTitle.Contains(w, StringComparison.OrdinalIgnoreCase));
-        });
+            return (query.From is null || day >= query.From) && (query.To is null || day <= query.To);
+        }
+
+        var listed = visible.Where(e => InRange(e)
+            && (query.ProjectId is null || e.ProjectId == query.ProjectId)
+            && words.All(w => e.Description.Contains(w, StringComparison.OrdinalIgnoreCase)
+                || e.ProjectTitle.Contains(w, StringComparison.OrdinalIgnoreCase)));
+        // a search or a project asked for is about projects the caller can see
+        var unnamed = views.Where(e => query.ProjectId is null && words.Length == 0 && !Named(e) && InRange(e));
 
         return new WorkSummaryResponse(
             new WorkEntryPersonResponse(person.Id, person.Name),
@@ -293,7 +309,7 @@ public sealed class MyWorkService(
             longestStreak,
             ToWeeks(WorkStats.Weekly(worked, today, SummaryWeeks, calendar.FirstDayOfWeek)),
             WorkStats.Daily(worked.Where(w => w.Day >= yearAgo)).Select(d => new DayTotalResponse(d.Day, d.Minutes, TintOn(d.Day))).ToList(),
-            inRange
+            listed
                 .GroupBy(e => e.ProjectId)
                 .Select(g => new ProjectTimeResponse(
                     g.Key,
@@ -304,8 +320,14 @@ public sealed class MyWorkService(
                     g.Sum(e => e.Minutes),
                     g.Sum(e => overtimeById.GetValueOrDefault(e.Id)),
                     g.Count(),
-                    g.Max(e => e.StartedAt)))
+                    g.Max(e => e.StartedAt),
+                    g.First().ProjectDomain))
                 .OrderByDescending(p => p.Minutes)
+                .ToList(),
+            unnamed
+                .GroupBy(e => e.ProjectDomain)
+                .Select(g => new OtherBusinessTimeResponse(
+                    g.Key, g.Sum(e => e.Minutes), g.Sum(e => overtimeById.GetValueOrDefault(e.Id)), g.Count()))
                 .ToList());
     }
 

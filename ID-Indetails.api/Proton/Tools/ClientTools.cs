@@ -38,10 +38,10 @@ public sealed record ListClientsInput
 /// <param name="UnpricedLabourHours">Hours of people with no pay record, left out of the cost.</param>
 public sealed record ClientMoneyRow(
     decimal AgreedRevenue, decimal Cost, decimal AgreedProfit, int? AgreedMarginPct, decimal Received, decimal Outstanding, decimal Overdue,
-    bool HasUnconverted, decimal? UnpricedLabourHours)
+    decimal Owed, bool HasUnconverted, decimal? UnpricedLabourHours)
 {
     public static ClientMoneyRow Of(ClientMoneyResponse m) => new(
-        m.Revenue, m.Cost.Total, m.Profit, ProtonAnalysis.Pct(m.Margin), m.Billing.Received, m.Billing.Outstanding, m.Billing.Overdue,
+        m.Revenue, m.Cost.Total, m.Profit, ProtonAnalysis.Pct(m.Margin), m.Billing.Received, m.Billing.Outstanding, m.Billing.Overdue, m.Billing.Owed,
         m.Cost.Unconverted.Count > 0 || m.UnconvertedInvoices.Count > 0,
         m.Cost.UnpricedLabourMinutes > 0 ? ProtonText.Hours(m.Cost.UnpricedLabourMinutes) : null);
 }

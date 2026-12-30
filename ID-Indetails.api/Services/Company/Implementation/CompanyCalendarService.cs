@@ -1,19 +1,23 @@
+using ID_Indetails.api.Authorization;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Response.Company;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Repositories.TimeOff.Abstraction;
 using ID_Indetails.api.Repositories.WorkEntries.Abstraction;
+using ID_Indetails.api.Services.Auth.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Company.Abstraction;
 
 namespace ID_Indetails.api.Services.Company.Implementation;
 
 /// <summary>
-/// Design work and time off across the company, day by day. An entry counts on the company day it starts, as in Log
-/// work; the department is the one it was logged in. Time off counts on each day a granted request took, from its first
-/// day, except a holiday, which wins over time off.
+/// Work on projects and sites, and time off, across the company, day by day. An entry counts on the company day it
+/// starts, as in Log work; the department is the one it was logged in. Time off counts on each day a granted request took, from its first
+/// day, except a holiday, which wins over time off. Sites' hours are there only for a caller who may see them.
 /// </summary>
 public sealed class CompanyCalendarService(
+    ICurrentUser currentUser,
+    IPermissionService permissions,
     IWorkEntryRepository entries,
     ITimeOffRepository timeOff,
     IHolidayCalendar holidays,
@@ -32,7 +36,9 @@ public sealed class CompanyCalendarService(
         var first = new DateOnly(year, 1, 1);
         var last = new DateOnly(year, 12, 31);
         var work = (await entries.RowsAsync(
-                new WorkEntrySearch(From: clock.CompanyDayStartUtc(first), To: clock.CompanyDayStartUtc(last.AddDays(1))),
+                new WorkEntrySearch(
+                    From: clock.CompanyDayStartUtc(first), To: clock.CompanyDayStartUtc(last.AddDays(1)),
+                    Businesses: await BusinessesAsync(cancellationToken)),
                 cancellationToken))
             .GroupBy(r => clock.ToCompanyDate(r.StartedAt))
             .ToDictionary(g => g.Key, g => (Minutes: g.Sum(r => r.Minutes), People: g.Select(r => r.UserId).Distinct().Count()));
@@ -50,7 +56,8 @@ public sealed class CompanyCalendarService(
 
     public async Task<CompanyCalendarDayResponse> DayAsync(DateOnly day, CancellationToken cancellationToken = default)
     {
-        var dayEntries = await entries.CalendarEntriesAsync(clock.CompanyDayStartUtc(day), clock.CompanyDayStartUtc(day.AddDays(1)), cancellationToken);
+        var dayEntries = await entries.CalendarEntriesAsync(
+            clock.CompanyDayStartUtc(day), clock.CompanyDayStartUtc(day.AddDays(1)), await BusinessesAsync(cancellationToken), cancellationToken);
         var holiday = (await holidays.DaysAsync(cancellationToken)).GetValueOrDefault(day);
 
         var projects = dayEntries
@@ -59,6 +66,7 @@ public sealed class CompanyCalendarService(
                 p.Key,
                 p.First().ProjectTitle,
                 p.First().ProjectCode,
+                p.First().ProjectDomain,
                 p.First().ProjectTint,
                 p.Sum(e => e.Minutes),
                 p.GroupBy(e => (e.UserId, e.Department))
@@ -90,6 +98,12 @@ public sealed class CompanyCalendarService(
 
         return new CompanyCalendarDayResponse(day, holiday, dayEntries.Sum(e => e.Minutes), projects, departments, away);
     }
+
+    /// <summary>Whose work the calendar holds: Design's, and the sites' too for a caller who sees their hours.</summary>
+    private async Task<IReadOnlyList<string>> BusinessesAsync(CancellationToken cancellationToken)
+        => (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).SeesHoursOf(DomainCodes.Execution)
+            ? DomainCodes.Businesses
+            : [DomainCodes.Design];
 
     /// <summary>Each day from <paramref name="from"/> to <paramref name="to"/> someone took off, but the holidays.</summary>
     private async Task<IReadOnlyList<(DateOnly Day, long UserId, bool Paid)>> OffAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)

@@ -39,6 +39,7 @@ using ID_Indetails.api.Services.Portal.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.Files.Abstraction;
 using ID_Indetails.api.Services.MoneySummaries.Abstraction;
+using ID_Indetails.api.Services.MoneySummaries.Implementation;
 using ID_Indetails.api.Services.Projects.Abstraction;
 using ID_Indetails.api.Services.WorkEntries.Implementation;
 
@@ -78,9 +79,11 @@ public sealed class ProjectService(
     public async Task<PagedResponse<ProjectSummaryResponse>> ListAsync(ProjectListQuery query, CancellationToken cancellationToken = default)
     {
         var actor = await ActorAsync(cancellationToken);
-        if (query.Sort == ProjectSort.Hours && !actor.Has(PermissionCodes.WorkEntryViewAll))
+        // whoever sorts by hours may see them on every project the list can hold
+        IReadOnlyList<string> businesses = query.Domain is { } asked ? [asked] : actor.VisibleBusinesses;
+        if (query.Sort == ProjectSort.Hours && !businesses.All(actor.SeesHoursOf))
         {
-            throw new ForbiddenException(ErrorCodes.Forbidden, "Sorting projects by hours needs work_entry:view_all.");
+            throw new ForbiddenException(ErrorCodes.Forbidden, "Sorting projects by hours needs work_entry:view_all, or site_hours:view for sites.");
         }
 
         var period = OpenPeriodOf(query.Year, query.Quarter);
@@ -90,18 +93,31 @@ public sealed class ProjectService(
             return new PagedResponse<ProjectSummaryResponse>([], query.Page, query.PageSize, 0);
         }
 
-        var (items, total) = await projects.SearchAsync(SearchOf(actor, query, period, query.Page, query.PageSize), cancellationToken);
+        var search = SearchOf(actor, query, period, query.Page, query.PageSize);
+        if (query.Owing)
+        {
+            // what is owed is worked out, not stored: find the projects first, then page and sort them as usual
+            actor.Require(PermissionCodes.FinancialView);
+            var matching = await projects.MatchingAsync(search, cancellationToken);
+            search = search with { Ids = StillOwed(matching, await moneyRollups.LoadAsync(matching, cancellationToken)).Select(p => p.Id).ToList() };
+        }
+
+        var (items, total) = await projects.SearchAsync(search, cancellationToken);
 
         // One batched load of each kind for the whole page, never a query per project.
-        var work = actor.Has(PermissionCodes.WorkEntryViewAll) ? await ListWorkAsync(items, cancellationToken) : null;
+        var work = await ListWorkAsync(items.Where(p => actor.SeesHoursOf(p.DomainCode)).Select(p => p.Id).ToList(), cancellationToken);
         var rollup = actor.Has(PermissionCodes.FinancialView) ? await moneyRollups.LoadAsync(items, cancellationToken) : null;
         var teams = await SiteTeamsAsync(items, cancellationToken);
+        var late = await workItems.LateCountsAsync(
+            items.Where(p => p.DomainCode == DomainCodes.Execution && p.Status == ProjectStatus.Active).Select(p => p.Id).ToList(),
+            clock.CompanyToday, cancellationToken);
         return new PagedResponse<ProjectSummaryResponse>(
             items.Select(p => ToSummary(p) with
             {
                 Money = rollup?.ListMoney(p),
-                Work = work?.GetValueOrDefault(p.Id),
+                Work = work.GetValueOrDefault(p.Id),
                 Team = teams.GetValueOrDefault(p.Id),
+                LateWorkTypes = late.GetValueOrDefault(p.Id),
             }).ToList(),
             query.Page,
             query.PageSize,
@@ -117,10 +133,21 @@ public sealed class ProjectService(
             : await projects.MatchingAsync(SearchOf(actor, query, period, 1, int.MaxValue), cancellationToken);
 
         var rollup = await moneyRollups.LoadAsync(matching, cancellationToken);
+        if (query.Owing)
+        {
+            matching = StillOwed(matching, rollup);
+        }
+
         var client = matching.Where(p => p.BillingType == BillingType.Client).ToList();
         var inHouse = matching.Where(p => p.BillingType != BillingType.Client).ToList();
         decimal Sum(IEnumerable<Project> list, Func<ProjectFinance.Summary, decimal> of)
             => PeriodMoney.Round(list.Sum(p => of(rollup.Money(p.Id).Summary)));
+        var priced = client
+            .Select(p => new ProjectPriceResponse(p.Id, p.Title, p.StartDate, rollup.Money(p.Id).Summary.Revenue))
+            .Where(p => p.Price > 0)
+            .OrderBy(p => p.StartDate).ThenBy(p => p.ProjectId)
+            .ToList();
+        var prices = ProjectPrices.Of(priced.Select(p => p.Price).ToList());
 
         return new ProjectListTotalsResponse(
             matching.Count,
@@ -131,8 +158,12 @@ public sealed class ProjectService(
             Sum(client, s => s.Profit),
             Sum(inHouse, s => s.Cost),
             rollup.HasUnconverted(matching),
+            new ProjectPricesResponse(prices.Average, prices.Deviation, prices.UsualFrom, prices.UsualTo, priced),
             PaymentRules.BaseCurrency);
     }
+
+    private static List<Project> StillOwed(IEnumerable<Project> list, MoneyRollup rollup)
+        => list.Where(p => ProjectBilling.IsOwed(rollup.Billing([p]).Owed)).ToList();
 
     /// <summary>Each Execution site's team (Design projects have none), in one load for the whole page.</summary>
     private async Task<IReadOnlyDictionary<long, SiteTeamResponse>> SiteTeamsAsync(IReadOnlyCollection<Project> items, CancellationToken cancellationToken)
@@ -965,12 +996,11 @@ public sealed class ProjectService(
         return (from, from.AddMonths(quarter is null ? 12 : 3).AddDays(-1));
     }
 
-    /// <summary>The page's Design projects' work: one query for totals and contributors, one for the last 8 weeks.</summary>
+    /// <summary>The work on the page's projects: one query for totals and contributors, one for the last 8 weeks.</summary>
     private async Task<IReadOnlyDictionary<long, ProjectListWorkResponse>> ListWorkAsync(
-        IReadOnlyList<Project> items,
+        IReadOnlyList<long> ids,
         CancellationToken cancellationToken)
     {
-        var ids = items.Where(p => p.DomainCode == DomainCodes.Design).Select(p => p.Id).ToList();
         if (ids.Count == 0)
         {
             return new Dictionary<long, ProjectListWorkResponse>();

@@ -411,6 +411,13 @@ public static class ProtonCoverage
         Elsewhere("Demo.Access", "the demo server's access code, typed on its access page before there is a session (demo server only)"),
         Elsewhere("Demo.Reset", "the demo server's Reset demo button, on its sign-in page (demo server only)"),
         // the phone app: its sign-in, its device for pushes, and the person's push settings
+        // Claude and ChatGPT using Hourline (docs/connector.md)
+        Elsewhere("ConnectorOAuth.Token", "Claude's and ChatGPT's own servers swapping their keys"),
+        Elsewhere("Connector.Answer", "a person's yes to Claude or ChatGPT connecting, on the page the app sent them to"),
+        Elsewhere("Connector.ConfirmChange", "a change asked for in Claude or ChatGPT, confirmed on its own page"),
+        Elsewhere("Connector.CancelChange", "a change asked for in Claude or ChatGPT, cancelled on its own page"),
+        Open("Connector.EndConnection", "it signs one of their own apps out: Proton opens their profile, where Connected apps is"),
+
         Elsewhere("MobileAuth.Login", "the phone app's own sign-in"),
         Elsewhere("MobileAuth.Refresh", "the phone app rotating its own sign-in token"),
         Elsewhere("MobileAuth.Logout", "the phone app ending its own session"),

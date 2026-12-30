@@ -72,7 +72,7 @@ public class PipelineTests(ProtonApiFactory api) : IClassFixture<ProtonApiFactor
         await Boqs.AgreeAsync(superAdmin.AccessToken, boq.Id);
         var agreed = Execution(await PipelineAsync(superAdmin));
         agreed.Quoted.Items.ShouldNotContain(q => q.BoqId == boq.Id);
-        agreed.Agreed.TopToBill.ShouldContain(p => p.ProjectId == site.Id && p.ToBill == 44_770_000m && p.Outstanding == 0m);
+        agreed.Agreed.TopToBill.ShouldContain(p => p.ProjectId == site.Id && p.ToBill == 44_770_000m && p.Outstanding == 0m && p.Owed == 44_770_000m);
     }
 
     private async Task GrantAsync(AuthResponse superAdmin, AuthResponse who, string code)

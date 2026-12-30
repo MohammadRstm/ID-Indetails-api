@@ -19,11 +19,11 @@ public class ProtonEmployeeTests(ProtonApiFactory api) : IClassFixture<ProtonApi
     private readonly AuthTestSteps _steps = new(api);
     private HttpClient Client => _steps.Client;
 
-    private async Task<(ProtonReplyResponse Reply, JsonNode Result)> CallAsync(AuthResponse who, string tool, object input)
+    private async Task<(ProtonReplyResponse Reply, JsonNode Result)> CallAsync(AuthResponse who, string tool, object input, string said = "Please do that.")
     {
         api.Anthropic.Reset();
         api.Anthropic.Reply(FakeAnthropic.ToolUse(tool, input), FakeAnthropic.Text("Done."));
-        var response = await Client.PostJsonAsync("/api/proton/messages", new { text = "Please do that." }, who.AccessToken);
+        var response = await Client.PostJsonAsync("/api/proton/messages", new { text = said }, who.AccessToken);
         response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
         var result = JsonNode.Parse(api.Anthropic.ToolResults(1).Single()["content"]!.GetValue<string>())!;
         return (await response.ReadAsync<ProtonReplyResponse>(), result);
@@ -80,6 +80,45 @@ public class ProtonEmployeeTests(ProtonApiFactory api) : IClassFixture<ProtonApi
         var (delete, _) = await CallAsync(designer, "propose_delete_my_work", new { work_entry_id = entry.Id });
         await ConfirmAsync(designer, delete);
         (await MineAsync(designer)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_hybrid_logs_on_a_site_with_its_work_type_and_the_percentage_they_said()
+    {
+        var (_, _, superAdmin) = await _steps.ActiveSuperAdminAsync();
+        var site = await new ProjectTestSteps(_steps).CreateProjectAsync(superAdmin.AccessToken, DomainCodes.Execution);
+        var today = WorkEntryTestSteps.CompanyDay(DateTime.UtcNow);
+        (await Client.PutJsonAsync($"/api/projects/{site.Id}/work-items",
+                new { siteDeadline = today.AddDays(30), items = new[] { new { workTypeId = 6, deadline = today.AddDays(30) } } }, superAdmin.AccessToken))
+            .IsSuccessStatusCode.ShouldBeTrue();
+        var (_, _, hybrid) = await _steps.InviteAndAcceptAsync(superAdmin, RoleCodes.Employee, DomainCodes.Design);
+        (await Client.PutJsonAsync($"/api/employees/{hybrid.User.Id}/hybrid", new { isHybrid = true }, superAdmin.AccessToken))
+            .IsSuccessStatusCode.ShouldBeTrue();
+        object Log(string? workType, int? pct) => new
+        {
+            project_id = site.Id, day = today.AddDays(-1).ToString("yyyy-MM-dd"), start = "10:00", end = "12:00", description = "Second coat",
+            work_type = workType, progress_pct = pct,
+        };
+
+        // which work type, and a percentage in their own words, or it asks
+        var (nothing, _) = await CallAsync(hybrid, "propose_log_work", Log(null, 45), "Two hours yesterday, now at 45%.");
+        nothing.PendingAction.ShouldBeNull();
+        var (guessed, _) = await CallAsync(hybrid, "propose_log_work", Log("Paint", 45), "Log two hours of paint yesterday.");
+        guessed.PendingAction.ShouldBeNull();
+
+        var (log, _) = await CallAsync(hybrid, "propose_log_work", Log("paint", 45), "Two hours of paint yesterday, now at 45%.");
+        var card = log.PendingAction.ShouldNotBeNull();
+        card.Preview.Changes.Single(c => c.Label == "Work type").After.ShouldBe("Paint");
+        card.Preview.Changes.Single(c => c.Label == "Percentage").ShouldSatisfyAllConditions(c => c.Before.ShouldBe("0%"), c => c.After.ShouldBe("45%"));
+        await ConfirmAsync(hybrid, log);
+        var entry = (await MineAsync(hybrid)).ShouldHaveSingleItem();
+        (entry.Project.Id, entry.WorkType, entry.ProgressPct).ShouldBe((site.Id, "Paint", 45));
+
+        // an edit of the time alone keeps both
+        var (edit, _) = await CallAsync(hybrid, "propose_update_my_work", new { work_entry_id = entry.Id, end = "11:30" });
+        await ConfirmAsync(hybrid, edit);
+        var edited = (await MineAsync(hybrid)).Single();
+        (edited.Minutes, edited.WorkType, edited.ProgressPct).ShouldBe((90, "Paint", 45));
     }
 
     [Fact]

@@ -197,6 +197,11 @@ public static class PushText
             NotificationKinds.ProjectIdle => new("No recent work", Int(payload, "days") is { } days
                 ? $"{project} has had no work for {days} days."
                 : $"{project} has had no work for a while."),
+            NotificationKinds.SiteProgressWarning => SiteWarning(payload, project),
+            NotificationKinds.SiteProgressDropped => new("Progress went down",
+                Int(payload, "previousPct") is { } was && Int(payload, "progressPct") is { } now
+                    ? $"{WorkOn(payload, project)} went from {was}% to {now}%."
+                    : $"{WorkOn(payload, project)} is less far along than it was."),
 
             NotificationKinds.MeetingScheduled => new("Meeting set", $"{actor} set a meeting on {project}."),
             NotificationKinds.MeetingInvited => new("Meeting", $"{actor} invited you to a meeting{onProject}."),
@@ -302,6 +307,24 @@ public static class PushText
             ? $"{actor} {verb} the labour week of {Day(week)} on {project}."
             : $"{actor} {verb} a labour week on {project}.";
     }
+
+    private static PushMessageText SiteWarning(JsonElement? payload, string project)
+    {
+        var (what, days) = (WorkOn(payload, project), Int(payload, "days") ?? 0);
+        var count = days == 1 ? "1 day" : $"{days} days";
+        return Text(payload, "warning") switch
+        {
+            "deadline_near" => new("Deadline near", $"{what} is due {(days == 0 ? "today" : days == 1 ? "tomorrow" : $"in {count}")}, at {Int(payload, "progressPct")}%."),
+            "deadline_passed" => new("Deadline passed", $"{what} is {count} late, at {Int(payload, "progressPct")}%."),
+            "behind" => new("Behind plan", $"{what} is at {Int(payload, "progressPct")}% and should be at {Int(payload, "plannedPct")}%."),
+            "quiet" => new("Nothing logged", $"Nothing was logged on {what} for {count}."),
+            _ => new("Site progress", $"{what} needs attention."),
+        };
+    }
+
+    /// <summary>"Paint on Tower B", or the site alone.</summary>
+    private static string WorkOn(JsonElement? payload, string project)
+        => Text(payload, "workType") is { Length: > 0 } workType ? $"{workType} on {project}" : project;
 
     private static string StatusChange(string? change, string project) => change switch
     {

@@ -263,12 +263,12 @@ public sealed class DomainFinanceService(
         var byClient = projects
             .Where(p => p.ClientId is not null)
             .GroupBy(p => p.ClientId!.Value)
-            .Select(g => (Client: g.First(), Billing: rollup.Billing(g)))
-            .Where(x => x.Billing.Invoiced > 0 || x.Billing.Drafts > 0)
+            .Select(g => (Client: g.First(), Billing: rollup.Billing(g), Projects: OwedOn(g, rollup)))
+            .Where(x => x.Billing.Invoiced > 0 || x.Billing.Drafts > 0 || x.Projects.Count > 0)
             .Select(x => new ClientBillingResponse(
                 x.Client.ClientId!.Value, ClientName(x.Client)!, x.Billing.Revenue, x.Billing.Invoiced, x.Billing.Received,
-                x.Billing.Outstanding, x.Billing.Overdue))
-            .OrderByDescending(c => c.Outstanding)
+                x.Billing.Outstanding, x.Billing.Overdue, x.Billing.Owed, x.Projects))
+            .OrderByDescending(c => c.Owed)
             .ToList();
 
         var open = rollup.Invoices
@@ -297,6 +297,15 @@ public sealed class DomainFinanceService(
             rollup.UnconvertedInvoices());
     }
 
+    private static IReadOnlyList<OwedProjectResponse> OwedOn(IEnumerable<Project> projects, MoneyRollup rollup)
+        => projects
+            .Select(p => (Project: p, Billing: rollup.Billing([p])))
+            .Where(x => ProjectBilling.IsOwed(x.Billing.Owed))
+            .OrderByDescending(x => x.Billing.Owed)
+            .Select(x => new OwedProjectResponse(
+                x.Project.Id, x.Project.Title, x.Project.Status, x.Billing.Revenue, x.Billing.Received, x.Billing.Owed, x.Billing.Overdue))
+            .ToList();
+
     public async Task<IReadOnlyList<FinanceClientResponse>> ClientsAsync(string domain, CancellationToken cancellationToken = default)
     {
         var loaded = await LoadAsync(domain, cancellationToken);
@@ -324,17 +333,6 @@ public sealed class DomainFinanceService(
         var titles = projects.ToDictionary(p => p.Id, p => p.Title);
         var rates = new ExchangeRateTable(await financeSources.ExchangeRatesAsync(cancellationToken));
 
-        var work = (await financeSources.WorkEntriesAsync(ids, cancellationToken))
-            .Where(e => clock.ToCompanyDate(e.StartedAt) is var day && day >= from && day <= to)
-            .Select(e => new WorkRow(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.StartedAt.AddMinutes(e.Minutes), e.Minutes, e.StartedAt))
-            .ToList();
-        var pricer = await LabourPricer.LoadAsync(financeSources, finance, work, clock, cancellationToken);
-        var names = (await people.PeopleAsync(work.Select(w => w.UserId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id, p => p.Name);
-        var labour = work
-            .GroupBy(w => w.UserId)
-            .Select(g => (UserId: g.Key, Cost: pricer.Price(g), Minutes: g.Sum(w => w.Minutes)))
-            .ToList();
-
         var expenses = (await summaries.ExpensesAsync(ids, from, to, cancellationToken))
             .Select(x => new ExpenseItemResponse(
                 x.Id, x.ProjectId, titles[x.ProjectId], x.Label, x.Category, x.SpentOn, x.Amount, x.Currency, rates.ToUsd(x.Amount, x.Currency, x.SpentOn)))
@@ -344,16 +342,7 @@ public sealed class DomainFinanceService(
             from,
             to,
             PeriodCost(PeriodMoney.Costs(projects.SelectMany(p => rollup.Costs(p.Id)), from, to)),
-            labour
-                .OrderByDescending(l => l.Cost.Usd)
-                .Take(LabourPeople)
-                .Select(l => new PersonCostResponse(
-                    l.UserId,
-                    names.GetValueOrDefault(l.UserId, string.Empty),
-                    l.Cost.Usd,
-                    l.Cost.Unconverted.Select(u => new CurrencyTotalResponse(u.Currency, u.Amount)).ToList(),
-                    l.Minutes))
-                .ToList(),
+            await LabourByPersonAsync(projects, from, to, LabourPeople, cancellationToken),
             expenses
                 .Where(x => x.Usd is not null)
                 .GroupBy(x => x.Category)
@@ -362,6 +351,46 @@ public sealed class DomainFinanceService(
                 .ToList(),
             expenses.OrderByDescending(x => x.Usd ?? -1).Take(BiggestExpenses).ToList(),
             UnconvertedOf(PeriodMoney.Unconverted(projects.SelectMany(p => rollup.Unconverted(p.Id)), from, to)));
+    }
+
+    public async Task<IReadOnlyList<PersonCostResponse>> CompanyLabourAsync(FinancePeriodQuery query, int count, CancellationToken cancellationToken = default)
+    {
+        (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).Require(PermissionCodes.FinancialView);
+        var (from, to) = Period(query);
+        var projects = new List<Project>();
+        foreach (var business in DomainCodes.Businesses)
+        {
+            await CheckDomainAsync(business, cancellationToken);
+            projects.AddRange(await summaries.DomainProjectsAsync(business, cancellationToken));
+        }
+
+        return await LabourByPersonAsync(projects, from, to, count, cancellationToken);
+    }
+
+    /// <summary>What each person's hours on these projects cost in the period, the most costly people first.</summary>
+    private async Task<IReadOnlyList<PersonCostResponse>> LabourByPersonAsync(
+        IReadOnlyList<Project> projects, DateOnly from, DateOnly to, int count, CancellationToken cancellationToken)
+    {
+        var domainOf = projects.ToDictionary(p => p.Id, p => p.DomainCode);
+        var work = (await financeSources.WorkEntriesAsync(domainOf.Keys.ToList(), cancellationToken))
+            .Where(e => clock.ToCompanyDate(e.StartedAt) is var day && day >= from && day <= to)
+            .Select(e => new WorkRow(
+                e.Id, e.UserId, e.ProjectId, e.StartedAt, e.StartedAt.AddMinutes(e.Minutes), e.Minutes, e.StartedAt, domainOf[e.ProjectId]))
+            .ToList();
+        var pricer = await LabourPricer.LoadAsync(financeSources, finance, work, clock, cancellationToken);
+        var names = (await people.PeopleAsync(work.Select(w => w.UserId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id, p => p.Name);
+        return work
+            .GroupBy(w => w.UserId)
+            .Select(g => (UserId: g.Key, Cost: pricer.Price(g), Minutes: g.Sum(w => w.Minutes)))
+            .OrderByDescending(l => l.Cost.Usd)
+            .Take(count)
+            .Select(l => new PersonCostResponse(
+                l.UserId,
+                names.GetValueOrDefault(l.UserId, string.Empty),
+                l.Cost.Usd,
+                l.Cost.Unconverted.Select(u => new CurrencyTotalResponse(u.Currency, u.Amount)).ToList(),
+                l.Minutes))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<MoneyAttentionResponse>> AttentionAsync(string domain, CancellationToken cancellationToken = default)
@@ -378,7 +407,7 @@ public sealed class DomainFinanceService(
                 var summary = rollup.Money(p.Id).Summary;
                 var billing = rollup.Billing([p]);
                 return new MoneyAttention.Project(
-                    p.Id, p.Status, p.BillingType == BillingType.Client, summary.Revenue, summary.Cost, billing.Outstanding, billing.Overdue);
+                    p.Id, p.Status, p.BillingType == BillingType.Client, summary.Revenue, summary.Cost, billing.Owed, billing.Overdue);
             })
             .ToList();
 

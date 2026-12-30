@@ -115,7 +115,7 @@ public sealed class SalaryService(
 
     public async Task<SalaryDetailResponse> GetAsync(long userId, SalaryMonthQuery query, CancellationToken cancellationToken = default)
     {
-        (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).Require(PermissionCodes.SalaryView);
+        var actor = (await permissions.GetAccessAsync(currentUser.Id, cancellationToken)).Require(PermissionCodes.SalaryView);
         var (month, computed, _) = await CalculateAsync(query.Month, null, null, null, userId, cancellationToken);
         var person = computed.SingleOrDefault() ?? throw new NotFoundException("No salary for this person in that month.");
         var (result, input) = (person.Result, person.Input);
@@ -148,7 +148,7 @@ public sealed class SalaryService(
                 .ToList(),
             person.Excuses.Select(HourExcuseService.ToResponse).ToList(),
             workingDays,
-            await ProjectsAsync(userId, month, result, input, cancellationToken),
+            await ProjectsAsync(actor, userId, month, result, input, cancellationToken),
             MonthTimeOffResponse.Of(person.Month),
             await advanceService.ForSalaryAsync(person.User, month, cancellationToken),
             (result.Parts ?? []).Select(p => new SalaryPartResponse(p.From, p.To, p.Salary, p.OvertimeRate, p.Days, p.Pay)).ToList(),
@@ -157,6 +157,7 @@ public sealed class SalaryService(
 
     /// <summary>The month's work grouped by project, each entry paid as Project pay pays it.</summary>
     private async Task<IReadOnlyList<SalaryProjectResponse>> ProjectsAsync(
+        UserAccess actor,
         long userId,
         DateOnly month,
         SalaryCalculator.Result result,
@@ -187,9 +188,11 @@ public sealed class SalaryService(
             .ToList();
 
         var ids = priced.Select(p => p.ProjectId).Distinct().ToList();
-        var labels = (await payroll.ProjectsAsync(DomainCodes.Design, cancellationToken))
+        // a hybrid's month has sites too
+        var labels = (await payroll.ProjectsAsync(DomainCodes.Businesses.Where(actor.NamesWorkOn).ToList(), cancellationToken))
             .Where(p => ids.Contains(p.Id))
             .ToDictionary(p => p.Id);
+
         var looks = await payroll.ProjectLooksAsync(ids, cancellationToken);
 
         return priced
@@ -205,7 +208,8 @@ public sealed class SalaryService(
                 g.Sum(p => p.MadeUp),
                 g.Sum(p => p.Work.Overtime - p.MadeUp),
                 Math.Round(g.Sum(p => p.Pay.Pay), 2, MidpointRounding.AwayFromZero),
-                g.Key.Currency))
+                g.Key.Currency,
+                labels.GetValueOrDefault(g.Key.ProjectId)?.Domain))
             .OrderByDescending(p => p.NormalMinutes + p.MadeUpMinutes + p.OvertimeMinutes)
             .ThenBy(p => p.Title)
             .ToList();

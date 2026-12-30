@@ -10,9 +10,9 @@ namespace ID_Indetails.api.Proton.Tools;
 
 /// <summary>
 /// Who wrote the question, as the server knows it: the user gave it, picked one of the options, tapped a reply
-/// Proton suggested, or said it in a voice session. Only the user's own words, typed or said, may start the gated
-/// kinds of change (see ProtonCoverage.NeedsOwnWords) or confirm a card. A transcript can mishear an amount, a name
-/// or an address, so what a spoken turn puts on a card is read back before anything runs.
+/// Proton suggested, said it in a voice session, or gave it to Claude or ChatGPT. Only the user's own words, typed or
+/// said, may start the gated kinds of change (see ProtonCoverage.NeedsOwnWords) or confirm a card. A transcript can
+/// mishear an amount, a name or an address, so what a spoken turn puts on a card is read back before anything runs.
 /// </summary>
 public enum ProtonTurnOrigin
 {
@@ -22,6 +22,11 @@ public enum ProtonTurnOrigin
     Suggestion,
     Typed,
     Spoken,
+    /// <summary>
+    /// Asked in Claude or ChatGPT (docs/connector.md). Hourline never sees those words, so a value that must be the
+    /// user's own is shown to them instead: on the card a sensitive change waits on, or in an everyday one's answer.
+    /// </summary>
+    Connector,
 }
 
 /// <summary>
@@ -66,7 +71,7 @@ public sealed class ProtonToolContext(
     public DTO.Request.Proton.ProtonPageContext? Page { get; set; }
 
     /// <summary>The user asked in their own words, typed or said aloud: not a button, which text in the data could have steered.</summary>
-    public bool OwnWords => Turn is ProtonTurnOrigin.Typed or ProtonTurnOrigin.Spoken;
+    public bool OwnWords => Turn is ProtonTurnOrigin.Typed or ProtonTurnOrigin.Spoken or ProtonTurnOrigin.Connector;
 
     /// <summary>
     /// What the user typed or said in this conversation, this turn included: an amount, an email address or a
@@ -100,7 +105,7 @@ public sealed class ProtonToolContext(
     /// </summary>
     public bool ReadBack { get; private set; }
 
-    /// <summary>The values of the running call that the transcript doesn't show as written: heard, not matched.</summary>
+    /// <summary>The values of the running call that the user's words don't show as written (a transcript), or that Hourline can't see them in (the connector).</summary>
     public IReadOnlyList<string> Heard => _heard;
 
     /// <summary>Before each tool call: what the last one heard is forgotten.</summary>
@@ -114,16 +119,17 @@ public sealed class ProtonToolContext(
     /// Whether a value Proton is about to put on a card (an amount, a name, an address) may be used: it must be in the
     /// user's own words (<paramref name="found"/>). On a spoken turn a transcript writes numbers, names and addresses
     /// its own way, so a value it doesn't show isn't refused: it goes on the card, marked to be read back exactly and
-    /// agreed to before anything runs.
+    /// agreed to before anything runs. From Claude or ChatGPT it is never found: it is kept for the user to check, and
+    /// doesn't make an everyday change wait.
     /// </summary>
     public bool FromUser(bool found, string value)
     {
-        if (Turn != ProtonTurnOrigin.Spoken)
+        if (Turn is not (ProtonTurnOrigin.Spoken or ProtonTurnOrigin.Connector))
         {
             return found;
         }
 
-        ReadBack = true;
+        ReadBack = Turn == ProtonTurnOrigin.Spoken;
         if (!found && !_heard.Contains(value, StringComparer.OrdinalIgnoreCase))
         {
             _heard.Add(value);

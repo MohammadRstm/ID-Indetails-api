@@ -51,11 +51,16 @@ public sealed class UtilizationService(
             .ToList();
         var months = await inputs.ForAsync(people, [month], cancellationToken);
 
-        // which project each entry of the month was logged on, for each person's mix
+        // which project each entry of the month was logged on, for each person's mix: on either business, but a project
+        // of one whose hours the caller can't see is never named
         var rows = await entries.RowsAsync(
-            new WorkEntrySearch(From: clock.CompanyDayStartUtc(month), To: clock.CompanyDayStartUtc(month.AddMonths(1))), cancellationToken);
+            new WorkEntrySearch(
+                From: clock.CompanyDayStartUtc(month), To: clock.CompanyDayStartUtc(month.AddMonths(1)), Businesses: DomainCodes.Businesses),
+            cancellationToken);
         var projectOf = rows.ToDictionary(r => r.Id, r => r.ProjectId);
-        var titles = await entries.ProjectTitlesAsync(rows.Select(r => r.ProjectId).Distinct().ToList(), cancellationToken);
+        var domainOf = rows.DistinctBy(r => r.ProjectId).ToDictionary(r => r.ProjectId, r => r.ProjectDomain);
+        var titles = await entries.ProjectTitlesAsync(
+            domainOf.Where(p => actor.NamesWorkOn(p.Value)).Select(p => p.Key).ToList(), cancellationToken);
 
         var listed = new List<(UtilizationPersonResponse Person, long? TeamId, UtilizationRules.Hours Hours)>();
         foreach (var personMonth in months.Where(m => m.Input.LedgerApplies))
@@ -79,7 +84,14 @@ public sealed class UtilizationService(
                     NameOf(user),
                     user.Team?.Name,
                     TotalsOf(UtilizationRules.Of(hours)),
-                    mix.Select(p => new UtilizationProjectResponse(p.ProjectId, titles.GetValueOrDefault(p.ProjectId, $"Project #{p.ProjectId}"), p.Minutes, p.Share)).ToList()),
+                    mix.Where(p => actor.NamesWorkOn(domainOf[p.ProjectId]))
+                        .Select(p => new UtilizationProjectResponse(
+                            p.ProjectId, titles.GetValueOrDefault(p.ProjectId, $"Project #{p.ProjectId}"), p.Minutes, p.Share, domainOf[p.ProjectId]))
+                        .ToList(),
+                    mix.Where(p => !actor.NamesWorkOn(domainOf[p.ProjectId]))
+                        .GroupBy(p => domainOf[p.ProjectId])
+                        .Select(g => new UtilizationOtherBusinessResponse(g.Key, g.Sum(p => p.Minutes), g.Sum(p => p.Share)))
+                        .ToList()),
                 user.TeamId,
                 hours));
         }

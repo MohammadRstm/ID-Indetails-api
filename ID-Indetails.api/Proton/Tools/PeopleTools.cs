@@ -72,7 +72,12 @@ public sealed record PersonWorkInput
     public DateOnly? To { get; init; }
 }
 
-public sealed record PersonProjectHours(long ProjectId, string Title, ProjectStatus Status, decimal Hours, decimal OvertimeHours, int Entries, DateTime LastWorkAt);
+/// <param name="Domain">Its business: a Design project or an Execution site.</param>
+public sealed record PersonProjectHours(
+    long ProjectId, string Title, string Domain, ProjectStatus Status, decimal Hours, decimal OvertimeHours, int Entries, DateTime LastWorkAt);
+
+/// <summary>Hours on a business the user can't see: one total, no project named.</summary>
+public sealed record OtherBusinessHours(string Domain, decimal Hours, decimal OvertimeHours, int Entries);
 
 public sealed record PersonDay(DateOnly Day, decimal Hours);
 
@@ -82,6 +87,7 @@ public sealed record PersonWork(
     DateOnly From,
     DateOnly To,
     IReadOnlyList<PersonProjectHours> ProjectsInPeriod,
+    IReadOnlyList<OtherBusinessHours> OtherBusinessesInPeriod,
     decimal TodayHours,
     IReadOnlyList<PersonDay> ThisWeekByDay,
     decimal ThisWeekHours,
@@ -92,14 +98,14 @@ public sealed record PersonWork(
     DateOnly? FirstEntryDay,
     string Note);
 
-/// <summary>One person's logged hours, as GET /api/employees/{id}/work-summary returns them. Design only.</summary>
+/// <summary>One person's logged hours, as GET /api/employees/{id}/work-summary returns them: a Design employee's, on sites too for a hybrid.</summary>
 public sealed class GetPersonWorkTool(IMyWorkService myWork) : ProtonTool<PersonWorkInput>
 {
     public override string Name => "get_person_work";
 
     public override string Description =>
         "One person's hours: which projects they worked on in a period and how long, plus this week by day, last " +
-        "week, this month and quarter. Design only.";
+        "week, this month and quarter. For Design employees; one who also works in Execution has their hours on sites counted in.";
 
     public override string? OnlyInDomain => DomainCodes.Design;
 
@@ -113,26 +119,32 @@ public sealed class GetPersonWorkTool(IMyWorkService myWork) : ProtonTool<Person
         var s = await myWork.SummaryForPersonAsync(input.UserId, query, cancellationToken);
 
         var projects = s.ByProject
-            .Select(p => new PersonProjectHours(p.ProjectId, p.Title, p.Status, ProtonText.Hours(p.Minutes), ProtonText.Hours(p.OvertimeMinutes), p.Entries, p.LastStartedAt))
+            .Select(p => new PersonProjectHours(
+                p.ProjectId, p.Title, p.Domain, p.Status, ProtonText.Hours(p.Minutes), ProtonText.Hours(p.OvertimeMinutes), p.Entries, p.LastStartedAt))
+            .ToList();
+        var others = s.OtherBusinesses
+            .Select(o => new OtherBusinessHours(o.Domain, ProtonText.Hours(o.Minutes), ProtonText.Hours(o.OvertimeMinutes), o.Entries))
             .ToList();
         var work = new PersonWork(
-            s.Person.Id, s.Person.Name, range.From, range.To, projects,
+            s.Person.Id, s.Person.Name, range.From, range.To, projects, others,
             ProtonText.Hours(s.TodayMinutes),
             s.Week.Select(d => new PersonDay(d.Day, ProtonText.Hours(d.Minutes))).ToList(),
             ProtonText.Hours(s.ThisWeekMinutes), ProtonText.Hours(s.LastWeekMinutes), ProtonText.Hours(s.ThisMonthMinutes),
             ProtonText.Hours(s.ThisQuarterMinutes), ProtonText.Hours(s.TotalMinutes), s.FirstEntryDay,
-            "Admins and super admins don't log hours, so they have none.");
+            "Admins and super admins don't log hours, so they have none. The totals count all of the person's hours; those on a " +
+            "business the user can't see are in other_businesses_in_period, with no project named.");
         return new ProtonToolOutput(
             work,
-            [new ProtonRef(ProtonRefType.Person, s.Person.Id, s.Person.Name), .. projects.Select(p => new ProtonRef(ProtonRefType.Project, p.ProjectId, p.Title, DomainCodes.Design))],
+            [new ProtonRef(ProtonRefType.Person, s.Person.Id, s.Person.Name), .. projects.Select(p => new ProtonRef(ProtonRefType.Project, p.ProjectId, p.Title, p.Domain))],
             range)
         {
-            Datasets = Datasets(s, projects, range),
+            Datasets = Datasets(s, projects, others, range),
         };
     }
 
     /// <summary>The person's hours as tables: the last weeks, the last twelve months, and by project in the period.</summary>
-    private static IReadOnlyList<ProtonDataset> Datasets(WorkSummaryResponse s, IReadOnlyList<PersonProjectHours> projects, DayRange range)
+    private static IReadOnlyList<ProtonDataset> Datasets(
+        WorkSummaryResponse s, IReadOnlyList<PersonProjectHours> projects, IReadOnlyList<OtherBusinessHours> others, DayRange range)
     {
         var name = s.Person.Name;
         var weekly = s.Weekly.Count == 0 ? null : ProtonDatasets.Weeks(
@@ -143,11 +155,16 @@ public sealed class GetPersonWorkTool(IMyWorkService myWork) : ProtonTool<Person
             $"{name}: hours by project",
             [ProtonDatasets.Label("project", "Project"), ProtonDatasets.Figure("hours", "Hours", ProtonUnit.Hours),
                 ProtonDatasets.Figure("overtime", "Overtime hours", ProtonUnit.Hours), ProtonDatasets.Figure("entries", "Entries", ProtonUnit.Count)],
-            projects.Take(ProtonDatasets.MaxRows).Select(p => ProtonDatasets.Row(
-                new ProtonRef(ProtonRefType.Project, p.ProjectId, p.Title, DomainCodes.Design),
-                ProtonCell.Of(p.Title), ProtonCell.Of(p.Hours), ProtonCell.Of(p.OvertimeHours), ProtonCell.Of(p.Entries))).ToList(),
+            projects.Select(p => ProtonDatasets.Row(
+                    new ProtonRef(ProtonRefType.Project, p.ProjectId, p.Title, p.Domain),
+                    ProtonCell.Of(p.Title), ProtonCell.Of(p.Hours), ProtonCell.Of(p.OvertimeHours), ProtonCell.Of(p.Entries)))
+                .Concat(others.Select(o => ProtonDatasets.Row(
+                    null,
+                    ProtonCell.Of(ProtonInsights.DomainName(o.Domain)), ProtonCell.Of(o.Hours), ProtonCell.Of(o.OvertimeHours), ProtonCell.Of(o.Entries))))
+                .Take(ProtonDatasets.MaxRows)
+                .ToList(),
             ProtonDatasets.Period(range),
-            projects.Count,
+            projects.Count + others.Count,
             PartsOfWhole: true);
         return ProtonDatasets.WithRows(weekly, monthly, byProject);
     }
@@ -195,7 +212,7 @@ public sealed record PersonActivityRow(
 
 public sealed record PeopleActivity(int Total, int Shown, IReadOnlyList<PersonActivityRow> People);
 
-/// <summary>Everyone's recent logging, as GET /api/work/people returns it, without rates or labour cost. Design only.</summary>
+/// <summary>Design people's recent logging, on sites too for a hybrid, as GET /api/work/people returns it, without rates or labour cost.</summary>
 public sealed class ListPeopleActivityTool(IWorkInsightsService insights, IClock clock) : ProtonTool<PeopleActivityInput>
 {
     public override string Name => "list_people_activity";

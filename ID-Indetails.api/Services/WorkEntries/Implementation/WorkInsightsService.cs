@@ -68,11 +68,11 @@ public sealed class WorkInsightsService(
 
     public async Task<ProjectWorkResponse> ProjectWorkAsync(long projectId, ProjectWorkQuery query, CancellationToken cancellationToken = default)
     {
-        var actor = (await ActorAsync(cancellationToken)).Require(PermissionCodes.WorkEntryViewAll);
-        var project = await DesignProjectAsync(actor, projectId, cancellationToken);
+        var actor = await ActorAsync(cancellationToken);
+        var project = await LoggedProjectAsync(actor, projectId, cancellationToken);
         var calendar = await CalendarAsync(cancellationToken);
         var today = clock.CompanyToday;
-        var all = await entries.ListAsync(new WorkEntrySearch(ProjectId: projectId), cancellationToken);
+        var all = await entries.ListAsync(new WorkEntrySearch(ProjectId: projectId, Businesses: [project.DomainCode]), cancellationToken);
         var worked = all.Select(ToWorked).ToList();
         var overtimeById = await overtime.OvertimeOfAsync(all, cancellationToken);
 
@@ -134,11 +134,11 @@ public sealed class WorkInsightsService(
         ProjectWorkQuery query,
         CancellationToken cancellationToken = default)
     {
-        var actor = (await ActorAsync(cancellationToken)).Require(PermissionCodes.WorkEntryViewAll);
-        await DesignProjectAsync(actor, projectId, cancellationToken);
+        var actor = await ActorAsync(cancellationToken);
+        var project = await LoggedProjectAsync(actor, projectId, cancellationToken);
         var calendar = await CalendarAsync(cancellationToken);
         var settings = await domainSettings.CurrentAsync(DomainCodes.Design, cancellationToken);
-        var all = await entries.ListAsync(new WorkEntrySearch(ProjectId: projectId), cancellationToken);
+        var all = await entries.ListAsync(new WorkEntrySearch(ProjectId: projectId, Businesses: [project.DomainCode]), cancellationToken);
         var theirs = all.Where(e => e.UserId == userId).ToList();
         if (theirs.Count == 0)
         {
@@ -233,13 +233,16 @@ public sealed class WorkInsightsService(
 
         // The all-time figures are counted by the database. The rows go back only as far as the page's windows (this
         // week and quarter, the sparkline, the focus, the last 30 days, this month), except for whoever sees the money:
-        // labour cost is priced entry by entry, over all time.
+        // labour cost is priced entry by entry, over all time. Hours count both businesses; a project is named, and priced,
+        // only on one whose hours the caller sees.
         var since = new[] { weekStart.AddDays(-7 * (SparkWeeks - 1)), quarterStart, focusFrom, last30From, monthStart }.Min();
-        var rows = (await entries.RowsAsync(new WorkEntrySearch(From: money ? null : clock.CompanyDayStartUtc(since)), cancellationToken))
+        var rows = (await entries.RowsAsync(
+                new WorkEntrySearch(From: money ? null : clock.CompanyDayStartUtc(since), Businesses: DomainCodes.Businesses), cancellationToken))
             .ToLookup(r => r.UserId);
+        IEnumerable<WorkRow> VisibleOf(long userId) => rows[userId].Where(r => actor.SeesHoursOf(r.ProjectDomain));
         var totals = await entries.PersonTotalsAsync(cancellationToken);
         var pricer = money
-            ? await LabourPricer.LoadAsync(financeSources, projectFinance, people.SelectMany(p => rows[p.Id]).ToList(), clock, cancellationToken)
+            ? await LabourPricer.LoadAsync(financeSources, projectFinance, people.SelectMany(p => VisibleOf(p.Id)).ToList(), clock, cancellationToken)
             : null;
         var rates = money
             ? (await projectFinance.PayRatesAsync(people.Select(p => p.Id).ToList(), cancellationToken))
@@ -256,10 +259,14 @@ public sealed class WorkInsightsService(
             cancellationToken);
 
         var worked = people.ToDictionary(p => p.Id, p => rows[p.Id].Select(ToWorked).ToList());
-        var focusOf = worked.ToDictionary(
-            w => w.Key,
-            w => w.Value.Where(x => x.Day >= focusFrom).GroupBy(x => x.ProjectId).MaxBy(g => g.Sum(x => x.Minutes))?.Key);
-        var titles = await entries.ProjectTitlesAsync(focusOf.Values.OfType<long>().Distinct().ToList(), cancellationToken);
+        var focusOf = people.ToDictionary(
+            p => p.Id,
+            p => VisibleOf(p.Id)
+                .Where(r => clock.ToCompanyDate(r.StartedAt) >= focusFrom)
+                .GroupBy(r => (r.ProjectId, r.ProjectDomain))
+                .MaxBy(g => g.Sum(r => r.Minutes))?.Key);
+        var titles = await entries.ProjectTitlesAsync(
+            focusOf.Values.OfType<(long ProjectId, string)>().Select(f => f.ProjectId).Distinct().ToList(), cancellationToken);
 
         return people
             .Select(p =>
@@ -283,12 +290,12 @@ public sealed class WorkInsightsService(
                     total?.Minutes ?? 0,
                     total?.Entries ?? 0,
                     total?.LastStartedAt,
-                    focus is { } id ? new FocusProjectResponse(id, titles.GetValueOrDefault(id, "")) : null,
+                    focus is { } f ? new FocusProjectResponse(f.ProjectId, titles.GetValueOrDefault(f.ProjectId, ""), f.ProjectDomain) : null,
                     WorkStats.Weekly(mine, today, SparkWeeks, calendar.FirstDayOfWeek).Select(w => w.Minutes).ToList(),
                     WorkStats.Minutes(mine, last30From, today),
                     rows[p.Id].Sum(r => overtimeByEntry.GetValueOrDefault(r.Id)),
                     rates.TryGetValue(p.Id, out var rate) ? new CurrencyAmountResponse(rate.Currency, rate.HourlyCost) : null,
-                    pricer?.Price(rows[p.Id]));
+                    pricer?.Price(VisibleOf(p.Id)));
             })
             .OrderByDescending(p => p.WeekMinutes)
             .ThenBy(p => p.Name)
@@ -304,16 +311,15 @@ public sealed class WorkInsightsService(
             throw new NotFoundException("Employee not found.");
         }
 
-        // Work is only logged on Design projects, and someone moved to Execution keeps theirs: only callers who see
-        // Design may see what it cost and on which projects.
-        var rows = actor.CanSee(DomainCodes.Design)
-            ? await entries.RowsAsync(new WorkEntrySearch(UserId: userId), cancellationToken)
-            : [];
+        // Someone moved to Execution keeps their Design work, and a hybrid works in both: what it cost and on which
+        // projects is only for callers who see that business, and on sites their hours too.
+        var rows = await entries.RowsAsync(
+            new WorkEntrySearch(UserId: userId, Businesses: DomainCodes.Businesses.Where(actor.NamesWorkOn).ToList()), cancellationToken);
         var pricer = await LabourPricer.LoadAsync(financeSources, projectFinance, rows, clock, cancellationToken);
         var quarterStart = WorkStats.QuarterStartOf(clock.CompanyToday);
         var byProject = rows
-            .GroupBy(r => r.ProjectId)
-            .Select(g => (ProjectId: g.Key, Cost: pricer.Price(g)))
+            .GroupBy(r => (r.ProjectId, r.ProjectDomain))
+            .Select(g => (g.Key.ProjectId, g.Key.ProjectDomain, Cost: pricer.Price(g)))
             .Where(x => x.Cost.Usd > 0 || x.Cost.Unconverted.Count > 0)
             .OrderByDescending(x => x.Cost.Usd)
             .Take(CostProjects)
@@ -328,8 +334,8 @@ public sealed class WorkInsightsService(
             pricer.Price(rows.Where(r => clock.ToCompanyDate(r.StartedAt) >= quarterStart)),
             pricer.Price(rows),
             byProject.Select(x => cards.TryGetValue(x.ProjectId, out var card)
-                    ? new ProjectLabourCostResponse(x.ProjectId, card.Title, card.Icon, card.Tint, x.Cost)
-                    : new ProjectLabourCostResponse(x.ProjectId, string.Empty, null, null, x.Cost))
+                    ? new ProjectLabourCostResponse(x.ProjectId, card.Title, card.Icon, card.Tint, x.Cost, x.ProjectDomain)
+                    : new ProjectLabourCostResponse(x.ProjectId, string.Empty, null, null, x.Cost, x.ProjectDomain))
                 .ToList(),
             rate is null ? null : new CurrencyAmountResponse(rate.Currency, rate.HourlyCost));
     }
@@ -358,12 +364,7 @@ public sealed class WorkInsightsService(
     public async Task<ProjectCostTimelineResponse> CostTimelineAsync(long projectId, CancellationToken cancellationToken = default)
     {
         var actor = (await ActorAsync(cancellationToken)).Require(PermissionCodes.FinancialView);
-        var project = await projects.GetAsync(projectId, cancellationToken);
-        if (project is null || !actor.CanSee(project.DomainCode))
-        {
-            throw new NotFoundException("Project not found.");
-        }
-
+        var project = await VisibleProjectAsync(actor, projectId, cancellationToken);
         var calendar = await CalendarAsync(cancellationToken);
         var weeks = await projectFinance.CashByWeekAsync(
             project, clock.ToCompanyDate(project.FinalizedAt ?? clock.UtcNow), calendar.FirstDayOfWeek, cancellationToken);
@@ -378,17 +379,26 @@ public sealed class WorkInsightsService(
     private async Task<CompanyCalendar> CalendarAsync(CancellationToken cancellationToken)
         => CompanyCalendar.Of(await company.GetSettingsAsync(cancellationToken: cancellationToken));
 
+    private async Task<Project> VisibleProjectAsync(UserAccess actor, long projectId, CancellationToken cancellationToken)
+        => await projects.GetAsync(projectId, cancellationToken) is { } project && actor.CanSee(project.DomainCode)
+            ? project
+            : throw new NotFoundException("Project not found.");
+
+    /// <summary>A project of either business whose logged hours the caller sees.</summary>
+    private async Task<Project> LoggedProjectAsync(UserAccess actor, long projectId, CancellationToken cancellationToken)
+    {
+        var project = await VisibleProjectAsync(actor, projectId, cancellationToken);
+        return actor.SeesHoursOf(project.DomainCode)
+            ? project
+            : throw new ForbiddenException(ErrorCodes.Forbidden, "You don't have permission to see the hours on this project.");
+    }
+
     private async Task<Project> DesignProjectAsync(UserAccess actor, long projectId, CancellationToken cancellationToken)
     {
-        var project = await projects.GetAsync(projectId, cancellationToken);
-        if (project is null || !actor.CanSee(project.DomainCode))
-        {
-            throw new NotFoundException("Project not found.");
-        }
-
+        var project = await VisibleProjectAsync(actor, projectId, cancellationToken);
         return project.DomainCode == DomainCodes.Design
             ? project
-            : throw new BusinessRuleException(ErrorCodes.NotForThisDomain, "Work is only logged on Design projects.");
+            : throw new BusinessRuleException(ErrorCodes.NotForThisDomain, "Only Design projects have this timeline. A site's shows its work types.");
     }
 
     private static string[] WordsOf(string? search) => search?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
@@ -406,7 +416,8 @@ public sealed class WorkInsightsService(
 
     private WorkStats.Worked ToWorked(WorkRow r) => new(r.Id, r.UserId, r.ProjectId, clock.ToCompanyTime(r.StartedAt), r.Minutes);
 
-    private static WorkRow ToRow(WorkEntryView e) => new(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.Minutes, e.CreatedAt);
+    private static WorkRow ToRow(WorkEntryView e)
+        => new(e.Id, e.UserId, e.ProjectId, e.StartedAt, e.EndedAt, e.Minutes, e.CreatedAt, e.ProjectDomain);
 
     private static int SharePct(int minutes, int total) => total > 0 ? (int)Math.Round(minutes * 100m / total, MidpointRounding.AwayFromZero) : 0;
 
