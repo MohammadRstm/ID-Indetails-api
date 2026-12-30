@@ -32,6 +32,8 @@ public interface ILeadSearchRepository
 
     void AddObjective(LeadObjective objective);
 
+    void RemoveObjective(LeadObjective objective);
+
     void AddRun(LeadSearchRun run);
 
     Task<LeadSearchRun?> GetRunAsync(long id, bool forUpdate = false, CancellationToken cancellationToken = default);

@@ -27,6 +27,8 @@ public sealed class LeadSearchRepository(IdIndetailsDbContext db) : ILeadSearchR
 
     public void AddObjective(LeadObjective objective) => db.LeadObjectives.Add(objective);
 
+    public void RemoveObjective(LeadObjective objective) => db.LeadObjectives.Remove(objective);
+
     public void AddRun(LeadSearchRun run) => db.LeadSearchRuns.Add(run);
 
     public Task<LeadSearchRun?> GetRunAsync(long id, bool forUpdate = false, CancellationToken cancellationToken = default)

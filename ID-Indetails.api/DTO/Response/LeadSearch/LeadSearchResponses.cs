@@ -76,10 +76,16 @@ public sealed record LeadResponse(
     DateTime CheckedAt);
 
 /// <summary>A search or a deeper look: where it stands, what it found and what it spent, in USD.</summary>
+/// <param name="Market">The market a drafting run drafts for, with <paramref name="Language"/>; null for the gaps and other runs.</param>
+/// <param name="Objectives">The objectives a search searched; for a drafting run, the most drafts it may add.</param>
+/// <param name="Results">Pages a search found; for a drafting run, the drafts Claude wrote.</param>
+/// <param name="Kept">Pages triage kept; for a drafting run, the drafts added.</param>
 public sealed record LeadSearchRunResponse(
     long Id,
     LeadSearchRunKind Kind,
     long? LeadId,
+    string? Market,
+    string? Language,
     PersonRefResponse? StartedBy,
     ResearchSearchStatus Status,
     LeadSearchStopReason? StopReason,
@@ -157,6 +163,26 @@ public sealed record LeadObjectiveResponse(
     bool Active,
     bool HighValue,
     bool NeedsReview,
+    DateTime? DraftedAt,
     DateTime UpdatedAt);
 
-public sealed record LeadObjectivesResponse(IReadOnlyList<LeadObjectiveResponse> Items, bool CanEdit);
+/// <summary>One of the profile's markets in one of its languages, its active objectives, and whether drafting fills it first.</summary>
+public sealed record LeadObjectivePairResponse(string Market, string MarketName, string Language, int Active, bool Gap);
+
+/// <param name="Pairs">Every market and language of the profile, in its order.</param>
+public sealed record LeadObjectivesResponse(IReadOnlyList<LeadObjectiveResponse> Items, IReadOnlyList<LeadObjectivePairResponse> Pairs, bool CanEdit);
+
+/// <summary>
+/// What a request for drafted objectives would cost, shown before it starts: what one usually costs, the most it can
+/// spend, and whether it can start now. <paramref name="Blocker"/> is the error code it would be refused with
+/// (<c>lead_search_busy</c>, <c>lead_search_over_cap</c>, <c>research_not_configured</c>).
+/// </summary>
+public sealed record LeadObjectiveDraftEstimateResponse(
+    decimal EstimateUsd,
+    decimal MostItCanSpendUsd,
+    decimal DraftCapUsd,
+    int MaxForPair,
+    int MaxForGaps,
+    LeadSearchMonthResponse Month,
+    bool CanStart,
+    string? Blocker);

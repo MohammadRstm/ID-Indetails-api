@@ -4,7 +4,8 @@ namespace ID_Indetails.api.Models;
 
 /// <summary>
 /// One thing Lead Search looks for: a kind of opportunity in one market and language, its brief and its search queries.
-/// Objectives are switched off, never deleted, so the leads they found keep saying what found them.
+/// Objectives are switched off, never deleted, so the leads they found keep saying what found them; only a draft that
+/// was never switched on may be discarded.
 /// </summary>
 public class LeadObjective
 {
@@ -44,6 +45,12 @@ public class LeadObjective
 
     /// <summary>Its wording hasn't been checked by a native speaker yet.</summary>
     public bool NeedsReview { get; set; }
+
+    /// <summary>
+    /// The drafting run that wrote it, while it waits as a draft: switched off, never run. Switching it on clears this and
+    /// makes it an ordinary objective.
+    /// </summary>
+    public long? DraftedByRunId { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

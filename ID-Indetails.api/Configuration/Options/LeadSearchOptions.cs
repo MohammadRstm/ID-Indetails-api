@@ -23,6 +23,14 @@ public sealed class LeadSearchOptions
     [Range(0.1, 20)]
     public decimal DeeperLookCapUsd { get; init; } = 2m;
 
+    /// <summary>The most one request for drafted objectives may spend.</summary>
+    [Range(0.1, 20)]
+    public decimal DraftCapUsd { get; init; } = 1m;
+
+    /// <summary>The longest answer drafting may write, its reasoning included.</summary>
+    [Range(1000, 32000)]
+    public int DraftMaxTokens { get; init; } = 16000;
+
     public LeadSearchModels Models { get; init; } = new();
 
     [Range(1, 50)]
@@ -56,7 +64,10 @@ public sealed class LeadSearchOptions
     public string? Problem()
         => SearchCapUsd > MonthCapUsd ? "LeadSearch:SearchCapUsd can't be above LeadSearch:MonthCapUsd."
             : DeeperLookCapUsd > MonthCapUsd ? "LeadSearch:DeeperLookCapUsd can't be above LeadSearch:MonthCapUsd."
+            : DraftCapUsd > MonthCapUsd ? "LeadSearch:DraftCapUsd can't be above LeadSearch:MonthCapUsd."
+            : Estimates.DraftTripUsd > DraftCapUsd ? "LeadSearch:Estimates:DraftTripUsd can't be above LeadSearch:DraftCapUsd."
             : string.IsNullOrWhiteSpace(Models.Triage) || string.IsNullOrWhiteSpace(Models.Check) || string.IsNullOrWhiteSpace(Models.Search)
+              || string.IsNullOrWhiteSpace(Models.Draft)
                 ? "LeadSearch:Models needs a model for each step."
             : Models.Effort is not (null or "low" or "medium" or "high") ? "LeadSearch:Models:Effort must be low, medium or high."
             : new[] { ApproachA, Check, DeeperLook }.Any(l => !l.IsValid()) ? "LeadSearch has a tool loop with a negative or zero limit."
@@ -64,7 +75,7 @@ public sealed class LeadSearchOptions
             : "LeadSearch:Estimates must all be above zero.";
 }
 
-/// <summary>Haiku triages; Opus checks pages, runs approach A and the deeper look.</summary>
+/// <summary>Haiku triages; Opus checks pages, runs approach A and the deeper look, and drafts objectives.</summary>
 public sealed class LeadSearchModels
 {
     public string Triage { get; init; } = "claude-haiku-5-5";
@@ -72,6 +83,8 @@ public sealed class LeadSearchModels
     public string Check { get; init; } = "claude-opus-5-5";
 
     public string Search { get; init; } = "claude-opus-5-5";
+
+    public string Draft { get; init; } = "claude-opus-5-5";
 
     public string? Effort { get; init; } = "medium";
 }
@@ -120,7 +133,16 @@ public sealed class LeadSearchEstimates
 
     public decimal DeeperLookTripUsd { get; init; } = 1.10m;
 
+    /// <summary>
+    /// Never measured: the profile, the 72 objectives and about 8,500 tokens in, 12 drafts and their reasoning about
+    /// 4,800 tokens out, on Opus.
+    /// </summary>
+    public decimal DraftUsd { get; init; } = 0.13m;
+
+    /// <summary>Held for the one drafting call: its answer at its longest (<c>DraftMaxTokens</c>) on Opus, with room to spare.</summary>
+    public decimal DraftTripUsd { get; init; } = 0.40m;
+
     public bool IsValid()
-        => new[] { TriageBatchUsd, TriageTripUsd, ApproachAObjectiveUsd, ApproachATripUsd, CheckUsd, CheckTripUsd, DeeperLookUsd, DeeperLookTripUsd }
+        => new[] { TriageBatchUsd, TriageTripUsd, ApproachAObjectiveUsd, ApproachATripUsd, CheckUsd, CheckTripUsd, DeeperLookUsd, DeeperLookTripUsd, DraftUsd, DraftTripUsd }
             .All(x => x > 0);
 }

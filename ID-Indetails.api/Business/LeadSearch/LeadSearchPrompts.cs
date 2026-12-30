@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using ID_Indetails.api.Business.Research;
@@ -283,6 +284,110 @@ public static class LeadSearchPrompts
             ["summary"] = new { type = "string", description = "What you found, in English, in at most five sentences" },
             ["deadline"] = new { type = "string", description = "YYYY-MM-DD as a page states it, or empty" },
             ["evidence"] = Evidence(),
+        },
+    });
+
+    // ---------- drafting objectives: one call with no tools ----------
+
+    public static string LanguageName(string language) => language switch
+    {
+        "ar" => "Arabic",
+        "fr" => "French",
+        "en" => "English",
+        _ => language,
+    };
+
+    public static string DraftSystem(LeadSearchProfile profile) => $"""
+        You draft search objectives for a company that looks for business opportunities on the public web. An objective is one kind of opportunity in one of the company's markets and languages. Its queries go to a web search engine, and the pages they find are read and checked against the profile.
+
+        <profile>
+        {profile.ToPromptText()}
+        </profile>
+
+        Each objective has:
+        - market and language: one of the profile's markets, in a language searched there;
+        - dialect: true only for Arabic queries written in Lebanese dialect, for Lebanon; otherwise false;
+        - city: the one city it is limited to, or empty;
+        - category: a short label in English, such as "Tenders", "Hotels" or "Residential developers";
+        - window: signal for news of projects, plans and investment over the past year; tender for calls for proposals, consultants or designers that may still be open;
+        - intent: explicit when someone asks for the company's services, indirect for a project that will need them, prospect for a possible client with no project yet;
+        - brief: one or two sentences in the objective's language, saying what to look for;
+        - queries: 2 to 5 web searches in the objective's language, each a few words and under 300 characters, worded as people in that market write: the words local news, tender boards and developers use.
+        Rules:
+        - Look only for what the company offers, where it works, and never for what the profile leaves out.
+        - Don't repeat the existing objectives: each new one looks for something they don't, with queries of its own.
+        - Never put a person's or an organisation's name in a query.
+        - Fewer is better than repeats or poor fits. If nothing new is worth searching, return an empty list.
+        """;
+
+    /// <summary>
+    /// The existing objectives, so the drafts don't repeat them, and what to draft: up to <paramref name="count"/> for
+    /// one market and language, or, with none given, the thin pairs first and then what no objective covers.
+    /// </summary>
+    public static string DraftUser(
+        LeadSearchProfile profile, IReadOnlyList<LeadObjective> objectives, IReadOnlyList<LeadPairCount> gaps, string? market,
+        string? language, int count)
+    {
+        var text = new StringBuilder();
+        text.AppendLine("<objectives>");
+        foreach (var o in objectives)
+        {
+            text.AppendLine($"{o.Code} | {o.Market} | {o.Language} | {o.Category}");
+            text.AppendLine($"Brief: {o.Brief}");
+            text.AppendLine($"Queries: {string.Join(" | ", LeadObjectiveRules.Queries(o.Queries))}");
+        }
+
+        text.AppendLine("</objectives>");
+        if (market is not null && language is not null)
+        {
+            text.Append($"Draft up to {count} new objectives for {profile.MarketName(market)} ({market}) in {LanguageName(language)}.");
+            return text.ToString();
+        }
+
+        text.AppendLine($"Draft up to {count} new objectives where the objectives above are thin.");
+        if (gaps.Count > 0)
+        {
+            text.AppendLine("First these markets and languages, those with no active objective first: " + string.Join("; ", gaps.Select(g =>
+                $"{profile.MarketName(g.Market)} ({g.Market}) in {LanguageName(g.Language)}, {(g.Active == 0 ? "none" : g.Active.ToString(CultureInfo.InvariantCulture))} active")) + ".");
+            text.Append("Then services and kinds of project in the profile that no objective looks for yet, in any of its markets and languages.");
+        }
+        else
+        {
+            text.Append("Every market and language has at least two active objectives, so draft for services and kinds of project in the profile that no objective looks for yet, in any of its markets and languages.");
+        }
+
+        return text.ToString();
+    }
+
+    public static JsonElement DraftSchema(LeadSearchProfile profile) => Element(new
+    {
+        type = "object",
+        additionalProperties = false,
+        required = new[] { "objectives" },
+        properties = new Dictionary<string, object>
+        {
+            ["objectives"] = new
+            {
+                type = "array",
+                items = new
+                {
+                    type = "object",
+                    additionalProperties = false,
+                    required = new[] { "market", "language", "dialect", "city", "category", "window", "intent", "brief", "queries" },
+                    properties = new Dictionary<string, object>
+                    {
+                        ["market"] = new { type = "string", @enum = profile.MarketCodes.ToArray() },
+                        ["language"] = new { type = "string", @enum = LeadObjectiveRules.Languages.ToArray() },
+                        ["dialect"] = new { type = "boolean" },
+                        ["city"] = new { type = "string", description = "One city, or empty" },
+                        ["category"] = new { type = "string", description = "A short label in English" },
+                        ["window"] = new { type = "string", @enum = LeadJson.Names<LeadObjectiveWindow>() },
+                        ["intent"] = new { type = "string", @enum = new[] { "explicit", "indirect", "prospect" } },
+                        ["brief"] = new { type = "string", description = "One or two sentences in the objective's language" },
+                        ["queries"] = new { type = "array", items = new { type = "string" }, description = "2 to 5 web searches in the objective's language" },
+                    },
+                },
+            },
         },
     });
 

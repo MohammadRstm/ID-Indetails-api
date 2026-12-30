@@ -456,7 +456,7 @@ public static class ProtonSpots
         [ProtonSpot.PostBoosts] = new("the post's boosts", "ads for this post", PermissionCodes.SocialAdsManage) { Record = ProtonRefType.SocialPost },
 
         // the Leads and Talent areas
-        [ProtonSpot.SearchesList] = new("all searches", "search history, deeper looks") { Page = ProtonPage.LeadSearchSearches, Rows = ProtonRefType.LeadSearchRun },
+        [ProtonSpot.SearchesList] = new("all searches", "search history, deeper looks, objective drafting") { Page = ProtonPage.LeadSearchSearches, Rows = ProtonRefType.LeadSearchRun },
         [ProtonSpot.SetupObjectives] = new("the objectives", "what Lead Search looks for") { Page = ProtonPage.LeadSearchSetup, Rows = ProtonRefType.LeadSearchObjective },
         [ProtonSpot.LeadDeeperLook] = new("the deeper look", "further research on the lead") { Record = ProtonRefType.LeadSearchLead },
         [ProtonSpot.LeadDetails] = new("the lead's details", "who, where, status") { Record = ProtonRefType.LeadSearchLead },

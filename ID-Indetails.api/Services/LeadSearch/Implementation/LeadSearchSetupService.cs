@@ -1,27 +1,36 @@
 using System.Text.Json;
 using ID_Indetails.api.Business.LeadSearch;
+using ID_Indetails.api.Configuration.Options;
 using ID_Indetails.api.Constants;
 using ID_Indetails.api.DTO.Request.LeadSearch;
 using ID_Indetails.api.DTO.Response.Common;
 using ID_Indetails.api.DTO.Response.LeadSearch;
+using ID_Indetails.api.Enums;
 using ID_Indetails.api.Exceptions.Base;
 using ID_Indetails.api.Models;
 using ID_Indetails.api.Repositories.Common.Abstraction;
 using ID_Indetails.api.Repositories.LeadSearch.Abstraction;
 using ID_Indetails.api.Services.Common.Abstraction;
 using ID_Indetails.api.Services.LeadSearch.Abstraction;
+using ID_Indetails.api.Services.Research.Abstraction;
+using Microsoft.Extensions.Options;
 
 namespace ID_Indetails.api.Services.LeadSearch.Implementation;
 
 /// <summary>
 /// The profile and the objectives (docs/lead-search.md, "Setup"). Anyone who may see Lead Search reads them; changing
-/// them needs <c>lead_search:run</c>. A market an active objective searches can't be taken off the profile.
+/// them needs <c>lead_search:run</c>. A market an active objective searches can't be taken off the profile. Claude may
+/// draft objectives from the profile ("Drafting objectives"): a drafting run costs money, so it starts only under its
+/// cap and what is left of the month's, while nothing else runs, and its drafts are added switched off.
 /// </summary>
 public sealed class LeadSearchSetupService(
     ILeadSearchRepository leads,
     LeadSearchViews views,
+    IResearchSpending spending,
+    LeadSearchSignal signal,
     IUnitOfWork unitOfWork,
-    IClock clock) : ILeadSearchSetupService
+    IClock clock,
+    IOptions<LeadSearchOptions> options) : ILeadSearchSetupService
 {
     private const string ObjectiveNotFound = "Objective not found.";
 
@@ -72,7 +81,11 @@ public sealed class LeadSearchSetupService(
     {
         var actor = await views.RequireAsync(run: false, cancellationToken);
         var objectives = await leads.ListObjectivesAsync(activeOnly: false, cancellationToken);
-        return new LeadObjectivesResponse(objectives.Select(Objective).ToList(), actor.Has(PermissionCodes.LeadSearchRun));
+        var profile = LeadSearchProfile.From(await leads.GetSettingsAsync(cancellationToken: cancellationToken));
+        var pairs = LeadObjectiveDraftRules.Pairs(profile, objectives)
+            .Select(p => new LeadObjectivePairResponse(p.Market, profile.MarketName(p.Market), p.Language, p.Active, p.Gap))
+            .ToList();
+        return new LeadObjectivesResponse(objectives.Select(Objective).ToList(), pairs, actor.Has(PermissionCodes.LeadSearchRun));
     }
 
     public async Task<LeadObjectiveResponse> CreateObjectiveAsync(LeadObjectiveRequest request, CancellationToken cancellationToken = default)
@@ -90,8 +103,89 @@ public sealed class LeadSearchSetupService(
         await views.RequireAsync(run: true, cancellationToken);
         var objective = await leads.GetObjectiveAsync(id, forUpdate: true, cancellationToken) ?? throw new NotFoundException(ObjectiveNotFound);
         await ApplyAsync(objective, request, exceptId: id, cancellationToken);
+
+        // a draft switched on is an ordinary objective from then on: it may run, so it is never discarded
+        if (objective.Active) objective.DraftedByRunId = null;
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Objective(objective);
+    }
+
+    public async Task DeleteObjectiveAsync(long id, CancellationToken cancellationToken = default)
+    {
+        await views.RequireAsync(run: true, cancellationToken);
+        var objective = await leads.GetObjectiveAsync(id, forUpdate: true, cancellationToken) ?? throw new NotFoundException(ObjectiveNotFound);
+        if (objective.DraftedByRunId is null)
+        {
+            throw new BusinessRuleException(ErrorCodes.LeadObjectiveNotDraft,
+                "Only a draft that was never switched on can be discarded. Switch this objective off instead.");
+        }
+
+        leads.RemoveObjective(objective);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<LeadObjectiveDraftEstimateResponse> DraftEstimateAsync(CancellationToken cancellationToken = default)
+    {
+        await views.RequireAsync(run: false, cancellationToken);
+        var o = options.Value;
+        var spent = await spending.SpentThisMonthAsync(ResearchService.LeadSearch, cancellationToken);
+        var blocker = !views.Configured(needsExa: false) ? ErrorCodes.ResearchNotConfigured
+            : await leads.ActiveRunAsync(cancellationToken) is not null ? ErrorCodes.LeadSearchBusy
+            : !LeadSearchCosts.Fits(o.Estimates.DraftTripUsd, o.DraftCapUsd, o.MonthCapUsd, spent) ? ErrorCodes.LeadSearchOverCap
+            : null;
+        return new LeadObjectiveDraftEstimateResponse(
+            LeadSearchViews.Usd(o.Estimates.DraftUsd),
+            LeadSearchViews.Usd(o.Estimates.DraftTripUsd),
+            o.DraftCapUsd,
+            LeadObjectiveDraftRules.MaxForPair,
+            LeadObjectiveDraftRules.MaxForGaps,
+            await views.MonthAsync(cancellationToken),
+            blocker is null,
+            blocker);
+    }
+
+    public async Task<LeadSearchRunResponse> DraftObjectivesAsync(DraftLeadObjectivesRequest request, CancellationToken cancellationToken = default)
+    {
+        var actor = await views.RequireAsync(run: true, cancellationToken);
+        var o = options.Value;
+        var market = string.IsNullOrWhiteSpace(request.Market) ? null : request.Market.Trim().ToUpperInvariant();
+        var language = market is null ? null : request.Language?.Trim().ToLowerInvariant();
+        if (market is not null)
+        {
+            var profile = LeadSearchProfile.From(await leads.GetSettingsAsync(cancellationToken: cancellationToken));
+            if (!profile.Markets.Any(m => m.Code == market && m.Languages.Contains(language!)))
+            {
+                throw new BusinessRuleException(ErrorCodes.LeadObjectiveMarketUnknown,
+                    "Choose one of the profile's markets, in a language searched there.");
+            }
+        }
+
+        views.RequireConfigured(needsExa: false);
+        await views.RequireIdleAsync(cancellationToken);
+        var spent = await spending.SpentThisMonthAsync(ResearchService.LeadSearch, cancellationToken);
+        var cap = LeadSearchCosts.CapFor(o.DraftCapUsd, o.MonthCapUsd, spent);
+        if (!LeadSearchCosts.Fits(o.Estimates.DraftTripUsd, o.DraftCapUsd, o.MonthCapUsd, spent))
+        {
+            throw new BusinessRuleException(ErrorCodes.LeadSearchOverCap,
+                $"Drafting could cost up to ${LeadSearchViews.Usd(o.Estimates.DraftTripUsd):0.00}, more than the ${LeadSearchViews.Usd(cap):0.00} left this month.");
+        }
+
+        var run = new LeadSearchRun
+        {
+            Kind = LeadSearchRunKind.ObjectiveDraft,
+            Market = market,
+            Language = language,
+            StartedById = actor.UserId,
+            Status = ResearchSearchStatus.Queued,
+            EstimateUsd = o.Estimates.DraftUsd,
+            CapUsd = cap,
+            Objectives = market is null ? LeadObjectiveDraftRules.MaxForGaps : request.Count,
+            QueuedAt = clock.UtcNow,
+        };
+        leads.AddRun(run);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        signal.Wake();
+        return (await views.RunsAsync([run], cancellationToken))[0];
     }
 
     private async Task ApplyAsync(LeadObjective objective, LeadObjectiveRequest request, long? exceptId, CancellationToken cancellationToken)
@@ -161,6 +255,7 @@ public sealed class LeadSearchSetupService(
         o.Active,
         o.HighValue,
         o.NeedsReview,
+        o.DraftedByRunId is null ? null : o.CreatedAt,
         o.UpdatedAt);
 
     /// <summary>A list stored as JSON: trimmed, without blanks or repeats.</summary>

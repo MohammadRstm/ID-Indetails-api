@@ -114,3 +114,19 @@ public sealed record LeadObjectiveRequest
 
     public bool NeedsReview { get; init; }
 }
+
+/// <summary>
+/// Asks Claude to draft objectives: for one of the profile's markets in one of its languages, <see cref="Count"/> at
+/// most; or, with neither given, up to 12 where the objectives are thin. Drafts are added switched off, for review.
+/// </summary>
+public sealed record DraftLeadObjectivesRequest
+{
+    /// <summary>A market of the profile; with <see cref="Language"/>, or neither.</summary>
+    public string? Market { get; init; }
+
+    /// <summary>ar, fr or en, searched in <see cref="Market"/>.</summary>
+    public string? Language { get; init; }
+
+    /// <summary>The most drafts for the market and language, 1 to 5. Not used for the gaps.</summary>
+    public int Count { get; init; } = 3;
+}
