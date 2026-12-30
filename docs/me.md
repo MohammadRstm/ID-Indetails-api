@@ -132,6 +132,16 @@ The phones that receive the caller's pushes ([notifications.md](notifications.md
 - **When devices go.** Signing out on the phone, or on the website, deletes its device. Every other way a session ends (a password change, a super admin, deactivation, theft, 30 idle days) stops its pushes at once, because only devices whose session still has a valid refresh token are listed or sent to, and a daily job deletes them. Expo reporting a token as no longer registered deletes it too.
 - The push token is never returned.
 
+## My connected apps
+
+Claude and ChatGPT, once the caller lets one use Hourline as them ([connector.md](connector.md)). The profile page lists
+them.
+
+| Method and path | Needs | Purpose |
+|---|---|---|
+| `GET /api/connector/connections` | Signed in | The caller's connections: `{ id, app, name, connectedAt, lastUsedAt }` |
+| `DELETE /api/connector/connections/{id}` | Signed in | Ends one (`204`): the app's next call is refused. Someone else's reads as `404` |
+
 ## My notification settings
 
 | Method and path | Needs | Purpose |

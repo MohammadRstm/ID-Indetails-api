@@ -39,6 +39,7 @@ This page covers what the API does today, what is in progress, and what the prot
 | Site warnings: the site's owner and Execution's admins are told when a deadline is near or passed, a work type is behind its plan or has gone quiet, or a percentage goes down | [execution.md](execution.md#progress-by-work-type), [notifications.md](notifications.md) | `MR-Site-Warnings` |
 | Sites' hours in the reports: the company calendar, Project pay, the timesheet export (with work type and percentage) and the monthly and annual reports' labour by person | [execution.md](execution.md#hours-on-a-site) | `MR-Site-Hours-Reports` |
 | Refused hours: super admins refuse part or all of the time people logged, on projects and sites, with its effect shown first, undo it, or open the time for logging again | [design.md](design.md#work-entries) | `MR-Refuse-Hours` |
+| Hourline in Claude and ChatGPT (an MCP server): people sign in with their own account, and Proton's tools read and change things there under Proton's own rules, with its confirm card in the chat. Off until switched on; super admins only by default | [connector.md](connector.md) | `MR-Hourline-MCP` |
 
 The tests: unit tests, and integration tests against real MySQL. CI runs them all on every pull request that changes code ([deployment.md](deployment.md)); [local-development.md](local-development.md#tests) says how to run them here.
 

@@ -101,6 +101,7 @@ chmod 600 .env
 - **`BUG_REPORTS_TO` and `BUG_REPORTS_WHATSAPP`:** where "Contact the developer" emails messages, and the WhatsApp
   number it shows (digits with the country code). Empty, they're the developer's address and number.
 - **`WEBSITE_CONTACT_FALLBACK_TO`:** where the website's contact form goes until a contact email is set in the app's Website area. Empty, it's the developer's address.
+- **The `CONNECTOR_*` lines:** Hourline in Claude and ChatGPT. Leave `CONNECTOR_ENABLED=false` until its domain resolves to the server (setup in [connector.md](connector.md#setting-it-up)).
 - **The `GA_*` lines:** the website's analytics from Google Analytics. Leave `GA_ENABLED=false` until the property and the service account are ready (setup in [website.md](website.md#setting-it-up)).
 
 This file is the only place the secrets live. Keep a copy in your password manager.

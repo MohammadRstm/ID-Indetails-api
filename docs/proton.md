@@ -11,6 +11,8 @@ Proton itself never writes anything. The design and decisions are in [proton-sta
 [proton-stage-2-plan.md](proton-stage-2-plan.md), [proton-stage-3-plan.md](proton-stage-3-plan.md),
 [proton-stage-4-plan.md](proton-stage-4-plan.md) and [proton-stage-5-plan.md](proton-stage-5-plan.md).
 
+Its tools can also be used from Claude and ChatGPT, under the same rules: [connector.md](connector.md).
+
 ## Who can use it
 
 | Permission | Default | Lets someone |
@@ -694,7 +696,8 @@ Phase 1 of [proton-stage-5-plan.md](proton-stage-5-plan.md) (E1–E3, G6).
   `choice` (a pick or a quick reply) or `suggestion`. Typed and spoken turns are the user's **own words**
   (`ProtonToolContext.OwnWords`). On any other turn the toolbox refuses any proposal in a gated family (Deletes,
   Access, CompanyRules, PayRules, Money, Messaging, Website, or a tool with no coverage entry), with the tool list
-  unchanged.
+  unchanged. A call from Claude or ChatGPT has its own origin, `connector`: the person's words aren't seen there, so the
+  card shows what they would have been checked against ([connector.md](connector.md#what-each-tool-does-here)).
 - **No button passes for a Confirm.** While a proposal is pending, Proton offers no yes/no buttons and no suggested
   replies, and a yes/no click is refused. The user's own yes, typed or said, does confirm
   ([Hands-free](#hands-free-own-words-a-spoken-yes-and-changes-done-at-once-14-december-2026)).

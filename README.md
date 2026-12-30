@@ -30,6 +30,7 @@ The backend of Hourline, the company's internal management system: an ASP.NET Co
 | PDFs and emailing invoices and BOQs | [documents.md](docs/documents.md) |
 | Search | [search.md](docs/search.md) |
 | Proton, the company assistant (reads, analyses, proposes changes) | [proton.md](docs/proton.md) |
+| Hourline in Claude and ChatGPT (the MCP server) | [connector.md](docs/connector.md) |
 | Production: Docker images, CI, the manual deploy and rollback | [deployment.md](docs/deployment.md) |
 | What to do when someone can't sign in, a session or secret may be stolen, or Proton misbehaves | [security-runbook.md](docs/security-runbook.md) |
 | Load and stress testing, in an environment isolated from production | [load-tests/README.md](load-tests/README.md) |
