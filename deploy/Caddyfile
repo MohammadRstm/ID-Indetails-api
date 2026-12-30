@@ -1,10 +1,12 @@
 # The TLS proxy in front of the stack (the caddy service in docker-compose.prod.yml). Caddy gets and renews the
 # certificates by itself and redirects http to https. The app's domain goes to the client's nginx, which serves the app
-# and proxies the API; the website's domain goes to the website's nginx, which proxies only its public API.
+# and proxies the API; the website's domain goes to the website's nginx, which proxies only its public API; the
+# connector's goes to the API itself, for what Claude and ChatGPT call.
 {
 	# Let's Encrypt writes here about certificates that are about to expire.
 	email {$ACME_EMAIL}
-	# The website's domain is "localhost" until it is set: Caddy then signs it itself, with no root to install.
+	# The website's and the connector's domains end in "localhost" until they are set: Caddy then signs them itself, with
+	# no root to install.
 	skip_install_trust
 }
 
@@ -47,4 +49,24 @@
 
 www.{$WEBSITE_DOMAIN} {
 	redir https://{$WEBSITE_DOMAIN}{uri} permanent
+}
+
+# Hourline in Claude and ChatGPT (docs/connector.md), on its own domain (CONNECTOR_DOMAIN). Only what the two apps call is
+# passed on: the rest of the API isn't here.
+{$CONNECTOR_DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	@connector path /mcp /oauth/* /.well-known/oauth-*
+	handle @connector {
+		reverse_proxy api:8080
+	}
+	handle {
+		respond 404
+	}
+
+	# No access log here either: the sign-in's addresses carry its one-time values.
 }
