@@ -35,15 +35,23 @@ public static class AuthServiceCollectionExtensions
 
         services.AddOptions<PortalOptions>().BindConfiguration(PortalOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
 
+        services.AddOptions<ConnectorOptions>().BindConfiguration(ConnectorOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        var connector = configuration.GetSection(ConnectorOptions.SectionName).Get<ConnectorOptions>() ?? new ConnectorOptions();
         var jwt = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
         var portal = configuration.GetSection(PortalOptions.SectionName).Get<PortalOptions>() ?? new PortalOptions();
 
         services
             .AddAuthentication(AuthorizationPolicies.ByPathScheme)
-            // A request is signed in the way its path expects: the portal's with the client's token, everything else
-            // with the staff token. So a client's request is checked once, and the rate limit sees the client.
+            // A request is signed in the way its path expects: the portal's with the client's token, the connector's with
+            // its own key, everything else with the staff token. So a client's request is checked once, and the rate limit sees the client.
             .AddPolicyScheme(AuthorizationPolicies.ByPathScheme, null, options => options.ForwardDefaultSelector = context =>
-                IsPortalPath(context.Request.Path) ? AuthorizationPolicies.PortalScheme : JwtBearerDefaults.AuthenticationScheme)
+                IsPortalPath(context.Request.Path) ? AuthorizationPolicies.PortalScheme
+                    : context.Request.Path.StartsWithSegments(ConnectorOptions.Path) ? AuthorizationPolicies.ConnectorScheme
+                    : JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(AuthorizationPolicies.ConnectorScheme, options => ConnectorBearer.Configure(options, jwt, connector))
             .AddJwtBearer(options =>
             {
                 // Keep claim names exactly as issued ("sub", "role", ...).
@@ -163,6 +171,10 @@ public static class AuthServiceCollectionExtensions
                 .AddAuthenticationSchemes(AuthorizationPolicies.PortalScheme)
                 .RequireAuthenticatedUser()
                 .RequireClaim(AuthClaimTypes.PortalAccountId));
+            options.AddPolicy(AuthorizationPolicies.Connector, p => p
+                .AddAuthenticationSchemes(AuthorizationPolicies.ConnectorScheme)
+                .RequireAuthenticatedUser()
+                .RequireClaim(AuthClaimTypes.ConnectionId));
         });
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionHandler>();
@@ -191,6 +203,12 @@ public static class AuthServiceCollectionExtensions
                 }
 
                 var userId = context.User.FindFirst(AuthClaimTypes.UserId)?.Value;
+                // what Claude or ChatGPT asks for someone never uses up their own requests in the app
+                if (userId is not null && context.Request.Path.StartsWithSegments(ConnectorOptions.Path))
+                {
+                    return RateLimitPartition.GetFixedWindowLimiter("connector:" + userId, _ => PerMinute(limits.ConnectorPermitsPerMinute));
+                }
+
                 // a client signed in to the portal has their own bucket, as a member of staff does: not their office's address
                 var accountId = context.User.FindFirst(AuthClaimTypes.PortalAccountId)?.Value;
                 return userId is not null

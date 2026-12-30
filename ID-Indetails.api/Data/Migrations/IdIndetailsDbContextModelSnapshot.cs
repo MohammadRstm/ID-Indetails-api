@@ -4478,6 +4478,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             Code = "proton_memory:use",
                             Description = "Have Proton keep a memory file about them: notes it takes from what they tell it, to use in later chats"
+                        },
+                        new
+                        {
+                            Code = "connector:use",
+                            Description = "Connect Claude or ChatGPT to Hourline, to read and change from there what they may read and change here"
                         });
                 });
 
@@ -7644,7 +7649,7 @@ namespace ID_Indetails.api.Data.Migrations
 
                     b.ToTable("refresh_tokens", null, t =>
                         {
-                            t.HasCheckConstraint("ck_refresh_tokens_client", "`client` IN ('web', 'mobile', 'installed')");
+                            t.HasCheckConstraint("ck_refresh_tokens_client", "`client` IN ('web', 'mobile', 'installed', 'claude', 'chat_gpt')");
 
                             t.HasCheckConstraint("ck_refresh_tokens_revoke_reason", "`revoke_reason` IN ('rotated', 'superseded', 'signed_out', 'revoked')");
                         });
@@ -8341,6 +8346,11 @@ namespace ID_Indetails.api.Data.Migrations
                         {
                             RoleCode = "super_admin",
                             PermissionCode = "proton_memory:use"
+                        },
+                        new
+                        {
+                            RoleCode = "super_admin",
+                            PermissionCode = "connector:use"
                         },
                         new
                         {

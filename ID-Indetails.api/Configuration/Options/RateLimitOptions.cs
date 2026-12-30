@@ -57,6 +57,13 @@ public sealed class RateLimitOptions
     [Range(1, 10_000)]
     public int ProtonPermitsPerMinute { get; init; } = 10;
 
+    /// <summary>
+    /// Every request Claude or ChatGPT makes for one person, per minute: its own bucket, so a busy chat never uses up the
+    /// person's requests in the app.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int ConnectorPermitsPerMinute { get; init; } = 120;
+
     /// <summary>Every request to the public website API (/api/public/website), per IP per minute. A page loads each picture.</summary>
     [Range(1, 100_000)]
     public int PublicWebsitePermitsPerMinute { get; init; } = 600;

@@ -22,6 +22,11 @@ public static class ProtonPrompts
     /// <summary>The chat prompt with the app's name filled in: the same for everyone, so it stays cached.</summary>
     public static string ChatFor(string productName) => Chat.Replace(ProductToken, productName);
 
+    /// <summary>What each money figure means, for Claude and ChatGPT too (docs/connector.md): the same words as Proton's own.</summary>
+    public static string MoneyFor(string productName) => Money.Replace(ProductToken, productName);
+
+    private static string Money { get; } = Read("money.md");
+
     /// <summary>For the live voice model: when to hand a question to Proton, how to say its answers, and that speech confirms nothing.</summary>
     public static string Voice { get; } = Read("voice-live.md");
 
