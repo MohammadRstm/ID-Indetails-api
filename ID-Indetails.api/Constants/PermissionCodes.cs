@@ -132,4 +132,7 @@ public static class PermissionCodes
     public const string ProtonUse = "proton:use";
     public const string ProtonBudgetManage = "proton_budget:manage";
     public const string ProtonMemoryUse = "proton_memory:use";
+
+    // The connector: Hourline from inside Claude and ChatGPT
+    public const string ConnectorUse = "connector:use";
 }

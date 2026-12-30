@@ -365,6 +365,10 @@ two checks keep them together and the percentage within 0 to 100. It seeds `site
 Execution's ([execution.md](execution.md#hours-on-a-site)). `Down` drops both columns and the permission. No new table: the model still
 has 165.
 
+The `Connector` migration (30 Dec 2026) lets `refresh_tokens.client` also be `claude` or `chat_gpt` (the check
+`ck_refresh_tokens_client`) and seeds the permission `connector:use`, held by super admins
+([connector.md](connector.md)). No table or column is added. `Down` deletes those connections, so people connect again.
+
 `company_settings`, `domain_settings` and `billing_settings` are not seeded. They need the real company name, invoice prefixes and bank details.
 
 ## Who connects

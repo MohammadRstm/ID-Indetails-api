@@ -107,7 +107,7 @@ Permissions are **not** in the token, and the `role` claim is informational only
 - **Storage:** a random token is generated and discarded. The cookie carries its SHA-256 hash, and the database stores the SHA-256 of the cookie value. Nothing in the database can be replayed as a cookie.
 - **Reuse detection:** presenting a refresh cookie that was rotated more than 30 seconds ago revokes **all** of that user's sessions, because the old cookie may have been stolen. Within those 30 seconds (an answer lost on a bad connection, two tabs at once) it is only refused (`Business/Auth/RefreshTokenRules.cs`).
 - **Other revocations:** changing or resetting the password and logging out revoke refresh tokens too.
-- **Sessions and reasons:** each sign-in starts a session (`refresh_tokens.session_id`) that its refreshes continue. Every token records which app it belongs to (`client`: `web`, `installed` or `mobile`) and, once it stops working, why (`revoke_reason`): `rotated` (refreshed), `superseded` (see Mobile sessions), `signed_out`, or `revoked` (a password change or reset, a super admin, deactivation, a new sign-in address, theft). Tokens from before this have neither.
+- **Sessions and reasons:** each sign-in starts a session (`refresh_tokens.session_id`) that its refreshes continue. Every token records which app it belongs to (`client`: `web`, `installed`, `mobile`, or `claude` and `chat_gpt` for the [connector](connector.md#signing-in)) and, once it stops working, why (`revoke_reason`): `rotated` (refreshed), `superseded` (see Mobile sessions), `signed_out`, or `revoked` (a password change or reset, a super admin, deactivation, a new sign-in address, theft). Tokens from before this have neither.
 - **Each app's tokens work only there:** a phone's token sent as the cookie, or a cookie sent to the phone's endpoints, is refused like an unknown one and ends nothing.
 
 ### The installed app
@@ -146,6 +146,12 @@ The phone app can't use the cookie, so it has its own endpoints (`Controllers/Mo
 Warnings and the retries go to the `ID_Indetails.api.Security` log category. Claiming a token (rotating P, or superseding the newest) is one conditional update, so of two refreshes at once only one gets a new token; the other gets `401 refresh_token_reused`. The app sends one refresh at a time.
 
 A stolen token is still caught: used after the phone moved on, it is "two holders"; used before, the phone's next refresh presents the superseded token, which ends everything. The 5-minute window only exists for phone sessions, and only for a token whose successors were never used.
+
+### Claude and ChatGPT
+
+A connection to one of these apps is a session too, with its own keys, lifetime and replay rule, and everything that ends
+sessions ends it. Its access key opens the connector only, and no other access token opens the connector
+([connector.md](connector.md#signing-in)).
 
 ## Development sign-in
 

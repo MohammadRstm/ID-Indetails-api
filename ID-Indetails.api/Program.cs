@@ -1,4 +1,5 @@
 using ID_Indetails.api.Configuration.Options;
+using ID_Indetails.api.Connector;
 using ID_Indetails.api.Extensions;
 using ID_Indetails.api.Hubs;
 using ID_Indetails.api.Middlewares;
@@ -76,6 +77,8 @@ app.MapHealthChecks(HostingServiceCollectionExtensions.HealthPath).AllowAnonymou
 app.MapHealthChecks(HostingServiceCollectionExtensions.PublicHealthPath).AllowAnonymous();
 app.MapHub<LiveHub>(LiveHub.Path, options => options.CloseOnAuthenticationExpiration = true);
 app.MapHub<PortalHub>(PortalHub.Path, options => options.CloseOnAuthenticationExpiration = true);
+// Hourline from inside Claude and ChatGPT (docs/connector.md): off unless Connector:Enabled is set.
+app.MapConnector();
 
 app.Run();
 

@@ -12,11 +12,12 @@ One server running Docker, with the stack in `deploy/docker-compose.prod.yml`:
 Visitor ──HTTPS :443──▶ caddy (certificate, HSTS) ──▶ web: the client's nginx ──/api, /hubs──▶ api :8080 ──▶ db (MySQL 8.4)
                         (proxy network 172.30.0.0/24)                                    (data network: no route outside)
 Website visitor ──HTTPS :443──▶ caddy ──▶ website: the website's nginx ──/api/public/website/ only──▶ api :8080
+Claude, ChatGPT ──HTTPS :443──▶ caddy ──/mcp, /oauth/ and /.well-known/oauth- only──▶ api :8080
 ```
 
 | Service | Image | What it does |
 |---|---|---|
-| `caddy` | `caddy:2.11-alpine` | HTTPS for `PUBLIC_DOMAIN` and `WEBSITE_DOMAIN` (and `www.` of it, redirected to the bare domain). It gets and renews the certificates by itself, redirects HTTP to HTTPS, sends HSTS, keeps search engines off the system (`X-Robots-Tag: noindex, nofollow`; the website has its own, `ROBOTS_TAG`, `all` in production) and keeps no access log. The only service with published ports (80 and 443). Config: `deploy/Caddyfile`. |
+| `caddy` | `caddy:2.11-alpine` | HTTPS for `PUBLIC_DOMAIN`, `WEBSITE_DOMAIN` (and `www.` of it, redirected to the bare domain) and `CONNECTOR_DOMAIN` ([connector.md](connector.md#setting-it-up); while it is empty, `connector.localhost`, reachable only inside the server). It gets and renews the certificates by itself, redirects HTTP to HTTPS, sends HSTS, keeps search engines off the system (`X-Robots-Tag: noindex, nofollow`; the website has its own, `ROBOTS_TAG`, `all` in production) and keeps no access log. The only service with published ports (80 and 443). Config: `deploy/Caddyfile`. |
 | `website` | `ghcr.io/mohammadrstm/id-indetails-website` | The company's public website (its own repo): nginx serving the static site and passing only `/api/public/website/` to the API, so it needs no CORS. Deployed by the website's own Publish workflow, not by `deploy.sh` (see below). |
 | `web` | `ghcr.io/mohammadrstm/id-indetails-client` | Serves the app and proxies `/api` and `/hubs` to the API, so the browser sees one origin (the refresh cookie is `SameSite=Strict`). |
 | `api` | `ghcr.io/mohammadrstm/id-indetails-api` | The API: Production environment, plain HTTP on 8080, an unprivileged user, a read-only filesystem, uploads on the `files` volume. |
@@ -74,6 +75,9 @@ The API refuses to start in Production with development settings:
 - With `Research:Exa:Enabled` true, `Research:Exa:ApiKey` is required (`RESEARCH_EXA_ENABLED`, `RESEARCH_EXA_API_KEY`;
   off by default). Lead Search's Anthropic key is `LEAD_SEARCH_ANTHROPIC_API_KEY`; without it its searches can't
   start. See [research.md](research.md#keys-and-settings).
+- With `Connector:Enabled` true, its own https address and at least one app's secret of 32 characters or more are required
+  (`CONNECTOR_ENABLED`, `CONNECTOR_DOMAIN`, `CONNECTOR_CLAUDE_SECRET`, `CONNECTOR_CHATGPT_SECRET`; off by default, see
+  [connector.md](connector.md#setting-it-up)).
 - With `Proton:Enabled` true, `Proton:ApiKey` is required (`PROTON_ENABLED`, `PROTON_API_KEY` and
   `PROTON_MONTHLY_BUDGET_USD` in the server's `.env`; Proton is off by default, see [proton.md](proton.md)).
 - With `Proton:Voice:Enabled` true, `Proton:Voice:ApiKey` (an OpenAI project key) is required

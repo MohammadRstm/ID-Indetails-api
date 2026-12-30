@@ -14,4 +14,13 @@ public enum RefreshTokenClient
     /// since last use, like the phone app, so its pushes keep coming while it isn't opened.
     /// </summary>
     Installed,
+
+    /// <summary>
+    /// Claude, connected through the connector (docs/connector.md): the token is the app's renewal key, sent with the app's
+    /// own secret, lasts 30 days since last use and has the connector's replay rule.
+    /// </summary>
+    Claude,
+
+    /// <summary>ChatGPT, connected through the connector: as <see cref="Claude"/>.</summary>
+    ChatGpt,
 }

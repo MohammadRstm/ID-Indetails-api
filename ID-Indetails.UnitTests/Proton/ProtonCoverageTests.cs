@@ -60,10 +60,10 @@ public class ProtonCoverageTests
         Count(ProtonCoverageKind.Planned).ShouldBe(0);
         ProtonCoverage.Entries.Count(e => e is { Kind: ProtonCoverageKind.Planned, Tier: ProtonTier.Standard }).ShouldBe(0);
         Count(ProtonCoverageKind.Prefill).ShouldBe(0);
-        Count(ProtonCoverageKind.Open).ShouldBe(93);
+        Count(ProtonCoverageKind.Open).ShouldBe(94);
         Count(ProtonCoverageKind.ReadOnly).ShouldBe(6);
-        // the demo server's access, forgot and reset are three of them
-        Count(ProtonCoverageKind.Elsewhere).ShouldBe(37);
+        // the demo server's access, forgot and reset are three of them; Claude and ChatGPT connecting, and a change answered on its page, are four
+        Count(ProtonCoverageKind.Elsewhere).ShouldBe(41);
         // deleting a note from one's memory file, or all of them, are two of them; asking for Proton's offer and answering it are two more
         Count(ProtonCoverageKind.Own).ShouldBe(18);
     }

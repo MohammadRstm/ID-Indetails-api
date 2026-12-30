@@ -3,6 +3,9 @@ using ID_Indetails.api.Models;
 
 namespace ID_Indetails.api.Repositories.Auth.Abstraction;
 
+/// <summary>One sign-in that is still live. <paramref name="LastUsedAt"/> is when it last got a new token.</summary>
+public sealed record ClientSession(Guid SessionId, RefreshTokenClient Client, DateTime StartedAt, DateTime LastUsedAt);
+
 public interface IRefreshTokenRepository
 {
     /// <summary>Untracked, with the user and their team loaded.</summary>
@@ -30,6 +33,13 @@ public interface IRefreshTokenRepository
 
     /// <summary>Whether the person's session still has a valid refresh token.</summary>
     Task<bool> IsSessionLiveAsync(long userId, Guid sessionId, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether the session was ended, by its person or for them, whatever tokens it holds since.</summary>
+    Task<bool> WasSessionEndedAsync(Guid sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>The person's live sessions of these kinds: an app connected through the connector (docs/connector.md) is one.</summary>
+    Task<IReadOnlyList<ClientSession>> ListConnectionsAsync(
+        long userId, IReadOnlyList<RefreshTokenClient> clients, DateTime now, CancellationToken cancellationToken = default);
 
     /// <summary>Ends one session: its active tokens stop working.</summary>
     Task RevokeSessionAsync(Guid sessionId, DateTime revokedAt, RevokeReason reason, CancellationToken cancellationToken = default);

@@ -28,6 +28,8 @@
     <!-- The driver under Pomelo. Pomelo 9 asks only for 2.4.0 or later, so it is referenced here to get the driver's
          fixes while EF Core stays on 9 (docs/database.md). -->
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <!-- The connector (docs/connector.md): the official MCP server library, for Claude and ChatGPT -->
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
     <PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
     <!-- Supplier orders' PDFs, which mix Arabic and English: MigraDoc can't join Arabic letters or run text right to left.
@@ -53,6 +55,8 @@
     <EmbeddedResource Include="Assets\geonames-cities.tsv.gz" LogicalName="geonames-cities.tsv.gz" Condition="Exists('Assets\geonames-cities.tsv.gz')" />
     <!-- Proton's prompts: Markdown kept apart from the code, read by Proton/Prompts/ProtonPrompts.cs -->
     <EmbeddedResource Include="Proton\Prompts\*.md" LogicalName="ID_Indetails.api.Proton.Prompts.%(Filename)%(Extension)" />
+    <!-- The connector's own: what Claude and ChatGPT are told, and the Confirm card shown in their chats (docs/connector.md) -->
+    <EmbeddedResource Include="Connector\Assets\*" LogicalName="ID_Indetails.api.Connector.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

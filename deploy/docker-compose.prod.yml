@@ -133,6 +133,14 @@ services:
       Proton__Actions__Messaging: ${PROTON_ACTIONS_MESSAGING:-false}
       Proton__Actions__Website: ${PROTON_ACTIONS_WEBSITE:-false}
       Proton__Actions__Social: ${PROTON_ACTIONS_SOCIAL:-false}
+      # Hourline in Claude and ChatGPT (docs/connector.md): off unless switched on with its own domain and at least one
+      # app's secret. It offers the kinds of change switched on for Proton above, whether or not Proton itself is on.
+      Connector__Enabled: ${CONNECTOR_ENABLED:-false}
+      Connector__PublicUrl: https://${CONNECTOR_DOMAIN:-}
+      Connector__Claude__ClientSecret: ${CONNECTOR_CLAUDE_SECRET:-}
+      Connector__Claude__ConfirmInChat: ${CONNECTOR_CLAUDE_CONFIRM_IN_CHAT:-true}
+      Connector__ChatGpt__ClientSecret: ${CONNECTOR_CHATGPT_SECRET:-}
+      Connector__ChatGpt__ConfirmInChat: ${CONNECTOR_CHATGPT_CONFIRM_IN_CHAT:-true}
       # Looking things up online, run by Anthropic on its side (docs/proton.md): off unless switched on.
       Proton__Web__Enabled: ${PROTON_WEB_ENABLED:-false}
       Proton__Voice__Enabled: ${PROTON_VOICE_ENABLED:-false}
@@ -197,7 +205,8 @@ services:
     security_opt: [no-new-privileges:true]
     networks: [proxy]
 
-  # HTTPS: the certificates for PUBLIC_DOMAIN and WEBSITE_DOMAIN, renewed by themselves, kept on the caddy_data volume.
+  # HTTPS: the certificates for PUBLIC_DOMAIN, WEBSITE_DOMAIN and CONNECTOR_DOMAIN, renewed by themselves, kept on the
+  # caddy_data volume.
   caddy:
     image: caddy:2.11-alpine
     restart: unless-stopped
@@ -209,6 +218,8 @@ services:
       PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?}
       # Until the website's domain is set, its site answers only on localhost inside the server (Caddyfile).
       WEBSITE_DOMAIN: ${WEBSITE_DOMAIN:-localhost}
+      # The same for the connector's.
+      CONNECTOR_DOMAIN: ${CONNECTOR_DOMAIN:-connector.localhost}
       ACME_EMAIL: ${ACME_EMAIL:?}
       # "all" lets search engines index the sites; the demo server sets "noindex, nofollow".
       ROBOTS_TAG: ${ROBOTS_TAG:-all}

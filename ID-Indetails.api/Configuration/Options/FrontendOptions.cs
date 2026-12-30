@@ -31,6 +31,18 @@ public sealed class FrontendOptions
     [Required]
     public string PortalResetPasswordPath { get; init; } = "/portal/reset-password";
 
+    /// <summary>Where a person allows Claude or ChatGPT to connect (docs/connector.md).</summary>
+    [Required]
+    public string ConnectPath { get; init; } = "/connect";
+
+    public string ConnectUrl => $"{BaseUrl.TrimEnd('/')}{ConnectPath}";
+
+    /// <summary>The page showing one change the connector prepared, to confirm it in Hourline instead of in the chat.</summary>
+    public string ConnectorChangeUrl(Guid actionId) => $"{BaseUrl.TrimEnd('/')}{ConnectPath}/change/{actionId}";
+
+    /// <summary>The page that opens what a link names, after sign-in; <paramref name="query"/> holds page names and ids only.</summary>
+    public string OpenUrl(string query) => $"{BaseUrl.TrimEnd('/')}/open?{query}";
+
     public string AcceptInvitationUrl(string token)
         => $"{BaseUrl.TrimEnd('/')}{AcceptInvitationPath}?token={Uri.EscapeDataString(token)}";
 

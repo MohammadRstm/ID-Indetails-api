@@ -49,6 +49,7 @@ mechanism works is in [authentication.md](authentication.md), [authorization.md]
    `session:manage`). Every session ends at once, on the website and the phone app, access tokens included
    (`users.sessions_valid_from`), and their sign-in stays blocked until someone restores it
    (`POST /api/employees/{id}/sessions/restore`). Use it first: it is instant and undoable.
+   It ends their connections to Claude and ChatGPT too.
 2. **Then a new password:** they reset it from their email (which signs them out everywhere too), or change it in their
    profile.
 3. **If the person themselves is the problem:** deactivate them (Employees). Their tokens are refused from then on.
@@ -80,6 +81,17 @@ Fastest first:
 5. **Spending too fast:** the monthly budget stops everyone once used; the budget page shows who spent what. Also keep a
    spend limit on the Anthropic workspace as a backstop.
 
+## Claude or ChatGPT is doing something it shouldn't
+
+1. **Switch the connector off:** set `CONNECTOR_ENABLED=false` in the server's `.env` and restart the API
+   (`docker compose up -d api`). Its addresses then answer like ones that don't exist; nothing else changes.
+2. **Or one app:** empty its secret (`CONNECTOR_CLAUDE_SECRET` or `CONNECTOR_CHATGPT_SECRET`) and restart. Its connections
+   stop renewing and can't be made again.
+3. **One person:** revoke their `connector:use` permission: their next call is refused. They can also disconnect the app
+   on their profile.
+4. **Find out what happened:** its changes are in the Proton audit and `proton_actions` like Proton's, with `claude` or
+   `chat_gpt` in `model`.
+
 ## A secret may have leaked
 
 Change it at its source first, then in the server's `.env`, then restart what uses it (`docker compose up -d api`).
@@ -89,6 +101,7 @@ Change it at its source first, then in the server's `.env`, then restart what us
 | `JWT_SIGNING_KEY` | anything long and random | access tokens signed with the old key stop working. Sessions continue (refresh tokens are kept in the database), so browsers just refresh. To force people out, end their sessions |
 | `PROTON_API_KEY` | the Anthropic console | Proton keeps working with the new key |
 | `PROTON_VOICE_API_KEY` | the OpenAI project | voice keeps working with the new key; running voice sessions may drop |
+| `CONNECTOR_CLAUDE_SECRET`, `CONNECTOR_CHATGPT_SECRET` | anything long and random, then the connector's settings in that app | that app's connections stop renewing until it has the new one |
 | SMTP password | the mail provider | email keeps working |
 | content store keys (R2) | Cloudflare | uploads and downloads keep working; links already handed out expire within minutes |
 | `MYSQL_API_PASSWORD` | `.env` only (letters and digits), then deploy | each deployment sets the API user's password from `.env` (`deploy/api-db-user.sh`), and the API connects with it |

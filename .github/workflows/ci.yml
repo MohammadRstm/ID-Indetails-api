@@ -243,10 +243,10 @@ jobs:
         run: |
           fail() { echo "::error::$1"; docker logs caddy 2>&1 | tail -50 || true; exit 1; }
           docker network create proxy
-          docker run -d --name upstream --network proxy --network-alias web --network-alias website caddy:2.11-alpine \
+          docker run -d --name upstream --network proxy --network-alias web --network-alias website --network-alias api caddy:2.11-alpine \
             caddy respond --listen :8080 ok
           docker run -d --name caddy --network proxy -p 127.0.0.1:443:443 \
-            -e PUBLIC_DOMAIN=app.localhost -e WEBSITE_DOMAIN=site.localhost -e ACME_EMAIL=ci@example.com \
+            -e PUBLIC_DOMAIN=app.localhost -e WEBSITE_DOMAIN=site.localhost -e CONNECTOR_DOMAIN=connector.localhost -e ACME_EMAIL=ci@example.com \
             --mount "type=bind,source=$PWD/deploy/Caddyfile,target=/etc/caddy/Caddyfile,readonly" caddy:2.11-alpine
           get() { curl -fsk --resolve "$1:443:127.0.0.1" -o /dev/null -w '%header{x-robots-tag}' "https://$1/"; }
           for site in app.localhost site.localhost; do
@@ -254,6 +254,15 @@ jobs:
           done
           [ "$(get app.localhost)" = "noindex, nofollow" ] || fail "search engines may list the system: '$(get app.localhost)'"
           [ "$(get site.localhost)" = "all" ] || fail "search engines may not list the website: '$(get site.localhost)'"
+          # the connector's domain passes on only what Claude and ChatGPT call (docs/connector.md)
+          code() { curl -sk --resolve connector.localhost:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://connector.localhost$1"; }
+          for i in $(seq 1 30); do [ "$(code /mcp)" = "200" ] && break; sleep 1; done
+          for path in /mcp /oauth/token /.well-known/oauth-protected-resource/mcp; do
+            [ "$(code "$path")" = "200" ] || fail "the connector's domain doesn't pass on $path"
+          done
+          for path in / /api/auth/me /mcp/other /health; do
+            [ "$(code "$path")" = "404" ] || fail "the connector's domain passes on $path"
+          done
 
       - name: Scan the API image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
